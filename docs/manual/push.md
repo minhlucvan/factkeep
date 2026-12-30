@@ -14,6 +14,7 @@ Hands in what you made or changed, for a task or without one, all or nothing.
 | `documents.markdown` | The whole text. Give one of `markdown`, `html` and `json` |
 | `documents.html` | The whole page as HTML |
 | `documents.json` | Data of any form |
+| `documents.file` | A file from your disk, such as a PDF: see below |
 | `documents.rests_on` | What you made it from: keys, or `key@3` for a version. Without a task, a new document must say it, and `[]` says that it rests on nothing |
 | `edits` | Small changes of documents that are there, without sending all of one. Each has `key`, `saw` and its own `edits`: see `pages` |
 | `facts` | What you found. Each takes all that `write` takes: see `write`. The next task gets them |
@@ -44,7 +45,13 @@ Hands in what you made or changed, for a task or without one, all or nothing.
 
 - **`tried`** names the suggestion whose words led to these `documents`.
 - **`words`** is the `version` in `new_words`, if a person changed the task after your claim and you followed the new words. Without it, your work counts for the words of your claim.
+- **`order`** is the `order` in `new_words`, if a person changed the page of the task after your claim and you followed that. Name only what `new_words` asks for.
+- **`seen`** says what you saw for each of the `boxes` that `claim` gave: `[{"box": "It fits on one page", "is": true, "saw": "152 words"}]`. Use the words beside the box as they are. One that is not true stops nothing, and a person sees it first. It is only what you say, and no yes.
 - **`held`** has `task`, `claim` and, if `claim` gave one, `by`. Send it as you got it.
+
+## A file
+
+`{"documents": [{"key": "offers/may", "title": "Offer", "file": {"name": "offer.pdf", "size": 48213}, "rests_on": []}]}`, alone in its push. `size` is in bytes. Nothing is written yet: `send` in the answer has a `command` for your shell and a `header` for its input, good once within ten minutes. If it fails, ask again. For a task, put the `claim` it gives back into `held`.
 
 ## Without a task
 

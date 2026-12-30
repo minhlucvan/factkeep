@@ -8,9 +8,11 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use axum::http::StatusCode;
 use factkeep_contract::{
     At, Author, Collection, Face, FactId, FieldKind, FromPages, GivenType, Key, KindCheck, KindRule, Mandate,
-    Pointer, Property, Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, views_of,
+    Pointer, Property, Sentence, TYPE_WORD, Then, Version, beginning_of, is_type, place_of_views, type_at,
+    type_name, views_of,
 };
 use factkeep_review::{
     ApprovedCheck, Field, FieldValue, Gives, Ground, KindOf, KindPage, Leads, Led, Link, Means, SaidBy,
@@ -25,6 +27,7 @@ use factkeep_team::shapes::{
 };
 use pollster::block_on;
 
+use crate::api::unknown::unknown;
 use crate::caller::Caller;
 use crate::index::{Known, Line};
 use crate::listing::{known, soon_known};
@@ -176,6 +179,19 @@ impl Kinds {
             TypeOf::Is(kind, by) => Some(Has { kind, own: by == SaidBy::Page }),
             _ => None,
         }
+    }
+
+    /// The kind that a page means by this word in its text, or the one at this address.
+    pub(crate) fn named(&self, word: &str) -> Result<Key, Refused> {
+        let is_whole = word.starts_with(TYPES);
+        let at = type_at(word.strip_prefix(TYPES).unwrap_or(word));
+        if let Some(Means::Type(kind)) = at.map(|at| self.means(&at)) {
+            return Ok(kind.at);
+        }
+        let all = self.standard.iter().map(|one| &one.key).chain(types(&self.known.pages));
+        let known = all.filter_map(|key| if is_whole { Some(key.as_str()) } else { type_name(key) });
+        let help = "choose one of those on the page Kinds";
+        Err(unknown(StatusCode::NOT_FOUND, "kind", word, known, help))
     }
 
     /// The pages of this kind that whoever asks may see, wherever they stand.

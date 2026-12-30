@@ -56,7 +56,7 @@ export function Text({ parts, links, values, steps, beside, seen, opensAll = fal
 /** Whatever someone wrote only ever becomes words. */
 export function Drawn({ parts, ...leads }: { parts: readonly Doc[] } & Leads) {
   return (
-    <div className="page-text">
+    <div className="page-text" data-text="">
       <Parts all={parts} {...leads} />
     </div>
   );

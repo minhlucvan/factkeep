@@ -19,6 +19,22 @@ An agent SHALL be able to write a plan as a page below the page of its task. Peo
 - **WHEN** Ana changes the name of a page in the plan herself
 - **THEN** the plan has a new version by Ana, and a yes to the version before no longer starts anything
 
+#### Scenario: A plan in their own words
+- **GIVEN** a plan in plain sentences, without a list and without a place
+- **WHEN** Ana looks at it
+- **THEN** it can start, and it says in plain words what was not found and that the place of the job counts
+- **AND** nobody writes at a place that she did not see before her yes
+
+#### Scenario: A plan that nobody asked for
+- **GIVEN** a job that Ana gave without asking for a plan, in a space whose handbook wants one
+- **WHEN** the agent hands in a plan
+- **THEN** it waits for a yes like any other, and nothing starts before
+
+#### Scenario: A reply in a comment
+- **GIVEN** a plan that waits, and an open comment on it that an agent answered with a question
+- **WHEN** Ana answers there, and says that the plan is to change by it
+- **THEN** her words stand in that comment, and the agent has the job again, with what was said there before
+
 ### Requirement: A yes starts exactly that plan
 Only a person who may approve SHALL start a plan. The yes MUST name the version that was on the screen, and the tasks MUST follow that version.
 
@@ -43,7 +59,7 @@ Only a person who may approve SHALL start a plan. The yes MUST name the version 
 - **THEN** there are no second tasks
 
 ### Requirement: Nobody does more than the plan says
-A task from a plan MUST write only where the plan says. Whatever else is needed SHALL be asked.
+A task from a plan MUST write only where the plan says. Whatever else is needed SHALL be asked. A plan with a yes MUST stay until a person says yes when an agent throws it away, and a plan in the trash MUST start nothing.
 
 #### Scenario: A page outside the plan
 - **WHEN** an agent hands in a page that the plan does not name and that is not below its places
@@ -58,6 +74,16 @@ A task from a plan MUST write only where the plan says. Whatever else is needed 
 - **WHEN** an agent hands in a page of an approved plan
 - **THEN** the page waits for its own yes, unless a mandate covers it
 
+#### Scenario: An agent throws the plan away
+- **GIVEN** a plan with a yes, whose tasks are in work
+- **WHEN** an agent throws the plan away, and Ana says no
+- **THEN** the plan stands there all the time, and it and its tasks go on without another yes
+
+#### Scenario: The plan is thrown away
+- **WHEN** the plan of open tasks is in the trash
+- **THEN** those that nobody has begun wait for a person and say what was thrown away, and whoever has begun can finish
+- **AND** nothing can be started from it, and the tasks go on once it is back
+
 #### Scenario: A question is still open
 - **GIVEN** a plan with a question that nobody answered
 - **WHEN** Ana says yes to it
@@ -69,6 +95,10 @@ A person SHALL be able to give work without naming an agent. An agent SHALL be a
 #### Scenario: No agent is named
 - **WHEN** Ana sends a message without a name
 - **THEN** any agent that may work there can take it, and only one does
+
+#### Scenario: A brief without an agent
+- **WHEN** Ana asks which pages would be written, and names no agent
+- **THEN** any agent that may work there can suggest them, and whoever takes it is shown
 
 #### Scenario: Ana names one
 - **WHEN** her words begin with `@penna`

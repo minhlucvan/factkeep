@@ -205,10 +205,17 @@ pub fn held_name(path: &str) -> Option<Held> {
     if let Some(problem) = path_problem([path]) {
         return Some(Held::BadName(problem));
     }
-    path.split('/').any(is_for_keys).then_some(Held::KeyFile)
+    is_key_file(path).then_some(Held::KeyFile)
+}
+
+/// Whether a file with this path is one for keys or logins by its name, whatever else is wrong with that name. Whoever
+/// refuses only such files asks this, because [`held_name`] says the first reason of several.
+pub fn is_key_file(path: &str) -> bool {
+    path.split('/').any(is_for_keys)
 }
 
 fn is_for_keys(name: &str) -> bool {
+    let is_hidden = name.starts_with('.');
     let name = plain(name).0;
     let stem = name.rsplit_once('.').map_or(&*name, |(stem, _)| stem);
     let same = name.replace('_', "-");
@@ -216,6 +223,8 @@ fn is_for_keys(name: &str) -> bool {
     let beside = |word: &str| BESIDE.contains(&word) || word.bytes().all(|byte| byte.is_ascii_digit());
     KEY_NAMES.contains(&&*name)
         || KEY_ENDINGS.contains(&ending(&name))
+        // `.env` is only an ending.
+        || (is_hidden && KEY_ENDINGS.contains(&&*name))
         || KEY_STARTS.iter().any(|start| same.starts_with(start))
         || name.starts_with("env.")
         || (words().any(|word| SECRET.contains(&word))

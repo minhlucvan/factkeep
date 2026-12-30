@@ -1,6 +1,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use factkeep_contract::InTable;
+
 use crate::{Place, Refusal};
 
 /// What was read from a file.
@@ -44,6 +46,10 @@ pub struct Card {
     pub headings: Vec<Heading>,
     /// The slides of a presentation, in the order of the show.
     pub slides: Vec<Slide>,
+    /// The paragraphs of a document that stand in a table, in their order. Those of a presentation are not told apart.
+    pub tables: Vec<(Place, InTable)>,
+    /// Whether a document has tracked changes. What they put in is in the text, and what they took out is not.
+    pub tracked: bool,
     /// How many pieces the text has.
     pub pieces: usize,
     /// Whether it holds macros. They are never run.

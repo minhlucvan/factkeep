@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use factkeep_contract::InTable;
+
 use crate::done::Done;
 use crate::xml::{Splice, can_hold, escaped, keeps_white, spliced};
 use crate::{ChangedPlace, Content, Edit, Piece, Place, Refusal, Suggestion};
@@ -38,6 +40,8 @@ pub struct Paragraph {
     pub segments: Vec<Segment>,
     /// The level of a heading.
     pub level: Option<u8>,
+    /// The cell of a table that it stands in.
+    pub table: Option<InTable>,
 }
 
 impl Paragraph {

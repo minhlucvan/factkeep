@@ -8,9 +8,10 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Address, Artifact, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted, FactId,
-    Holder, Key, Lock, Mandate, Marks, Member, Message, Playbook, Question, Record, Review, Ruling, Run,
-    Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
+    Act, Address, Artifact, Asks, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted,
+    FactId, Holder, Key, Lock, Mandate, Marks, Member, Message, Plan, Planned, Playbook, Question, Record,
+    Review, Ruling, Run, Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version,
+    is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -34,6 +35,7 @@ pub(crate) use following::{Signer, Touched};
 mod mandates;
 mod messages;
 pub(crate) mod names;
+mod plans;
 mod runs;
 mod standing;
 mod suggestions;
@@ -45,6 +47,17 @@ pub(crate) use suggestions::TryAt;
 /// How many tasks a chain shows in each direction.
 const MOST_IN_CHAIN: usize = 500;
 const REVIEWS: &str = "sys/reviews/";
+/// Why a task waits whose handbook page is gone.
+pub(crate) const FOLLOWS_NOTHING: &str =
+    "the page that it follows was thrown away: choose another one for it, or none";
+/// Why a task waits whose own page is gone.
+const ORDER_AWAY: &str = "its page was thrown away: bring it back from the trash, or drop the work";
+/// Why a task from a plan waits.
+const PLAN_AWAY: &str =
+    "the plan that it comes from was thrown away: bring it back from the trash, or drop the job";
+/// Why a job waits whose plan nobody approved.
+pub(crate) const OWN_PLAN_AWAY: &str =
+    "its plan was thrown away before a person said yes: bring it back from the trash, or drop the job";
 /// For so long do the tasks that an agent asks for count as following from what it worked on.
 const FOLLOWS: u64 = 24 * 3_600_000;
 
@@ -111,6 +124,18 @@ pub(crate) struct Entry {
     brief: Option<BriefPart>,
     /// Whether its work asked for other tasks.
     has_led_on: bool,
+    /// What a person said about its plan, if it is a job.
+    pub job: Option<Box<Plan>>,
+    /// The step of a plan that it is, or that it is a part of.
+    pub planned: Option<Box<Planned>>,
+    /// Whether a person still writes its page.
+    writing: bool,
+    /// The page that is its order, at the version that whoever claimed it last goes by.
+    order: Option<Dependency>,
+    /// The page that it follows.
+    pub follows: Option<Key>,
+    /// How many questions of an agent wait for an answer.
+    asks: usize,
 }
 
 /// Which part of a brief a task is.
@@ -152,6 +177,8 @@ struct Page {
     id: Option<FactId>,
     /// Whether it is in the trash.
     trashed: bool,
+    /// What someone wants for it.
+    asks: Option<Asks>,
 }
 
 impl Entry {
@@ -164,7 +191,9 @@ impl Entry {
         let hand = self.by_hand.as_deref();
         let pages = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
         let under = self.under.iter().map(|page| &page.key).chain(&self.was_under);
-        self.scope.iter().chain(pages).chain(under)
+        // Whoever may not read a plan does not hear of its tasks.
+        let plan = self.planned.iter().map(|planned| &planned.plan.key);
+        self.scope.iter().chain(pages).chain(under).chain(plan)
     }
 
     /// The page where it stands: the one that a person chose, or that of its scope.
@@ -198,7 +227,21 @@ impl Entry {
         let hand = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
         let keys =
             self.inputs.iter().chain(&self.locks).chain(&self.missing).chain(&self.was_under).chain(hand);
-        links.chain(step).chain(stays).chain(earlier).chain(keys).any(|key| left.contains(key))
+        let job = self
+            .job
+            .iter()
+            .flat_map(|plan| plan.page.iter().chain(plan.approved.as_ref().map(|yes| &yes.page.key)));
+        let planned = self.planned.iter();
+        let planned = planned.flat_map(|planned| planned.places.iter().chain([&planned.plan.key]));
+        links
+            .chain(step)
+            .chain(stays)
+            .chain(earlier)
+            .chain(keys)
+            .chain(job)
+            .chain(planned)
+            .chain(&self.follows)
+            .any(|key| left.contains(key))
     }
 }
 
@@ -260,6 +303,8 @@ pub(crate) struct Index {
     made: HashMap<Key, (Version, Key)>,
     /// The pages that tasks were opened as, each with its task.
     opened: HashMap<Key, Key>,
+    /// The pages that hold a plan, each with its job.
+    plans: HashMap<Key, Key>,
     /// The drafts that a fact rests on or cites, for the facts that do.
     rests_on_drafts: HashMap<Key, BTreeSet<Key>>,
     pages: HashMap<Key, Page>,
@@ -279,6 +324,8 @@ pub(crate) struct Index {
     /// Whether only the person who approved a page changed it since, and wrote its newest version. For the versions of
     /// the page and of the decision at that time.
     own: HashMap<Key, (Version, Version, bool)>,
+    /// Whether the newest version of a plan has the same words as the approved one, for these two versions.
+    same_plan: HashMap<Key, (Version, Version, bool)>,
     /// When a page came, as far as it was looked up: the last commit without it, and the first with it that is known.
     came: HashMap<Key, (Option<CommitId>, Option<CommitId>)>,
     /// The newest version of each fact, and below `sys` only of the rules of folders and of drafts.
@@ -441,6 +488,7 @@ impl Index {
 
     fn forget_judged(&mut self, key: &Key) {
         self.looked_up.remove(key);
+        self.same_plan.remove(key);
         self.own.remove(key);
         self.read.remove(key);
         self.approved.remove(key);
@@ -529,6 +577,11 @@ impl Index {
             && self.opened.get(own) == Some(key)
         {
             self.opened.remove(own);
+        }
+        if let Some(page) = entry.job.as_ref().and_then(|plan| plan.page.as_ref())
+            && self.plans.get(page) == Some(key)
+        {
+            self.plans.remove(page);
         }
         let age = (entry.asked_at, entry.number, key.clone());
         let newest = (Reverse(entry.asked_at), entry.number, key.clone());
@@ -641,6 +694,12 @@ impl Index {
         let entry = Entry {
             brief,
             has_led_on: task.asked > 0,
+            job: task.plan.map(Box::new),
+            planned: task.planned.map(Box::new),
+            writing: task.writing,
+            order: task.order.map(|order| order.page),
+            follows: task.follows.map(|follows| follows.page),
+            asks: if matches!(task.state, State::Waiting(_)) { task.questions.len() } else { 0 },
             by_hand: (by_hand != ByHand::default()).then(|| Box::new(by_hand)),
             was_under,
             made,
@@ -677,6 +736,9 @@ impl Index {
         };
         if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.clone()) {
             self.opened.insert(own, key.clone());
+        }
+        if let Some(page) = entry.job.as_ref().and_then(|plan| plan.page.clone()) {
+            self.plans.insert(page, key.clone());
         }
         for artifact in entry.promised() {
             self.promised.entry(artifact.clone()).or_default().insert(key.clone());
@@ -748,6 +810,7 @@ impl Index {
                 folder,
                 file_of,
                 trashed: read.trashed,
+                asks: read.asks,
                 id,
             };
             // A draft stands only with its task, and how a collection is shown is no page. So neither is news.
@@ -794,14 +857,20 @@ impl Index {
     }
 
     fn turn(&self, key: &Key, entry: &Entry, now: Timestamp) -> Turn {
+        // Nobody takes it and nobody is asked about it, until a person hands it over.
+        if entry.writing && entry.state == State::Open {
+            return Turn::Blocked(Vec::new());
+        }
         // Drafts are read before anyone says yes to them, so whoever reads them waits only until they are written.
-        let reads = entry.brief == Some(BriefPart::Reads);
+        let reads = entry.waits_for_work_only();
         let state = |key| if reads { Some(&self.entry(key)?.state) } else { self.counts_as(key) };
         let before = entry.after.iter().map(|key| (key, state(key)));
         let locks = entry.locks.iter().map(|key| self.locks.get(&Lock::key(key)));
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
+            Turn::Ready if let Some(why) = self.lacks(entry) => Turn::Person(why.into()),
+            Turn::Person(_) if self.plan_is_away(entry) => Turn::Person(OWN_PLAN_AWAY.into()),
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             Turn::Ready
                 if let Some(why) =
@@ -810,6 +879,39 @@ impl Index {
                 Turn::Person(why)
             }
             turn => turn,
+        }
+    }
+
+    /// What was thrown away that this work needs before anybody begins it. A person who does it by hand has begun.
+    fn lacks(&self, entry: &Entry) -> Option<&'static str> {
+        let has_begun = entry.by_hand.as_deref().is_some_and(|hand| hand.begun.is_some());
+        let order = entry.order.as_ref().map(|order| &order.key);
+        let plan = entry.planned.as_ref().map(|planned| &planned.plan.key);
+        self.thrown_away(entry.follows.as_ref(), order, plan).filter(|_| !has_begun)
+    }
+
+    /// The same for a task as it was just read.
+    pub fn task_lacks(&self, task: &Task) -> Option<&'static str> {
+        let follows = task.follows.as_ref().map(|follows| &follows.page);
+        let order = task.order.as_ref().map(|order| &order.page.key);
+        let plan = task.planned.as_ref().map(|planned| &planned.plan.key);
+        self.thrown_away(follows, order, plan)
+    }
+
+    fn thrown_away(
+        &self,
+        follows: Option<&Key>,
+        order: Option<&Key>,
+        plan: Option<&Key>,
+    ) -> Option<&'static str> {
+        if order.is_some_and(|page| self.is_trashed(page)) {
+            Some(ORDER_AWAY)
+        } else if plan.is_some_and(|page| self.is_trashed(page)) {
+            Some(PLAN_AWAY)
+        } else if follows.is_some_and(|page| self.is_gone(page)) {
+            Some(FOLLOWS_NOTHING)
+        } else {
+            None
         }
     }
 
@@ -834,6 +936,9 @@ impl Index {
             by_words: hand.and_then(|hand| hand.by_words),
             made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
             of_brief: entry.brief.is_some(),
+            nobody_took: false,
+            writing: entry.writing && is == TaskIs::ToDo,
+            asks: entry.asks,
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),
@@ -881,6 +986,51 @@ impl Index {
             all.find(|key| self.part_of_brief(key) == Some(part)).cloned()
         };
         [find(BriefPart::Writes), find(BriefPart::Reads)]
+    }
+
+    /// Whether somebody wrote on the page of this task since the version that is its order.
+    pub fn has_newer_page(&self, entry: &Entry) -> bool {
+        let order = entry.order.as_ref();
+        order.is_some_and(|order| self.newest(&order.key).is_some_and(|newest| newest > order.version))
+    }
+
+    /// Whether this is the page of open work that a person handed over.
+    pub fn is_order(&self, page: &Key) -> bool {
+        let task = self.opened.get(page).and_then(|task| self.entry(task));
+        task.is_some_and(|task| {
+            let is_over = matches!(task.state, State::Done | State::Dropped(_));
+            task.order.as_ref().is_some_and(|order| order.key == *page) && !task.writing && !is_over
+        })
+    }
+
+    /// Whether this page was thrown away, or is not there at all.
+    pub fn is_gone(&self, page: &Key) -> bool {
+        self.pages.get(page).is_none_or(|page| page.trashed)
+    }
+
+    /// Whether this page is one of work that a person still writes, or lies in such a page.
+    pub fn is_still_written(&self, page: &Key) -> bool {
+        let is_written = |page: &Key| {
+            let task = self.opened.get(page).and_then(|task| self.entry(task));
+            task.is_some_and(|task| task.writing)
+        };
+        let mut above = page.as_str();
+        loop {
+            if Key::parse(above).is_ok_and(|page| is_written(&page)) {
+                return true;
+            }
+            let Some((more, _)) = above.rsplit_once('/') else { return false };
+            above = more;
+        }
+    }
+
+    /// The pages that lie in this one and are not in the trash, by their address, with what each is called.
+    pub fn inside(&self, page: &Key) -> Vec<(Key, String)> {
+        let is_inside = |key: &Key| key != page && key.is_within(page) && !is_draft(key) && !is_views(key);
+        let all = self.pages.iter().filter(|(key, one)| !one.trashed && is_inside(key));
+        let mut all: Vec<_> = all.map(|(key, one)| (key.clone(), one.title.clone())).collect();
+        all.sort();
+        all
     }
 
     /// The task that was opened as this page, and what it is called.
@@ -942,8 +1092,11 @@ impl Index {
 
     /// The tasks that wait for a person, the oldest first.
     pub fn questions(&self, now: Timestamp) -> impl Iterator<Item = &Key> {
-        let waits =
-            move |(key, entry): &(&Key, &Entry)| matches!(self.turn(key, entry, now), Turn::Person(_));
+        // Today asks for the yes to a plan by itself.
+        let waits = move |(key, entry): &(&Key, &Entry)| {
+            (!entry.plan_waits() || self.plan_is_away(entry))
+                && matches!(self.turn(key, entry, now), Turn::Person(_))
+        };
         self.live().filter(waits).map(|(key, _)| key)
     }
 
@@ -972,10 +1125,15 @@ impl Index {
         let own = self.claimed(&who.name, now).filter(|(.., held)| !who.chosen || *held == who.instance);
         // A question gives no right to write, so it takes no limit away.
         own.filter(|(_, entry, _)| !entry.is_under)
-            .map(|(key, entry, _)| Grip {
-                task: key.clone(),
-                version: entry.version,
-                scope: entry.scope.clone(),
+            .flat_map(|(key, entry, _)| {
+                let grip = |scope| Grip { task: key.clone(), version: entry.version, scope };
+                match entry.may_write() {
+                    None => vec![grip(entry.scope.clone())],
+                    // Its own address is no page, so a task that may write nowhere lets nothing through.
+                    Some(places) => {
+                        places.iter().chain([key]).map(|place| grip(Some(place.clone()))).collect()
+                    }
+                }
             })
             .collect()
     }

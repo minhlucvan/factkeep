@@ -48,6 +48,7 @@ fn text(title: &str, text: String) -> Artifact {
         cites: Vec::new(),
         from_file: None,
         trashed: false,
+        asks: None,
     }
 }
 
@@ -335,9 +336,11 @@ pub(crate) fn put_back(caller: &Caller, ask: &PutBackSet) -> Result<PutSetBack, 
                 "Somebody changed it".to_owned()
             }
             Some(line) => {
-                turned(caller, key, line.version, true)?;
-                gone.push(key.clone());
-                continue;
+                if !turned(caller, key, line.version, true)?.waits {
+                    gone.push(key.clone());
+                    continue;
+                }
+                "A person approved it, and one who may approve is asked in Today".to_owned()
             }
         };
         stay.push(StaysKind { key: key.clone(), why });

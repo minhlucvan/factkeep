@@ -93,3 +93,46 @@ fn the_trash_lists_what_is_in_it() {
     let server = folder.serve();
     assert_eq!(Person(&server, sign_in(&server, &key)).look(50), (all(&["teas/a", "teas/c"]), 2));
 }
+
+/// What an agent can do to a page that a person approved, or threw away. It asks at `/v1`, and with the tools of each agent.
+#[test]
+fn an_agent_takes_no_approved_page_away_and_brings_none_back() {
+    let mut wrong = Vec::new();
+    for with_tools in [false, true] {
+        let folder = Folder::new();
+        let ana = folder.key("acme", "people/ana", "approve").1;
+        let admin = folder.key("acme", "agents/admin", "work").1;
+        let server = folder.serve();
+        let page = |trashed: bool| json!({"_artifact": {"title": "Tea", "body": {"markdown": "Tea at 80 degrees."}, "trashed": trashed}});
+        for key in ["teas/good", "teas/gone"] {
+            let made = json!({"artifacts": [{"key": key, "artifact": page(false)}]});
+            server.post(&ana, "/v1/team/push", &made).is(200);
+            let yes = json!({"key": key, "saw": 1, "act": "approve"});
+            server.post(&ana, "/v1/team/review", &yes).is(200);
+        }
+        server.post(&ana, "/v1/do/page.trash", &json!({"key": "teas/gone", "saw": 1})).is(200);
+
+        let by_admin = |act: &str, key: &str, saw: u64| {
+            if with_tools {
+                let change =
+                    json!({"key": key, "saw": saw, "kind": "asserted", "value": page(act == "page.trash")});
+                let done = server.tool(&admin, "write", &json!({"changes": [change]}));
+                eprintln!("tools: {act} {key}: {done:?}");
+            } else {
+                let done = server.post(&admin, &format!("/v1/do/{act}"), &json!({"key": key, "saw": saw}));
+                eprintln!("/v1: {act} {key}: {}", done.status);
+            }
+        };
+        by_admin("page.trash", "teas/good", 1);
+        by_admin("page.restore", "teas/gone", 2);
+        let cookie = sign_in(&server, &ana);
+        let trash = server.ask("GET", "/v1/trash", &[("Cookie", &cookie)], b"").is(200).text();
+        if trash.contains("teas/good") {
+            wrong.push((with_tools, "an approved page went"));
+        }
+        if !trash.contains("teas/gone") {
+            wrong.push((with_tools, "a page that a person threw away came back"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

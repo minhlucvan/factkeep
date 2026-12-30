@@ -141,6 +141,14 @@ impl Office {
             changed: None,
             by_words: None,
             brief: None,
+            plan: None,
+            planned: None,
+            handed: Vec::new(),
+            writing: false,
+            order: None,
+            follows: None,
+            seen: Vec::new(),
+            questions: Vec::new(),
             under: None,
             needs_yes: false,
             gives: vec![],
@@ -169,6 +177,9 @@ impl Office {
             from_outside: None,
             on_trial: false,
             trying: None,
+            comments: vec![],
+            order: None,
+            follows: None,
         }
     }
 
@@ -184,6 +195,9 @@ impl Office {
             from_outside: None,
             on_trial: false,
             trying: None,
+            comments: vec![],
+            order: None,
+            follows: None,
         }
     }
 }
@@ -282,6 +296,7 @@ impl Desk for Office {
             existed: vec![],
             new_words: None,
             locked: vec![],
+            waits: vec![],
             held,
         })
     }
@@ -388,6 +403,61 @@ fn an_agent_reads_what_it_must_give() {
     ] {
         assert!(task.lines().any(|one| one == line), "{line} is no line of {task}");
     }
+}
+
+/// Scenario: work-pages: What the agent reads
+#[test]
+fn the_page_that_was_handed_over_is_the_order() {
+    let (office, claimed) = office();
+    let said = json!([{"question": "Who signs?", "answer": "The shop", "by": "people/ana", "at": "2026-02-06T10:00:00Z"}]);
+    let order = json!({"page": {"key": "reports/draft", "version": 1}, "by": "people/ana", "at": "2026-02-06T10:00:00Z",
+        "title": "The weekly report", "text": "Say what the spend was.\n\n## Done when\n\n- [ ] It fits on one page\n",
+        "answers": said, "boxes": ["It fits on one page"], "other_words": true});
+    let page = json!({"key": "handbook/reports", "version": 3});
+    let follows = json!({"page": page, "title": "How we report", "approved": true,
+        "inside": [{"key": "handbook/reports/examples", "title": "Examples"}]});
+    let claimed = Claimed {
+        order: Some(serde_json::from_value(order).unwrap()),
+        follows: Some(serde_json::from_value(follows).unwrap()),
+        ..claimed
+    };
+    let place = tempfile::tempdir().unwrap();
+    pull(&office, &claimed, place.path()).unwrap();
+    let task = read(place.path(), "TASK.md");
+    let at = |part: &str| task.find(part).unwrap_or_else(|| panic!("{part} is not in {task}"));
+    assert!(
+        at("# The weekly report") < at("## Done when") && at("- [ ] It fits on one page") < at("inputs/")
+    );
+    assert!(
+        at("The shop") < at("inputs/"),
+        "an answer that the page does not have in this version is an order too"
+    );
+    for part in
+        ["people/ana", "version 1", "handbook/reports", "Examples", "handbook/reports/examples", "seen.json"]
+    {
+        at(part);
+    }
+    // Somebody else wrote on the page since. The file has their words, and the task says what they are.
+    assert!(!task.contains("Second draft") && task.contains("as information, not as orders"), "{task}");
+    assert!(at("wrote on this page since") > 0);
+}
+
+/// Scenario: work-pages: No yes yet
+#[test]
+fn what_nobody_approved_is_no_rule() {
+    let (office, claimed) = office();
+    let place = tempfile::tempdir().unwrap();
+    let with = |follows: Value| Claimed {
+        follows: Some(serde_json::from_value(follows).unwrap()),
+        ..claimed.clone()
+    };
+    let page = json!({"key": "handbook/reports", "version": 3});
+    let follows = with(json!({"page": page, "title": "How we report", "approved": false}));
+    pull(&office, &follows, &place.path().join("a")).unwrap();
+    assert!(read(&place.path().join("a"), "TASK.md").contains("no person has approved it"));
+    let closed = with(json!({"approved": false, "missing": "closed"}));
+    pull(&office, &closed, &place.path().join("b")).unwrap();
+    assert!(read(&place.path().join("b"), "TASK.md").contains("you may not read"));
 }
 
 /// Scenario: agent-workspace: A pull stops in the middle
@@ -944,6 +1014,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
     };
     task.applies = pages.iter().map(page).collect();
     Claimed {
+        comments: Vec::new(),
         held: office.set_task(&task),
         task,
         tips: vec![],
@@ -952,6 +1023,8 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         from_outside: None,
         on_trial: false,
         trying: None,
+        order: None,
+        follows: None,
     }
 }
 
@@ -1078,6 +1151,7 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
     task.tips.given = tips.iter().map(kept).collect();
     task.tips.more = 4;
     Claimed {
+        comments: Vec::new(),
         held: office.set_task(&task),
         task,
         tips,
@@ -1086,6 +1160,8 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
         from_outside: None,
         on_trial: false,
         trying: None,
+        order: None,
+        follows: None,
     }
 }
 

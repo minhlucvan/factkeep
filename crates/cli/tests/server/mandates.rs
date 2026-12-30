@@ -551,7 +551,7 @@ fn a_mandate_is_told_whole() {
     let told = shop.read(&shop.ana, &format!("/v1/mandate?mandate={PLACE}"));
     let words = sentence(&told["now"]["words"]);
     assert!(words.starts_with("Changes from all agents in shop/market are taken over"), "{told}");
-    let end = "At most 20 a day. That includes new versions of what people wrote or approved.";
+    let end = "At most 20 a day. That includes new versions of what people wrote or approved, and putting such a page into the trash.";
     assert!(words.ends_with(end), "{words}");
     assert_eq!(told["called"]["shop/market"], "The market");
     let check = &told["now"]["checks"][0];

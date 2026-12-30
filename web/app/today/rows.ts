@@ -123,13 +123,14 @@ const inPlan = ({ steps, questions: asks }: NeedsYes): string => {
 };
 
 function why(one: NeedsYes, who: string): string {
-  const { kind, key, version, folder, trashed, why: reason, by, checks = [] } = one;
+  const { kind, key, version, folder, trashed, asks, why: reason, by, checks = [] } = one;
   if (kind === "check") {
     const all = checks.map((words) => `“${words}”`).join(", ");
     const [one, many] = by ? [`${who} wrote a check`, `${who} wrote ${checks.length} checks`] : ["A check waits", `${checks.length} checks wait`];
     return `${checks.length === 1 ? one : many}: ${all}`;
   }
   if (kind === "stopped") return `${who} changed it, and it waits: ${reason ?? "a mandate left it to you"}`;
+  if (asks) return `${who} ${who === "You" ? "want" : "wants"} ${asks === "trash" ? "to put it in the trash" : "to bring it back from the trash"}`;
   if (trashed) return folder ? `It went to the trash, as in ${folderName(folder)}` : `${who} moved it to the trash`;
   const isNew = version === 1;
   switch (kind) {

@@ -639,6 +639,7 @@ fn a_page_that_is_a_file_stays_in_its_part() {
             cites: Vec::new(),
             from_file: Some(from),
             trashed: false,
+            asks: None,
         };
         Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
     };

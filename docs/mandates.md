@@ -52,6 +52,10 @@ The page of a mandate has all of it:
 - **Left to you now,** each with the reason.
 - **What it accepted.** Press one to see its whole way: the source with its words, who wrote it, each check with its numbers, the mandate, and who gave that.
 
+## Let agents throw pages away
+
+When an agent wants an approved page in the trash, the page stays until a person says yes. If you do not want to be asked in a folder, give a mandate for that place with **Also what people wrote** set to **Yes**. Such a page then goes at once and stands below **Went without you**, and you can take it back there. The same mandate also takes over new versions of approved pages in that place. A page that you kept with a no is asked about again.
+
 ## One inside another
 
 A mandate can stand inside another one, and can only be stricter. The list shows it below the one around it. Its page shows the limits around it, and a change counts only if each of them says yes too. Mandates that came with a plugin stand together under its name, and each needs its own yes.

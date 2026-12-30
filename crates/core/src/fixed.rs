@@ -94,6 +94,10 @@ listed! {
         ResolveThread,
         /// Giving a brief, and choosing which of its pages an agent writes.
         GiveBrief,
+        /// Giving a job in a message, and saying what should be different in its plan.
+        GiveJob,
+        /// The yes to a plan, which makes its tasks, and an answer to one of its questions.
+        StartPlan,
         /// Skipping a step of a run.
         SkipStep,
         /// Stopping a run.
@@ -143,6 +147,8 @@ impl OnlyPeople {
             }
             Self::ResolveThread => "resolving a thread, or opening it again",
             Self::GiveBrief => "giving a brief, or choosing which of its pages are written",
+            Self::GiveJob => "giving a job, or asking for another plan",
+            Self::StartPlan => "starting a plan, or answering a question in it",
             Self::SkipStep => "skipping a step",
             Self::StopRun => "stopping a run",
             Self::ChooseWho => "saying who does a step",
@@ -180,6 +186,8 @@ impl OnlyPeople {
             | Self::MoveTask
             | Self::ResolveThread
             | Self::GiveBrief
+            | Self::GiveJob
+            | Self::StartPlan
             | Self::SkipStep
             | Self::StopRun
             | Self::ChooseWho
@@ -205,6 +213,7 @@ impl OnlyPeople {
             | Self::Settle
             | Self::DecideTry
             | Self::Answer
+            | Self::StartPlan
             | Self::SkipStep
             | Self::Sign
             | Self::GiveMandate
@@ -215,6 +224,7 @@ impl OnlyPeople {
             Self::MoveTask
             | Self::ResolveThread
             | Self::GiveBrief
+            | Self::GiveJob
             | Self::StopRun
             | Self::ChooseWho
             | Self::HandIn

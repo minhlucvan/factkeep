@@ -63,7 +63,7 @@ A page of work that a person writes SHALL NOT be taken by any agent before a per
 - **THEN** agents can take these tasks as before
 
 ### Requirement: The page that was handed over is the order
-An agent SHALL get the text of the page as its order, at the version that a person handed over. Every other page, and what anybody else writes there later, MUST be information and no order.
+An agent SHALL get the text of the page as its order, at the version that a person handed over. Every other page, and what anybody else writes there later, MUST be information and no order. The page of open work MUST stay until a person says yes when an agent throws it away.
 
 #### Scenario: What the agent reads
 - **WHEN** an agent takes the work
@@ -85,6 +85,15 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 #### Scenario: Ana takes the change of somebody else
 - **WHEN** Ana hands over the changed page again
 - **THEN** from then on the order is that version
+
+#### Scenario: An agent throws the page away
+- **WHEN** an agent throws away the page of open work that Ana handed over, and Ana says no
+- **THEN** the page stands there all the time, and it is the order as before, without another press
+
+#### Scenario: The page of the work is thrown away
+- **WHEN** the page of open work is in the trash
+- **THEN** the work waits for a person if nobody has begun it and says what was thrown away, and whoever has begun can finish
+- **AND** it goes on once the page is back
 
 #### Scenario: Another space
 - **WHEN** somebody with a key of another space asks for the page, or hands it over

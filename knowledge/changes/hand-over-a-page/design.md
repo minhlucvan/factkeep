@@ -8,8 +8,8 @@ Today `Team::open_task` makes the page from the words of the task and adds it to
 
 - **A task names the page and the version that is its order,** and who handed it over. `TASK.md` prints that text in full, before everything else.
 - **Only a person can make a version the order.** An agent can write to the page like to any page that it may write, and that is information.
-- **A person who corrects a sentence need not press again.** If the version before theirs is the order, and they may hand over work, theirs is the order too. This is how changed words work today, with `works_by_older`.
-- **Did anybody else write in between, one press is needed.** The page says "Changed since you handed it over", with the difference. Else a person would order something that they never read.
+- **Whoever handed it over can correct a sentence without another press.** If nobody else wrote since, their new version is the order too. This is how changed words work today, with `works_by_older`.
+- **Did anybody else write, one press is needed.** That holds for every other person too: the one who asked, the one it is for, and one who may hand over work. Whoever then presses stands for the page. The page says "Changed since you handed it over", with the difference. Else a person would order something that they never read.
 
 Not taken: to copy the text into the words of the task at each change. There would be two texts, and one of them wrong.
 
@@ -48,7 +48,7 @@ A page with approved steps still has "Start", and makes work with a signature. A
 
 `ask` exists and takes one text. It gets a list beside it: up to five questions with up to four answers each. The state stays "Waiting", so Today, the runner and `--wait` need nothing new.
 
-- **The server writes the answers onto the page** as text, in the name of the person: the question in bold, and the answer. Then it is an ordinary part of the page that anybody can correct. It is also the order, because a person wrote it.
+- **The server writes the answers onto the page** as text, in the name of the person: the question in bold, and the answer. Then it is an ordinary part of the page that anybody can correct. It is also the order. If another person answers than the one who handed the page over, the answer counts beside the order in the name of whoever gave it, and the page says that it changed.
 - **The plan has questions too.** The app shows both with the same part.
 - **When an agent asks is an instruction and no wall.** `TASK.md`, `docs/for-agents.md` and the kits say it: read the page, what it follows, and what was made before. If you still do not know why, for whom, what a good and a bad one look like, what must not happen, or how one sees that it is good, ask that first. Small facts come after. Ask nothing that stands somewhere.
 - **A company can want it differently,** and writes so in its handbook: never ask, or always.
@@ -74,6 +74,7 @@ The page has no parts of its own for this: each line above is a block or a prope
 | Risk | What we do |
 | --- | --- |
 | An agent writes orders into the page of the work | It counts only once a person hands over that version. A test tries it, also through a page inside and through an answer |
+| An agent throws away a page of work or a plan | It asks first, and the page stays until a person says yes. If it is in the trash, nobody begins, and Today says what is missing |
 | Somebody writes for an hour and forgets to press | The page says "Not handed over", and so does the list of tasks |
 | Agents ask too much | Five at most, in one go, and an answer is one press |
 | An agent says "152 words", and it is not true | It is the word of the agent. The page names it, and a person still says yes |

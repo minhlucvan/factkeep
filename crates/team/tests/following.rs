@@ -2361,7 +2361,13 @@ fn the_work_goes_on_without_a_dropped_step<S: Store>(world: World<S>) {
     assert!(matches!(&refused, Error::NotReady { why, .. } if why.contains("step-3")), "{refused}");
     assert_eq!(office.world.state(&work.tasks["step-4"]), State::Open);
     let saw = office.world.get(third.as_str()).unwrap().version;
-    let answer = Answer { task: third.clone(), saw, text: "Go on without it".into(), drop: false };
+    let answer = Answer {
+        task: third.clone(),
+        saw,
+        text: "Go on without it".into(),
+        drop: false,
+        answers: Vec::new(),
+    };
     block_on(office.world.team.answer(&ana(), &answer)).unwrap();
     gave.extend(office.hand_in("builder", &[("fourteen", "Milk costs 1.20")]));
 
@@ -2686,7 +2692,13 @@ fn why_it_waits_is_said_in_words_for_people<S: Store>(world: World<S>) {
     };
     let (work, held) = begin("Release 17");
     let question = "Is `handbook/release` right?".to_owned();
-    block_on(office.world.team.ask(&agent("checker"), &Ask { held, question: question.clone() })).unwrap();
+    block_on(
+        office
+            .world
+            .team
+            .ask(&agent("checker"), &Ask { held, question: question.clone(), questions: Vec::new() }),
+    )
+    .unwrap();
     assert_eq!(asked(&work, "step-1"), [question], "an agent asked this, so nobody changes it");
     let (work, held) = begin("Release 18");
     let gone = GiveUp { held, note: "No".into(), drop: true };

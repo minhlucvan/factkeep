@@ -88,8 +88,13 @@ fn a_morning<S: Store>(world: &World<S>) -> Dependency {
     let offer = Push { artifacts: vec![made("notes/offer", None, "Tea")], ..done(&held) };
     let draft = world.push(&agent("writer"), &offer).unwrap().written.remove(0);
     let held = world.claim_named(&agent("sorter"), &tasks[1]).unwrap().held;
-    block_on(world.team.ask(&agent("sorter"), &Ask { held, question: "By name or by date?".into() }))
-        .unwrap();
+    block_on(
+        world.team.ask(
+            &agent("sorter"),
+            &Ask { held, question: "By name or by date?".into(), questions: Vec::new() },
+        ),
+    )
+    .unwrap();
     page(world, &agent("writer"), "notes/plan", Some(1), "Buy tea");
     draft
 }
@@ -149,8 +154,14 @@ fn round_by<S: Store>(
         } else {
             Body::Markdown(text)
         };
-        let page =
-            Artifact { title: name.clone(), body, cites: Vec::new(), from_file: Some(file), trashed: false };
+        let page = Artifact {
+            title: name.clone(),
+            body,
+            cites: Vec::new(),
+            from_file: Some(file),
+            trashed: false,
+            asks: None,
+        };
         let write = Write::new(key(&name), Fact::new(page.to_value(), Kind::Extracted, Status::Proposed));
         (Expected { key: write.key.clone(), version: saw }, write)
     };
@@ -701,7 +712,12 @@ fn each_act_is_there_once<S: Store>(world: World<S>) {
     // A question that was answered was asked all the same.
     let task = shown[4].task.clone().unwrap();
     let saw = world.get(task.as_str()).unwrap().version;
-    block_on(world.team.answer(&ana(), &Answer { task, saw, text: "By date".into(), drop: false })).unwrap();
+    block_on(
+        world
+            .team
+            .answer(&ana(), &Answer { task, saw, text: "By date".into(), drop: false, answers: Vec::new() }),
+    )
+    .unwrap();
     let after = journal(&world, Some("agents/sorter")).entries;
     assert_eq!(after, [shown[4].clone()]);
 }

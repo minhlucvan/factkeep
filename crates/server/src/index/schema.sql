@@ -78,6 +78,30 @@ CREATE VIRTUAL TABLE inside USING fts5 (
     word, content = 'terms', content_rowid = 'id', tokenize = 'trigram case_sensitive 1'
 );
 
+-- Pages with files whose words nobody has read yet. Reading them takes long, so it comes after everything else, and a
+-- search says how many wait.
+CREATE TABLE unread (
+    thing INTEGER PRIMARY KEY REFERENCES things (id),
+    -- The files, as JSON. Words count only if they were read from these.
+    files TEXT NOT NULL,
+    -- How often their bytes were not there.
+    tries INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+-- The lines of these files, to say where a word stands. The numbers of one page follow each other.
+CREATE TABLE file_lines (
+    id INTEGER PRIMARY KEY,
+    thing INTEGER NOT NULL REFERENCES things (id),
+    -- The file, in a folder.
+    file TEXT,
+    at TEXT NOT NULL,
+    says TEXT NOT NULL
+) STRICT;
+CREATE INDEX file_lines_by_thing ON file_lines (thing);
+CREATE VIRTUAL TABLE line_words USING fts5 (
+    says, content = '', contentless_delete = 1, tokenize = 'ascii'
+);
+
 -- What a fact says and who wrote it, as whoever finds facts over MCP compares them. Only for those that a list of facts
 -- shows, so also for what is no page, and not for the trash.
 CREATE TABLE says (

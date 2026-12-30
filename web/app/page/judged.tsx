@@ -79,7 +79,8 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   /** What the yes does, and all that is unclear about it. */
   const says = planned ? [...planSays(planned, me), ...(notes?.all ?? [])] : [];
   const refusedNow = refused?.version === version ? refused.says : undefined;
-  const decides = may && !isDraft && !plan;
+  // A plan is started and not approved, but whether it may leave is asked like for every page.
+  const decides = may && !isDraft && (!plan || page.asks !== undefined);
   // What was approved is compared with what stands there now, and nothing else counts as that comparison.
   const since = approved && approved.version < version ? approved.version : undefined;
   // An older version says only what speaks against it.
@@ -100,7 +101,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : []), ...(plan ? [jobOf(plan.task), taskOf(plan.task), TODAY] : [])];
-  const { act, approve, refuse, pen } = useDeciding(key, review, again);
+  const { act, approve, refuse, refuseNow, pen } = useDeciding(key, review, again);
   // Only who decides has to compare what moved below it.
   const told = useBelow(may && !isPlain ? toRead(page) : []);
   const isStarting = useRef(false);
@@ -159,19 +160,20 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
       });
   }, [isGiving, isCurrent, isBehind, hasRead, version]);
   /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
-  const yes = () => (review && page.moved?.length ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
+  const yes = () => (review && page.moved?.length && !page.asks ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
-  const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, review, writing?.version ?? version, hasRead);
+  // The answer to that question is about no words, so nothing below has to stand still.
+  const isReady = isCurrent && !!review && mayApprove({ ...page, may_approve: decides }, page.asks ? { ...review, moved: [], unchecked: false } : review, writing?.version ?? version, hasRead);
   const made = useMadeIn(page, of, review);
   const { value: runs } = useAnswer<RunStory>(run ? runOf(run) : null);
   const isWork = typeof run === "string";
   /** What a yes covers and the text does not show has to be seen first. */
   const approveNow = () => (isReady && !covers.length && !review?.made && !page.moved?.length ? void approve() : setWanted(version));
-  const hasBox = stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
+  const hasBox = page.asks !== undefined || stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
   // The line of a plan says how it stands. Work is handed over, and a second press beside that one would only be in the way: the
-  // yes to its words is in the menu.
-  const state = plan || (work && stands === "nothing") ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={runs && signedBy(runs)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  // yes to its words is in the menu. Whether a page may go to the trash is asked on every page.
+  const state = !page.asks && (plan || (work && stands === "nothing")) ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={runs && signedBy(runs)} onApprove={run === undefined && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
   const above = (
     <>
       {own && <Marked review={own} />}
@@ -179,7 +181,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
       <RulesRest page={page} />
       {work && <WorkLine page={page} work={work} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isGiving} onSeen={() => setSeen(seenOf(page))} onGive={() => giveNow()} touched={touched} />}
       {work && <WorkQuestions page={page} work={work} touched={[...touched, taskOf(work.task.key), TODAY]} />}
-      {plan ? (
+      {plan && !page.asks ? (
         !page.trashed && <PlanLine says={says} notes={notes?.above ?? []} told={refusedNow} is={job?.is ?? plan.is} version={version} approved={plan.approved ?? undefined} plan={planned} isCurrent={isCurrent} hasRead={hasRead} news={news?.version === version && news.since === read ? news : undefined} isSending={isSending} onSeen={() => setSeen(seenOf(page))} onStart={() => void start()} onLater={() => go("/today")} />
       ) : (
         <Above
@@ -209,7 +211,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
             part.current?.focus({ preventScroll: true });
           }}
           onStill={() => void does("/api/page/still", { key, saw: version, moved: page.moved })}
-          onRefuse={refuse}
+          onRefuse={page.asks ? () => void refuseNow() : refuse}
         />
       )}
     </>
@@ -220,7 +222,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
       {!isPlain && <Said called={called?.names} me={me} review={review} why={why} part={part} />}
     </>
   );
-  const ofYes = isPlain || page.trashed || plan ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
+  const ofYes = isPlain || page.trashed || page.asks || plan ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
   const menu = work?.writing && work.may_give ? [{ id: "plan", name: "Hand over, plan first", sign: "list" as const }, ...ofYes] : ofYes;
   const onMenu = (id: string): boolean => {
     if (id === "plan") giveNow("plan");

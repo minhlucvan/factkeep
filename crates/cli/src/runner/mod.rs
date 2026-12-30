@@ -600,6 +600,8 @@ fn handed_in(
         stays: BTreeMap::new(),
         next: Vec::new(),
         words: None,
+        order: None,
+        seen: Vec::new(),
         dry_run: false,
     })
 }

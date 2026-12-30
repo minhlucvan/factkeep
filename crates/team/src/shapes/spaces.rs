@@ -1,6 +1,8 @@
 //! Questions under a page, the members of a team, and what happened there.
 
-use factkeep_contract::{CommitId, Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version};
+use factkeep_contract::{
+    Asks, CommitId, Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -324,15 +326,24 @@ pub struct NeedsYes {
     /// The rule of the folder outside, if this version came from there. Then who wrote it only carried it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<Key>,
-    /// Whether this version moved it to the trash.
+    /// Whether this version moved it to the trash, or asks for that.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+    /// What someone wants for the page, which has not happened yet. A yes does it, and a no needs no reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks: Option<Asks>,
     /// Why a mandate that covers it did not accept it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     /// The sentences of the checks of a kind that wait. A person says yes to each on the page of the kind.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<String>,
+    /// How many steps it has, if it is a plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<usize>,
+    /// How many of its questions have no answer yet, if it is a plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub questions: Option<usize>,
 }
 
 /// Why something needs a yes.
@@ -353,6 +364,8 @@ pub enum Wants {
     Rule,
     /// The steps that were read from a page.
     Steps,
+    /// The plan of a task. A yes to it is given with `plan.start`.
+    Plan,
     /// A mandate, which lets changes count ahead of time.
     Mandate,
     /// A change that a mandate covers and did not accept.
@@ -380,6 +393,9 @@ pub enum News {
         /// Whether this version moved it to the trash.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         trashed: bool,
+        /// What this version only asks for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asks: Option<Asks>,
     },
     /// Many pages that came from one folder outside. They are one line.
     Folder {
@@ -530,6 +546,9 @@ pub struct JournalEntry {
     /// Whether it moved all these pages to the trash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trashed: bool,
+    /// What it only asked for about all these pages. None of them went anywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks: Option<Asks>,
     /// What an agent tries, if it is about that.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<Key>,

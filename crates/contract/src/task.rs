@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -65,10 +67,35 @@ pub struct Task {
     /// What a person wants written, and the pages for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief: Option<Brief>,
+    /// The plan for it. Each job that a person gave in a message has one, also before anybody wrote a word of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Plan>,
+    /// The step of a plan that it is, and what that lets it do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planned: Option<Planned>,
+    /// Who handed it over to whom, the last one last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handed: Vec<Handed>,
     /// The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so
     /// a result does not rest on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applies: Vec<Applied>,
+    /// Whether a person still writes it, so that no program takes it or hears of it. Without this it is handed over, as
+    /// every task from before is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writing: bool,
+    /// The page that is its order, once a person handed it over. Without one its goal is the order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Order>,
+    /// The page that says how such work is done, if a person chose one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<Follows>,
+    /// What an agent saw for each box of the order. It is only the word of the agent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<BoxSeen>,
+    /// What an agent wants to know before it begins, while nobody has answered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<WorkQuestion>,
     /// What it has to do with what agents learned.
     #[serde(default, skip_serializing_if = "Tips::is_empty")]
     pub tips: Tips,
@@ -216,6 +243,145 @@ pub struct BriefPage {
     /// What would stand in it, in one line.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub about: String,
+}
+
+/// The plan of a task. Its words are a page below that of the task. Here is only what a person said about them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    /// Whether no page is written for the job before a person approved a plan.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
+    /// The page. None before the agent has handed one in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Key>,
+    /// The version that a person approved last, and the tasks from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<PlanYes>,
+    /// What people answered to its questions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<PlanAnswer>,
+}
+
+/// The yes of a person to one version of a plan.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanYes {
+    /// The page, at the version that was on the screen.
+    pub page: Dependency,
+    /// Who.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+    /// The task of each step, by the name of the step.
+    pub tasks: BTreeMap<String, Key>,
+}
+
+/// An answer to a question of a plan. It goes by the words of the question, because its number can move.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanAnswer {
+    /// The question.
+    pub question: String,
+    /// The answer.
+    pub answer: String,
+    /// Who.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// The page that is the order of a task.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Order {
+    /// The page, at the version that counts. A claim sets it to the newest version for which a person stands, and whoever
+    /// claimed the task works by that one.
+    pub page: Dependency,
+    /// The person who handed over that version, or wrote it after they or another one had handed over the one before.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+    /// The answers of people that stand on the page only in a version that nobody handed over, because somebody else wrote
+    /// there too. They are part of the order all the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<PlanAnswer>,
+}
+
+/// The page that a task follows.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Follows {
+    /// The page.
+    pub page: Key,
+    /// The version that whoever claimed the task last works by. A claim sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// Whether a person had approved that version. If not, it is information and no rule.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approved: bool,
+}
+
+/// What an agent saw for one box of its order. It goes by the words of the box, so with other words it says nothing.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoxSeen {
+    /// The words beside the box.
+    #[serde(rename = "box")]
+    pub words: String,
+    /// Whether the agent says that it is true.
+    pub is: bool,
+    /// What it saw, such as "152 words".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub saw: String,
+    /// The agent.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// Something that an agent asks before it begins.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkQuestion {
+    /// The question, in one line.
+    pub text: String,
+    /// What to choose from, at most four. A person can always write another answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<String>,
+}
+
+/// What a plan lets one of its tasks do.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Planned {
+    /// The plan, at the version of the last yes that this task was in.
+    pub plan: Dependency,
+    /// The name of the step.
+    pub step: String,
+    /// Where it may write: there and below. Without a place, nowhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<Key>,
+    /// The questions without whose answer it does not begin.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
+    /// The names of the steps whose doers must not do it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_by: Vec<String>,
+}
+
+/// One hand-over of a task.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handed {
+    /// Who held it.
+    pub by: Key,
+    /// Whom it is for since then.
+    pub to: Key,
+    /// Why, and what was done so far.
+    pub why: String,
+    /// When.
+    pub at: Timestamp,
 }
 
 /// A page that a task made and that needs a yes. Until then it stands only with the task, and is among no pages.

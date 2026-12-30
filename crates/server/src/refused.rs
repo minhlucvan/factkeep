@@ -88,6 +88,21 @@ impl Refused {
         self.body["code"] == code
     }
 
+    /// Its word.
+    pub(crate) fn code(&self) -> &str {
+        self.body["code"].as_str().unwrap_or_default()
+    }
+
+    /// Its words.
+    pub(crate) fn message(&self) -> &str {
+        self.body["message"].as_str().unwrap_or_default()
+    }
+
+    /// The same refusal with only these words, for whoever may not learn what it quotes.
+    pub(crate) fn only_says(self, message: &str) -> Self {
+        Self { body: json!({"code": self.code(), "message": message}), status: self.status, seeks: None }
+    }
+
     /// The values that a kind does not take, if that is why.
     pub(crate) fn unfit(&self) -> Vec<Unfit> {
         let values = if self.is("does_not_fit") { self.body["values"].clone() } else { Value::Null };

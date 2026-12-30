@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    Act, At, Author, Clock, CommitId, Committed, Expected, FactId, Key, Lock, Marks, Record, Review, Sees,
-    State, Store, StoreError, Tally, Task, Timestamp, Tip, Unreadable, Version, Write, is_today,
+    Act, At, Author, Clock, CommitId, Committed, Expected, FactId, Follows, Key, Lock, Marks, Record, Review,
+    Sees, State, Store, StoreError, Tally, Task, Timestamp, Tip, Unreadable, Version, Write, is_today,
 };
 use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -14,6 +14,7 @@ use crate::Error;
 use crate::asking::is_agent;
 use crate::index::{Index, by_a_person, is_below};
 use crate::journal::Log;
+use crate::planning::still_says;
 use crate::ruling::SeenByRules;
 use crate::shapes::{
     Board, BoardAsk, ChangedFact, Changes, ForPerson, Inbox, Line, Outbox, Role, SaidNo, Stage, Step, Story,
@@ -270,13 +271,20 @@ impl<S: Store> Team<S> {
 
     /// Adds what people changed about the tasks that are held. Most have no change, and then nothing is read.
     async fn tell_new_words(&self, inbox: &mut Inbox) -> Result<(), Error> {
-        let told = |line: &&Line| matches!(&line.state, State::Claimed(claim) if claim.words.is_some());
-        let keys: BTreeSet<Key> = inbox.holds.iter().filter(told).map(|line| line.key.clone()).collect();
+        let keys: BTreeSet<Key> = {
+            let index = self.index();
+            let told = |line: &&Line| {
+                matches!(&line.state, State::Claimed(claim) if claim.words.is_some())
+                    || index.entry(&line.key).is_some_and(|entry| index.has_newer_page(entry))
+            };
+            inbox.holds.iter().filter(told).map(|line| line.key.clone()).collect()
+        };
         if keys.is_empty() {
             return Ok(());
         }
         for (key, record) in self.newest(keys).await? {
-            let words = self.task_in(&record).and_then(|task| Self::new_words(&task, record.version));
+            let Some(task) = self.task_in(&record) else { continue };
+            let words = self.words_since(&key, &task, record.version).await?;
             inbox.new_words.extend(words.map(|words| (key, words)));
         }
         Ok(())
@@ -359,7 +367,12 @@ impl<S: Store> Team<S> {
             return Err(missing());
         }
         let (record, task) = versions.into_iter().next_back().ok_or_else(missing)?;
-        let task = index.task_now(task, record.commit);
+        let mut task = index.task_now(task, record.commit);
+        // The address of a page tells something of it already.
+        let is_closed = |follows: &Follows| !self.sees_place(who, &index, &follows.page);
+        if task.follows.as_ref().is_some_and(is_closed) {
+            task.follows = None;
+        }
         let lines = |keys: Vec<Key>| -> Vec<Line> {
             let seen = |key: &&Key| index.entry(key).is_some_and(|entry| self.sees(who, &index, entry));
             keys.iter().filter(seen).filter_map(|key| index.line(key, now)).map(|shown| shown.line).collect()
@@ -614,6 +627,19 @@ impl<S: Store> Team<S> {
             let decided = matches!(stand, Standing::Approved | Standing::LetOn | Standing::Refused);
             self.index().looked_up(key, draft, decision, decided);
         }
+        let plans = self.index().plans_to_compare();
+        for (plan, yes, now) in plans {
+            let versions = match self.history(std::slice::from_ref(&plan)).await {
+                // It asks for a yes then, which is the safe side.
+                Err(StoreError::Unreadable(_)) => continue,
+                versions => versions?.concat(),
+            };
+            // Someone can be faster, and then the next look finds out.
+            if versions.last().is_some_and(|record| record.version == now) {
+                let same = still_says(&versions, yes);
+                self.index().compared_plan(plan, yes, now, same);
+            }
+        }
         Ok(())
     }
 
@@ -722,7 +748,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Committed>, Error> {
         let accepting = self.by_mandates(who, &writes, &author(who)).await?;
         let own = writes.len();
-        let mut writes = writes;
+        let mut writes = accepting.put(&writes);
         self.same_title_here(&mut writes);
         let (titles, unmoved) = self.same_titles(&writes).await?;
         let expected: Vec<Expected> = expected.into_iter().chain(unmoved).collect();

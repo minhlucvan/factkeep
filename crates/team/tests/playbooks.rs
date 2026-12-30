@@ -858,7 +858,7 @@ fn the_third_no_waits_for_a_person<S: Store>(world: World<S>) {
     let waits = block_on(office.world.team.waits_for_people()).unwrap().questions;
     assert_eq!(waits.iter().map(|line| &line.key).collect::<Vec<_>>(), [&run.tasks["offer"]]);
     let (task, saw) = (run.tasks["offer"].clone(), waits[0].version);
-    let answer = Answer { task, saw, text: "Ask the kitchen".into(), drop: false };
+    let answer = Answer { task, saw, text: "Ask the kitchen".into(), drop: false, answers: Vec::new() };
     block_on(office.world.team.answer(&ana(), &answer)).unwrap();
     let claimed = office.claim(&writer(), &run, "offer").unwrap();
     assert!(claimed.task.note.contains("Ask the kitchen") && claimed.task.note.contains("No"));
@@ -1332,7 +1332,7 @@ fn nobody_is_stuck_without_a_word<S: Store>(world: World<S>) {
     assert!(!why.contains("open its step again"), "it gave something, so that would not help: {why}");
     is_not_ready(office.claim(&helper(), &run, "send"), "skip a step, or stop the run");
     let (task, saw) = (run.tasks["send"].clone(), waiting[0].version);
-    let answer = Answer { task, saw, text: "Go on".into(), drop: false };
+    let answer = Answer { task, saw, text: "Go on".into(), drop: false, answers: Vec::new() };
     let error = block_on(office.world.team.answer(&ana(), &answer)).unwrap_err().to_string();
     assert!(error.contains("approve version 1"), "{error}");
     assert_eq!(office.judge(OFFER, 1, Act::Refuse, "No").begun, [at_step(&run, "send")]);

@@ -76,6 +76,14 @@ fn speed() {
                 changed: None,
                 by_words: None,
                 brief: None,
+                plan: None,
+                planned: None,
+                handed: Vec::new(),
+                writing: false,
+                order: None,
+                follows: None,
+                seen: Vec::new(),
+                questions: Vec::new(),
                 under: None,
                 needs_yes: false,
                 gives: Vec::new(),
@@ -248,7 +256,11 @@ fn chains(world: &common::World<SqliteStore>, count: usize) {
                 world.push(&me, &end).unwrap();
             } else {
                 let held = world.push(&me, &Push { done: false, ..end }).unwrap().held.unwrap();
-                let ask = factkeep_team::shapes::Ask { held, question: "Is it good?".into() };
+                let ask = factkeep_team::shapes::Ask {
+                    held,
+                    question: "Is it good?".into(),
+                    questions: Vec::new(),
+                };
                 block_on(world.team.ask(&me, &ask)).unwrap();
             }
         }
