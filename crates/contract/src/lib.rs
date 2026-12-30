@@ -40,6 +40,7 @@ mod task;
 mod time;
 mod tip;
 pub mod tree;
+mod trust;
 mod types;
 mod view;
 pub mod wire;
@@ -104,6 +105,7 @@ pub use task::{
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;
 pub use tree::{Change, Entry, Pointer, Spot, Still};
+pub use trust::{ScriptTrust, TrustFor};
 pub use types::{TYPE_WORD, is_type, type_at, type_name};
 pub use view::{
     Each, Every, Given, Look, ReadFrom, Show, ViewAsk, ViewFile, ViewNamed, ViewNamedThere, ViewNames,

@@ -19,7 +19,7 @@ const HOW: &str = "A view is one file, `view.toml`: what it `read`s, what it `wo
     `page.state`, `page.changed`, `page.changed_by` and `page.place`. `Supplier.Phone` goes one step to another page. \
     Try the file until it has no faults, and then save it as `views/NAME`. A person says yes to it.";
 
-const LOOKS: [(&str, &str); 13] = [
+const LOOKS: [(&str, &str); 14] = [
     ("number", "value, label"),
     ("table", "rows, fields, most"),
     ("board", "rows, by, fields, most"),
@@ -33,6 +33,7 @@ const LOOKS: [(&str, &str); 13] = [
     ("columns", "in"),
     ("stack", "in"),
     ("view", "view, set"),
+    ("html", "file"),
 ];
 
 /// Files that work in any space, because they name nothing that belongs to one.

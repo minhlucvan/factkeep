@@ -43,7 +43,7 @@ const GRACE: Duration = Duration::from_secs(30);
 const THREADS: usize = 512;
 
 /// How to run.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Options {
     /// Where to listen. Port 0 takes any that is free.
     pub listen: SocketAddr,
@@ -53,6 +53,10 @@ pub struct Options {
     pub most_file: u64,
     /// Print a link with which one person makes the first space.
     pub begin: bool,
+    /// Switch scripts of HTML pages and views off for every space.
+    pub no_scripts: bool,
+    /// Spaces where scripts of HTML pages and views are switched off.
+    pub no_scripts_in: Vec<String>,
 }
 
 /// Runs until a signal to stop comes. It says where it listens, and then one line for each request, on standard error.
@@ -88,6 +92,11 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         link: link.unwrap_or_default(),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,
+        scripts: crate::Scripts {
+            all: options.no_scripts,
+            spaces: options.no_scripts_in.into_iter().collect(),
+        },
+        bridges: crate::frame::Bridges::default(),
         addresses: Arc::new(crate::bytes::Addresses::new(options.most_file)),
         mcp: Default::default(),
         stop: watch::Sender::new(false),

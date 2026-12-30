@@ -101,6 +101,10 @@ fn words_for(shown: &Shown) -> Vec<String> {
         Look::Bars => of("A chart", "bar"),
         Look::Line => of("A line", "point"),
         Look::Text => vec![format!("Words: {}", shown.text.clone().unwrap_or_default())],
+        Look::Html => vec![format!(
+            "A page in HTML, {}.",
+            shown.file.clone().unwrap_or_else(|| "a file of the view".into())
+        )],
         Look::Columns | Look::Stack => in_words(&shown.inner),
         Look::View => shown
             .view
@@ -141,6 +145,7 @@ impl Drawing<'_> {
             mark: None,
             text: None,
             view: None,
+            file: None,
             inner: Vec::new(),
             notes: Vec::new(),
         };
@@ -154,6 +159,7 @@ impl Drawing<'_> {
                 with_unit(&mut shown.value, unit.as_ref());
             }
             Look::Text => shown.text = show.text.as_ref().map(|text| self.markdown(text)),
+            Look::Html => shown.file = show.file.clone(),
             Look::Columns | Look::Stack => {
                 shown.inner = show.inner.iter().map(|show| self.one(show, inner)).collect();
             }
@@ -462,7 +468,7 @@ impl Groups {
     }
 }
 
-fn as_column(property: &Property) -> ShownColumn {
+pub(super) fn as_column(property: &Property) -> ShownColumn {
     ShownColumn {
         name: property.called().to_owned(),
         kind: property.kind.unwrap_or(FieldKind::Words),
@@ -472,7 +478,7 @@ fn as_column(property: &Property) -> ShownColumn {
 
 /// One value. A page that this reader may open has its title and leads there. Any other keeps the word that stands in the
 /// page they read, whether it is hidden or not there.
-fn cell(held: &ViewCell, property: &Property, ground: &ViewGround) -> ShownValue {
+pub(super) fn cell(held: &ViewCell, property: &Property, ground: &ViewGround) -> ShownValue {
     let words = match held.words() {
         Ok(words) => words,
         Err(lack) => {

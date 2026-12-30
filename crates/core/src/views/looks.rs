@@ -22,6 +22,7 @@ fn words_of(look: Look) -> (&'static [&'static str], &'static [&'static str]) {
         Look::Line => (&["rows"], &["by", "fields", "mark"]),
         Look::Columns | Look::Stack => (&["in"], &[]),
         Look::View => (&["view"], &["set"]),
+        Look::Html => (&["file"], &[]),
     }
 }
 
@@ -36,6 +37,7 @@ fn written(show: &Show) -> Vec<&'static str> {
         ("most", show.most.is_some()),
         ("mark", show.mark.is_some()),
         ("text", show.text.is_some()),
+        ("file", show.file.is_some()),
         ("view", show.view.is_some()),
         ("set", !show.set.is_empty()),
         ("in", !show.inner.is_empty()),
@@ -122,11 +124,25 @@ impl Check<'_> {
                 self.words(text, &at.word(place));
             }
         }
+        if show.look == Look::Html
+            && let Some(file) = &show.file
+            && !is_html_file(file)
+        {
+            let says = "an `html` look needs a file inside the view, such as `index.html`";
+            self.wrong(&at.word("file"), says);
+        }
         if show.most == Some(0) {
             self.wrong(&at.word("most"), "at least 1 row is shown, or the look can go");
         }
         match show.look {
             Look::Text => {}
+            Look::Html => {
+                let reads: Vec<String> = self.view.read.keys().cloned().collect();
+                for read in reads {
+                    self.is_used(&read);
+                    self.use_all(&read);
+                }
+            }
             Look::Number => drop(self.value(show, &[Class::Number, Class::Day], at)),
             Look::Progress => {
                 let part = self.value(show, &[Class::Number], at);
@@ -476,4 +492,15 @@ fn views_in<'a>(shows: &'a [Show], found: &mut Vec<&'a str>) {
         found.extend(show.view.as_deref().filter(|_| show.look == Look::View));
         views_in(&show.inner, found);
     }
+}
+
+/// Whether a view may show this file in its `html` look: a relative path to an HTML file, with no way out.
+fn is_html_file(file: &str) -> bool {
+    let ending = |suffix: &str| file.len() > suffix.len() && file.to_ascii_lowercase().ends_with(suffix);
+    !file.is_empty()
+        && !file.starts_with('/')
+        && !file.contains('\\')
+        && !file.chars().any(char::is_control)
+        && file.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
+        && (ending(".html") || ending(".htm"))
 }

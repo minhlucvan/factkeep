@@ -50,6 +50,7 @@ mod ticks;
 mod ties;
 mod tips;
 mod triggers;
+mod trust;
 mod trying;
 mod types;
 mod value_story;
@@ -155,6 +156,10 @@ pub use tips::{
     FADES_AFTER, Fitting, MOST_TIPS, Outcome, Verdicts, fades, outcome, tip_places, version_for, words,
 };
 pub use triggers::{MOST_FAILURES, MOST_PER_DAY, Stop, day_of, is_of_a_bundle, newest_day, stop};
+pub use trust::{
+    Decision as TrustDecision, Run as TrustRun, Standing as TrustStanding, may_give, may_run,
+    standing as trust_standing,
+};
 pub use trying::{NotNow, asks, asks_the_same, can, judged};
 pub use types::{
     Apart, Changes, Gives, Ground, Means, SaidBy, Type, TypeOf, apart, changes, gates_of, meant_then,

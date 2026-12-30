@@ -98,6 +98,7 @@ mod todays;
 mod tools;
 mod trash;
 mod trust;
+mod trusted;
 mod values;
 mod views;
 mod walk;

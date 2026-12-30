@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use factkeep_app::{Facts, View, ViewAnswer, ViewGround, ViewOpened, ViewSight, from_toml};
 use factkeep_contract::{
-    Artifact, At, Dependency, Given, Key, Look, Record, Show, Store, Timestamp, ViewFile, ViewNames, type_at,
-    view_at, view_name,
+    Artifact, At, Dependency, Given, Key, Look, Record, Show, Store, Timestamp, Version, ViewFile, ViewNames,
+    type_at, view_at, view_name,
 };
 use factkeep_core::{ViewReads, nesting_problem, setting_problem};
 
@@ -17,7 +17,8 @@ use super::{Kept, Loaded};
 use crate::Error;
 use crate::day::may_be_ahead;
 use crate::shapes::{
-    AskView, Role, ShownNote, ShownView, TriedView, TryView, ViewInNeed, ViewLine, ViewList, ViewWaits, Who,
+    AskView, Role, ShownNote, ShownRow, ShownView, TriedView, TryView, ViewInNeed, ViewLine, ViewList,
+    ViewReadShown, ViewWaits, Who,
 };
 use crate::team::Team;
 
@@ -133,6 +134,67 @@ impl<S: Store> Team<S> {
             return Ok(TriedView { faults: shown.problems, ..TriedView::default() });
         }
         Ok(TriedView { faults: Vec::new(), in_words: in_words(&shown.show), shown: Some(shown) })
+    }
+
+    /// One named read of one exact version of a view, for its frame. Needs `read` and the rights of `who`.
+    pub async fn view_read(
+        &self,
+        who: &Who,
+        view: &Key,
+        version: Version,
+        name: &str,
+        offset: Option<i32>,
+    ) -> Result<ViewReadShown, Error> {
+        let began = Instant::now();
+        self.may(who, Role::Read, "reading a view")?;
+        may_be_ahead(offset)?;
+        if view_name(view).is_none() {
+            return Err(Error::NotFound(view.clone()));
+        }
+        self.refresh().await?;
+        let versions = self.history(std::slice::from_ref(view)).await?.pop().unwrap_or_default();
+        let record = versions
+            .iter()
+            .find(|record| record.version == version)
+            .ok_or_else(|| Error::NotFound(view.clone()))?;
+        if Artifact::is_trashed(&record.fact) || !self.opens(who, view, record) {
+            return Err(Error::NotFound(view.clone()));
+        }
+        let sha = super::file_of(&record.fact).ok_or_else(|| Error::NotFound(view.clone()))?;
+        let text = self.text_in(&sha)?;
+        let view_file: ViewFile = from_toml(&text).map_err(Error::Invalid)?;
+        if !view_file.read.contains_key(name) {
+            return Err(Error::NotFound(view.clone()));
+        }
+        let mut addresses: Vec<Key> = record.addresses.iter().map(|address| address.key.clone()).collect();
+        addresses.push(view.clone());
+        let names = self.kept_words(&addresses, &sha).await?.map(|kept| kept.names).unwrap_or_default();
+        let seeing = self.seeing(who, None, offset, None, false, began).await?;
+        let answer = match seeing.answer(&view_file, &names, &BTreeMap::new()).await? {
+            Ok(answer) => answer,
+            Err(problems) => return Err(Error::Invalid(problems.join("; "))),
+        };
+        let columns = answer.columns.get(name).ok_or_else(|| Error::NotFound(view.clone()))?;
+        let rows = answer.rows.get(name).ok_or_else(|| Error::NotFound(view.clone()))?;
+        let fields = columns.fields.iter().map(super::drawing::as_column).collect();
+        let mut shown_rows = Vec::with_capacity(rows.rows.len());
+        for row in &rows.rows {
+            let face = seeing.ground.face(&row.from);
+            let cells = row
+                .cells
+                .iter()
+                .zip(&columns.fields)
+                .map(|(held, property)| super::drawing::cell(held, property, &seeing.ground))
+                .collect();
+            shown_rows.push(ShownRow {
+                page: Some(row.from.clone()),
+                icon: face.as_ref().and_then(|face| face.icon.clone()),
+                color: face.and_then(|face| face.color),
+                cells,
+                group: None,
+            });
+        }
+        Ok(ViewReadShown { view: view.clone(), version, name: name.to_owned(), fields, rows: shown_rows })
     }
 
     /// The views that this reader may read, by title. Needs `read`.

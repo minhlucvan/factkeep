@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Dependency, FieldKind, Given, Key, Look, Timestamp, Version};
+use factkeep_contract::{Dependency, FieldKind, Given, Key, Look, Timestamp, TrustFor, Version, ViewRead};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -298,6 +298,9 @@ pub struct Shown {
     /// The other view of `view`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<Box<ShownView>>,
+    /// The file of an `html` look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
     /// What stands in it.
     #[serde(default, rename = "in", skip_serializing_if = "Vec::is_empty")]
     pub inner: Vec<Shown>,
@@ -368,6 +371,131 @@ pub struct ShownValue {
     /// Why there is no value, in words. It is the same for a page that is hidden and one that is not there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+}
+
+/// Asks what the scripts of one version are trusted for, and what its page is.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScriptTrustAsk {
+    /// The page or view whose scripts are asked about.
+    pub key: Key,
+    /// The version. Without it, the newest version that stands there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// Whether this is an as-of view, where only the viewer's own trust runs scripts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub as_of: bool,
+}
+
+/// Gives or takes back trust in the scripts of one version. Only a person can.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrustSet {
+    /// The page or view whose scripts are trusted.
+    pub key: Key,
+    /// The exact version that is trusted or taken back.
+    pub version: Version,
+    /// For whom: only me, or everybody who may read.
+    #[serde(rename = "for")]
+    pub audience: TrustFor,
+    /// Whether this gives trust, or takes it back.
+    pub trusted: bool,
+}
+
+/// What a page in HTML is: a page, or a view in HTML.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScriptKind {
+    /// A page in HTML.
+    Page,
+    /// A view with an `html` look.
+    View,
+}
+
+/// The trust that one person looks at, and what it lets run.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ScriptTrustShown {
+    /// The page or view.
+    pub key: Key,
+    /// The version that was asked about.
+    pub version: Version,
+    /// What people call it.
+    pub title: String,
+    /// Who wrote this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_by: Option<String>,
+    /// Whether it is a page in HTML or a view.
+    pub kind: ScriptKind,
+    /// The addresses that its scripts may reach, or `anywhere`. Empty when there is none.
+    pub may_reach: Vec<String>,
+    /// What a view reads, by its names in `view.toml`. Empty for a page in HTML.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reads: BTreeMap<String, ViewRead>,
+    /// Whether whoever runs the server switched scripts off for this space or for all.
+    pub scripts_off: bool,
+    /// Who may trust this version, for themselves and for everybody.
+    pub can: ScriptTrustCan,
+    /// Whether the viewer gave trust for this version, for themselves or for everybody.
+    pub mine: bool,
+    /// Whether the viewer gave trust for this version for everybody.
+    pub mine_for_everybody: bool,
+    /// Who gave trust for everybody, if somebody did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub everybody: Option<ScriptTrustBy>,
+    /// Whether the scripts run for this viewer now.
+    pub runs: bool,
+    /// The decisions about this version, the oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decisions: Vec<ScriptTrustLine>,
+}
+
+/// Who may give trust in this version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ScriptTrustCan {
+    /// Whether this person may trust it for themselves.
+    pub me: bool,
+    /// Whether this person may trust it for everybody.
+    pub everybody: bool,
+}
+
+/// Who trusted this version for everybody, and when.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ScriptTrustBy {
+    /// The person who gave the trust.
+    pub by: Key,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// One decision about the scripts of a version.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ScriptTrustLine {
+    /// The version it is about.
+    pub version: Version,
+    /// Who gave or took back trust.
+    pub by: Key,
+    /// For whom.
+    #[serde(rename = "for")]
+    pub audience: TrustFor,
+    /// Whether it gives trust or takes it back.
+    pub trusted: bool,
+    /// When it was written.
+    pub at: Timestamp,
+}
+
+/// What one named read of a view gives, with the reader's rights.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ViewReadShown {
+    /// The view.
+    pub view: Key,
+    /// The exact version that was read.
+    pub version: Version,
+    /// The name of the read in `view.toml`.
+    pub name: String,
+    /// What each cell of a row is, in order.
+    pub fields: Vec<ShownColumn>,
+    /// The rows, each with the page it came from.
+    pub rows: Vec<ShownRow>,
 }
 
 #[cfg(test)]

@@ -93,6 +93,12 @@ pub struct Serve {
     /// The largest file to take, in MB
     #[arg(long, default_value_t = 100, value_name = "MB", value_parser = clap::value_parser!(u64).range(1..=10_000))]
     pub max_file: u64,
+    /// Switch scripts of HTML pages and views off everywhere on this server
+    #[arg(long)]
+    pub no_scripts: bool,
+    /// Switch scripts off in one space, which may be said more than once
+    #[arg(long = "no-scripts-in", value_name = "SPACE")]
+    pub no_scripts_in: Vec<String>,
 }
 
 /// What can be done with workspaces.
