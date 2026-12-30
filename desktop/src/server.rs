@@ -212,12 +212,20 @@ fn held(folder: &Path) -> Option<(u32, u16)> {
             return None;
         }
         let known = fs::read_to_string(&path).ok().and_then(|said| told(&said));
+        // What stands there may be from a server that ended by a fault, if one from before 0.4 holds the lock now.
+        let known = known.filter(|(id, _)| is_factkeep(*id));
         // It takes the lock a moment before it says where it listens.
         if known.is_some() || Instant::now() > end {
             return known;
         }
         thread::sleep(AGAIN);
     }
+}
+
+/// Whether the program with this number is a `factkeep`. Another one may have got the number since.
+fn is_factkeep(id: u32) -> bool {
+    let said = Command::new("/bin/ps").args(["-o", "comm=", "-p", &id.to_string()]).output();
+    said.is_ok_and(|said| Path::new(String::from_utf8_lossy(&said.stdout).trim()).ends_with("factkeep"))
 }
 
 fn told(said: &str) -> Option<(u32, u16)> {

@@ -326,6 +326,23 @@ fn a_killed_shell_leaves_one_server_that_the_next_start_stops() {
     assert!(!listens(port), "nobody stops the server of the first start");
 }
 
+/// A server from before 0.4 holds the lock and says nothing. What a crashed one left there may be the number of another
+/// program by now, and that one is never stopped.
+#[test]
+#[ignore = "needs the packed app"]
+fn an_old_number_in_the_lock_stops_nobody() {
+    let place = Place::new("stale");
+    let mut other = Running(Command::new("/bin/sleep").arg("60").spawn().unwrap());
+    let (id, lock) = (other.0.id(), place.folder().join("server.lock"));
+    fs::write(&lock, format!("{id} 127.0.0.1:9\n")).unwrap();
+    fs::write(place.0.join("data/pid"), id.to_string()).unwrap();
+    let held = File::options().write(true).open(&lock).unwrap();
+    held.try_lock().unwrap();
+    place.start("return 1", &[]).ends();
+    assert!(place.read("notes").contains("asked: Factkeep could not start"), "{}", place.read("notes"));
+    assert!(other.0.try_wait().unwrap().is_none(), "the app stopped another program");
+}
+
 /// A server that ends by a fault begins again, and the window is signed in to it.
 #[test]
 #[ignore = "needs the packed app"]

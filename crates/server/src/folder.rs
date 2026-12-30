@@ -34,8 +34,11 @@ pub(crate) struct Lock(File);
 
 impl Lock {
     /// Writes down which program holds it and where that listens, so that the desktop app finds a server that runs
-    /// already. It is true only as long as the lock is held.
+    /// already. It is true only as long as the lock is held, and after a server from before 0.4 it may be an older one.
+    /// Only the owner of the folder can read it, also if somebody opened the folder to others.
     pub(crate) fn tell(&mut self, address: SocketAddr) -> std::io::Result<()> {
+        #[cfg(unix)]
+        self.0.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
         self.0.set_len(0)?;
         self.0.rewind()?;
         writeln!(self.0, "{} {address}", std::process::id())

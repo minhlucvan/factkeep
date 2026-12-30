@@ -32,7 +32,7 @@ Choose **Cancel** if you have no folder yet, and write the name of the space you
 
 If an agent is at work, `⌘Q` names it and asks first.
 
-While the window is closed, a notice of the Mac tells you when something waits for your yes. It names who asks, and never shows the page. The Mac asks you once whether you want such notices.
+While the window is closed, a notice of the Mac tells you when something waits for your yes. It names who asks, and never shows the page. The Mac asks you once whether you want such notices. A click on a notice does not open the page yet: open Factkeep and look at **Today**.
 
 ## If it does not start
 

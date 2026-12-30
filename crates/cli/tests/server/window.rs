@@ -120,3 +120,47 @@ fn the_lock_says_which_program_listens_where() {
     assert!(program.parse::<u32>().is_ok(), "{lock}");
     assert_eq!(address, space.server.address);
 }
+
+/// A server of 0.3 takes the same lock and writes nothing into it. Neither may run beside the other.
+#[test]
+fn a_server_from_before_and_this_one_refuse_each_other() {
+    let mut space = Space::start();
+    let folder = space.temp.path().join("team");
+    // As 0.3.0 does it.
+    let as_before = || {
+        std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(folder.join("server.lock"))
+    };
+    let taken = as_before().unwrap().try_lock();
+    assert!(matches!(taken, Err(std::fs::TryLockError::WouldBlock)), "0.3 would run beside it: {taken:?}");
+    space.server.stop();
+    space.server.ended();
+    let before = as_before().unwrap();
+    before.try_lock().unwrap();
+    let refused = run(&["server", "run", folder.to_str().unwrap(), "--listen", "127.0.0.1:0"]);
+    let says = String::from_utf8(refused.stderr).unwrap();
+    assert!(!refused.status.success() && says.contains("a server runs on"), "{says}");
+}
+
+/// Whoever could not read the folder before does not learn the address from it now.
+#[cfg(unix)]
+#[test]
+fn only_the_owner_reads_where_the_server_listens() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut space = Space::start();
+    let folder = space.temp.path().join("team");
+    let mode = |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode(&folder), mode(&folder.join("server.lock"))), (0o700, 0o600));
+    // A lock from 0.3 that others could read, in a folder that somebody opened to others.
+    space.server.stop();
+    space.server.ended();
+    std::fs::set_permissions(folder.join("server.lock"), PermissionsExt::from_mode(0o644)).unwrap();
+    std::fs::set_permissions(&folder, PermissionsExt::from_mode(0o755)).unwrap();
+    let _again = Server::run(crate::client::factkeep(&[
+        "server",
+        "run",
+        folder.to_str().unwrap(),
+        "--listen",
+        "127.0.0.1:0",
+    ]));
+    assert_eq!(mode(&folder.join("server.lock")), 0o600);
+}
