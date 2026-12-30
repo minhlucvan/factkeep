@@ -160,10 +160,36 @@ The 8 desktop unit tests: `server::tests::a_start_is_read_only_when_it_is_whole`
 
 `cargo test -p factkeep --test server window::` prints a linker warning (`ld: __eh_frame section too large (max 16MB) ...`) and still exits 0; it is not from these changes.
 
+### Full verify with desktop, 31 December 2026
+
+The Tauri crates were missing from the cargo cache, so an earlier `cargo xtask verify` said `not run: the lint and the
+tests of desktop/, because the packages of Tauri are not on this computer`. After `cargo fetch --manifest-path
+desktop/Cargo.toml --locked` restored the cache, offline metadata resolved and the full command ran on the release tree
+at `e6ed4350` with `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`:
+
+```text
+== desktop format
+== desktop lint
+== desktop tests
+running 8 tests
+........
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 13 tests
+iiiiiiiiiiiii
+test result: ok. 0 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 0.00s
+...
+not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+verify passed
+```
+
+So the desktop fmt/clippy/test steps now run inside `cargo xtask verify`, and the full command exits 0. The only
+remaining "not run" line is the packed-app walks: the 13 tests in `desktop/tests/packed.rs` are still ignored and were
+not run.
+
 ### Not run
 
 - **The 13 packed-app tests in `desktop/tests/packed.rs`** (the scenarios of 2.2–2.5): they need `FACTKEEP_APP` from `desktop/pack.sh --trial`, which builds `--release` and runs `codesign`, and they start the app GUI. Release/signing artifacts and GUI runs were out of scope, so they compile and are skipped as ignored. Thus the packed scenarios for server start/watch/stop, the window, menu/quit/notices and first start, and the real 0.3.0 server in both orders, are still unverified.
-- **Full `cargo xtask verify` end to end** on this branch (it also runs workspace-wide tests and OpenSpec, which needs `node_modules`): only its desktop guard (`cargo xtask check`) and its desktop fmt/clippy/test steps were run. The "computer without the packages of Tauri says not run" branch was read in `xtask/src/desktop.rs`, not exercised.
+- **The two hours of use and the packed-app walks** remain not run; full `cargo xtask verify` itself has now run with the desktop steps (above).
 - **3.3 two hours of use**, owner trials, signing, updates and any release build — not run.
 - The `desktop/` check still prints its blind spot: the walks of the packed app are not run here.
 

@@ -23,7 +23,7 @@
 
 ## 3. Guard
 
-- [x] 3.1 `cargo xtask verify` also checks `desktop/`: its tests, and that no setting gives a page a right. A computer without the packages of Tauri says "not run", and never "passed" Verified on 31 December 2026: `cargo xtask check` prints `ok desktop`, its 2 unit tests pass, and the fmt/clippy/test steps for `desktop/` pass with `--locked --offline`. Full `cargo xtask verify` end to end and the "not run" branch were not run here; see [verification](verification.md)
+- [x] 3.1 `cargo xtask verify` also checks `desktop/`: its tests, and that no setting gives a page a right. A computer without the packages of Tauri says "not run", and never "passed" Verified on 31 December 2026: `cargo xtask check` prints `ok desktop`, its 2 unit tests pass, and the fmt/clippy/test steps for `desktop/` pass with `--locked --offline`. The full `cargo xtask verify` ran with the desktop steps and passed at `e6ed4350` (8 desktop tests passed, 13 packed-app tests ignored); the "not run" branch was observed earlier when the Tauri crates were missing; see [verification](verification.md)
 - [ ] 3.2 `docs/desktop.md`, `docs/limits.md`, and [[D-paste-first-manager-if-wanted]] with the owner's decision. `cargo xtask verify` Written, and not run yet
 
 - [ ] 3.3 Two hours of use of the finished app: each limit again, and memory each minute. `python3 evals/speed/window.py --bin PROGRAM --app PATH --soak 120`
