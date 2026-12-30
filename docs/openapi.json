@@ -1646,6 +1646,25 @@
         },
         "type": "object"
       },
+      "BackHandIn": {
+        "additionalProperties": false,
+        "description": "Takes back an approved hand-in as one whole change. A person who may approve does this.\n\nWithout `yes` it only says what would go and which pages use it. With `yes` it writes all of it as new versions.",
+        "properties": {
+          "hand_in": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The hand-in that was approved."
+          },
+          "yes": {
+            "default": false,
+            "description": "Whether to take it back now, after the pages were read.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hand_in"
+        ],
+        "type": "object"
+      },
       "Became": {
         "description": "What becomes of a message.",
         "oneOf": [
@@ -7488,6 +7507,48 @@
         ],
         "type": "object"
       },
+      "DidHandedBack": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "done": {
+            "description": "Whether it was taken back now.",
+            "type": "boolean"
+          },
+          "gone": {
+            "description": "What would go, in words.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "hand_in": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The hand-in."
+          },
+          "pages": {
+            "description": "The pages that use what would go. Their values stay.",
+            "items": {
+              "$ref": "#/components/schemas/PageUsing"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What it was for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "hand_in",
+          "title",
+          "done"
+        ],
+        "type": "object"
+      },
       "DidHandedIn": {
         "description": "What an action did.",
         "properties": {
@@ -12128,6 +12189,11 @@
           {
             "const": "withdrawn",
             "description": "Whoever handed it in took it back.",
+            "type": "string"
+          },
+          {
+            "const": "back",
+            "description": "A person took back what they had approved, as one new version.",
             "type": "string"
           }
         ]
@@ -20446,6 +20512,34 @@
           "trashed",
           "history",
           "only_words_of_folder"
+        ],
+        "type": "object"
+      },
+      "PageUsing": {
+        "description": "A page that uses something that taking back would remove.",
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          },
+          "property": {
+            "description": "The property that it has filled.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "value": {
+            "description": "What stands there. It stays.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "title",
+          "property",
+          "value"
         ],
         "type": "object"
       },
@@ -38347,6 +38441,177 @@
         },
         "summary": "Tells which pages of a folder outside are not the same as their file, after a round of its program ended.",
         "x-role": "read"
+      }
+    },
+    "/v1/do/hand_in.back": {
+      "post": {
+        "operationId": "hand_in_back",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackHandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidHandedBack"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `out_of_date`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "out_of_date"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "As a person: take back an approved hand-in as one new version. Pages keep their values.",
+        "x-role": "approve"
       }
     },
     "/v1/do/hand_in.begin": {
