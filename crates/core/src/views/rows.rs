@@ -22,6 +22,10 @@ use crate::fields::{Field, FieldValue, Said, fits, said_of};
 use crate::formula::{Got, Lack, LeadsTo, Worked};
 use crate::plain::quoted;
 
+mod said;
+
+pub use said::{ViewColumns, ViewPiece, ViewValue, view_columns, view_said};
+
 const MILLIS: i64 = 24 * 60 * 60 * 1_000;
 
 /// Something that can be a row: a page, a task, a line of the journal or a fact.
@@ -146,6 +150,8 @@ pub struct ViewRows {
     /// How many are not in the rows because nobody can say whether they belong there: for each property and reason.
     /// Whoever shows a result of these rows says so beside it.
     pub left_out: BTreeMap<(String, ViewLack), usize>,
+    /// For each of them one of these pages. Where only one is left out, a note about it can lead there.
+    pub one_left_out: BTreeMap<(String, ViewLack), Key>,
     /// The properties by whose sums some rows were judged, although these sums left out pages without a value. Such a row
     /// can be in the rows or not. Whoever shows a result of these rows says it once, by the names.
     pub judged_partly: BTreeSet<String>,
@@ -180,8 +186,9 @@ pub fn view_rows(
             let since = picked.told.iter().flat_map(|_| words.iter().map(since)).collect();
             rows.push(ViewRow { from: thing.key.clone(), cells, since });
         }
-        let Picked { read, left_out, judged_partly, told, .. } = picked;
-        all.insert(name.clone(), ViewRows { rows, read, left_out, judged_partly, told: told.cloned() });
+        let Picked { read, left_out, one_left_out, judged_partly, told, .. } = picked;
+        let told = told.cloned();
+        all.insert(name.clone(), ViewRows { rows, read, left_out, one_left_out, judged_partly, told });
     }
     Ok(all)
 }
@@ -237,6 +244,7 @@ struct Picked<'a> {
     things: Vec<&'a ViewThing>,
     read: RowsRead,
     left_out: BTreeMap<(String, ViewLack), usize>,
+    one_left_out: BTreeMap<(String, ViewLack), Key>,
     judged_partly: BTreeSet<String>,
     told: Option<&'a ViewTold>,
 }
@@ -400,6 +408,7 @@ impl<'a> Reading<'a> {
         let mut asked: BTreeMap<String, Vec<Asked>> = BTreeMap::new();
         asked.insert(self.reader.today.to_owned(), only(self.reader.today)?);
         let mut left_out = before.map(|before| before.left_out.clone()).unwrap_or_default();
+        let mut one_left_out = before.map(|before| before.one_left_out.clone()).unwrap_or_default();
         let mut judged_partly = before.map(|before| before.judged_partly.clone()).unwrap_or_default();
         let mut kept = Vec::new();
         for thing in things {
@@ -412,7 +421,10 @@ impl<'a> Reading<'a> {
             match verdict.judged {
                 Judged::Yes => kept.push(thing),
                 Judged::No => {}
-                Judged::Open(property, lack) => *left_out.entry((property, lack)).or_insert(0) += 1,
+                Judged::Open(property, lack) => {
+                    one_left_out.entry((property.clone(), lack)).or_insert_with(|| thing.key.clone());
+                    *left_out.entry((property, lack)).or_insert(0) += 1;
+                }
             }
         }
         if let Some(sort) = &read.sort {
@@ -426,7 +438,7 @@ impl<'a> Reading<'a> {
             _ => RowsRead::found(kept.len()),
         };
         kept.truncate(ViewFile::MOST_ROWS);
-        Ok(Picked { things: kept, read, left_out, judged_partly, told })
+        Ok(Picked { things: kept, read, left_out, one_left_out, judged_partly, told })
     }
 
     /// What the read takes before its conditions, by title, so that the same pages always stand in the same order.

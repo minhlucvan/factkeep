@@ -7,11 +7,11 @@ import { AGENTS } from "./questions.ts";
 import { useAnswer } from "./using.tsx";
 import "./box.css";
 
-type Own = { words: string; onWords: (words: string) => void; why: string; isSending: boolean; onSend: () => void };
+type Own = { /** What it asks for, and what stands in it while it is empty. */ name?: string; hint?: string; words: string; onWords: (words: string) => void; why: string; isSending: boolean; onSend: () => void };
 
 /** The one box in which a person says what they need: words and Send. It asks for no agent, and who
  * wants a certain one begins with `@` and its name. */
-export function Box({ words, onWords, why, isSending, onSend }: Own) {
+export function Box({ name = "What do you need?", hint = "Say it in your own words. One page, or a bigger job.", words, onWords, why, isSending, onSend }: Own) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { value } = useAnswer<Agents>(AGENTS);
   const who = (value?.agents ?? []).filter(({ stands }) => stands !== "out").map(({ agent }) => agent);
@@ -28,9 +28,9 @@ export function Box({ words, onWords, why, isSending, onSend }: Own) {
         <textarea
           ref={field}
           rows={3}
-          aria-label="What do you need?"
+          aria-label={name}
           aria-invalid={why !== "" || undefined}
-          placeholder="Say it in your own words. One page, or a bigger job."
+          placeholder={hint}
           value={words}
           {...names.field}
           onChange={({ target }) => names.onType(target)}

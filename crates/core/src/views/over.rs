@@ -41,8 +41,13 @@ impl ViewFollow {
     #[must_use]
     pub fn facts(&self) -> BTreeSet<Key> {
         let of_page = |page: &Key| [page.clone(), Review::decision_key(page), Ruling::key(page)];
-        let described = self.described_at.iter().map(|place| views_of(Some(place)));
-        self.pages.iter().flat_map(of_page).chain(described).collect()
+        self.pages.iter().flat_map(of_page).chain(self.described()).collect()
+    }
+
+    /// The fact whose versions say in which unit a value was. A reader who sees the pages can still not see this one.
+    #[must_use]
+    pub fn described(&self) -> Option<Key> {
+        self.described_at.as_ref().map(|place| views_of(Some(place)))
     }
 }
 
@@ -83,6 +88,9 @@ pub struct ViewWent {
     pub things: Vec<ViewThing>,
     /// What has to be said beside it.
     pub told: ViewTold,
+    /// How many versions of these pages, and of what describes them, this reader may open. In a past view none that came
+    /// after its day, and none that was not public by then. **Whoever has a limit asks this, and never how many were read.**
+    pub open: usize,
 }
 
 /// What whoever draws pages over time says below, with the sentence that these are the values as they were recorded.
@@ -133,25 +141,25 @@ pub(super) fn wrong_points(words: &str) -> String {
     format!("`last` is how many days a read looks at, from 1 to {most}, and not {}", quoted(words))
 }
 
-/// Why nobody follows so many pages, or so many versions, or nothing. Then no part of it is shown either, because a line
-/// through a part looks like one through all.
+/// Why nobody follows so many pages. Then no part of them is shown either, because a line through a part looks like one
+/// through all.
 #[must_use]
-pub fn follow_problem(pages: usize, versions: usize, is_public: bool) -> Option<String> {
-    let most_versions = if is_public { ViewFile::MOST_PUBLIC_VERSIONS } else { ViewFile::MOST_VERSIONS };
-    let (most, what) = if pages > ViewFile::MOST_FOLLOWED {
-        (ViewFile::MOST_FOLLOWED, "these are more than")
-    } else if versions > most_versions {
-        (most_versions, "these pages have more than")
-    } else {
-        return None;
-    };
-    let things = if pages > ViewFile::MOST_FOLLOWED { "pages" } else { "versions" };
-    Some(format!(
-        "{what} {} {things}, and a view follows no more over time: choose fewer pages with `below`, or in a read of their \
-         own that this one takes with `read`",
-        with_groups(most)
-    ))
+pub fn too_many_followed(pages: usize) -> Option<String> {
+    (pages > ViewFile::MOST_FOLLOWED)
+        .then(|| format!("these are more than {} pages, {FEWER}", with_groups(ViewFile::MOST_FOLLOWED)))
 }
+
+/// What a view says if its pages have more versions than one can follow.
+///
+/// **It says the same whether the reader may open too many or too much was read,** and it has no number. Else it would tell
+/// that there are versions which the reader may not open.
+#[must_use]
+pub fn too_many_versions() -> String {
+    format!("these pages changed too often, {FEWER}")
+}
+
+const FEWER: &str = "and a view follows no more over time: choose fewer pages with `below`, or in a read of their own that \
+                     this one takes with `read`";
 
 /// Which fact a record belongs to. One that nobody recorded yet has no id, and never moved either.
 type Name = (Option<FactId>, Option<Key>);
@@ -237,7 +245,11 @@ pub fn view_went(
     let standing = last.then.iter().filter_map(|(name, all)| Some((all.last()?.now().clone(), name.clone())));
     let names: BTreeMap<Key, Name> = standing.collect();
     let went = Went { follow, history, facts: &facts, names: &names };
-    let units = follow.described_at.as_ref().map(|place| views_of(Some(place)));
+    let open_of = |key: &Key| {
+        let all = last.versions(names.get(key));
+        all.iter().filter(|one| went.may_open(key, one.version)).count()
+    };
+    let units = follow.described();
 
     let now: BTreeMap<&Key, &ViewThing> =
         land.pages.iter().chain(land.gone).map(|page| (&page.key, page)).collect();
@@ -253,7 +265,9 @@ pub fn view_went(
     let gone: BTreeSet<&Key> = land.gone.iter().map(|page| &page.key).collect();
     let mut stood = Stood::new(history, &facts);
     let mut before: BTreeMap<&Key, ([usize; 4], Option<Counted>)> = BTreeMap::new();
+    let open = follow.pages.iter().chain(&units).map(open_of).sum();
     let mut all = ViewWent {
+        open,
         told: ViewTold { days: follow.days.clone(), ..ViewTold::default() },
         ..ViewWent::default()
     };

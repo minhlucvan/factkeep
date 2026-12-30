@@ -136,6 +136,18 @@ fn asked<T>(
     set: &[(&str, &str)],
     ask: impl Fn(&ViewFile, &ViewWorld<'_>, BTreeMap<String, ViewRows>) -> T,
 ) -> Result<T, String> {
+    asked_with(shop, read, work, eyes, set, |view, world, rows, _| ask(view, world, rows))
+}
+
+/// The same, with how the pages went.
+fn asked_with<T>(
+    shop: &Shop,
+    read: &Value,
+    work: &Value,
+    eyes: &Eyes<'_>,
+    set: &[(&str, &str)],
+    ask: impl Fn(&ViewFile, &ViewWorld<'_>, BTreeMap<String, ViewRows>, &BTreeMap<String, ViewWent>) -> T,
+) -> Result<T, String> {
     let has = [stock("g")];
     let kinds = [ViewSource { word: "variety", called: "Variety", properties: &has }];
     let world = ViewWorld { kinds: &kinds, places: &[], view: &|_| None };
@@ -177,7 +189,12 @@ fn asked<T>(
     }
     land.over = &over;
     let rows = view_rows(&view, &world, &land, &reader)?;
-    Ok(ask(&view, &world, rows))
+    Ok(ask(&view, &world, rows, &over))
+}
+
+/// How many versions count for the limit.
+fn counted(shop: &Shop, eyes: &Eyes<'_>) -> usize {
+    asked_with(shop, &by("month", 3), &json!({}), eyes, &[], |_, _, _, over| over["stock"].open).unwrap()
 }
 
 fn by(every: &str, last: usize) -> Value {
@@ -564,12 +581,39 @@ fn a_setting_says_how_many_days_and_a_wrong_one_is_told() {
 /// Scenario: view-reading: More than it may read
 #[test]
 fn beyond_a_limit_there_is_a_sentence() {
-    let most = (ViewFile::MOST_FOLLOWED, ViewFile::MOST_VERSIONS);
-    assert_eq!(follow_problem(most.0, most.1, false), None);
-    assert!(follow_problem(most.0 + 1, 0, false).unwrap().contains("500 pages"));
-    assert!(follow_problem(1, most.1 + 1, false).unwrap().contains("5,000 versions"));
-    assert_eq!(follow_problem(1, ViewFile::MOST_PUBLIC_VERSIONS, true), None);
-    assert!(follow_problem(1, ViewFile::MOST_PUBLIC_VERSIONS + 1, true).unwrap().contains("1,000 versions"));
+    assert_eq!(too_many_followed(ViewFile::MOST_FOLLOWED), None);
+    assert!(too_many_followed(ViewFile::MOST_FOLLOWED + 1).unwrap().contains("500 pages"));
+    // A number of versions would tell of those that the reader may not open.
+    assert!(!too_many_versions().contains(|one: char| one.is_ascii_digit()));
+}
+
+/// Scenario: view-reading: Versions that do not count for the limit
+#[test]
+fn only_versions_that_the_reader_may_open_are_counted() {
+    let shop = Shop::default();
+    for (day, held) in [("02-05", "400"), ("03-05", "777"), ("05-05", "250")] {
+        shop.stock("seeds/kale", day, held);
+    }
+    // What was decided and what is on no such page is not counted.
+    shop.says("seeds/kale", "05-06", Act::Approve, 3);
+    shop.put("counts/spring", "02-01", record("x", 1, &[]));
+    let hides = |_: &Key, one: &Record| one.version != Version(2);
+    assert_eq!(counted(&shop, &ALL), 3);
+    assert_eq!(counted(&shop, &Eyes { may_open: &hides, ..ALL }), 2);
+    // Nothing after the day of a past view.
+    assert_eq!(counted(&shop, &Eyes { day: "04-15", ..ALL }), 2);
+}
+
+/// Scenario: view-reading: Versions that do not count for the limit
+#[test]
+fn by_a_public_date_what_was_not_public_is_not_counted() {
+    let shop = Shop::default();
+    shop.stock("seeds/kale", "02-05", "400");
+    shop.stock("seeds/kale", "03-05", "250");
+    let eyes = Eyes { is_public: true, ..ALL };
+    assert_eq!(counted(&shop, &eyes), 2);
+    shop.records.borrow_mut()[1].fact.public_at = Some(noon("12-01"));
+    assert_eq!(counted(&shop, &eyes), 1);
 }
 
 #[test]

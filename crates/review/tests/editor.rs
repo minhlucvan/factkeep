@@ -195,6 +195,25 @@ fn a_part_and_a_tab_have_a_shape_of_their_own() {
     assert_eq!(from_editor(page, &json!(left)).unwrap(), page.replace("Before.", "New."));
 }
 
+/// Scenario: views: Two pages, two limits
+#[test]
+fn a_view_on_a_page_goes_to_the_editor_and_back() {
+    let page = "Tea.\n\n[What to order](/views/what-to-order \"part: view; below: 600\")\n";
+    let node = part(page, 1);
+    assert_eq!(
+        node["attrs"],
+        json!({"show": "view", "to": "/views/what-to-order", "title": "What to order", "kind": null, "view": null, "whole": false, "set": {"below": "600"}})
+    );
+    let with = |set: Value| {
+        let mut node = node.clone();
+        node["attrs"]["set"] = set;
+        from_editor("Tea.\n", &json!([{"same": 0}, {"node": node}]))
+    };
+    assert_eq!(with(json!({"below": 600})).unwrap(), page);
+    assert_eq!(with(Value::Null).unwrap(), page.replace("; below: 600", ""));
+    assert!(with(json!({"below": ["600"]})).unwrap_err().contains("a word, a number"));
+}
+
 /// Scenario: page-parts: A title that nobody here knows
 #[test]
 fn a_title_that_nobody_here_knows_stays_a_link() {

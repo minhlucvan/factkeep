@@ -47,7 +47,7 @@ export const Box = ({ title, more, at, label, children, ref }: { title: ReactNod
 /** A kind that somebody moved to a place of ordinary pages. Whoever approved its rules must hear that they stopped. */
 export const RulesRest = ({ page }: { page: Page }) =>
   page.rules_rest && <Box label="Its rules rest" title="The rules of this kind rest, because it does not stand below Kinds." more="Move it back there, and they go on." />;
-const Acts = ({ children }: { children: ReactNode }) => <div className="acts">{children}</div>;
+export const Acts = ({ children }: { children: ReactNode }) => <div className="acts">{children}</div>;
 
 /** What came while the page was open. It has a line of its own, between what changed and the answers. */
 const Late = ({ children }: { children: ReactNode }) => <div className="late">{children}</div>;

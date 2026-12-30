@@ -32,7 +32,7 @@ fn the_manual_fits_the_key_and_nothing_stored_changes_it() {
     let ana = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     let all = topics(&look(&server, &agent, ""));
-    assert_eq!(all.len(), 21, "{all:?}");
+    assert_eq!(all.len(), 22, "{all:?}");
     let theirs = topics(&look(&server, &guest, ""));
     assert!(
         !theirs.iter().any(|topic| ["push", "write", "claim", "task"].contains(&topic.as_str())),

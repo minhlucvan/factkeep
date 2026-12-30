@@ -1,6 +1,10 @@
 .need {
   margin-bottom: 26px;
 }
+/* Alone in a window, the edge of that is far enough. */
+.need:last-child {
+  margin-bottom: 0;
+}
 .need-box {
   position: relative;
   padding: 12px 12px 10px;

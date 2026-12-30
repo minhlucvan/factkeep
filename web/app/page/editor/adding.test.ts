@@ -60,7 +60,14 @@ test("nobody can put a part into a box or a list", () => {
 // Scenario: web-pages: A part shows what belongs to another page
 test("a part gets another place, and all else of it stays", () => {
   const state = run(stateOf([p("a"), part("Tasks")]), changePart(3, { to: "/trials" }));
-  expect(state.doc.child(1).attrs).toEqual({ ...TASKS, to: "/trials" });
+  expect(state.doc.child(1).attrs).toEqual({ ...TASKS, set: null, to: "/trials" });
+});
+
+// Scenario: views: Two pages, two limits
+test("what a page sets on a view is there after another change of the text", () => {
+  const view = { type: "part", attrs: { show: "view", to: "/views/low", title: "What is low", kind: null, view: null, whole: false, set: { below: "600" } } };
+  const state = run(stateOf([p("a"), view]), movePart(3, -1));
+  expect(state.doc.toJSON().content[0]).toEqual(view);
 });
 
 // Scenario: web-pages: A part is taken off

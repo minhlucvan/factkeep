@@ -746,6 +746,11 @@ impl<S: Store> Team<S> {
         writes: Vec<Write>,
         expected: Vec<Expected>,
     ) -> Result<Option<Committed>, Error> {
+        let (views, unmoved) = self.along_with_views(who, &writes, &BTreeSet::new()).await?;
+        // Whoever commits expects something of the page itself, and that comes first.
+        let new = unmoved.into_iter().filter(|new| !expected.iter().any(|one| one.key == new.key));
+        let new: Vec<Expected> = new.collect();
+        let expected: Vec<Expected> = expected.into_iter().chain(new).collect();
         let accepting = self.by_mandates(who, &writes, &author(who)).await?;
         let own = writes.len();
         let mut writes = accepting.put(&writes);
@@ -754,7 +759,8 @@ impl<S: Store> Team<S> {
         let expected: Vec<Expected> = expected.into_iter().chain(unmoved).collect();
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
         let more: Vec<Expected> = accepting.expected.into_iter().filter(|new| !known(&new.key)).collect();
-        let writes: Vec<Write> = writes.into_iter().chain(accepting.writes).chain(titles).collect();
+        let writes: Vec<Write> =
+            writes.into_iter().chain(accepting.writes).chain(titles).chain(views).collect();
         let expected = self.as_the_store_sees(&writes, expected.into_iter().chain(more).collect());
         match self.store.commit(writes, expected, author(who)).await {
             Err(StoreError::Conflict { .. }) => Ok(None),

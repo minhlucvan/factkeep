@@ -1,13 +1,14 @@
 //! The words of a view and the properties that they meant when it was stored.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{Given, Show, ViewAsk, ViewFile, ViewNames};
 
 use super::limits::limits;
 use super::slots::{Piece, Slot, pieces};
-use super::source::{Source, kind, source};
+use super::source::{Source, kind, place, source};
 use super::{Place, Respelled, ViewFault, ViewStep, ViewWorld};
+use crate::plain::short;
 
 /// Which property each word of the view means now. Keep it beside the file. A view that has too much has none, because
 /// nobody can store it.
@@ -33,15 +34,17 @@ pub fn with_view_names(view: &ViewFile, names: &ViewNames, world: &ViewWorld<'_>
     let mut view = view.clone();
     let mut faults = limits(&view);
     if !faults.is_empty() {
-        return Respelled { view, faults, changed: Vec::new() };
+        return Respelled { view, faults, ..Respelled::default() };
     }
+    let mut misses = BTreeSet::new();
     let mut respell = |source: &Source<'_>, word: &str, at: &Place, in_braces: bool| {
         let of = if source.is_place { &names.places } else { &names.kinds };
         let named = of.get(source.word()?)?.get(word)?;
         match source.respell(word, named, in_braces) {
             Ok(word) => Some(word),
-            Err(says) => {
-                faults.push(ViewFault { at: at.0.clone(), says });
+            Err(why) => {
+                misses.insert(why.for_people());
+                faults.push(ViewFault { at: at.0.clone(), says: why.for_the_file() });
                 None
             }
         }
@@ -49,7 +52,70 @@ pub fn with_view_names(view: &ViewFile, names: &ViewNames, world: &ViewWorld<'_>
     let mut walk = Walk { world, on: &mut respell, changed: Vec::new() };
     walk.view(&mut view);
     let changed = walk.changed;
-    Respelled { view, changed, faults }
+    Respelled { view, changed, faults, misses }
+}
+
+/// What a view reads from one place, for whoever says yes to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewReads {
+    /// Where from, such as `all Seed pages`.
+    pub from: String,
+    /// What people call the kind or the place, such as `Seed`.
+    pub called: String,
+    /// The properties by the words of now, also those that stand only in a condition or in the order. What every page has
+    /// is not named.
+    pub properties: BTreeSet<String>,
+}
+
+/// All that a view asks for. What another view reads that stands in it is not in here, because that one has a yes of its
+/// own.
+#[must_use]
+pub fn view_reads(view: &ViewFile, world: &ViewWorld<'_>) -> Vec<ViewReads> {
+    let mut all: BTreeMap<String, ViewReads> = BTreeMap::new();
+    let mut add = |from: String, called: &str, properties: BTreeSet<String>| {
+        let new = || ViewReads { from: from.clone(), called: called.to_owned(), properties: BTreeSet::new() };
+        all.entry(from.clone()).or_insert_with(new).properties.extend(properties);
+    };
+    for (name, read) in &view.read {
+        let (Some(from), Some(place)) = (source(view, name, world), read_from(view, name, world)) else {
+            continue;
+        };
+        let asked = read.only.iter().flat_map(|ask| std::iter::once(ask).chain(&ask.any));
+        let asked = asked.filter_map(|ask| ask.property.as_ref());
+        let words = read.fields.iter().chain(asked).chain(read.sort.iter().map(|sort| &sort.property));
+        let meant = words.filter_map(|word| from.find(word).ok()).filter(|meaning| !meaning.is_fixed());
+        add(place, from.called(), meant.map(|meaning| meaning.property.called().to_owned()).collect());
+    }
+    let mut on_the_page = |source: &Source<'_>, word: &str, _: &Place, in_braces: bool| {
+        if let Some(meaning) = source.find(word).ok().filter(|meaning| in_braces && !meaning.is_fixed()) {
+            let called = BTreeSet::from([meaning.property.called().to_owned()]);
+            add(format!("the {} page on which it stands", source.called()), source.called(), called);
+        }
+        None
+    };
+    Walk { world, on: &mut on_the_page, changed: Vec::new() }.view(&mut view.clone());
+    all.into_values().collect()
+}
+
+/// Where the rows of a read come from in the end, in words for people.
+fn read_from(view: &ViewFile, name: &str, world: &ViewWorld<'_>) -> Option<String> {
+    let mut read = view.read.get(name)?;
+    let mut is_over = read.over.is_some();
+    // More steps than there are reads would be a circle.
+    for _ in 0..view.read.len() {
+        let Some(other) = &read.read else { break };
+        read = view.read.get(other)?;
+        is_over |= read.over.is_some();
+    }
+    let below = read.below.as_deref().map(place).filter(|place| !place.is_empty());
+    let below = below.map(|place| format!(" below `{}`", short(place))).unwrap_or_default();
+    let what = match (&read.kind, read.from) {
+        (Some(word), _) => format!("all {} pages", short(kind(word, world)?.called)),
+        (None, Some(from)) => format!("all {}", from.word()),
+        (None, None) => "all pages".to_owned(),
+    };
+    let then = if is_over { ", also as they were before" } else { "" };
+    Some(format!("{what}{below}{then}"))
 }
 
 /// Another word for one of a source, at a place, and whether it stands in braces.

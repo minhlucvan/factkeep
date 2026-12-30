@@ -35,6 +35,38 @@ pub(super) struct Source<'a> {
     pub is_over: bool,
 }
 
+/// Why nothing is called now what a view needs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum NoWord {
+    /// Somebody took it off.
+    TakenOff {
+        /// The property.
+        word: String,
+        /// What people call the kind or the place.
+        from: String,
+    },
+    /// Something else, in a sentence.
+    Other(String),
+}
+
+impl NoWord {
+    /// For whoever writes the file.
+    pub(super) fn for_the_file(&self) -> String {
+        match self {
+            Self::TakenOff { word, from } => taken_off(word, from),
+            Self::Other(says) => says.clone(),
+        }
+    }
+
+    /// For whoever only looks at the view.
+    pub(super) fn for_people(&self) -> String {
+        match self {
+            Self::TakenOff { word, from } => format!("This needs {word}, which was taken off {from}."),
+            Self::Other(says) => says.clone(),
+        }
+    }
+}
+
 /// A property that a word means.
 #[derive(Clone, Debug)]
 pub(super) struct Meaning {
@@ -185,6 +217,11 @@ impl<'a> Source<'a> {
         }
     }
 
+    /// What people call the rows.
+    pub(super) fn called(&self) -> &str {
+        &self.called
+    }
+
     /// The word of the kind or the place, if it has something of its own.
     pub(super) fn word(&self) -> Option<&'a str> {
         self.own.map(|own| own.word)
@@ -300,8 +337,9 @@ impl<'a> Source<'a> {
     }
 
     /// The word of now for a property that a word meant, or why there is none. It always leads back to that property.
-    pub(super) fn respell(&self, word: &str, named: &ViewNamed, in_braces: bool) -> Result<String, String> {
-        let gone = |word: &str| taken_off(word, &self.called);
+    pub(super) fn respell(&self, word: &str, named: &ViewNamed, in_braces: bool) -> Result<String, NoWord> {
+        let off = |word: &str, from: String| NoWord::TakenOff { word: short(word), from };
+        let gone = |word: &str| off(word, self.called.clone());
         let own = self.own.map(|own| own.properties).unwrap_or_default();
         let first = own.iter().find(|one| one.id == named.id).ok_or_else(|| gone(word))?;
         if first.removed {
@@ -310,28 +348,29 @@ impl<'a> Source<'a> {
         let mut words = words_for(first);
         if let Some(end) = &named.there {
             if kind_at_the_end(first) != Some(end.kind.as_str()) {
-                return Err(format!(
+                return Err(NoWord::Other(format!(
                     "the view needs {}, and {} does not lead to {} any more: say again what is meant",
                     quoted(word),
                     quoted(first.called()),
                     quoted(&end.kind)
-                ));
+                )));
             }
             let there = self.kinds.iter().find(|one| one.word == end.kind);
-            let there = there.ok_or_else(|| format!("there is no kind {}", quoted(&end.kind)))?;
+            let there =
+                there.ok_or_else(|| NoWord::Other(format!("there is no kind {}", quoted(&end.kind))))?;
             let last = match there.properties.iter().find(|one| one.id == end.id) {
                 _ if is_of_pages(&end.id) => vec![end.id.as_str()],
-                Some(last) if last.removed => return Err(taken_off(last.called(), &short(there.called))),
+                Some(last) if last.removed => return Err(off(last.called(), short(there.called))),
                 Some(last) => words_for(last),
-                None => return Err(taken_off(word, &short(there.called))),
+                None => return Err(off(word, short(there.called))),
             };
             let both = words.iter().flat_map(|first| last.iter().map(move |last| format!("{first}.{last}")));
             let both = both.collect::<Vec<_>>();
-            return self.leading_back(&both, named, in_braces).ok_or_else(|| no_word(word));
+            return self.leading_back(&both, named, in_braces).ok_or_else(|| NoWord::Other(no_word(word)));
         }
         words.dedup();
         let words: Vec<String> = words.into_iter().map(str::to_owned).collect();
-        self.leading_back(&words, named, in_braces).ok_or_else(|| no_word(word))
+        self.leading_back(&words, named, in_braces).ok_or_else(|| NoWord::Other(no_word(word)))
     }
 
     fn leading_back(&self, words: &[String], named: &ViewNamed, in_braces: bool) -> Option<String> {

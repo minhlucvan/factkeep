@@ -153,29 +153,47 @@ impl<S: Store> Facts<S> {
     }
 
     /// Every version of these facts that the view may ask for, and in a view of what was public also of all that they rest
-    /// on. `None` if they are more than `most`: then it stopped, and nobody gets a part.
+    /// on. With how many of these facts it counted. `None` if they are more than `most`: then it stopped, and nobody gets a
+    /// part.
+    ///
+    /// **Only what the view shows counts.** A version from after its day would tell what came later.
+    ///
+    /// **What they rest on is never counted,** because it can be hidden from whoever looks, and a limit would tell of it.
     ///
     /// A fact that cannot be read is not there. Whoever asks looks for those that they need.
     pub(crate) async fn histories(
         &self,
         facts: &BTreeSet<Key>,
         most: usize,
-    ) -> Result<Option<Vec<Record>>, Error> {
+    ) -> Result<Option<(Versions, usize)>, Error> {
         let at = if let View::AsOf(date) = self.view { At::Time(date) } else { At::Latest };
         let keys: Vec<Key> = facts.iter().cloned().collect();
         let mut all = Versions::new();
+        let mut counted = 0;
         for some in keys.chunks(HISTORIES) {
-            let found = if let View::PublicBy(_) = self.view {
-                self.with_sources(some.iter().cloned().collect(), &[], at, true).await?.versions
+            if let View::PublicBy(date) = self.view {
+                let found = self.with_sources(some.iter().cloned().collect(), &[], at, true).await?;
+                let asked = some.iter().filter_map(|name| found.names.get(name)?.as_ref());
+                let asked: BTreeSet<&Key> = asked.collect();
+                // A fact that nobody recorded yet has no id, and never moved either.
+                let of =
+                    |record: &Record| (record.id.clone(), record.id.is_none().then(|| record.key.clone()));
+                let asked = asked.iter().filter_map(|now| found.versions.get(*now)?.last());
+                let asked: BTreeSet<_> = asked.map(of).collect();
+                let records: Vec<Record> = found.versions.values().flatten().cloned().collect();
+                let shown = versions_public_by(&records, date);
+                counted += shown.iter().filter(|record| asked.contains(&of(record))).count();
+                all.extend(found.versions);
             } else {
-                self.readable(some.to_vec(), at, true).await?
-            };
-            all.extend(found);
-            if all.values().map(Vec::len).sum::<usize>() > most {
+                let found = self.readable(some.to_vec(), at, true).await?;
+                counted += found.values().map(Vec::len).sum::<usize>();
+                all.extend(found);
+            }
+            if counted > most {
                 return Ok(None);
             }
         }
-        Ok(Some(all.into_values().flatten().collect()))
+        Ok(Some((all, counted)))
     }
 
     /// Reads these facts and all below them. A link can name an address that its fact left, and another fact can stand there

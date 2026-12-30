@@ -28,6 +28,14 @@ test("a part leads to its page, to where that page is now, or to nothing", () =>
   expect(leadsTo(part("https://example.com"), "a", {})).toBeNull();
 });
 
+// Scenario: views: Two pages, two limits
+test("a view has what the page sets, and it shows no pages of a place", () => {
+  const view = node({ show: "view", to: "/views/low", title: "What is low", kind: null, view: null, set: { below: "600", wrong: 5 } });
+  expect(partIn(view)).toEqual({ show: "view", to: "/views/low", title: "What is low", kind: null, view: null, whole: false, set: { below: "600" } });
+  expect(partIn(node({ set: null }))).not.toHaveProperty("set");
+  expect(showsPages([node({ show: "view", to: "/varieties" })], "varieties", { "/varieties": here("varieties") })).toBe(false);
+});
+
 test("the list below the text goes away only if a part shows the same pages", () => {
   const shows = (...parts: Doc[]) => showsPages(parts, "varieties", { "/varieties": here("varieties") });
   expect(shows(node())).toBe(true);

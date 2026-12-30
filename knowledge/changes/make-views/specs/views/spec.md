@@ -44,6 +44,7 @@ A page SHALL hold a view as a link in its Markdown. What is set there MUST count
 #### Scenario: Two pages, two limits
 - **WHEN** one page shows "What to order" below 100 g and another below 600 g
 - **THEN** each shows its own rows, and the view itself has no new version
+- **AND** whoever compares two versions of a page sees what each of them sets
 
 #### Scenario: Another program opens the page
 - **WHEN** the page is read as plain Markdown

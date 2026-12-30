@@ -32,6 +32,7 @@ pub(crate) mod places;
 pub(crate) mod questions;
 pub(crate) mod suggestions;
 pub(crate) mod threads;
+pub(crate) mod views;
 pub(crate) mod work;
 
 /// What an action did.
