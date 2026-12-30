@@ -1,5 +1,5 @@
 import type { Reply } from "./acts.ts";
-import type { Answer, Commit, FieldRefused, FieldSet, FileOpened, Head, Held, Me, NewsEvent, NewsTold, Page, Refused, Version } from "./shapes.ts";
+import type { Answer, Commit, FieldRefused, FieldSet, FileOpened, FrameOnAnswer, FrameReadAnswer, Head, Held, Me, NewsEvent, NewsTold, Page, Refused, Version } from "./shapes.ts";
 
 /** The server said no. */
 export class Refusal extends Error {
@@ -151,6 +151,16 @@ export class Wire {
   /** A built part of the app, for a closed frame that can ask for nothing itself. */
   async part(address: string): Promise<Blob> {
     return (await this.#send(address, {})).blob();
+  }
+
+  /** One named read of a frame's view. The ticket is the only secret, and no login is sent. */
+  frameRead(ticket: string, name: string): Promise<FrameReadAnswer> {
+    return this.#read(this.#send(`/frame/${encodeURIComponent(ticket)}/bridge/read?${new URLSearchParams({ name })}`, {}));
+  }
+
+  /** Whether the rows of a named read changed since `token`. The ticket is the only secret. */
+  frameOn(ticket: string, name: string, token?: string): Promise<FrameOnAnswer> {
+    return this.#read(this.#send(`/frame/${encodeURIComponent(ticket)}/bridge/on?${new URLSearchParams({ name, ...(token !== undefined && { token }) })}`, {}));
   }
 
   /** Sent twice, it is done once: the server sees that the new value stands there already. */

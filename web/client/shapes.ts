@@ -1,5 +1,6 @@
 import type { WorkPage } from "./handed.ts";
 import type { PageJob } from "./jobs.ts";
+import type { ShownColumn, ShownRow } from "./views.ts";
 
 /** Names a page for as long as it lives. Its address can change, and this cannot. */
 export type Id = string;
@@ -1086,3 +1087,79 @@ export type HandInShown = PageAt & { title?: string; by?: string; at: string; di
 export type HandIns = { hand_ins: HandInShown[]; unreadable?: { key: string }[] };
 /** `/v1/hand-in`. A yes sends `shown` back, so that it holds only for what stood there. */
 export type HandInRead = HandInShown & { shown: string };
+
+/** For whom a person trusts the scripts of one version. */
+export type TrustFor = "me" | "everybody";
+
+/** What a page in HTML is: a page, or a view in HTML. */
+export type ScriptKind = "page" | "view";
+
+/** `GET /v1/trust/script`: the page or view whose scripts are asked about, at one version. `as_of` is a view of a past day. */
+export type ScriptTrustAsk = { key: string; version?: number; as_of?: boolean };
+
+/** `POST /v1/do/trust.set`: gives or takes back trust in the scripts of one exact version. Only a person can. */
+export type TrustSet = { key: string; version: number; for: TrustFor; trusted: boolean };
+
+/** Who may give trust in this version. */
+export type ScriptTrustCan = { me: boolean; everybody: boolean };
+
+/** Who trusted this version for everybody, and when. */
+export type ScriptTrustBy = { by: string; at: string };
+
+/** One decision about the scripts of a version. */
+export type ScriptTrustLine = { version: number; by: string; for: TrustFor; trusted: boolean; at: string };
+
+/** What one read of a view asks for, as `view.toml` names it. */
+export type ViewRead = {
+  kind?: string;
+  below?: string;
+  from?: string;
+  read?: string;
+  over?: { every: "day" | "week" | "month"; last: unknown };
+  only?: unknown[];
+  sort?: unknown;
+  fields: string[];
+};
+
+/** `GET /v1/trust/script`: what the scripts of one version are trusted for, and what its page reads and may reach. */
+export type ScriptTrustShown = {
+  key: string;
+  version: number;
+  title: string;
+  /** Who wrote this version. */
+  made_by?: string;
+  kind: ScriptKind;
+  /** The addresses that its scripts may reach, or `anywhere`. Empty when there is none. */
+  may_reach: string[];
+  /** What a view reads, by its names in `view.toml`. Empty for a page in HTML. */
+  reads?: Record<string, ViewRead>;
+  /** Whether whoever runs the server switched scripts off for this space or for all. */
+  scripts_off: boolean;
+  /** Who may trust this version, for themselves and for everybody. */
+  can: ScriptTrustCan;
+  /** Whether the viewer gave trust for this version, for themselves or for everybody. */
+  mine: boolean;
+  /** Whether the viewer gave trust for this version for everybody. */
+  mine_for_everybody: boolean;
+  /** Who gave trust for everybody, if somebody did. */
+  everybody?: ScriptTrustBy;
+  /** Whether the scripts run for this viewer now. */
+  runs: boolean;
+  /** The decisions about this version, the oldest first. */
+  decisions?: ScriptTrustLine[];
+};
+
+/** `POST /v1/do/trust.set`: the trust as it stands after the decision. */
+export type DidScriptTrustShown = ScriptTrustShown & { commit: Commit };
+
+/** What one named read of a view gives, with the reader's rights. */
+export type ViewReadShown = { view: string; version: number; name: string; fields: ShownColumn[]; rows: ShownRow[] };
+
+/** A read through the bridge of a frame: its rows and a token that changes when they do. */
+export type ViewReadWithToken = ViewReadShown & { token: string };
+
+/** `GET /frame/<ticket>/bridge/read`: the answer of the bridge that runs inside a trusted frame. */
+export type FrameReadAnswer = ViewReadWithToken;
+
+/** `GET /frame/<ticket>/bridge/on`: whether the rows of a named read changed since a token. */
+export type FrameOnAnswer = { name: string; token: string; changed: boolean };

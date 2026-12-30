@@ -11,6 +11,7 @@ import { pageAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
 import { lookOf, toneOf } from "../looks.ts";
 import { useGoing } from "../using.tsx";
+import { HtmlFrame } from "../trusted/index.tsx";
 import { nameOf } from "../words.ts";
 import { InView } from "./view.tsx";
 import { amountOf, lineOf, numberWords, scaleOf } from "./values.ts";
@@ -218,20 +219,37 @@ function Progress({ it: { label, value, of } }: Own) {
   );
 }
 
-const LOOKS: Record<Exclude<ViewLook, "view" | "columns" | "stack" | "text">, (own: Own) => ReactNode> = { number: OneNumber, table: Table, board: Board, cards: Cards, list: List, calendar: Calendar, bars: Bars, line: Line, progress: Progress };
+const LOOKS: Record<Exclude<ViewLook, "view" | "columns" | "stack" | "text" | "html">, (own: Own) => ReactNode> = { number: OneNumber, table: Table, board: Board, cards: Cards, list: List, calendar: Calendar, bars: Bars, line: Line, progress: Progress };
 /** A label of its own stands beside these, and above all others. */
 const HAS_LABEL: readonly ViewLook[] = ["number", "progress"];
 const HAS_ROWS: readonly ViewLook[] = ["table", "cards", "list", "bars"];
 
-type Drawing = Own & { rest?: Shown | undefined; onMore?: (() => void) | undefined };
+type Drawing = Own & {
+  rest?: Shown | undefined;
+  onMore?: (() => void) | undefined;
+  /** The view that this look stands in, for a page in HTML. */
+  view?: { key: string; version: number } | undefined;
+  /** Whether it is a view of a past day, where scripts stay off unless the viewer trusted them for themselves. */
+  past?: boolean | undefined;
+};
+
+const HtmlLook = ({ it: { file, label }, view, past = false }: { it: Shown; view: Drawing["view"]; past?: boolean }) =>
+  !file ? (
+    <p className="soft">This page in HTML has no file.</p>
+  ) : !view ? (
+    <p className="soft">This page in HTML can be seen when the view is saved.</p>
+  ) : (
+    <HtmlFrame at={{ name: view.key, version: view.version, path: file }} kind="view" title={label ?? "The view"} past={past} />
+  );
 
 /** One thing of a view. `rest` is the same with all its rows, and stands here only after somebody pressed for it. */
-export function OneLook({ it, rest, onMore }: Drawing) {
+export function OneLook({ it, rest, onMore, view, past = false }: Drawing) {
   const [isWhole, setWhole] = useState(false);
-  const inside = () => it.in?.map((one, at) => <OneLook key={at} it={one} rest={rest?.in?.[at]} onMore={onMore} />);
+  const inside = () => it.in?.map((one, at) => <OneLook key={at} it={one} rest={rest?.in?.[at]} onMore={onMore} view={view} past={past} />);
   if (it.look === "columns") return <div className="v-columns">{inside()}</div>;
   if (it.look === "stack") return <div className="v-stack">{inside()}</div>;
   if (it.look === "view") return it.view ? <InView it={it.view} rest={rest?.view} onMore={onMore} /> : null;
+  if (it.look === "html") return <HtmlLook it={it} view={view} past={past} />;
   const Drawn = it.look === "text" ? undefined : LOOKS[it.look];
   // The view can have changed since. Then what came is of something else.
   const now = isWhole && rest?.look === it.look ? rest : it;

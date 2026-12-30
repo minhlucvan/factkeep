@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import type { BuildEnvironmentOptions, Plugin } from "vite";
+import { build } from "vite";
 import { defineConfig } from "vitest/config";
 
 import { inRem } from "./design/rem.ts";
@@ -61,8 +62,44 @@ const noFileAddress: Plugin = {
   transform: (code, id) => (id.endsWith("/pdfjs-dist/build/pdf.min.mjs") ? { code: code.replace("only supports file:// URLs", "only supports URLs of files"), map: null } : undefined),
 };
 
+/** The script that the server puts into a trusted frame. It is one file, not a part of the app: a browser runs it without
+ * a module tag. So it is built by itself, after the app, into the same folder. */
+const frameClient = (): Plugin => {
+  let root = "";
+  let outDir = "";
+  let done = false;
+  return {
+    name: "frame-client",
+    apply: "build",
+    configResolved(config) {
+      root = config.root;
+      outDir = config.build.outDir;
+    },
+    async closeBundle() {
+      if (done) return;
+      done = true;
+      await build({
+        configFile: false,
+        root,
+        logLevel: "warn",
+        build: {
+          outDir,
+          emptyOutDir: false,
+          target: "es2023",
+          assetsDir: "",
+          assetsInlineLimit: 0,
+          rollupOptions: {
+            input: { "frame-client": `${root}/client/frame-client.ts` },
+            output: { format: "iife", entryFileNames: "frame-client-[hash].js" },
+          },
+        },
+      });
+    },
+  };
+};
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), letters],
+  plugins: [react(), letters, ...(mode === "trial" || mode === "sample" ? [] : [frameClient()])],
   // What draws a PDF is built as a program of its own.
   worker: { plugins: () => [noFileAddress] },
   // The server gives the files from a folder of its own, so a part that comes later finds its styles from its script.

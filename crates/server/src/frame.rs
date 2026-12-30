@@ -29,8 +29,9 @@ use crate::workspace::{Guarded, Workspace};
 /// How many open frames are remembered. The oldest is forgotten first.
 const MOST_OPEN: usize = 1_000;
 
-/// The address of the client that runs inside a trusted frame, if the app brought one.
-const CLIENT: &str = "frame-client.js";
+/// The beginning of the name of the client that runs inside a trusted frame, if the app brought one. `built_named` matches
+/// it against `frame-client.js` and `frame-client-<hash>.js`.
+const CLIENT: &str = "frame-client";
 
 /// What a page asks for when it opens a frame.
 #[derive(Debug, Deserialize)]

@@ -31,6 +31,44 @@ pub(super) fn draw(
     answer.view.show.iter().map(|show| drawing.one(show, inner)).collect()
 }
 
+/// Whether any look in this view is a page in HTML, also one inside `columns` or `stack`.
+pub(super) fn has_html(shows: &[Show]) -> bool {
+    shows.iter().any(|show| show.look == Look::Html || has_html(&show.inner))
+}
+
+/// Each read of a view as a table, for whoever cannot use its page in HTML.
+pub(super) fn tables(answer: &ViewAnswer, ground: &ViewGround, whole: bool) -> Vec<Shown> {
+    let drawing = Drawing { answer, ground, whole };
+    answer
+        .rows
+        .keys()
+        .map(|name| {
+            let show = Show {
+                look: Look::Table,
+                label: Some(name.clone()),
+                rows: Some(name.clone()),
+                value: None,
+                of: None,
+                fields: Vec::new(),
+                by: None,
+                most: None,
+                mark: None,
+                text: None,
+                file: None,
+                view: None,
+                set: BTreeMap::new(),
+                inner: Vec::new(),
+            };
+            let mut shown = blank(Look::Table);
+            if let Some(rows) = answer.rows.get(name) {
+                drawing.rows(&show, name, rows, &mut shown);
+            }
+            shown.label = Some(name.clone());
+            shown
+        })
+        .collect()
+}
+
 /// What can be turned here, as it is now.
 pub(super) fn settings(answer: &ViewAnswer, set: &BTreeMap<String, Given>) -> Vec<ShownSetting> {
     let one = |(name, setting): (&String, &factkeep_contract::ViewSetting)| {
@@ -124,6 +162,26 @@ struct Drawing<'a> {
     whole: bool,
 }
 
+fn blank(look: Look) -> Shown {
+    Shown {
+        look,
+        label: None,
+        value: None,
+        of: None,
+        columns: Vec::new(),
+        by: None,
+        rows: Vec::new(),
+        groups: Vec::new(),
+        more: 0,
+        mark: None,
+        text: None,
+        view: None,
+        file: None,
+        inner: Vec::new(),
+        notes: Vec::new(),
+    }
+}
+
 /// A column of a look, and its place in the rows of the read. The name of a page can stand in no read, and has none.
 struct Column {
     property: Property,
@@ -132,23 +190,8 @@ struct Column {
 
 impl Drawing<'_> {
     fn one(&self, show: &Show, inner: &mut impl Iterator<Item = ShownView>) -> Shown {
-        let mut shown = Shown {
-            look: show.look,
-            label: show.label.as_ref().and_then(|label| self.words(label)),
-            value: None,
-            of: None,
-            columns: Vec::new(),
-            by: None,
-            rows: Vec::new(),
-            groups: Vec::new(),
-            more: 0,
-            mark: None,
-            text: None,
-            view: None,
-            file: None,
-            inner: Vec::new(),
-            notes: Vec::new(),
-        };
+        let mut shown = blank(show.look);
+        shown.label = show.label.as_ref().and_then(|label| self.words(label));
         match show.look {
             Look::Number | Look::Progress => {
                 shown.value = show.value.as_ref().map(|text| self.value(text, &mut shown.notes));

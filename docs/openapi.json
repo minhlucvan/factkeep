@@ -26075,6 +26075,13 @@
             },
             "type": "array"
           },
+          "tables": {
+            "description": "Each read of a view as a table, when the view has an `html` look. It is the fallback that is always there, for\nwhoever cannot use the page and also before its scripts are trusted.",
+            "items": {
+              "$ref": "#/components/schemas/Shown"
+            },
+            "type": "array"
+          },
           "title": {
             "description": "What people call it.",
             "type": "string"
