@@ -67,7 +67,8 @@ impl Index {
         let entry = self.entry(job)?;
         let plan = entry.job.as_ref()?;
         let key = plan.page.as_ref()?;
-        let page = self.pages.get(key).filter(|page| !page.trashed)?;
+        // Whether it may go is asked first.
+        let page = self.pages.get(key).filter(|page| !page.trashed && page.asks.is_none())?;
         // Without tasks that come first, the agent works on another version now.
         let goes_on = matches!(entry.state, State::Open | State::Claimed(_)) && !entry.after.is_empty();
         let is_newer = plan.approved.as_ref().is_some_and(|yes| page.version > yes.page.version);
@@ -81,6 +82,7 @@ impl Index {
             place: None,
             folder: None,
             trashed: false,
+            asks: None,
             why: None,
             checks: Vec::new(),
             steps: None,
