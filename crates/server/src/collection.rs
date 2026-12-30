@@ -82,26 +82,36 @@ struct Viewed {
     view: SavedView,
     /// What the view asks for and nobody can answer.
     gone: Vec<Gone>,
-    /// If the place is a kind, its pages, wherever they stand.
+    /// The one kind that was asked for.
+    kind: Option<Key>,
+    /// The rows, if a kind decides them. If the place is a kind, those are its pages, wherever they stand.
     of_kind: Option<BTreeSet<Key>>,
 }
 
 impl Viewed {
     fn of(
         caller: &Caller,
-        place: Option<&Key>,
+        (place, only): (Option<&Key>, Option<&str>),
         (sent, named): (Option<&Value>, Option<&str>),
         kinds: Option<&BTreeMap<String, FieldKind>>,
         is_without: bool,
     ) -> Result<Self, Refused> {
         let kept = kept(caller, place)?;
         let mut now = kept.now.clone();
-        let mut of_kind = None;
-        let kind = place.filter(|place| is_type(place));
-        if kind.is_some() || now.gives.is_some() {
+        let (mut of_kind, mut kind) = (None, None);
+        let own = place.filter(|place| is_type(place));
+        if own.is_some() || now.gives.is_some() || only.is_some() {
             let kinds = Kinds::all(caller)?;
             now.properties = kinds.of_place(place, &now.properties);
-            of_kind = kind.map(|kind| kinds.pages(kind));
+            of_kind = own.map(|own| kinds.pages(own));
+            kind = only.map(|only| kinds.named(only)).transpose()?;
+            if let Some(kind) = &kind {
+                let mut pages = kinds.pages(kind);
+                pages.retain(|key| {
+                    of_kind.as_ref().map_or_else(|| is_below(key, place), |of| of.contains(key))
+                });
+                of_kind = Some(pages);
+            }
         }
         if now.views.is_empty() {
             let repeats = |pages: &BTreeMap<Key, Line>| {
@@ -123,7 +133,7 @@ impl Viewed {
             view = without(&view, &gone);
             gone.clear();
         }
-        Ok(Self { kept, now, view, gone, of_kind })
+        Ok(Self { kept, now, view, gone, kind, of_kind })
     }
 
     /// The ids of the properties that the order needs, and of all that decide something.
@@ -337,7 +347,7 @@ struct Arranged {
 pub(crate) fn look(caller: &Caller, look: &Look) -> Result<Value, Refused> {
     let place = look.place.as_ref();
     let which = (look.view.as_ref(), look.named.as_deref());
-    let viewed = Viewed::of(caller, place, which, look.kinds.as_ref(), look.without)?;
+    let viewed = Viewed::of(caller, (place, None), which, look.kinds.as_ref(), look.without)?;
     let wanted = Wanted {
         place,
         words: &look.words,
@@ -393,6 +403,9 @@ pub(crate) struct AskRows {
     /// The pages below this place. Without it, all.
     #[serde(rename = "in")]
     place: Option<Key>,
+    /// Only pages of this kind, by the word that a page has for it, such as `variety`, or by its address,
+    /// `types/variety`.
+    kind: Option<String>,
     /// The view. One with an `id`, which may be empty, names properties by their ids, and one without by the words of
     /// the files. Without a view, the first saved one.
     #[schemars(schema_with = "either_view")]
@@ -418,7 +431,7 @@ fn either_view(made: &mut SchemaGenerator) -> Schema {
 
 pub(crate) fn named_part(caller: &Caller, ask: &RowsAsk) -> Result<Part<Rows>, Refused> {
     let place = ask.place.as_ref();
-    let viewed = Viewed::of(caller, place, (None, ask.view.as_deref()), None, false)?;
+    let viewed = Viewed::of(caller, (place, None), (None, ask.view.as_deref()), None, false)?;
     if let Some(name) = &ask.view
         && !viewed.kept.now.views.iter().any(|view| view.name == *name)
     {
@@ -433,7 +446,8 @@ pub(crate) fn named_part(caller: &Caller, ask: &RowsAsk) -> Result<Part<Rows>, R
 
 pub(crate) fn part(caller: &Caller, ask: &AskRows) -> Result<Part<Rows>, Refused> {
     let place = ask.place.as_ref();
-    let viewed = Viewed::of(caller, place, (ask.view.as_ref(), None), ask.kinds.as_ref(), ask.without)?;
+    let (which, only) = ((ask.view.as_ref(), None), ask.kind.as_deref());
+    let viewed = Viewed::of(caller, (place, only), which, ask.kinds.as_ref(), ask.without)?;
     has_all(caller, ask, &viewed)?;
     let (words, month) = (&*ask.words, ask.month.as_deref());
     let wanted = Wanted { place, words, month, from: From::Start, most: ask.limit };
@@ -455,7 +469,8 @@ fn in_parts(
     let question = Question::new(
         "rows",
         &json!({
-            "in": wanted.place, "view": view, "properties": properties, "words": wanted.words, "month": wanted.month,
+            "in": wanted.place, "kind": viewed.kind, "view": view, "properties": properties, "words": wanted.words,
+            "month": wanted.month,
         }),
     )?;
     if let Some(limit) = wanted.most {

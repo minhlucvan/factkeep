@@ -171,6 +171,7 @@ mod tests {
             cites: Vec::new(),
             from_file: None,
             trashed: true,
+            asks: None,
         }
         .to_value();
         assert_eq!(

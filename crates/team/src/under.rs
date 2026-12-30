@@ -196,7 +196,7 @@ impl<S: Store> Team<S> {
             let source = |(key, version)| Source { key, version: Some(version) };
             let named = |source: String| Evidence { source, quote: None };
             let set = Fields {
-                value: Some(Artifact { body: Body::Markdown(text.clone()), ..page }.to_value()),
+                value: Some(Artifact { body: Body::Markdown(text.clone()), asks: None, ..page }.to_value()),
                 kind: Some(Kind::Derived),
                 status: Some(Status::Supported),
                 rests_on: Some(rests_on.into_iter().map(source).collect()),

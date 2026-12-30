@@ -327,6 +327,11 @@ impl<S: Store> Team<S> {
                 "`{}` came with the yes to its draft: take back the decision about `{draft}`, and the page goes with it",
                 about.key
             ),
+            None if record.is_some_and(|record| Artifact::is_trashed(&record.fact)) => format!(
+                "`{}` went to the trash together with this yes, so that alone is not taken back: take the page out of the \
+                 trash",
+                about.key
+            ),
             None => format!(
                 "version {} of `{}` came together with its yes, so that alone is not taken back: say no to it, or \
                  bring the version before it back",
@@ -367,7 +372,7 @@ impl<S: Store> Team<S> {
         }
         let Some(Ok(artifact)) = Artifact::read(&page.fact) else { return Err(missing()) };
         let mut gone = page.fact.clone();
-        gone.value = Artifact { trashed: true, ..artifact }.to_value();
+        gone.value = Artifact { trashed: true, asks: None, ..artifact }.to_value();
         gone.status = Status::Proposed;
         undone.writes.push(Write::new(stands.key.clone(), gone));
         undone.expected.push(Expected { key: stands.key.clone(), version: Some(page.version) });

@@ -32,7 +32,7 @@ pub struct Mandate {
     /// Of a hundred accepted changes, so many are shown to a person afterwards.
     #[serde(default = "five")]
     pub sample: u32,
-    /// Whether it also accepts a new version of what a person wrote or approved.
+    /// Whether it also accepts a new version of what a person wrote or approved. Such a page can then go into the trash too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub over_people: bool,
     /// What each change must pass. Without one, every change that it covers passes.

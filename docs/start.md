@@ -79,7 +79,7 @@ On the same page you can put it on trial: then each of its next results waits fo
 
 ## 5. Give out work
 
-Press **New task** under **Tasks**. Say in your own words what you need and where the result goes, such as `reports/week-48`. Choose who does it, and press **Give it**. [Tasks](tasks.md) says more.
+Press **New task** under **Tasks**. Say in your own words what you need and where the result goes, such as `reports/week-48`. Press **A small task, without a plan**, choose who does it, and press **Give it**. [Tasks](tasks.md) says more.
 
 The result waits for you under **Today**. Say yes, and it stands in its place. If you say no with a reason, the agent gets the work again with your words.
 

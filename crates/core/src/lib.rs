@@ -129,8 +129,9 @@ pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use staleness::{stale, stale_through};
 pub use steps::{
-    LinkedPage, Signs, Someone, StepsRead, Unsure, WorkStage, counted_at, is_left_out, nobody_signs,
-    opened_again, read_steps, same_words, signed_at, step_is_over, work_stage,
+    LinkedPage, OldStep, PlanDoubt, PlanRead, PlannedQuestion, PlannedStep, Signs, Someone, StepsRead,
+    Unsure, WorkStage, counted_at, is_left_out, nobody_signs, opened_again, read_plan, read_steps,
+    same_plan_words, same_steps, same_words, signed_at, step_is_over, work_stage,
 };
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

@@ -57,6 +57,8 @@ impl Index {
         match entry.state {
             State::Done => self.waits_for_yes(entry),
             State::Dropped(_) => Vec::new(),
+            // Its work goes on from drafts.
+            _ if entry.job.is_some() || entry.planned.is_some() => Vec::new(),
             _ => {
                 let before = entry.after.iter().filter_map(|key| self.entry(key));
                 let all: BTreeSet<Dependency> = before.flat_map(|entry| self.waits_for_yes(entry)).collect();
@@ -69,6 +71,9 @@ impl Index {
     /// by no agent, and nobody judges with it.
     pub(super) fn barred(&self, entry: &Entry) -> BTreeMap<String, String> {
         let over = matches!(entry.state, State::Done | State::Dropped(_));
+        if entry.planned.is_some() {
+            return if over { BTreeMap::new() } else { self.barred_by_plan(entry) };
+        }
         let Some(step) = entry.step.as_ref().filter(|step| !step.not_by.is_empty() && !over) else {
             return BTreeMap::new();
         };

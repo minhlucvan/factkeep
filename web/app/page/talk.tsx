@@ -1,12 +1,15 @@
 import { useMemo, type ReactNode } from "react";
 
+import { CHANGE } from "../../client/jobs.ts";
 import type { Page as PageShown } from "../../client/shapes.ts";
 import { partsOf } from "../folder/index.tsx";
 import { pageOf } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { isUnknown, whyOf } from "../words.ts";
-import { OneThread, useComments } from "./comments.tsx";
+import { CommentsHere, OneThread, useComments } from "./comments.tsx";
 import "./page.css";
+
+export { Questions } from "./plan.tsx";
 
 /** What a person did with a thread. */
 export type Settled = { is: "said"; words: string } | { is: "closed" };
@@ -19,6 +22,14 @@ export function Talk(own: Own) {
   if (page) return <Known {...own} page={page} />;
   return <Without why={why}>{own.children}</Without>;
 }
+
+/** All that was said about a page, away from it, and the line to begin a thread. No words are marked, so all of it stands here. */
+export function AllTalk({ page: key }: { page: string }) {
+  const { value: page, why } = useAnswer<PageShown>(pageOf(key));
+  return page ? <AllOf page={page} /> : <Without why={why}>{null}</Without>;
+}
+const NO_PARTS: [] = [];
+const AllOf = ({ page }: { page: PageShown }) => <CommentsHere comments={useComments({ page, parts: NO_PARTS, blocks: undefined, isMarked: false })} />;
 
 const Without = ({ why, children }: { why: unknown; children: ReactNode }) => (
   <>
@@ -35,7 +46,7 @@ function Known({ page, thread, onSending, onDone, children }: Omit<Own, "page"> 
   const one = [...comments.here, ...comments.atWords].find((it) => it.thread === thread);
   if (!one) return <Without why={comments.why}>{children}</Without>;
   const does: typeof comments.does = async (path, body, says, undo) => {
-    const is = path === PATHS.said ? "said" : path === PATHS.closed ? "closed" : undefined;
+    const is = path === PATHS.said || path === CHANGE ? "said" : path === PATHS.closed ? "closed" : undefined;
     if (!is) return comments.does(path, body, says, undo);
     onSending(true);
     // Whoever goes through what waits says what was done, with the way back.

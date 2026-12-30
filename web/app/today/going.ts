@@ -32,7 +32,7 @@ export function together(rest: readonly OneThing[], groups: readonly Alike[]): O
  * the rest, the last one first. What asks for no yes comes after that. All that is counted is here. */
 export function allThatWaits(day: Today, decides: boolean, few: Few<Both | WaitsForMe> = needed(day, decides), groups: readonly Alike[] = []): OneThing[] {
   const odd = decides ? (day.stopped?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.at, tag: "Look closely", is: "yes", one })) : [];
-  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, tag: "Waits for your answer", is: "ask", one }));
+  const asks = (day.questions?.list ?? []).map((one): OneThing => ({ id: one.key, at: one.changed_at, ...(!one.nobody_took && { tag: "Waits for your answer" as const }), is: "ask", one }));
   const rest = few.list.map((one): OneThing => ("run" in one ? { id: one.run, at: one.at, is: "mine", one } : { id: one.key, at: one.at, is: "yes", one }));
   const briefs = (day.briefs ?? []).map((one): OneThing => ({ id: one.brief, at: "", is: "brief", one }));
   const talks = (day.mentions ?? []).map((one): OneThing => ({ id: one.thread, at: one.at, is: "talk", one }));
@@ -59,9 +59,9 @@ export function valuesBeside({ person }: Undecided, doubts: readonly Doubt[], th
   return { list, total: Math.max(list.length, (person?.facts_total ?? 0) - (all.length - list.length) - unlisted - far), tips };
 }
 
-/** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate, steps and the checks of a kind are read and decided on
+/** Whether a yes needs more than what changed: a handbook with its tools, a folder, a mandate, steps, a plan and the checks of a kind are read and decided on
  * a page of their own, where all that they allow stands. */
-export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps" || kind === "check";
+export const isElsewhere = ({ kind }: Pick<NeedsYes, "kind">): boolean => kind === "agent" || kind === "folder" || kind === "mandate" || kind === "steps" || kind === "check" || kind === "plan";
 
 /** Whether more is different than the short changes say: too many of them, or something that only the source has, like where
  * a link leads. */

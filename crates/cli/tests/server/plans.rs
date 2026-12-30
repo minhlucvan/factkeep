@@ -1,0 +1,236 @@
+//! A person gives a job, an agent writes its plan, and only the yes of a person makes the tasks from it.
+
+use serde_json::{Value, json};
+
+use crate::actions::act;
+use crate::client::{Folder, Server};
+use crate::commands::{Someone, person};
+use crate::reads::look;
+
+const WORDS: &str = "Our holiday rules are in nine files. Make one page of them.";
+const PLAN: &str = "\
+1. **Write the page about holidays.** The writer makes one page of the files.
+   - Writes: [Holidays](/people/holidays)
+2. **Say who answers for it.** Ana chooses a person.
+";
+
+struct Office {
+    server: Server,
+    ana: String,
+    tom: String,
+    reader: String,
+    admin: String,
+    writer: String,
+    stranger: String,
+    /// The server works in it.
+    _folder: Folder,
+}
+
+fn office() -> Office {
+    let folder = Folder::new();
+    let key = |space: &str, name: &str, role: &str| folder.key(space, name, role).1;
+    let (ana, tom) = (key("acme", "people/ana", "approve"), key("acme", "people/tom", "work"));
+    let (admin, writer) = (key("acme", "agents/admin", "work"), key("acme", "agents/writer", "work"));
+    let (reader, stranger) = (key("acme", "people/guest", "read"), key("beta", "people/bo", "manage"));
+    let server = folder.serve();
+    // Whoever is named must be known here, and an agent is by its handbook.
+    let known = ["agents/admin", "agents/writer"].map(|agent| {
+        json!({"key": agent, "artifact": {"_artifact": {"title": agent, "body": {"markdown": "What it does"}}}})
+    });
+    server.post(&ana, "/v1/team/push", &json!({"artifacts": known})).is(200);
+    for agent in ["agents/admin", "agents/writer"] {
+        let yes = json!({"key": agent, "saw": 1, "act": "approve"});
+        act(&server, &ana, "page.decide", &yes).is(200);
+    }
+    Office { server, ana, tom, reader, admin, writer, stranger, _folder: folder }
+}
+
+impl Office {
+    fn begins(&self) -> Value {
+        let ask = json!({"text": format!("@admin {WORDS}"), "plan": true,
+            "done_when": ["A new colleague finds the number of days"]});
+        act(&self.server, &self.ana, "job.begin", &ask).is(200).json()
+    }
+
+    fn job(&self, task: &Value) -> Value {
+        look(&self.server, &self.ana, &Self::address(task)).is(200).json()
+    }
+
+    fn address(task: &Value) -> String {
+        format!("job?task={}", task.as_str().unwrap().replace('/', "%2F"))
+    }
+
+    /// A job whose plan the agent handed in over MCP.
+    fn planned(&self) -> Value {
+        let job = self.begins();
+        let claimed = self.server.tool(&self.admin, "claim", &json!({})).unwrap();
+        let how = claimed["hand_in"].as_str().unwrap();
+        assert!(how.contains("\"plan\"") && how.contains("Writes:"), "{how}");
+        let give = json!({"held": claimed["held"], "do": "plan", "text": PLAN});
+        self.server.tool(&self.admin, "hold", &give).unwrap();
+        self.job(&job["task"])
+    }
+}
+
+fn yes_to(job: &Value) -> Value {
+    json!({"task": job["task"], "saw": job["plan"]["page"]["version"], "seal": job["plan"]["seal"]})
+}
+
+/// Scenario: task-plans: The yes
+#[test]
+fn a_job_from_the_message_to_its_tasks() {
+    let office = office();
+    let job = office.planned();
+    assert_eq!(
+        (&job["want"], &job["is"]),
+        (&json!(format!("@admin {WORDS}")), &json!("plan_waits")),
+        "{job}"
+    );
+    let today = look(&office.server, &office.ana, "today").is(200).json();
+    let line = &today["yes"]["list"][0];
+    assert_eq!((&line["kind"], &line["task"]), (&json!("plan"), &job["task"]), "{today}");
+
+    let started = act(&office.server, &office.ana, "plan.start", &yes_to(&job)).is(200).json();
+    assert_eq!(started["tasks"].as_array().unwrap().len(), 2, "{started}");
+    let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+    assert_eq!(claimed["held"]["task"], started["tasks"][0]["key"], "{claimed}");
+    let again = act(&office.server, &office.ana, "plan.start", &yes_to(&job)).is(200).json();
+    assert_eq!(again["tasks"].as_array().unwrap().len(), 2, "{again}");
+}
+
+/// The ordinary yes on the page would say "Approved" while nobody works.
+#[test]
+fn the_yes_of_the_page_starts_no_plan() {
+    let office = office();
+    let job = office.planned();
+    let page = &job["plan"]["page"];
+    let ask = json!({"key": page["key"], "saw": page["version"], "act": "approve"});
+    let refused = act(&office.server, &office.ana, "page.decide", &ask);
+    refused.refused(400, "invalid");
+    assert!(refused.text().contains("plan.start"), "{}", refused.text());
+    assert_eq!(office.job(&job["task"]), job, "nothing was written");
+}
+
+/// Scenario: task-plans: An agent says yes
+#[test]
+fn who_may_not_start_a_plan() {
+    let office = office();
+    let job = office.planned();
+    let yes = yes_to(&job);
+    for who in [&office.admin, &office.writer, &office.reader, &office.tom] {
+        act(&office.server, who, "plan.start", &yes).refused(403, "forbidden");
+    }
+    act(&office.server, "none", "plan.start", &yes).refused(401, "no_key");
+    let begin = json!({"text": WORDS});
+    let change = json!({"task": job["task"], "saw": 1, "text": "Call it Leave"});
+    let answer = json!({"task": job["task"], "question": "Which year?", "answer": "This one"});
+    for (action, ask) in [("job.begin", &begin), ("plan.change", &change), ("plan.answer", &answer)] {
+        act(&office.server, &office.admin, action, ask).refused(403, "forbidden");
+        act(&office.server, &office.reader, action, ask).refused(403, "forbidden");
+    }
+    assert_eq!(office.job(&job["task"]), job, "nothing was written");
+}
+
+/// Scenario: task-plans: Another space
+#[test]
+fn another_space_hears_of_no_plan() {
+    let office = office();
+    let job = office.planned();
+    let there = look(&office.server, &office.stranger, &Office::address(&job["task"]));
+    let nowhere = look(&office.server, &office.stranger, "job?task=sys%2Ftasks%2Fnone%2Fjob");
+    there.refused(404, "not_found");
+    nowhere.refused(404, "not_found");
+    let give = json!({"held": {"task": job["task"], "claim": 1}, "text": PLAN});
+    let change = json!({"task": job["task"], "saw": 1, "text": "Call it Leave"});
+    let answer = json!({"task": job["task"], "question": "Which year?", "answer": "This one"});
+    let yes = yes_to(&job);
+    for (action, ask) in [("start", &yes), ("give", &give), ("change", &change), ("answer", &answer)] {
+        act(&office.server, &office.stranger, &format!("plan.{action}"), ask).refused(404, "not_found");
+    }
+    assert_eq!(office.job(&job["task"]), job, "nothing was written");
+}
+
+/// Scenario: task-plans: The yes
+#[test]
+fn a_job_on_the_command_line() {
+    let office = office();
+    let ana = person(&office.server, &office.ana);
+    let admin = Someone::logged_in(&office.server, &office.admin);
+    let job = ana.json(&["job", "begin", WORDS, "--plan"]);
+    let task = job["task"].as_str().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let folder = work.path().join("job");
+    admin.json(&["pull", "--into", folder.to_str().unwrap()]);
+    let said = std::fs::read_to_string(folder.join("TASK.md")).unwrap();
+    assert!(said.contains(WORDS) && said.contains("factkeep plan give"), "{said}");
+    std::fs::create_dir_all(folder.join("scratch")).unwrap();
+    std::fs::write(folder.join("scratch/plan.md"), PLAN).unwrap();
+    admin.json_in(&folder, &["plan", "give", "scratch/plan.md"]);
+
+    let shown = ana.json(&["job", "show", task]);
+    assert_eq!(shown["is"], "plan_waits", "{shown}");
+    let seal = shown["plan"]["seal"].as_str().unwrap();
+    let started = ana.json(&["plan", "start", task, "--saw", "1", "--seal", seal]);
+    assert_eq!(started["tasks"].as_array().unwrap().len(), 2, "{started}");
+}
+
+/// Scenario: task-plans: A plan that nobody asked for
+#[test]
+fn an_agent_hears_where_it_stands_whether_a_plan_is_wanted() {
+    let office = office();
+    let job = act(&office.server, &office.ana, "job.begin", &json!({"text": WORDS})).is(200).json();
+    let claimed = office.server.tool(&office.admin, "claim", &json!({})).unwrap();
+    let how = claimed["hand_in"].as_str().unwrap();
+    assert!(how.contains("look in the handbook whether a plan is wanted"), "{how}");
+    assert!(how.contains("call `push`"), "it may also just do it: {how}");
+    let give =
+        json!({"held": claimed["held"], "do": "plan", "text": "I read all of them and write one page."});
+    let told = office.server.tool(&office.admin, "hold", &give).unwrap();
+    assert!(told["not_understood"].to_string().contains("page of this job"), "{told}");
+    let job = office.job(&job["task"]);
+    assert_eq!((&job["is"], &job["plan"]["may_start"]), (&json!("plan_waits"), &json!(true)));
+}
+
+/// Scenario: task-plans: Another one fits better
+#[test]
+fn an_agent_hands_a_job_over_mcp() {
+    let office = office();
+    act(&office.server, &office.ana, "job.begin", &json!({"text": WORDS})).is(200);
+    let claimed = office.server.tool(&office.writer, "claim", &json!({})).unwrap();
+    let give = json!({"held": claimed["held"], "do": "hand_over", "names": ["agents/admin"],
+        "text": "It needs a plan. Nothing is written yet."});
+    office.server.tool(&office.writer, "hold", &give).unwrap();
+    let next = office.server.tool(&office.admin, "claim", &json!({})).unwrap();
+    assert_eq!(next["held"]["task"], claimed["held"]["task"], "{next}");
+    assert!(next["note"].as_str().unwrap().contains("needs a plan"), "{next}");
+}
+
+/// The page says itself that it is a plan, or the page of a job.
+#[test]
+fn a_page_says_which_job_it_belongs_to() {
+    let office = office();
+    let job = office.planned();
+    let read = |who: &str, page: &Value| {
+        let key = page["key"].as_str().unwrap().replace('/', "%2F");
+        look(&office.server, who, &format!("page?key={key}")).is(200).json()["job"].clone()
+    };
+    let plan = read(&office.ana, &job["plan"]["page"]);
+    assert_eq!(
+        (&plan["task"], &plan["part"], &plan["is"]),
+        (&job["task"], &json!("plan"), &json!("plan_waits"))
+    );
+    assert_eq!(plan["may_start"], json!(true));
+    assert_eq!(read(&office.tom, &job["plan"]["page"])["may_start"], json!(false));
+    assert_eq!(read(&office.ana, &job["page"])["part"], json!("task"));
+    // The app opens a page by a route of its own. It hears the same there, and once.
+    let opens = |page: &Value| {
+        let path = format!("/api/page?key={}", page["key"].as_str().unwrap());
+        office.server.with(&office.ana, "GET", &path, b"").is(200).json()
+    };
+    assert_eq!(opens(&job["plan"]["page"])["job"], plan);
+    assert_eq!(opens(&job["page"])["job"]["part"], json!("task"));
+    let other = json!({"artifacts": [{"key": "people/holidays", "artifact": {"_artifact": {
+        "title": "Holidays", "body": {"markdown": "Thirty days"}}}}]});
+    office.server.post(&office.ana, "/v1/team/push", &other).is(200);
+    assert_eq!(opens(&json!({"key": "people/holidays"})).get("job"), None);
+}

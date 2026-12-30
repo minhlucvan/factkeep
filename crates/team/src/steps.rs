@@ -64,6 +64,18 @@ pub(crate) fn wanted(step: &StepOf) -> Vec<Input> {
     all.into_iter().map(|key| Input { key: key.clone(), version: None, newest: false }).collect()
 }
 
+impl First {
+    /// The same for a task that begins as soon as the work before it is there, because it reads the drafts. What a person
+    /// refused is not passed on.
+    pub fn waits_for_work_only(mut self, before: &BTreeMap<Key, Task>) -> Self {
+        self.states = before.iter().map(|(key, task)| (key.clone(), task.state.clone())).collect();
+        let stuck = std::mem::take(&mut self.stuck);
+        let open = std::mem::take(&mut self.undecided);
+        self.given.extend(open.into_iter().filter(|one| !stuck.contains(one)));
+        self
+    }
+}
+
 impl<S: Store> Team<S> {
     async fn judged(&self, keys: BTreeSet<Key>) -> Result<BTreeMap<Key, Judged>, Error> {
         let both: Vec<Key> = keys.iter().flat_map(|key| [key.clone(), Review::decision_key(key)]).collect();
@@ -156,6 +168,9 @@ impl<S: Store> Team<S> {
     /// Refuses whoever worked on a step that this one must not be done by. Else gives what must not have moved so that
     /// this still holds.
     pub(crate) async fn unbarred(&self, who: &Who, key: &Key, task: &Task) -> Result<Vec<Expected>, Error> {
+        if let Some(planned) = task.planned.as_ref().filter(|planned| !planned.not_by.is_empty()) {
+            return self.unbarred_by_plan(&who.name, key, planned).await;
+        }
         let Some(step) = task.step.as_ref().filter(|step| !step.not_by.is_empty() && task.question.is_none())
         else {
             return Ok(Vec::new());
@@ -192,7 +207,8 @@ impl<S: Store> Team<S> {
                     "`stays` names `{key}`, and this task is no step of a run, so it promised nothing: leave that out"
                 ));
             }
-            if task.needs_yes && task.outputs.is_empty() {
+            // A step of a plan can end with words alone. Nobody has to make a page so that there is one.
+            if task.needs_yes && task.outputs.is_empty() && task.planned.is_none() {
                 return wrong(
                     "this task needs the yes of a person, and it gave nothing that a person could approve: push a \
                      result, or give the task back and say why there is none"

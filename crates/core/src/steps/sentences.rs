@@ -68,13 +68,13 @@ fn is_words(starts: &str) -> bool {
 }
 
 impl Sentence {
-    fn of(line: &Line) -> Self {
+    pub fn of(line: &Line) -> Self {
         let mut made = Self::default();
         made.add(line);
         made.trimmed()
     }
 
-    fn of_item(item: &Item) -> Self {
+    pub fn of_item(item: &Item) -> Self {
         let mut made = Self::default();
         made.add_parts(&item.parts);
         made.trimmed()
@@ -156,7 +156,7 @@ impl Sentence {
     }
 
     /// The words between two places, with their links.
-    fn part(&self, at: Range<usize>) -> Self {
+    pub fn part(&self, at: Range<usize>) -> Self {
         let says = self.says[at.clone()].trim_start();
         let from = at.end - says.len();
         // The links stand in the order of the words.

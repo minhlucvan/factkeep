@@ -95,6 +95,24 @@ fn a_new_page_in_a_table_is_of_its_kind_and_gets_what_is_typed_at_once() {
     assert_eq!(tab.run("window.broken"), json!([]));
 }
 
+/// Scenario: page-parts: A table of one kind
+#[test]
+#[ignore = "it needs a browser"]
+fn a_list_of_one_kind_in_a_page_shows_its_rows() {
+    let (mut tab, _) = a_garden();
+    let pages = json!([
+        document("plans/lake", "Lake Bean", "---\ntype: seed\n---\n\nx\n"),
+        document("plans/ford", "Ford Farm", "---\ntype: grower\n---\n\nx\n"),
+        document("home", "Home", "Look.\n\n[Our seeds](/plans \"part: table; kind: seed\")\n"),
+    ]);
+    tab.post("/v1/team/push", &json!({"artifacts": pages}));
+    let rows =
+        "[...document.querySelectorAll('.part .coll tbody th a')].map((it) => it.innerText.trim()).join('|')";
+    tab.go("/w/home", &format!("{rows} === 'Lake Bean'"));
+    assert_eq!(tab.run("document.querySelectorAll('.part [role=alert]').length"), 0);
+    assert_eq!(tab.run("window.broken"), json!([]));
+}
+
 /// Scenario: web-kinds: Text in a new page beside its table
 #[test]
 #[ignore = "it needs a browser"]

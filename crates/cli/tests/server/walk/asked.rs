@@ -24,8 +24,10 @@ fn tool(tab: &Tab, key: &str, name: &str, given: &Value) -> Value {
 /// Opens the window for a new page, and writes in its box.
 fn says(tab: &mut Tab, words: &str) {
     tab.run("[...document.querySelectorAll('#side .nav')].find((it) => it.innerText.trim() === 'New page').click()");
-    let line = "document.querySelector('.dialog [aria-label=\"What is it for\"]')";
-    tab.until(&format!("{line} !== null && {WINDOW}.includes('writer')"));
+    let line = "document.querySelector('.dialog [aria-label=\"What do you need?\"]')";
+    let send =
+        "[...document.querySelectorAll('.dialog button')].find((it) => it.innerText.trim() === 'Send')";
+    tab.until(&format!("{line} !== null && {send}?.disabled === false"));
     tab.run(&format!("{line}.focus()"));
     tab.browser.write(words);
 }
@@ -48,18 +50,18 @@ fn press(tab: &mut Tab, name: &str) {
 #[ignore = "it needs a browser"]
 fn pages_are_asked_for_without_a_place() {
     let (mut tab, writer) = a_shop();
-    says(&mut tab, "Faro in May");
-    press(&mut tab, "Suggest pages");
+    says(&mut tab, "@writer Faro in May");
+    press(&mut tab, "Send");
     tab.until(&format!("{WINDOW}.includes('writer thinks about which pages you need.')"));
 
     // Other words for the same brief, and no second one.
     press(&mut tab, "Change what I said");
-    let line = "document.querySelector('.dialog [aria-label=\"What is it for\"]')";
+    let line = "document.querySelector('.dialog [aria-label=\"What do you need?\"]')";
     tab.until(&format!("{line}?.value === 'Faro in May'"));
     tab.run(&format!("{line}.focus()"));
     tab.run(&format!("{line}.setSelectionRange(99, 99)"));
     tab.browser.write(", with the train");
-    press(&mut tab, "Suggest pages");
+    press(&mut tab, "Send");
     tab.until(&format!("{WINDOW}.includes('“Faro in May, with the train”')"));
     let briefs = tab.get("/v1/briefs")["briefs"].clone();
     assert_eq!(briefs.as_array().unwrap().len(), 1, "{briefs}");

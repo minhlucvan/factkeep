@@ -127,6 +127,7 @@ mod tests {
             cites: Vec::new(),
             from_file: None,
             trashed: false,
+            asks: None,
         };
         Rules::read(&Fact::new(artifact.to_value(), Kind::Asserted, Status::Proposed)).unwrap()
     }

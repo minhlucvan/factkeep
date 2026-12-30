@@ -56,7 +56,14 @@ pub(crate) fn key(text: &str) -> Key {
 
 pub(crate) fn page(title: &str, text: &str) -> Fact {
     let body = Body::Markdown(text.into());
-    let page = Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: false };
+    let page = Artifact {
+        title: title.into(),
+        body,
+        cites: Vec::new(),
+        from_file: None,
+        trashed: false,
+        asks: None,
+    };
     Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
 }
 

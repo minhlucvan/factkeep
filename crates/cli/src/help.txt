@@ -9,14 +9,14 @@ Commands. A key is like team/spend. team/ is all below:
     factkeep find spend
   check    What needs attention
     factkeep check team/
-  explain  What it rests on, and what rests on it
+  explain  What it rests on, and the reverse
     factkeep explain team/pace
   add      Add a fact
     factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
     factkeep add team/pace --value 60 --kind derived --rests-on team/spend --text 'EUR a day'
   set      Change fields. --saw is the version you read. A new value needs its source again
     factkeep set team/spend --saw 1 --value 1240 --source june.md
-  apply    Many changes, all or none, from a file or -
+  apply    All or none, from a file or -
     factkeep apply batch.json
   history  Every version
   link     KEY SOURCE
@@ -25,25 +25,28 @@ Commands. A key is like team/spend. team/ is all below:
   init     --store vault://./knowledge: start here
   build    Files from facts
   serve    Facts over MCP
-  review   --by NAME: approve in browser
+  review   --by NAME: in a browser
   server   Team server
   edge     Copy a server to Git
-  folder   Keep notes and a server in step
+  folder   Notes and a server in step
 For a team. Each --help has more:
-  login    https://SERVER: log in
+  login    https://SERVER
   start    An order for an agent
   inbox    Your tasks. --wait for one
-  pull     Claim a task as a folder with TASK.md
+  pull     Claim a task as a folder
   push     Send changes. --done ends it
   renew    Hold it longer
   ask      Ask a person
-  answer   Answer, as a person
+  answer   As a person
   approve  KEY --saw N
   refuse   KEY WHY --saw N
   give-up  Give it back
+  hand-over Give it on
   reply    Answer on a page
   thread   Talk on a page
   brief    Ask for pages
+  job      Give a job
+  plan     Its plan
   take-back Undo a yes
   assign   Give tasks
   outbox   What you asked for
@@ -63,7 +66,7 @@ Fields for add and set. In a batch, write _ for -:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted
   --status  proposed (default), supported, stale, disputed, superseded, wrong
   --source, --quote, --rests-on, --text
-  --public, --valid-from, --valid-until, --due  Days: public, true from, true until, look again
+  --public, --valid-from, --valid-until, --due  Days: public, true from, until, look again
 With `saw`, a batch changes a fact. batch.json:
   [{"key": "team/spend", "saw": 2, "set": {"value": 1260, "source": "july.md"}},
    {"key": "team/rent", "set": {"value": 300, "kind": "asserted"}}]

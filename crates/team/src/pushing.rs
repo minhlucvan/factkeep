@@ -17,6 +17,7 @@ use crate::editing::Done;
 use crate::files::Unnamed;
 use crate::following::not_by_hand;
 use crate::index::is_below;
+use crate::leaving::Wanted;
 use crate::names::{FOLDER, path_of};
 use crate::placing::is_draft;
 use crate::shapes::{Edited, Held, Made, Push, Pushed, Role, Who};
@@ -317,6 +318,7 @@ impl<S: Store> Team<S> {
         let push = &self.as_drafts(asked_for, holding.as_mut(), is_on_trial).await?;
         if let Some(holding) = &holding {
             Self::keeps_to_brief(holding, asked_for, push)?;
+            Self::keeps_to_plan(holding, asked_for, push)?;
         }
         let used = self.used(&push.used).await?;
         let seen = push.artifacts.iter().map(|made| (&made.key, made.saw));
@@ -353,15 +355,35 @@ impl<S: Store> Team<S> {
             return Err(Error::Conflict(moved));
         }
 
+        let wanted = push.artifacts.iter().map(|made| Wanted {
+            key: &made.key,
+            stood: Some(&made.key),
+            value: &made.artifact,
+        });
+        let first = self.ask_first(who, wanted.collect(), Some(&known)).await?;
+
         let own = |key: &Key| seen.contains_key(key);
         let mut same = Vec::new();
         let mut changes = Vec::new();
         let named_for = &asked_for.rests_on;
         for (asked, made) in asked_for.artifacts.iter().zip(&push.artifacts) {
             let named = named_for.get(&asked.key).map(Vec::as_slice);
+            let instead = first.instead.get(&made.key);
+            let sent;
+            let made = if let Some(instead) = instead {
+                sent = Made { artifact: instead.value.clone(), ..made.clone() };
+                &sent
+            } else {
+                made
+            };
             let mut change = change(who, made, holding.as_ref(), known.get(&made.key), named, own);
             change.made = from.cloned();
-            match known.get(&made.key).filter(|record| repeats(&change, record)) {
+            // Whoever asks for the same once more says nothing new, whatever it rests on.
+            let asks_again = |record: &Record| {
+                instead.is_some_and(|one| one.before.is_some()) && record.fact.value == made.artifact
+            };
+            let is_same = |record: &&Record| repeats(&change, record) || asks_again(record);
+            match known.get(&made.key).filter(is_same) {
                 Some(record) => same.push(Dependency::new(record.key.clone(), record.version)),
                 None => changes.push(change),
             }
@@ -502,6 +524,8 @@ impl<S: Store> Team<S> {
             expected.extend(holding.expected());
             writes.push(Write::new(holding.key.clone(), holding.task.fact()));
         }
+        let more = first.expected.iter().filter(|new| !expected.iter().any(|one| one.key == new.key));
+        expected.extend(more.cloned().collect::<Vec<_>>());
         // Whether it may write, and whether its new pages are drafts, depends on this.
         expected.extend(still);
         expected.extend_from_slice(unmoved);
@@ -519,6 +543,8 @@ impl<S: Store> Team<S> {
         let pages: Vec<Key> =
             push.artifacts.iter().filter(|_| is_agent(who)).map(|made| made.key.clone()).collect();
         let locked = self.locked_pages(&pages).await?;
+        let waits = first.waits();
+        let waits: Vec<Key> = waits.into_iter().cloned().collect();
         if push.dry_run {
             let (edited, tasks, existed) = (Vec::new(), Vec::new(), Vec::new());
             let held = push.held.clone();
@@ -529,6 +555,7 @@ impl<S: Store> Team<S> {
                 tasks,
                 existed,
                 locked,
+                waits,
                 unseen: Vec::new(),
                 new_words,
                 held,
@@ -540,6 +567,14 @@ impl<S: Store> Team<S> {
             claim: done.versions.last().copied().unwrap_or(holding.version),
         });
         let existed = self.existing(&making.known).await?;
+        // A mandate can have let some of them go.
+        let now = if waits.is_empty() {
+            BTreeMap::new()
+        } else {
+            self.newest(waits.iter().cloned().collect()).await?
+        };
+        let still = |key: &Key| now.get(key).is_none_or(|page| Artifact::asks(&page.fact).is_some());
+        let waits = waits.into_iter().filter(still).collect();
         Ok(Some(Pushed {
             unseen: Vec::new(),
             written,
@@ -548,6 +583,7 @@ impl<S: Store> Team<S> {
             tasks: making.keys,
             existed,
             locked,
+            waits,
             new_words,
             held,
         }))
@@ -559,6 +595,7 @@ fn names(task: &Task, page: &Key) -> bool {
     let step = task.step.iter().flat_map(|step| step.reads.iter().chain(&step.gives));
     let keys = task.inputs.iter().map(|input| &input.key).chain(&task.locks).chain(step);
     let keys = keys.chain(task.gives.iter().map(|wanted| &wanted.key));
+    let keys = keys.chain(task.planned.iter().flat_map(|planned| &planned.places));
     let links = task.outputs.iter().chain(&task.earlier).chain(&task.tips.learned);
     keys.chain(links.map(|link| &link.key)).any(|key| key == page)
 }

@@ -200,6 +200,7 @@ const giveFromMenu = async () => {
 /** Opens the window for a new task, and says who should do it. */
 const newTask = async (who) => {
   await click("New task");
+  await click("A small task, without a plan");
   await until("the line", workLine);
   (await until("who does it", () => named("Whoever fits", one("[role=dialog]")))).click();
   (await until(who, () => all("[role=menuitem]").find((it) => it.textContent.trim().startsWith(who)))).click();
@@ -1772,6 +1773,7 @@ async function today(step) {
     atSide("Tasks");
     await until("the tasks", () => text("h1") === "Tasks");
     await click("New task");
+    await click("A small task, without a plan");
     await until("the window", workLine);
     named("Whoever fits", one("[role=dialog]")).click();
     const names = (await until("who does it", () => all("[role=menuitem]").length > 2 && all("[role=menuitem]"))).map((it) => it.textContent);
@@ -1870,7 +1872,9 @@ async function today(step) {
     await until("under new", () => row(NEW, "Old list")?.textContent.includes("Moved it to the trash"));
     is("a yes for an approved one", row(WAITS, "Old prices"));
     await load("/journal");
-    await until("the act", () => lines().some((it) => says(it.textContent, "people/di") && ["moved 2 pages to the trash", "List", "Prices"].every((words) => it.textContent.includes(words))));
+    // What a person approved stays until someone says yes, so the two are not one act.
+    const byDi = (words) => lines().some((it) => says(it.textContent, "people/di") && it.textContent.includes(words));
+    await until("the one that went, and the one that is asked for", () => byDi("moved Old list to the trash") && byDi("asked to put Old prices into the trash"));
     is("not what was written", !lines().some((it) => it.textContent.includes("to the trash") && it.textContent.includes("reports/")));
     await as("people/cy", "/v1/team/review", { key: "old/prices", saw: 2, act: "approve" });
   });

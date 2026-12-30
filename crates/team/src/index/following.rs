@@ -56,7 +56,7 @@ fn last_part(address: &str) -> &str {
     address.rsplit('/').next().unwrap_or_default()
 }
 
-fn below_people(key: &Key) -> bool {
+pub(super) fn below_people(key: &Key) -> bool {
     key.as_str().starts_with("people/")
 }
 
