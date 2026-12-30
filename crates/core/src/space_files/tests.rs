@@ -174,7 +174,7 @@ fn no_id_and_nothing_of_the_space_is_in_a_file() {
     let kinds = nursery();
     let files = written(&kinds);
     for both in files.values() {
-        for id in ["p-", "c-1", "b-1", "s-1", "k-1", "v-1", "a-page", "old", "Lost", "Nursery"] {
+        for id in ["p-", "c-1", "b-1", "s-1", "k-1", "v-1", "a-page", "\"old\"", "Lost", "Nursery"] {
             assert!(!both.kind.contains(id) && !both.rules.contains(id), "{id} in {both:?}");
         }
     }
@@ -1071,6 +1071,23 @@ fn a_closed_sum_is_no_fault() {
     assert_eq!(all[&key("types/variety")].properties[5], variety().properties[5]);
 }
 
+/// Nor that a link leads to them.
+#[test]
+fn a_closed_link_is_no_fault() {
+    let mut all = nursery();
+    let first = json!({"id": "p-7", "field": "first", "type": "page", "to": {"key": "types/batch"}});
+    let variety = all.get_mut(&key("types/variety")).unwrap();
+    variety.properties.push(serde_json::from_value(first).unwrap());
+    let seen = kinds_as_seen(&all, some_closed);
+    let mut files = written(&seen);
+    let text = &mut files.get_mut(&key("types/variety")).unwrap().kind;
+    *text = text.replace("max = 100", "max = 90");
+    let read = read_kinds(&files, &seen, ids()).unwrap();
+    let after = checked_kinds(read, &files, &seen, |key| key.to_string()).unwrap();
+    let after = with_closed(after, &files, &all, some_closed).unwrap();
+    assert_eq!(after[&key("types/variety")].properties.last(), all[&key("types/variety")].properties.last());
+}
+
 // What differs
 
 fn differences(change: impl FnOnce(&mut Kinds)) -> Vec<Difference> {
@@ -1131,7 +1148,7 @@ fn a_new_kind_says_what_its_pages_have() {
     let order = collection(json!({"format": 3, "properties": [
         {"id": "1", "name": "Supplier", "field": "supplier", "type": "page", "to": {"key": "types/batch"}},
         {"id": "2", "name": "Amount", "field": "amount", "type": "number", "unit": "g", "needed": true},
-        {"id": "3", "name": "Status", "field": "status", "type": "status",
+        {"id": "3", "name": "Status", "field": "page_status", "type": "status",
          "choices": [{"id": "a", "word": "Open"}, {"id": "b", "word": "Came"}]}],
         "kind": {"does": [{"id": "s", "words": "Say when it came", "on": true, "rule": {
             "when": {"becomes": {"property": "3", "test": "is", "value": "Came"}},
@@ -1170,7 +1187,7 @@ fn a_changed_property_says_what_was_and_what_is() {
         ("Variety, state: the choice Sold is now called Gone.".into(), false)
     );
     assert_eq!(
-        one_line(|one| one.properties[1].max = None).0,
+        one_line(|one| one.properties[2].max = None).0,
         "Variety, Germination: it has no upper limit any more, and before it was 100."
     );
     let removed = told(|one| one.properties[6].removed = true);

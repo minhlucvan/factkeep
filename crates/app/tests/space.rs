@@ -435,7 +435,8 @@ fn the_history_of_a_hand_in_has_nothing_closed() {
 fn no_search_for_something_closed_finds_a_hand_in() {
     let (world, _) = waits_with_closed_parts();
     let finds = |text: &str| {
-        let found = common::found(&world.facts, &common::words(text));
+        let search = factkeep_app::Search { words: text.into(), ..common::scope("sys") };
+        let found = common::found(&world.facts, &search);
         found.contains(&"sys/hand-ins/one".to_owned())
     };
     // It is found by its own words, so the others would be found too if they were in it.

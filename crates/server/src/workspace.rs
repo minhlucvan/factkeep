@@ -642,7 +642,8 @@ mod tests {
         let store = waiting.store(Role::Approve);
         let write =
             || Write::new(Key::parse("notes/b").unwrap(), Fact::new(1, Kind::Asserted, Status::Proposed));
-        let expects = vec![Expected { key: Key::parse(WAITS).unwrap(), version: None }];
+        let none = |name: &str| Expected { key: Key::parse(name).unwrap(), version: None };
+        let expects = vec![none("notes/b"), none(WAITS)];
         let refused = block_on(store.commit(vec![write()], expects, Author::default())).unwrap_err();
         assert!(matches!(refused, StoreError::NotAllowed(_)), "{refused:?}");
         assert!(refused.to_string().contains("factkeep space show"), "{refused}");

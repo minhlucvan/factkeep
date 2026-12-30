@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use factkeep_contract::{Collection, Key, KindRule, Property, Sentence, Then};
 
-use super::closed::{is_closed_sum, is_for_closed};
+use super::closed::{is_closed_sum, is_for_closed, is_mark};
 use super::reading::{Place, problem_at};
 use super::{FileProblem, KindFiles, whole};
 use crate::formula::{KindOf, settled_anew};
@@ -75,7 +75,7 @@ fn settled_one(
         let (file, place) = about(one, &why);
         problem_at(key, files, file, place, why)
     };
-    if let Some(why) = one.clash().or_else(|| one.kind.problem()) {
+    if let Some(why) = without_closed(&one).clash().or_else(|| one.kind.problem()) {
         return Err(wrong(&one, why));
     }
     let old = stands.get(key).unwrap_or(&nothing);
@@ -117,6 +117,16 @@ fn settled_one(
     }
     one.format = one.format.max(one.needs());
     Ok(one)
+}
+
+/// The kind without what is closed. A mark is no address of a kind, and only whoever sees all can say whether it fits.
+fn without_closed(one: &Collection) -> Collection {
+    let mut one = one.clone();
+    for property in &mut one.properties {
+        property.from.take_if(|from| is_mark(&from.kind.key));
+        property.to.take_if(|to| is_mark(&to.key));
+    }
+    one
 }
 
 /// All that the pages have. A sum that is closed is only a value here, with the type and the unit that are stored.

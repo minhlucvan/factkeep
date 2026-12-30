@@ -290,7 +290,7 @@ fn only_a_closed_part_changed<S: Store>(world: World<S>) {
     nursery(&world);
     let on = waits_without_batches(&world);
     let mut other = variety(100);
-    other.value["_artifact"]["body"]["json"]["properties"][1]["from"]["how"] = json!("max");
+    other.value["_artifact"]["body"]["json"]["properties"][1]["from"]["how"] = json!("largest");
     world.put(VIEWS, other);
     let sees = |key: &Key| !key.as_str().starts_with("types/batch");
     let now = block_on(world.team.one_hand_in(&agent("writer"), &on, sees)).unwrap();
