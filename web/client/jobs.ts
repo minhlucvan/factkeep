@@ -37,7 +37,7 @@ export type JobTask = TaskLine & { plan_step: string; who?: string; handed?: Han
 export type JobShown = { task: string; version: number; title: string; want: string; done_when: string[]; asked_by: string; for?: string; who?: string; handed?: Handed[]; page?: PageAt; is: JobIs; note?: string; plan?: PlanShown; tasks: JobTask[] };
 
 /** A job with its plan, by the job or any task from the plan. */
-export const jobOf = (task: string): string => `/v1/job?${new URLSearchParams({ task })}`;
+export const jobOf = (task: string): string => `/v1/job?task=${encodeURIComponent(task)}`;
 
 /** What is sent, and where to. Each of these answers with the job. */
 type Sent = { path: string; body: object };
