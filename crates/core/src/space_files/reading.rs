@@ -652,7 +652,7 @@ fn rules_of(
         };
         does.push(Sentence { id: String::new(), words: says(row)?, on: row.yes("on", true)?, rule });
     }
-    let same: [&dyn Fn(&Sentence, &Sentence) -> bool; 3] = [
+    let same: [Same<'_, Sentence>; 3] = [
         &|one, other| (&one.words, one.on, &one.rule) == (&other.words, other.on, &other.rule),
         &|one, other| one.words == other.words,
         // A note says nothing for programs, so two of them are not the same because of that.
@@ -673,7 +673,7 @@ fn rules_of(
     let is_said = |one: &KindCheck, other: &KindCheck| {
         stored_formula(one.holds.clone(), Some(&other.holds), &before, now) == other.holds
     };
-    let same: [&dyn Fn(&KindCheck, &KindCheck) -> bool; 3] = [
+    let same: [Same<'_, KindCheck>; 3] = [
         &|one, other| one.words == other.words && is_said(one, other),
         &|one, other| one.words == other.words,
         &is_said,
@@ -687,12 +687,15 @@ fn rules_of(
     Ok((does, checks))
 }
 
+/// Whether two of them are the same one in some way.
+type Same<'a, T> = &'a dyn Fn(&T, &T) -> bool;
+
 /// The id of each one: that of the first from before that is the same in one of these ways, the best way first. No id goes
 /// to two.
 fn ids_of<T>(
     now: &[T],
     old: &[T],
-    same: &[&dyn Fn(&T, &T) -> bool],
+    same: &[Same<'_, T>],
     id: impl Fn(&T) -> &str,
     new_id: &mut impl FnMut() -> String,
 ) -> Vec<String> {

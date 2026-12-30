@@ -323,7 +323,7 @@ impl<S: Store> Team<S> {
         let mut shown = HandInShown {
             what: Dependency::new(found.newest.key.clone(), found.newest.version),
             title: is_open.then(|| found.one.title.clone()),
-            by: found.by().filter(&sees),
+            by: found.by().filter(sees),
             at: found.first.recorded_at,
             differs: Vec::new(),
             texts: Vec::new(),
@@ -337,7 +337,7 @@ impl<S: Store> Team<S> {
             }
             return shown;
         }
-        match space.shown(&found.one.parts, &sees) {
+        match space.shown(&found.one.parts, sees) {
             Ok(HandedShown { differs, texts, closed, .. }) => {
                 shown.differs = differs.into_iter().map(will_differ).collect();
                 let say = |one: factkeep_app::HandedText| WillSay {
@@ -348,7 +348,7 @@ impl<S: Store> Team<S> {
                 shown.texts = texts.into_iter().map(say).collect();
                 shown.closed = closed.then(|| CLOSED.to_owned());
                 if !closed {
-                    let problem = space.to_write(&found.one.parts, &sees).err();
+                    let problem = space.to_write(&found.one.parts, sees).err();
                     shown.stuck = problem.map(|problem| problem.to_string());
                 }
             }

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::actions::act;
 use crate::client::{Folder, Server};
-use crate::commands::{Someone, err, text};
+use crate::commands::{Someone, err};
 use crate::reads::look;
 
 const WORD: &str = "marzipan";
@@ -101,7 +101,9 @@ fn a_copy_of_all_has_nothing_of_it() {
     for scope in ["shop", "sys/hand-ins"] {
         let to = format!("sqlite://{}.db", scope.replace('/', "-"));
         let copy = keeper.run(&["edge", "--from", &from, "--scope", scope, "--to", &to, "--yes"]);
-        let said = format!("{}{}", text(&copy), err(&copy));
+        // What Factkeep keeps for itself is no scope at all.
+        assert_eq!(copy.status.success(), scope == "shop", "{}", err(&copy));
+        let said = format!("{}{}", String::from_utf8_lossy(&copy.stdout), err(&copy));
         assert!(!said.contains(WORD) && !said.contains(&on), "{said}");
     }
     for file in fs::read_dir(&keeper.work).unwrap() {
@@ -124,7 +126,7 @@ fn a_person_says_yes_to_what_they_read() {
     let mut other = good.clone();
     other["shown"] = json!("0123456789abcdef");
     act(&world.server, &world.ana, "hand_in.decide", &other).refused(409, "out_of_date");
-    look(&world.server, &world.ana, "page?key=types/sweet").refused(404, "not_found");
+    look(&world.server, &world.ana, "page?key=types/sweet").refused(404, "unknown_name");
     act(&world.server, &world.ana, "hand_in.decide", &good).is(200);
     look(&world.server, &world.ana, "page?key=types/sweet").is(200);
     assert_eq!(world.one(&world.reader, &on)["ended"]["how"], "yes");

@@ -616,7 +616,7 @@ impl SpaceNow {
             HandedProblem::DoesNotFit(if is_open { why } else { closed.into() })
         };
         for (key, title) in &after.titles {
-            self.may_be_called(key, Some(title)).map_err(&unfit)?;
+            self.may_be_called(key, Some(title)).map_err(unfit)?;
         }
         let kinds = checked_kinds(after.kinds, &BTreeMap::new(), &self.stored, called)
             .map_err(|problem| unfit(problem.to_string()))?;
@@ -687,7 +687,7 @@ impl SpaceNow {
             }
         }
         // Whoever handed it in could see all that it names, and its title can say so.
-        let is_open = names_in(parts).iter().all(|key| may_read(key));
+        let is_open = names_in(parts).iter().all(may_read);
         Ok(HandedShown { differs, texts, closed: after.changes_closed, is_open })
     }
 
