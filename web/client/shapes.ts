@@ -402,6 +402,8 @@ export type FileLook = {
   signed?: boolean;
   search: "all" | "beginning" | "nothing";
   not_compared?: "new" | "other_kind" | "old_unopened";
+  /** What changed, came or went in the parts that are not shown, in words. Without it nobody compared them. */
+  unseen_changes?: string[];
 };
 /** `GET /v1/page/look` */
 export type FileLooked = { id: Id; key: string; version: number; since?: number; file: FileLook };

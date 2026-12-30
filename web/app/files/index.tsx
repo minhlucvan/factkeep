@@ -6,13 +6,13 @@ import { Button } from "../../design/button.tsx";
 import { Tabs } from "../../design/tabs.tsx";
 import { lookedAt } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
-import { many, sentence, whyOf } from "../words.ts";
-import { changedIn, isChangeMarked, isOpening, noWords, notCompared, notShown, whyUnopened } from "./says.ts";
+import { sentence, whyOf } from "../words.ts";
+import { isAllTold, isOpening, noWords, notCompared, notShown, whatChanged, whyUnopened } from "./says.ts";
 import { Grid, Simple } from "./shown.tsx";
 import "./files.css";
 
 type Lies = { name: string; version: number; path?: string };
-type Own = { at: Lies; /** The version that it is compared with. */ since?: number | null | undefined; /** The place where a search found something. */ aim?: string | undefined; /** Says that a person could look at it. */ onRead?: (() => void) | undefined; /** Says that what changed has its mark in here. */ onMarked?: (() => void) | undefined };
+type Own = { at: Lies; /** The version that it is compared with. */ since?: number | null | undefined; /** The place where a search found something. */ aim?: string | undefined; /** Says that a person could look at it. */ onRead?: (() => void) | undefined; /** Whether it surely has other bytes than that version. */ isOther?: boolean; /** Says that all that changed is told in here. */ onTold?: (() => void) | undefined };
 
 /** A file for Excel, Word or PowerPoint in words, as the server read it. No such file is ever opened in the browser. */
 export function Office(own: Own) {
@@ -20,7 +20,7 @@ export function Office(own: Own) {
   return <Look key={lookedAt(own.at.name, own.at.version, { path: own.at.path, since: own.since, at: own.aim })} {...own} />;
 }
 
-function Look({ at: { name, version, path }, since, aim, onRead, onMarked }: Own) {
+function Look({ at: { name, version, path }, since, aim, isOther = false, onRead, onTold }: Own) {
   const { value, why } = useAnswer<FileLooked>(lookedAt(name, version, { path, since }));
   // The answer begins at the place, and names its sheet. Without that place in this version, the file is shown as always.
   const { value: found, why: whyNotFound } = useAnswer<FileLooked>(aim === undefined ? null : lookedAt(name, version, { path, since, at: aim }));
@@ -32,11 +32,11 @@ function Look({ at: { name, version, path }, since, aim, onRead, onMarked }: Own
     if (isRead) onRead?.();
     // It is told once, and `onRead` is a new one with each drawing.
   }, [isRead]);
-  const hasMarks = value !== undefined && isChangeMarked(value.file, since);
+  const isTold = value !== undefined && isAllTold(value.file, since);
   useEffect(() => {
-    if (hasMarks) onMarked?.();
+    if (isTold) onTold?.();
     // The same.
-  }, [hasMarks]);
+  }, [isTold]);
   if (isUnknown) return <p role="alert">{whyUnopened()}</p>;
   if (!value) return isOpening(why) ? <p className="soft">Opening…</p> : <p role="alert">{sentence(whyOf(why))}</p>;
   if (aim !== undefined && !found && isOpening(whyNotFound)) return <p className="soft">Opening…</p>;
@@ -45,14 +45,14 @@ function Look({ at: { name, version, path }, since, aim, onRead, onMarked }: Own
   const nothing = noWords(file);
   const { sheets = [] } = file;
   const sheet = chosen ?? found?.file.sheet ?? file.sheet;
-  const missing = notShown(file, since);
+  const missing = notShown(file);
   const uncompared = since ? notCompared(file, since) : undefined;
-  const changed = since && !uncompared ? changedIn(file) : undefined;
+  const changed = whatChanged(file, since, isOther);
   return (
     <div className="file-shown">
       {missing && <p role="status">{missing}</p>}
       {uncompared && <p role="status">{uncompared}</p>}
-      {changed !== undefined && <p className="soft small">{changed ? many(changed, "change") : "No change"}{file.next !== undefined && !sheets.length ? " so far" : ""} since version {since}</p>}
+      {changed && <p className="soft small">{changed}</p>}
       {sheets.length > 1 && sheet !== undefined && <Tabs name="Sheets" all={sheets.map(({ name, hidden, gone, changed }) => ({ id: name, name: `${name}${gone ? ", gone" : hidden ? ", hidden" : ""}`, ...(changed && { count: changed }) }))} at={sheet} onChoose={setChosen} />}
       {nothing && <p>{nothing}</p>}
       <Parts key={sheet} at={{ name, version, ...(path !== undefined && { path }) }} since={since} first={sheet === file.sheet ? file : undefined} sheet={sheet} found={found && found.file.sheet === sheet ? found.file : undefined} />
