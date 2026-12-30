@@ -231,7 +231,7 @@ fn a_page_of_work_without_a_place_is_with_the_tasks() {
     assert!(found("fairs").get("task").is_none(), "{all}");
 
     let story =
-        look(&office.server, &office.ana, &format!("task?key={}", encoded(&job["task"]))).is(200).json();
+        look(&office.server, &office.ana, &format!("task?task={}", encoded(&job["task"]))).is(200).json();
     let line = &story["line"];
     let put = json!({"task": job["task"], "saw": line["version"], "title": line["title"], "until": null,
         "page": "fairs"});

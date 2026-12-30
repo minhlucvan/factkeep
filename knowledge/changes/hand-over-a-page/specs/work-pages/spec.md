@@ -32,8 +32,8 @@ A task that a person makes in the app SHALL open as a page with the same editor,
 #### Scenario: Left without a word
 - **GIVEN** Ana began new work, and wrote no title and no text
 - **WHEN** she goes on to another page
-- **THEN** the task is dropped, and its page is in the trash
-- **AND** whatever she typed, saved or chose there keeps both
+- **THEN** nothing was made: no task and no page
+- **AND** both are made with the first word, property, cover or comment
 
 ### Requirement: Work without a place stands with the tasks
 The own page of a task that stands in no other page SHALL be found with the tasks. The list of pages in the app MUST NOT show or count it, and `/v1/pages` SHALL say which task a page belongs to.

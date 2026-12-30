@@ -1,0 +1,1 @@
+import{Ci as e,Ln as t,br as n,ii as r}from"./tab-strip-DtDQ6qyI.js";var i=e(),a=({at:e})=>i.jsx(`time`,{dateTime:e,title:n(Date.parse(e)),children:t(Date.parse(e),Date.now())});function o({to:e,children:t}){let{href:n,onOpen:a}=r().link(e);return i.jsx(`a`,{href:n,onClick:e=>a(e),children:t})}export{a as n,o as t};

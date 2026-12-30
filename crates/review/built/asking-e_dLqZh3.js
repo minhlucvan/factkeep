@@ -1,0 +1,1 @@
+import{Oi as e,Ti as t}from"./tab-strip-DtDQ6qyI.js";import{c as n}from"./main-B9ncqUb2.js";var r=e(t(),1),i=new n,a=`askable`,o;function s(e){return o=e,i.tell(a),()=>{o===e&&(o=void 0,i.tell(a))}}var c=()=>o,l=e=>i.add(a,e),u=()=>r.useSyncExternalStore(l,c),d=(e,t)=>[e.trim(),t.trim()].filter(Boolean).join(` `);export{s as n,u as r,d as t};

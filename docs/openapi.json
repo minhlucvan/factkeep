@@ -2293,6 +2293,13 @@
             ],
             "description": "The agent it is for."
           },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is": {
             "anyOf": [
               {
@@ -2403,6 +2410,10 @@
               }
             ],
             "description": "The step of a run that it is, or that it is a part of."
+          },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
           },
           "title": {
             "description": "What a person calls it.",
@@ -7267,6 +7278,13 @@
             ],
             "description": "The agent it is for."
           },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is": {
             "anyOf": [
               {
@@ -7373,6 +7391,10 @@
               }
             ],
             "description": "The step of a run that it is, or that it is a part of."
+          },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
           },
           "title": {
             "description": "What a person calls it.",
@@ -12341,6 +12363,13 @@
             },
             "type": "array"
           },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is": {
             "anyOf": [
               {
@@ -12451,6 +12480,10 @@
               }
             ],
             "description": "The step of a run that it is, or that it is a part of."
+          },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
           },
           "title": {
             "description": "What a person calls it.",
@@ -14437,6 +14470,13 @@
             ],
             "description": "The agent it is for."
           },
+          "held_by": {
+            "description": "Who had it last, also when it waits or is over. Absent if nobody ever took it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is": {
             "anyOf": [
               {
@@ -14543,6 +14583,10 @@
               }
             ],
             "description": "The step of a run that it is, or that it is a part of."
+          },
+          "thrown_away": {
+            "description": "Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,\nand is none: no answer helps. It goes on once that is back.",
+            "type": "boolean"
           },
           "title": {
             "description": "What a person calls it.",
@@ -18713,6 +18757,10 @@
             "description": "The person who handed over that version, or wrote it after they or another one had handed over the one before.",
             "type": "string"
           },
+          "only_opened": {
+            "description": "Whether somebody only opened the task as a page. That is no order of theirs, so the task asks for a yes only if\nwhoever made it said so. It ends as soon as a person writes there or hands the page over.",
+            "type": "boolean"
+          },
           "page": {
             "$ref": "#/components/schemas/Dependency",
             "description": "The page, at the version that counts. A claim sets it to the newest version for which a person stands, and whoever\nclaimed the task works by that one."
@@ -19635,6 +19683,17 @@
               }
             ],
             "description": "Nothing, if there are only pages below it."
+          },
+          "task": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task that it is the own page of. People find such a page with the tasks, so the app does not list one that stands\nat the top."
           },
           "written": {
             "description": "What a person called the folder that it came from.",
@@ -26308,6 +26367,13 @@
             "description": "The tasks that must be done first. Their outputs become inputs.",
             "items": {
               "$ref": "#/components/schemas/Key"
+            },
+            "type": "array"
+          },
+          "answered": {
+            "description": "What people answered to such questions, as it stands on the page of the task. An agent that writes the page anew\nmust keep it there.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
