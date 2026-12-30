@@ -435,6 +435,8 @@ fn quoted(text: &str) -> Option<(&str, &str)> {
 
 struct Allowed {
     licence: String,
+    /// Files of others that come along inside of the package, each with its own licence.
+    parts: Vec<(String, String)>,
     in_app: bool,
     has_reason: bool,
 }
@@ -542,6 +544,15 @@ fn judge_packages(own: &Value, list: &BTreeMap<Exact, Allowed>, lock: &Lock) -> 
                 format!("`{name}` {version} has the licence {}, which is not allowed here", allowed.licence);
             found.push(Finding::new(LIST, problem, fix));
         }
+        for (file, licence) in &allowed.parts {
+            if !licence.split(" AND ").all(|one| IN_THE_APP.contains(&one)) {
+                let fix = "leave this file out; another licence needs the owner, and then a line in xtask/src/web.rs";
+                let problem = format!(
+                    "`{file}` in `{name}` {version} has the licence {licence}, which is not allowed here"
+                );
+                found.push(Finding::new(LIST, problem, fix));
+            }
+        }
         if chosen.contains(&**name) && !allowed.has_reason {
             let fix = "say in `why` what we need it for";
             found.push(Finding::new(LIST, format!("`{name}` was chosen by us and has no reason"), fix));
@@ -573,7 +584,16 @@ fn read_list(text: &str) -> Option<BTreeMap<Exact, Allowed>> {
             _ => return None,
         };
         let has_reason = one["why"].as_str().is_some_and(|why| !why.trim().is_empty());
-        Some(((text("name")?, text("version")?), Allowed { licence: text("licence")?, in_app, has_reason }))
+        let part = |part: &Value| {
+            let has_texts = part["texts"].as_array().is_some_and(|texts| !texts.is_empty());
+            let text = |name: &str| part[name].as_str().map(str::to_owned);
+            has_texts.then_some((text("file")?, text("licence")?))
+        };
+        let parts = one["parts"].as_array().map_or(Some(Vec::new()), |all| all.iter().map(part).collect())?;
+        Some((
+            (text("name")?, text("version")?),
+            Allowed { licence: text("licence")?, parts, in_app, has_reason },
+        ))
     };
     list.as_array()?.iter().map(read).collect()
 }
@@ -1090,6 +1110,26 @@ snapshots:
             "`gone`",
         );
         assert_eq!(listed(PACKAGE, "[", LOCK).len(), 1, "a list that nobody can read");
+    }
+
+    #[test]
+    fn a_file_inside_of_a_package_has_its_own_licence() {
+        let with = |part: &str| {
+            let parts = format!("\"why\": \"It draws\", \"parts\": [{part}]");
+            listed(PACKAGE, &ALLOWED.replace("\"why\": \"It draws\"", &parts), LOCK)
+        };
+        let part = r#"{"file": "a.wasm", "licence": "Apache-2.0 AND BSD-3-Clause", "texts": ["LICENSE_A"]}"#;
+        assert_eq!(with(part), [""; 0]);
+        for other in ["GPL-3.0", "Apache-2.0 AND GPL-3.0"] {
+            let found = with(&part.replace("Apache-2.0 AND BSD-3-Clause", other));
+            assert!(
+                found.len() == 1 && found[0].contains("`a.wasm`") && found[0].contains(other),
+                "{found:?}"
+            );
+        }
+        // Without its text or its licence nobody can pass it on.
+        assert_eq!(with(&part.replace("\"LICENSE_A\"", "")).len(), 1);
+        assert_eq!(with(r#"{"file": "a.wasm", "texts": ["LICENSE_A"]}"#).len(), 1);
     }
 
     #[test]

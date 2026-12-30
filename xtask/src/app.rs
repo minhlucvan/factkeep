@@ -93,7 +93,13 @@ fn build(root: &Path) -> Result<Files, String> {
     let manifest = files.remove("manifest.json").ok_or("Vite wrote no manifest.json")?;
     let manifest: Value = serde_json::from_slice(&manifest).map_err(|error| error.to_string())?;
     let loads = Loads::read(&manifest)?;
-    let licences = licences(root)?;
+    let packages = fs::read_to_string(root.join("web/packages.json")).map_err(|error| error.to_string())?;
+    let packages: Value = serde_json::from_str(&packages).map_err(|error| error.to_string())?;
+    let wrong = unnamed(&files.keys().map(String::as_str).collect::<Vec<_>>(), &parts(&packages));
+    if !wrong.is_empty() {
+        return Err(wrong.join("\n"));
+    }
+    let licences = licences(root, &packages)?;
     fs::write(root.join(FRESH).join(LICENCES), &licences).map_err(|error| error.to_string())?;
     files.insert(LICENCES.into(), licences.into());
     let mut packed = pack(root)?;
@@ -217,10 +223,40 @@ fn node(script: &str, given: &[&Path]) -> Result<String, String> {
     }
 }
 
+/// What is wrong between the built files and the parts that `web/packages.json` names. The licence of a package is that of
+/// its code. A file of another kind came along inside of one, and can have another licence.
+fn unnamed(built: &[&str], parts: &[&str]) -> Vec<String> {
+    let is_ours = |kind: &str| ["js", "css", "svg", "txt"].contains(&kind);
+    // Without the dash and the eight signs that Vite puts into each name.
+    let plain = |name: &&str| {
+        let (own, kind) = name.rsplit_once('.').unwrap_or((name, ""));
+        (!is_ours(kind)).then(|| format!("{}.{kind}", own.get(..own.len().saturating_sub(9)).unwrap_or(own)))
+    };
+    let fits =
+        |part: &str, name: &str| part.strip_prefix('*').map_or(part == name, |end| name.ends_with(end));
+    let files: Vec<String> = built.iter().filter_map(plain).collect();
+    let lost = files.iter().filter(|name| !parts.iter().any(|part| fits(part, name))).map(|name| {
+        format!("{name} comes along with a package; name it with its licence in `parts` of web/packages.json")
+    });
+    let gone = parts
+        .iter()
+        .filter(|part| !files.iter().any(|name| fits(part, name)))
+        .map(|part| format!("no built file is {part}; take it out of `parts` of web/packages.json"));
+    lost.chain(gone).collect()
+}
+
+/// The parts that the list names, of all packages in the app.
+fn parts(list: &Value) -> Vec<&str> {
+    let packages = list.as_array().into_iter().flatten().filter(|one| one["in"] == "app");
+    packages
+        .filter_map(|one| one["parts"].as_array())
+        .flatten()
+        .filter_map(|part| part["file"].as_str())
+        .collect()
+}
+
 /// The licence texts of every package that is in the app.
-fn licences(root: &Path) -> Result<String, String> {
-    let list = fs::read_to_string(root.join("web/packages.json")).map_err(|error| error.to_string())?;
-    let list: Value = serde_json::from_str(&list).map_err(|error| error.to_string())?;
+fn licences(root: &Path, list: &Value) -> Result<String, String> {
     let store = root.join("node_modules/.pnpm");
     let installed: Vec<String> = fs::read_dir(&store)
         .map_err(|error| format!("{}: {error}", store.display()))?
@@ -242,15 +278,6 @@ fn licences(root: &Path) -> Result<String, String> {
                 name.contains("licen") || name.starts_with("notice")
             })
             .collect();
-        // Parts of others inside of a package have a text of their own.
-        texts.extend(
-            one["also"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .map(|text| folder.join(text)),
-        );
         texts.sort();
         if texts.is_empty() {
             return Err(format!("{name} {version} has no licence text, and the app has to carry it"));
@@ -259,6 +286,16 @@ fn licences(root: &Path) -> Result<String, String> {
         for text in texts {
             let text = fs::read_to_string(&text).map_err(|error| format!("{}: {error}", text.display()))?;
             all += &format!("\n{}\n", text.replace("\r\n", "\n").trim());
+        }
+        for part in one["parts"].as_array().into_iter().flatten() {
+            let of = |name: &str| part[name].as_str().unwrap_or("");
+            all += &format!("\n---- {} ({}) ----\n", of("file"), of("licence"));
+            for text in part["texts"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                let text = folder.join(text);
+                let text =
+                    fs::read_to_string(&text).map_err(|error| format!("{}: {error}", text.display()))?;
+                all += &format!("\n{}\n", text.replace("\r\n", "\n").trim());
+            }
         }
     }
     Ok(all)
@@ -320,6 +357,25 @@ mod tests {
             wrong[0].starts_with("crates/review/built/main-A.js is not what its source gives"),
             "{wrong:?}"
         );
+    }
+
+    #[test]
+    fn a_file_that_came_along_is_named_with_its_licence() {
+        let built = [
+            "main-A1B2C3D4.js",
+            "main-A1B2C3D4.css",
+            "licences.txt",
+            "UTF-16-H-D7xz-vZN.bcmap",
+            "a-BUnLb-NU.wasm",
+        ];
+        assert_eq!(unnamed(&built, &["*.bcmap", "a.wasm"]), [""; 0]);
+        let wrong = unnamed(&built, &["*.bcmap"]);
+        assert!(wrong.len() == 1 && wrong[0].starts_with("a.wasm comes along"), "{wrong:?}");
+        let wrong = unnamed(&built, &["*.bcmap", "a.wasm", "b.pfb"]);
+        assert!(wrong.len() == 1 && wrong[0].contains("no built file is b.pfb"), "{wrong:?}");
+        let list = serde_json::json!([{"in": "app", "parts": [{"file": "a.wasm"}]}, {"in": "app"},
+            {"in": "builders", "parts": [{"file": "b.wasm"}]}]);
+        assert_eq!(parts(&list), ["a.wasm"]);
     }
 
     /// The same content can be packed in more than one way, and one that nobody packed is still missing.
