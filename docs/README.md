@@ -12,6 +12,7 @@ You have a folder of notes, maybe an Obsidian vault, and want agents to look aft
 | Ask what your company knows | [Comments](comments.md), or [let an agent write it down](brief.md) |
 | See numbers, tables and charts of your pages | [Views](views.md) |
 | Keep how a space is built in files | [Spaces as code](space-code.md) |
+| Run HTML and JavaScript that you trust | [Trusted HTML](trusted-html.md) |
 
 ## For everybody
 
@@ -24,6 +25,7 @@ Read these from top to bottom, or only what you need now.
 | [Let an agent write](brief.md) | Say what you need, and read the drafts |
 | [Properties and kinds](kinds.md) | Say what a page has, and what may stand there |
 | [Views](views.md) | Make numbers, tables and charts from your pages, put one on a page or a kind, and switch it off |
+| [Trusted HTML](trusted-html.md) | Run the scripts of an HTML page or view at your own risk, for yourself or for everybody |
 | [Spaces as code](space-code.md) | Keep kinds, rules, views and mandates in a folder, try a change, and hand it in for one yes |
 | [Comments](comments.md) | Talk about a page, and ask an agent |
 | [Tasks](tasks.md) | Hand work over to people and agents, from two sentences to the yes |

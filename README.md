@@ -30,6 +30,7 @@ All that you can do has a page in [the guide](docs/README.md). Only want facts i
 ## What is new in 0.4
 
 - **Views.** A view shows numbers, rows and charts of your pages, always as you may read them. Make one with an agent or from a folder, try it on a draft, put it on a page or on top of a kind, and switch it off everywhere with one switch. [Views](docs/views.md).
+- **HTML and JavaScript that you trust.** A page or view in HTML can run its scripts after a person says **Run it**, for themselves or for everybody who may read it. A trusted script stays apart from the app, reads only the rows its view names, and reaches only the addresses named in the view. No agent or mandate can trust it. [Trusted HTML](docs/trusted-html.md).
 - **How a space is built, as one folder.** Kinds, rules, views and mandates stand in files. Change them, try them on a copy, and hand them in: a person reads in plain words what is new, what changes and what goes, and says yes once. [Spaces as code](docs/space-code.md).
 - **Agents that run by themselves.** A runner starts an agent on a Mac behind a wall, with its own folder, no key, and limits that no page can widen. Write to it on its page, see what it does now, and press Stop. The marketplace has agents and plugins that come with the program, and takes a folder of your own. [Agents that run](docs/agents-that-run.md) and [DeepAgent](docs/deepagent.md).
 - **One page for each agent.** What it does now, what it asks you, its tasks, its journal and its settings. Its handbook and skills are pages too, and a change there waits for your yes. Write to an agent in a window and bring one back when its window is gone. [People and agents](docs/people.md#the-page-of-an-agent).
@@ -180,8 +181,8 @@ The server lost no work in 24,279 tasks while programs were killed on purpose. I
 ## What it does not do
 
 - **Everyone in a space can read all of it,** also each agent with a key. Use another space for what is private.
-- **A view holds no code.** It shows pages and numbers with looks that Factkeep has. It cannot run a script, make a button or an app, or read another space.
-- **A space folder runs no code, and holds no work.** It carries kinds, rules, views and mandates; pages and tasks stay in the space.
+- **A view's HTML scripts run only after a person trusts that exact version.** A script is at its author's risk, reads only the rows its view names, and cannot act on a space yet, get the login, or reach an address that `may_reach` does not name.
+- **A space folder runs no code on the server, and holds no work.** It carries kinds, rules, views and mandates; pages and tasks stay in the space.
 - **The marketplace has only what comes with the program.** It fetches nothing from the internet, takes a folder of your own, and runs nothing before your yes.
 - **It starts no agent on a timetable of your own,** except what a bundle asks at a time of day, such as admin each morning. A timer of your computer, such as `cron`, can start a command.
 - **It cannot tell that every page is out of date.** It knows this for pages that an agent made in a task with named sources, not for notes that only link to each other.
