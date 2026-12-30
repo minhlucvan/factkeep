@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { give, type BoxShown, type WorkPage } from "../client/handed.ts";
 import type { Page, TaskLine } from "../client/shapes.ts";
-import { asked, hasPlan, noteOn, seenIn, standsAtTasks, taskOfDraft, untrue, wants } from "./handed.ts";
+import { asked, hasPlan, isMarkedAtTasks, noteOn, seenIn, standsAtTasks, taskOfDraft, untrue, wants } from "./handed.ts";
 import { askedIn, asksIn } from "./words.ts";
 
 const ME = { name: "people/ana", role: "approve" } as const;
@@ -108,4 +108,11 @@ test("a page of work belongs to Tasks until somebody puts it into another page",
   const job = { task: "sys/tasks/letter", title: "Letter", part: "plan", is: "plan_waits" } as unknown as NonNullable<Page["job"]>;
   expect(standsAtTasks({ key: "letter/plan", job })).toBe(true);
   expect(standsAtTasks({ key: "fairs/letter/plan", job })).toBe(false);
+});
+
+/// Scenario: work-pages: Open without a place
+/// Scenario: work-pages: Put into another page
+test("the side marks Tasks for work and its plan, also in another page", () => {
+  const job = { task: "sys/tasks/letter", title: "Letter", part: "plan", is: "plan_waits" } as unknown as NonNullable<Page["job"]>;
+  expect([isMarkedAtTasks({ work: work(writing) }), isMarkedAtTasks({ job }), isMarkedAtTasks({})]).toEqual([true, true, false]);
 });

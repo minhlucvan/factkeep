@@ -4,7 +4,7 @@
 //! it over. Once anybody else wrote there, also one who may hand it over, nothing after that is an order before somebody
 //! hands the page over again. So nobody gives an agent orders in the name of another one.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use factkeep_contract::{
     Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, PageOrder, Plan,
@@ -388,6 +388,15 @@ impl<S: Store> Team<S> {
             is_seen.then(|| (page.clone(), task.clone()))
         };
         Ok(pages.iter().filter_map(task).collect())
+    }
+
+    /// The own pages of all tasks of which this caller may know.
+    pub async fn pages_of_work(&self, who: &Who) -> Result<HashSet<String>, Error> {
+        self.refresh().await?;
+        let index = self.index();
+        let is_seen = |task: &Key| index.entry(task).is_some_and(|entry| self.sees(who, &index, entry));
+        let all = index.opened().filter(|(page, task)| !index.is_gone(page) && is_seen(task));
+        Ok(all.map(|(page, _)| page.to_string()).collect())
     }
 
     /// The order of a task as it is now. None if its goal is the order.

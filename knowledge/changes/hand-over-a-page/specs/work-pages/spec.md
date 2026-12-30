@@ -35,21 +35,22 @@ A task that a person makes in the app SHALL open as a page with the same editor,
 - **THEN** nothing was made: no task and no page
 - **AND** both are made with the first word, property, cover or comment
 
-### Requirement: Work without a place stands with the tasks
-The own page of a task that stands in no other page SHALL be found with the tasks. The list of pages in the app MUST NOT show or count it, and `/v1/pages` SHALL say which task a page belongs to.
+### Requirement: Work stands with the tasks
+The own page of a task SHALL be found with the tasks, wherever it stands. The list of pages in the app MUST NOT show or count it or what lies in it, and `/v1/pages` SHALL have it and say which task a page belongs to.
 
 #### Scenario: The list at the side
-- **GIVEN** a page of work that stands in no other page, with a page inside
+- **GIVEN** a page of work with a page inside
 - **WHEN** Ana looks at the pages at the side
 - **THEN** neither is there, and the total does not count them
 - **AND** an agent finds the page in `/v1/pages`, with its task
 
 #### Scenario: Put into another page
 - **WHEN** Ana puts the page of work into another page
-- **THEN** it stands there at the side
+- **THEN** the side shows it there no more than before, and does not count it below that page
+- **AND** whoever is on the page of the work finds what lies in it
 
 #### Scenario: Open without a place
-- **WHEN** Ana reads a page of work that stands in no other page
+- **WHEN** Ana reads a page of work
 - **THEN** Tasks is marked at the side, and no page is
 
 #### Scenario: An agent splits its work

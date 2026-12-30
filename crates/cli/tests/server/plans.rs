@@ -398,8 +398,20 @@ fn a_page_of_work_without_a_place_is_with_the_tasks() {
     let put = json!({"task": job["task"], "saw": line["version"], "title": line["title"], "until": null,
         "page": "fairs"});
     act(&office.server, &office.ana, "task.change", &put).is(200);
+    // There it is with the tasks too, and what lies in it goes with it. An ordinary page stays.
+    page("fairs/plan", "The plan of the fairs");
     let inside = list(&office.ana, "/api/pages?in=fairs");
-    assert_eq!((names(&inside).len(), &inside["places"][0]["task"]), (1, &job["task"]), "{inside}");
+    assert_eq!((names(&inside), &inside["total"]), (vec!["fairs/plan".to_owned()], &json!(1)), "{inside}");
+    let side = list(&office.ana, "/api/pages");
+    let fairs = side["places"].as_array().unwrap().iter().find(|one| one["key"] == "fairs").unwrap();
+    assert_eq!(fairs["below"], 1, "only what the side shows is counted: {side}");
+    // Whoever is on the page of the work finds what lies in it, and an agent finds all of it.
+    let moved = format!("fairs/{own}");
+    let below = list(&office.ana, &format!("/api/pages?in={}", encoded(&json!(moved))));
+    assert_eq!(names(&below), [format!("{moved}/cable")], "{below}");
+    let all = list(&office.writer, "/v1/pages?in=fairs");
+    let work = all["places"].as_array().unwrap().iter().find(|one| one["key"] == *moved).unwrap();
+    assert_eq!((&work["task"], &work["below"]), (&job["task"], &json!(1)), "{all}");
 }
 
 /// Scenario: work-pages: What it asks first

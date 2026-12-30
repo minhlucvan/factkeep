@@ -1,6 +1,6 @@
 //! What the lists of pages say, place by place, and what a search finds. The pages come from the index of the space.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::ops::Bound;
 use std::sync::Arc;
 use std::time::Duration;
@@ -504,7 +504,13 @@ fn tasks_of(caller: &Caller, pages: &[Key]) -> Result<BTreeMap<Key, Key>, Refuse
     Ok(block_on(caller.workspace.team.tasks_of(&caller.who, pages))?)
 }
 
-/// `is_side` is for the list at the side of the app, which has no page of work that stands in no other page.
+/// Every page that is the own page of a task. See [`factkeep_team::Team::pages_of_work`].
+fn pages_of_work(caller: &Caller) -> Result<HashSet<String>, Refused> {
+    Ok(block_on(caller.workspace.team.pages_of_work(&caller.who))?)
+}
+
+/// `is_side` is for the lists of the app, such as the one at the side. They have no page of work and nothing that lies in
+/// one, and count neither. Whoever asks what lies in such a page gets that.
 fn places_after(
     caller: &Caller,
     pages: &BTreeMap<Key, Line>,
@@ -519,9 +525,17 @@ fn places_after(
     // Names that only begin alike, such as `teas-old`, may stand between a place and what is below it.
     let begins = |key: &Key| place.is_none_or(|place| key.as_str().starts_with(place.as_str()));
     let all = pages.range::<Key, _>((from, Bound::Unbounded)).take_while(|(key, _)| begins(key));
+    let of_work = if is_side { pages_of_work(caller)? } else { HashSet::new() };
+    let is_work = |name: &str| {
+        let ends = name[start..].match_indices('/').map(|(at, _)| start + at).chain([name.len()]);
+        !of_work.is_empty() && ends.into_iter().any(|end| of_work.contains(&name[..end]))
+    };
     for (key, line) in all {
         let name = key.as_str();
         if start > 0 && name.as_bytes()[start - 1] != b'/' {
+            continue;
+        }
+        if is_work(name) {
             continue;
         }
         let end = name[start..].find('/').map_or(name.len(), |end| start + end);
@@ -531,13 +545,6 @@ fn places_after(
         } else {
             entry.1 += 1;
             entry.2 = entry.2.or_else(|| written(&name[..end], key, &line.file.as_ref()?.path));
-        }
-    }
-    if is_side && place.is_none() {
-        let tops = found.iter().filter(|(_, (page, ..))| page.is_some());
-        let tops: Vec<Key> = tops.filter_map(|(name, _)| Key::parse(name).ok()).collect();
-        for page in tasks_of(caller, &tops)?.keys() {
-            found.remove(page.as_str());
         }
     }
     let total = found.len();
