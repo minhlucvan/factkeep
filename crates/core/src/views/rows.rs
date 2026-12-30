@@ -381,18 +381,13 @@ impl<'a> Reading<'a> {
         let of = self.source(name)?;
         let mut told = before.and_then(|before| before.told);
         let things = match (&read.over, before) {
-            (Some(_), before) => {
+            // They are followed already only where this read takes its rows.
+            (Some(_), _) => {
                 let went = self.land.over.get(name);
                 let went =
                     went.ok_or_else(|| format!("nobody read how the pages of {} went", quoted(name)))?;
                 told = Some(&went.told);
-                let followed: Option<BTreeSet<&Key>> =
-                    before.map(|before| before.things.iter().map(|page| &page.key).collect());
-                let is_there = is_there(read)?;
-                let is_followed = |page: &&ViewThing| {
-                    followed.as_ref().map_or_else(|| is_there(page), |all| all.contains(&page.key))
-                };
-                went.things.iter().filter(is_followed).collect()
+                went.things.iter().collect()
             }
             (None, Some(before)) => before.things.clone(),
             (None, None) => self.things(read)?,
