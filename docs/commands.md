@@ -68,7 +68,7 @@ END
 | `factkeep hook` | Called by [the plugin for Claude Code](#keep-an-agent-at-work-in-claude-code). Nobody types it | no |
 | `factkeep edge` | Copies a part of a server into a folder in Git or a SQLite file, with its history. See [edge](#edge) | only the copy |
 | `factkeep folder` | Keeps a folder of notes and the pages of a server in step. See [folder](#folder) | after a person approved it |
-| `factkeep space` | Writes the kinds of a space with their rules into a folder, says what that folder would change, and hands it in for a yes. See [space](#space) | with `hand-in`, `yes`, `no` and `withdraw` |
+| `factkeep space` | Writes how a space is built, with its kinds, rules, views and mandates, into a folder, says what that folder would change, and hands it in for a yes. See [space](#space) | with `hand-in`, `yes`, `no` and `withdraw` |
 | `factkeep inbox` and [others](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
@@ -444,7 +444,7 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 
 ### space
 
-`factkeep space` writes how a space is built into a folder: each kind with what its pages have, its rules and its texts. An agent or a person changes the files, asks what that would do, and hands it in. The space changes only when a person says yes, and then all of it changes at once.
+`factkeep space` writes how a space is built into a folder: each kind with what its pages have, its rules and its texts, each view, and each mandate. An agent or a person changes the files, asks what that would do, and hands it in. The space changes only when a person says yes, and then all of it changes at once.
 
 | Command | What it does |
 | --- | --- |
@@ -461,6 +461,8 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 Without a folder, it is the one where you are. The first time it must be new or empty, and it cannot lie inside a vault. A file that you delete changes nothing in the space.
 
 If a hand-in changes something that you may not read, you learn only that something in it is closed to you, and somebody else decides. If a part of the space changed since it was handed in, nobody can say yes to it: get the space again, and hand in the folder once more. No other command shows what was handed in, also not `get`, `history`, `find` or `edge`, if the space is on a server.
+
+**Comments in the files stay in your folder.** The space keeps no comments that you write in a file (lines that begin with `#`), so another folder that gets the space does not see them. A change in the app does not take them out of a folder that is there already. [Spaces as code](space-code.md) has the whole way.
 
 ## Work in a team
 

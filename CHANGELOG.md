@@ -20,6 +20,9 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 - `factkeep keys`, and `/keys` on a server, list for agents what one can do in the app with keys, and the address that does the same.
 
 - **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. Agents go on when you close the window. You build it yourself, for your own computer. [The desktop app](docs/desktop.md).
+- **Views that anybody can make, and that agents can build.** A view is a page under **Views** with a file that says what it reads, works out and shows: numbers, tables, boards, cards, lists, calendars, bars, lines, progress and text, put together in columns. A new version waits for a person's yes; until then only whoever asked and those who may approve see the draft, with real data. One switch turns a view off everywhere, and a missing property never closes the page. [Views](docs/views.md).
+- **A view stands on any page, or on top of a kind.** Put an approved view on a page with `/` or **Add to this page**, with what only that page sets; or write `top_of` so it stands above every page of a kind. What it shows always follows the rights of whoever looks. Values that are worked out and checks of a kind also stand on the page of the kind, and a check waits in Today for its yes. [Views](docs/views.md).
+- **How a space is built is one folder.** `factkeep space get FOLDER` writes kinds, rules, texts, views and mandates as files that name properties as people read them. `space check` says in plain words what the folder would change, `space try` tries it on a copy in memory without making a task, and `space hand-in` hands it all in as one change. A person reads it in Today and says yes once, with the word for what they read; an agent never says yes. A change can be taken back as a whole, and pages keep what people wrote. [Spaces as code](docs/space-code.md).
 
 ### Changed
 
