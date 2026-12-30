@@ -10,4 +10,6 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 - [x] 1.5 PDF in a closed frame. The owner said yes to PDF.js on 29 December 2026: `pdfjs-dist` 6.5.438 from npm, and no other package. Only `pdf.min.mjs` and `pdf.worker.min.mjs` are loaded, 1.75 MB together, and only when a PDF opens. Two decoders for scans, two fonts for signs and the maps of letters come one by one, only when a file needs them. `pdf.sandbox` stays out, so scripts in a PDF never run
 - [ ] 1.6 Files from real Excel, Word and PowerPoint. Until now all trial files were made by programs
 - [x] 1.7 Walk: an agent hands in a workbook, a person looks at it and says yes. Test: `cargo test -p factkeep --test server walk::files -- --ignored`
+- [x] 1.9 Text, CSV and HTML that somebody put in, and the words beside the yes where nothing can be shown. Test: `pnpm --dir web exec vitest run app/files app/thing app/unsearched.test.tsx`
+- [ ] 1.10 The server opens a single HTML file in the closed frame, as it does with one in a folder. Until then the app shows its source and says so
 - [ ] 1.8 Everything. Test: `cargo xtask verify`

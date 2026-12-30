@@ -17,6 +17,18 @@ The app SHALL show what stands in an Excel, Word, PowerPoint or PDF file to ever
 - **WHEN** a person opens a PDF of three pages
 - **THEN** they can read all three, and nothing in it runs or calls an address
 
+#### Scenario: Plain text
+- **WHEN** a person opens a text whose new version has another line
+- **THEN** they see its lines as they stand, never as HTML, and only that line has a mark
+
+#### Scenario: CSV
+- **WHEN** a person opens a CSV with commas, semicolons or tabs between its cells, and with lines in quotes
+- **THEN** they see a table as that of a workbook, with the cells that changed, and of a long one how much of it is shown
+
+#### Scenario: A web page that somebody put in
+- **WHEN** a person opens an HTML file
+- **THEN** it stands in the closed frame without scripts, below a line that says who put it in, and never in the app itself
+
 #### Scenario: Without the right
 - **WHEN** somebody who may not read the file asks for its cells or finds words from it
 - **THEN** they get what they would get for a file that is not there
@@ -54,6 +66,10 @@ If a part of a file cannot be shown, the app MUST say which, before a person is 
 #### Scenario: Too large, locked or damaged
 - **WHEN** a file is too large, has a password or is damaged
 - **THEN** the app says which of them it is, offers the download, and other people notice nothing
+
+#### Scenario: Nothing to show
+- **WHEN** a file of which the app can show nothing waits for a yes, such as a ZIP
+- **THEN** the app says beside the yes that this file cannot be shown here
 
 ### Requirement: A person sees what changed
 For a new version the app SHALL mark what is different from the approved one.

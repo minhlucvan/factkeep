@@ -99,7 +99,7 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
           <Versions place={name} now={version} addressOf={(one) => address(one)} />
         </>
       }
-      isWide={asked.isBeside || (review.file !== undefined && kindOf(review.file.name) === "Excel")}
+      isWide={asked.isBeside || (review.file !== undefined && ["Excel", "CSV"].includes(kindOf(review.file.name)))}
     >
       <div className="told">
       <p className="soft">
@@ -149,6 +149,9 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
   const [files] = useState(() => filesOf(review));
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
   const [isTold, setTold] = useState(false);
+  /** The files of which nothing can be shown. An empty name is the page itself. */
+  const [hidden, setHidden] = useState<readonly string[]>([]);
+  const hide = (path: string) => setHidden((now) => (now.includes(path) ? now : [...now, path]));
   const seen = () => setRead((now) => new Set([...now, ""]));
   const rule = ruleIn(stored);
   const strange = rule ? strangeIn(rule) : [];
@@ -177,16 +180,16 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
         <TipWords tip={tip} {...(since !== null && older && { older })} />
       </>
     ) : kind === "folder" && files.all.length ? (
-      <Files review={review} since={since} all={files} aim={asked.aim} onRead={(path) => setRead((now) => new Set([...now, path]))} />
+      <Files review={review} since={since} all={files} aim={asked.aim} onRead={(path) => setRead((now) => new Set([...now, path]))} onHidden={hide} />
     ) : (
       <>
         {!asked.isBeside && <Value review={review} />}
-        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} onRead={seen} onTold={() => setTold(true)} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
+        {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} who={review.by} onRead={seen} onTold={() => setTold(true)} onHidden={() => hide("")} /> : review.frame && <MadePage at={{ name: key, version }} onRead={seen} />}
         {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isTold)} isWhole />}
       </>
     );
   return (
-    <Decide review={review} rule={rule} isReady={isReady && !isOlder} question={question} parts={parts} isLine={!asked.isBeside && Boolean(review.file ?? review.frame)}>
+    <Decide review={review} hidden={hidden} rule={rule} isReady={isReady && !isOlder} question={question} parts={parts} isLine={!asked.isBeside && Boolean(review.file ?? review.frame)}>
       <div className="thing told">{content}</div>
     </Decide>
   );
@@ -201,12 +204,12 @@ const isInHeading = (review: Reviewed): boolean => {
 /** So many files stand open. Each of the others opens with a press. */
 export const OPEN = 2;
 
-export function Files({ review: { key, version }, since, all: { all, gone }, aim, onRead }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; aim?: Aim | undefined; onRead: (path: string) => void }) {
+export function Files({ review: { key, version }, since, all: { all, gone }, aim, onRead, onHidden }: { review: Reviewed; since: number | null; all: ReturnType<typeof filesOf>; /** Hears of a file of which nothing can be shown. */ onHidden?: ((path: string) => void) | undefined; aim?: Aim | undefined; onRead: (path: string) => void }) {
   return (
     <>
       {all.map((file, at) => (
         <Fragment key={file.path}>
-          <OneFile at={{ name: key, version, path: file.path }} file={file} question={fileOf(key, version, file.path, since)} since={since} isFirst={at < OPEN} aim={aim?.path === file.path ? aim.at : undefined} onRead={onRead} />
+          <OneFile at={{ name: key, version, path: file.path }} file={file} question={fileOf(key, version, file.path, since)} since={since} isFirst={at < OPEN} aim={aim?.path === file.path ? aim.at : undefined} onRead={onRead} onHidden={onHidden} />
           {/* First the words by which it works, then what it may do. */}
           {at === 0 && isHandbook(key) && <MayDo review={{ key, version }} files={all} />}
         </Fragment>
@@ -223,17 +226,21 @@ export function Files({ review: { key, version }, since, all: { all, gone }, aim
   );
 }
 
-function OneFile({ at, file: { path, change }, question, since, isFirst, aim, onRead }: { at: { name: string; version: number; path: string }; file: FileAt; question: string; since: number | null; isFirst: boolean; /** Where in this file a search leads. */ aim: string | undefined; onRead: (path: string) => void }) {
+function OneFile({ at, file: { path, change }, question, since, isFirst, aim, onRead, onHidden }: { onHidden: ((path: string) => void) | undefined; at: { name: string; version: number; path: string }; file: FileAt; question: string; since: number | null; isFirst: boolean; /** Where in this file a search leads. */ aim: string | undefined; onRead: (path: string) => void }) {
   const [isOpen, setOpen] = useState(isFirst || aim !== undefined);
   const all = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (aim !== undefined) all.current?.scrollIntoView();
   }, [aim]);
-  const by = shownBy({ name: path, media: "application/octet-stream" });
   const { value, why } = useAnswer<TextFile>(isOpen ? question : null);
+  const byName = shownBy({ name: path, media: "application/octet-stream" });
+  // The server looked whether it is a text, and one in older letters is still one by its name.
+  const by = value && value.show !== "none" ? undefined : byName === "any" || byName === "page" ? undefined : byName;
+  const isHidden = value?.show === "none" && !by;
   useEffect(() => {
     // What the server shows in words, or the frame of a PDF, says itself when it is there.
     if (value && !by) onRead(path);
+    if (isHidden) onHidden?.(path);
     // It is told once, and `onRead` is a new one with each drawing.
   }, [value, path]);
   return (
@@ -245,9 +252,9 @@ function OneFile({ at, file: { path, change }, question, since, isFirst, aim, on
       {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : by ? (
         <>
           <About at={at} name={path.slice(path.lastIndexOf("/") + 1)} isNamed kind={kindOf(path)} size={value.size} />
-          <Inside at={at} by={by} since={value.change ? since : null} aim={aim} title={path} isOther={value.change === "changed"} onRead={() => onRead(path)} />
+          <Inside at={at} by={by} since={value.change ? since : null} aim={aim} title={path} size={value.size} isOther={value.change === "changed"} onRead={() => onRead(path)} onHidden={() => onHidden?.(path)} />
         </>
-      ) : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}
+      ) : <p role="alert">This file cannot be shown here.</p>}
     </details>
   );
 }
@@ -299,18 +306,18 @@ function Stored({ name, version }: { name: string; version: number }) {
 }
 
 /** What to know right before a yes, as long as one is open for this version and this person may give it. */
-export function BeforeYes({ review, rule, role }: { review: Reviewed; rule: ReturnType<typeof ruleIn>; role: Role }) {
+export function BeforeYes({ review, hidden, rule, role }: { review: Reviewed; hidden?: readonly string[] | undefined; rule: ReturnType<typeof ruleIn>; role: Role }) {
   if (!mayDecide(review, role) || review.standing === "approved") return null;
   return (
     <>
-      <Unsearched files={review.unseen} />
+      <Unsearched files={review.unseen} hidden={hidden} />
       <p>{meansOf(review, rule)}</p>
     </>
   );
 }
 
 /** The content, and the yes to it. A file can be long, so its yes is one quiet line above it, as on every page. */
-function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf, Made, Said, sourcesOf }, isLine, children }: { review: Reviewed; rule: ReturnType<typeof ruleIn>; isReady: boolean; question: string; parts: BesideYes; isLine: boolean; children: ReactNode }) {
+function Decide({ review, hidden, rule, isReady, question, parts: { CoversBox, coversOf, Made, Said, sourcesOf }, isLine, children }: { review: Reviewed; hidden: readonly string[]; rule: ReturnType<typeof ruleIn>; isReady: boolean; question: string; parts: BesideYes; isLine: boolean; children: ReactNode }) {
   const { me } = useSpace();
   const { key, standing, version, latest, moved, unchecked } = review;
   const { value: called } = useAnswer<Called>(calledOf(sourcesOf(review)));
@@ -323,7 +330,7 @@ function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf,
   const waits = may && standing !== "approved";
   const yes = version === latest && me.role !== "read" && (
     <section className={isLine ? "thing-line" : "thing-yes"} aria-label="Your yes">
-      {isLine ? waits && <p>{standing === "accepted" ? "A mandate accepted it already." : "It waits for your yes."}</p> : <BeforeYes review={review} rule={rule} role={me.role} />}
+      {isLine ? waits && <p>{standing === "accepted" ? "A mandate accepted it already." : "It waits for your yes."}</p> : <BeforeYes review={review} hidden={hidden} rule={rule} role={me.role} />}
       {covers.length > 0 && <CoversBox all={covers} />}
       <Made review={review} />
       {pen ? (
@@ -345,7 +352,7 @@ function Decide({ review, rule, isReady, question, parts: { CoversBox, coversOf,
           </Button>
         </p>
       )}
-      {isLine && waits && <Unsearched files={review.unseen} isSmall />}
+      {isLine && waits && <Unsearched files={review.unseen} hidden={hidden} isSmall />}
       {waits && (unchecked || moved.length > 0) && <p className="soft small">{unchecked ? "You can say yes when everything below it can be read." : "You can say yes when it is up to date with what it rests on."}</p>}
     </section>
   );

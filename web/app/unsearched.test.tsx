@@ -23,6 +23,15 @@ test("the line names what nobody could search", () => {
   expect(words("a.pdf", "b.xlsm", "c.pdf", "d.pdf")).toContain("all of a.pdf, b.xlsm and 2 more files for");
 });
 
+/// Scenario: file-views: Nothing to show
+test("what nobody can see here is named beside the yes", () => {
+  const said = (hidden: string[], files: string[] = []) => plain(renderToStaticMarkup(<Unsearched files={files} hidden={hidden} />));
+  expect(said([""])).toBe("This file cannot be shown here. Open it before you say yes.");
+  expect(said([""], [""])).toBe("This file cannot be shown here. Factkeep could not search all of this file for passwords. Open it before you say yes.");
+  expect(said(["a.zip"])).toBe("a.zip cannot be shown here. Open it before you say yes.");
+  expect(said(["a.zip", "b.bin"], ["a.zip"])).toBe("a.zip and b.bin cannot be shown here. Factkeep could not search all of a.zip for passwords. Open them before you say yes.");
+});
+
 test("it stands right above what the yes means, and plain", () => {
   const html = renderToStaticMarkup(<BeforeYes review={review()} rule={undefined} role="approve" />);
   expect(plain(html)).toBe(`${LINE}People and agents can rely on it after your yes.`);

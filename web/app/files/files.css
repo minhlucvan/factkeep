@@ -141,3 +141,10 @@
   padding: 0;
   border: 0;
 }
+/* A text as it stands. A long line goes on below, so that nothing of it is out of sight. */
+.file-shown .plain {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}

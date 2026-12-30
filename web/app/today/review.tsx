@@ -451,6 +451,8 @@ function Together(own: WithHead & { group: Alike; who: string }) {
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
   /** What moved below some of them, as it stands here. */
   const [below, setBelow] = useState<Readonly<Record<string, Moved | undefined>>>({});
+  /** For each version its files of which nothing can be shown. */
+  const [hidden, setHidden] = useState<Hidden>(new Map());
   const mayYes = canSay && chosen.every(({ key, version }) => read.has(`${key}@${version}`));
   const decide = async (act: "approve" | "refuse") => {
     if (!canSay || (act === "approve" && !mayYes)) return;
@@ -513,7 +515,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
                   <Whole key={version} one={one} onRead={(may, moved) => {
                       setRead((before) => withOne(before, `${key}@${version}`, may));
                       setBelow((before) => ({ ...before, [key]: moved }));
-                    }} />
+                    }} onHidden={(path) => setHidden((now) => withHidden(now, `${key}@${version}`, path))} />
                 </div>
               </li>
             );
@@ -536,7 +538,7 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <dt>Touches</dt>
           <dd>No other page rests on these.</dd>
         </dl>
-        {chosen.map((one) => <UnsearchedIn key={one.key} one={one} />)}
+        {chosen.map((one) => <UnsearchedIn key={one.key} one={one} hidden={hidden.get(`${one.key}@${one.version}`)} />)}
       </div>
       {isBack ? (
         <Answers>
@@ -561,6 +563,8 @@ function Together(own: WithHead & { group: Alike; who: string }) {
   );
 }
 
+type Hidden = ReadonlyMap<string, readonly string[]>;
+const withHidden = (all: Hidden, of: string, path: string): Hidden => (all.get(of)?.includes(path) ? all : new Map([...all, [of, [...(all.get(of) ?? []), path]]]));
 const withOne = (all: ReadonlySet<string>, one: string, isIn: boolean): ReadonlySet<string> => (all.has(one) === isIn ? all : new Set(isIn ? [...all, one] : [...all].filter((it) => it !== one)));
 
 /** What it says that it rests on. */
@@ -600,6 +604,8 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   const [seen, setSeen] = useState(newest);
   /** The version of which all that a yes covers stands here. */
   const [mayBe, setMayBe] = useState<{ version: number; moved?: Moved }>();
+  /** For each version its files of which nothing can be shown. */
+  const [hidden, setHidden] = useState<Hidden>(new Map());
   const { shown: value, isOlder } = whatIsShown(seen, newest);
   if (value !== seen) setSeen(value);
   const [isBack, setBack] = useState(false);
@@ -647,14 +653,14 @@ function Wanted(own: WithHead & { says: string; who: string }) {
             <Button onClick={() => setSeen(newest)}>Show the newer one</Button>
           </p>
         )}
-        <Whole key={value.version} one={value} onRead={(may, moved) => setMayBe(may ? { version: value.version, ...(moved && { moved }) } : undefined)}>
+        <Whole key={value.version} one={value} onRead={(may, moved) => setMayBe(may ? { version: value.version, ...(moved && { moved }) } : undefined)} onHidden={(path) => setHidden((now) => withHidden(now, String(value.version), path))}>
           {/* What changed can be long, and that all of it is new is one line. */}
           {value.before === undefined && <Changes one={value} />}
           {value.kind === "result" && talk && <talk.UntrueOf draft={value.key} />}
           {value.before !== undefined && <Changes one={value} />}
         </Whole>
         <Why one={value} />
-        <UnsearchedIn one={value} />
+        <UnsearchedIn one={value} hidden={hidden.get(String(value.version))} />
         <p>{open}</p>
       </div>
       {isBack ? (

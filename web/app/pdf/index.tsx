@@ -7,10 +7,10 @@ import draws from "./inside.ts?worker&url";
 import { whereIs } from "./parts.ts";
 import { lacks, told, whyNot, type Given, type Lack, type Part, type Why } from "./told.ts";
 
-type Own = { at: { name: string; version: number; path?: string }; title: string; /** Says that a person could look at it. */ onRead?: (() => void) | undefined };
+type Own = { at: { name: string; version: number; path?: string }; title: string; /** Says that a person could look at it. */ onRead?: (() => void) | undefined; /** Says that nobody can see anything of it here. */ onHidden?: (() => void) | undefined };
 
 /** The pages of a PDF, below each other. They stand in a closed frame: nothing in the file runs, and nothing gets out. */
-export function Pdf({ at: { name, version, path }, title, onRead }: Own) {
+export function Pdf({ at: { name, version, path }, title, onRead, onHidden }: Own) {
   const space = useSpace();
   const { before } = useGoing().place;
   const frame = useRef<HTMLIFrameElement>(null);
@@ -66,6 +66,11 @@ export function Pdf({ at: { name, version, path }, title, onRead }: Own) {
   useEffect(() => {
     if (isRead) hear.current?.();
   }, [isRead]);
+  const isHidden = not === "locked" || not === "damaged";
+  useEffect(() => {
+    if (isHidden) onHidden?.();
+    // It is told once, and `onHidden` is a new one with each drawing.
+  }, [isHidden]);
   const missing = lacks(lack);
   const problem = why || (not && whyNot(not));
   return (

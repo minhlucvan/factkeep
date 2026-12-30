@@ -11,8 +11,10 @@ import { isAllTold, isOpening, noWords, notCompared, whatChanged, whyUnopened } 
 import { Grid, Missing, Simple } from "./shown.tsx";
 import "./files.css";
 
+export { Plain } from "./plain-shown.tsx";
+
 type Lies = { name: string; version: number; path?: string };
-type Own = { at: Lies; /** The version that it is compared with. */ since?: number | null | undefined; /** The place where a search found something. */ aim?: string | undefined; /** Says that a person could look at it. */ onRead?: (() => void) | undefined; /** Whether it surely has other bytes than that version. */ isOther?: boolean; /** Says that all that changed is told in here. */ onTold?: (() => void) | undefined };
+type Own = { at: Lies; /** The version that it is compared with. */ since?: number | null | undefined; /** The place where a search found something. */ aim?: string | undefined; /** Says that a person could look at it. */ onRead?: (() => void) | undefined; /** Whether it surely has other bytes than that version. */ isOther?: boolean; /** Says that all that changed is told in here. */ onTold?: (() => void) | undefined; /** Says that nobody can see anything of it here. */ onHidden?: (() => void) | undefined };
 
 /** A file for Excel, Word or PowerPoint in words, as the server read it. No such file is ever opened in the browser. */
 export function Office(own: Own) {
@@ -20,7 +22,7 @@ export function Office(own: Own) {
   return <Look key={lookedAt(own.at.name, own.at.version, { path: own.at.path, since: own.since, at: own.aim })} {...own} />;
 }
 
-function Look({ at: { name, version, path }, since, aim, isOther = false, onRead, onTold }: Own) {
+function Look({ at: { name, version, path }, since, aim, isOther = false, onRead, onTold, onHidden }: Own) {
   const { value, why } = useAnswer<FileLooked>(lookedAt(name, version, { path, since }));
   // The answer begins at the place, and names its sheet. Without that place in this version, the file is shown as always.
   const { value: found, why: whyNotFound } = useAnswer<FileLooked>(aim === undefined ? null : lookedAt(name, version, { path, since, at: aim }));
@@ -37,6 +39,11 @@ function Look({ at: { name, version, path }, since, aim, isOther = false, onRead
     if (isTold) onTold?.();
     // The same.
   }, [isTold]);
+  const isHidden = isUnknown || value?.file.unopened !== undefined;
+  useEffect(() => {
+    if (isHidden) onHidden?.();
+    // The same.
+  }, [isHidden]);
   if (isUnknown) return <p role="alert">{whyUnopened()}</p>;
   if (!value) return isOpening(why) ? <p className="soft">Opening…</p> : <p role="alert">{sentence(whyOf(why))}</p>;
   if (aim !== undefined && !found && isOpening(whyNotFound)) return <p className="soft">Opening…</p>;
