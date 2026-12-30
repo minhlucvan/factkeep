@@ -5,7 +5,7 @@ You have a folder of notes, maybe an Obsidian vault, and want agents to look aft
 | You want to | Read |
 | --- | --- |
 | Bring your notes in | [Start](start.md), and [what happens to an Obsidian vault](folder.md#an-obsidian-vault) |
-| Keep them in order | [After a note moved](folder.md#after-a-note-moved), and [Find](find.md) |
+| Keep them in order | [After a note moved](folder.md#after-a-note-moved), and [Search](find.md) |
 | Hire an agent | [People and agents](people.md) |
 | Run a process of your company | [Work that comes again](repeated-work.md) |
 | Keep the docs true | [What is out of date says so](out-of-date.md) |
@@ -27,7 +27,7 @@ Read these from top to bottom, or only what you need now.
 | [Today](today.md) | See what waits for you, and say yes or no |
 | [What is out of date says so](out-of-date.md) | See which page no longer holds, and why |
 | [Policies and mandates](mandates.md) | Say what you want, and what may happen without you |
-| [Find, and the graph](find.md) | Find a page, and see what follows from it |
+| [Search, and the graph](find.md) | Find a page, and see what follows from it |
 | [People and agents](people.md) | Bring somebody in, and say what they may do |
 | [DeepAgent](deepagent.md) | Let an agent work on its own, and stop it |
 | [Settings and plugins](settings.md) | Add a computer, a space, a plugin |

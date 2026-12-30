@@ -14,8 +14,8 @@ use factkeep_app::{
     yeses_of_kind,
 };
 use factkeep_contract::{
-    Artifact, At, Collection, CommitId, Dependency, Expected, Input, Key, KindCheck, Mark, Marks, Page,
-    Property, Record, RuleYes, Sentence, Store, StoreError, Task, Then, Timestamp, Version, When, Whom,
+    Artifact, At, Collection, CommitId, Dependency, Expected, FactId, Input, Key, KindCheck, Mark, Marks,
+    Page, Property, Record, RuleYes, Sentence, Store, StoreError, Task, Then, Timestamp, Version, When, Whom,
     Write, is_type, place_of_views, views_of,
 };
 use factkeep_core::{
@@ -33,6 +33,11 @@ use crate::mandates::name_in_words;
 use crate::shapes::{ApproveRule, KindsActed, NeedsYes, NewTask, Role, Wants, Who};
 use crate::team::{ROUNDS, Team, is_ours, role};
 use crate::triggering::{BEHIND, TOLD, approves, decided};
+
+mod worked;
+
+use worked::Causes;
+pub(crate) use worked::Seen as SeenByRules;
 
 /// So many pages are read at once.
 const PART: usize = 1_000;
@@ -153,6 +158,8 @@ struct Case {
     /// What makes it this case and no other one.
     is: Value,
     origin: Option<Origin>,
+    /// What changed a worked-out value. Nothing for a written one: the page itself did.
+    causes: Causes,
 }
 
 #[derive(Default)]
@@ -524,15 +531,21 @@ impl<S: Store> Team<S> {
             return Ok(plan);
         }
         let today = day_of(self.now());
+        let is_worked_out = |rule: &Sentence| {
+            let of = when(rule).map(property_of).unwrap_or_default();
+            now.properties.iter().any(|one| one.id == of && !one.removed && one.is_worked_out())
+        };
+        // Written values are read from the pages that changed. All others need more: see `worked_cases`.
+        let is_written = rules.iter().any(|(_, rule, ..)| !is_worked_out(rule));
         let waits_for_a_day =
             |rule: &Sentence| matches!(when(rule), Some(When::Before { .. } | When::Quiet { .. }));
-        let looks_at_all = rules
-            .iter()
-            .any(|(id, rule, ..)| waits_for_a_day(rule) && marks.0[id].time.as_ref() != Some(&today));
+        let looks_at_all = rules.iter().any(|(id, rule, ..)| {
+            waits_for_a_day(rule) && !is_worked_out(rule) && marks.0[id].time.as_ref() != Some(&today)
+        });
         let since = rules.iter().map(|(_, _, since, _)| since.after).min().unwrap_or(views.commit);
         let is_about_yes = rules.iter().any(|(_, rule, ..)| matches!(when(rule), Some(When::Approved)));
         let is_wanted = |record: &Record| {
-            may_be_of_a_kind(&record.key)
+            is_written && may_be_of_a_kind(&record.key)
                 || is_about_yes && decided(&record.key).is_some_and(|key| may_be_of_a_kind(&key))
         };
         let (news, upto) = self.news(since, is_wanted).await?;
@@ -553,7 +566,13 @@ impl<S: Store> Team<S> {
             if mark.day != today {
                 (mark.day, mark.asked) = (today.clone(), 0);
             }
-            let cases = self.cases(&works, mark, since, &pages, &news, &today).await?;
+            let (cases, upto) = if is_worked_out(sentence) {
+                let found = self.worked_cases(&works, mark, since, upto, &today).await?;
+                plan.moved |= found.is_worth_a_commit;
+                (found.cases, found.upto)
+            } else {
+                (self.cases(&works, mark, since, &pages, &news, &today).await?, upto)
+            };
             self.act_on(&works, mark, cases, &mut plan).await?;
             if waits_for_a_day(sentence) && mark.time.as_ref() != Some(&today) {
                 mark.time = Some(today.clone());
@@ -599,7 +618,13 @@ impl<S: Store> Team<S> {
                         }
                         let Some(origin) = self.led_by(record).await? else { continue };
                         let is = json!(record.version);
-                        cases.push(Case { record: record.clone(), fields: texts[at].clone(), is, origin });
+                        cases.push(Case {
+                            record: record.clone(),
+                            fields: texts[at].clone(),
+                            is,
+                            origin,
+                            causes: Causes::default(),
+                        });
                     }
                 }
                 When::Approved => {
@@ -618,6 +643,7 @@ impl<S: Store> Team<S> {
                             fields: fields_of(record),
                             is,
                             origin: None,
+                            causes: Causes::default(),
                         });
                     }
                 }
@@ -628,10 +654,7 @@ impl<S: Store> Team<S> {
                     let Some(due) = day(newest, &seen.fields).filter(|due| due.as_str() <= today) else {
                         continue;
                     };
-                    // The day of the yes itself still counts.
-                    let last = mark.time.clone().unwrap_or_else(|| day_of(before(since.at)));
-                    let last = last.max(day_of(before(since.at)));
-                    let comes_now = due > last;
+                    let comes_now = due > last_day(mark, since);
                     // Somebody wrote a day whose time to tell is over, and that is still ahead.
                     let is_near = || {
                         let was = seen.versions.iter().rev().find(|one| !since.is_news(one));
@@ -648,6 +671,7 @@ impl<S: Store> Team<S> {
                             fields: seen.fields.clone(),
                             is,
                             origin: None,
+                            causes: Causes::default(),
                         });
                     }
                 }
@@ -723,8 +747,7 @@ impl<S: Store> Team<S> {
     }
 
     fn task_for(&self, works: &Works<'_>, case: &Case) -> NewTask {
-        let id = case.record.id.as_ref();
-        let reads = |who: &Key| {
+        let may_read = |who: &Key, id: &FactId| {
             let who = Who {
                 name: who.clone(),
                 role: Role::Read,
@@ -732,8 +755,9 @@ impl<S: Store> Team<S> {
                 chosen: true,
                 model: None,
             };
-            id.is_some_and(|id| self.reads_page(&who, id))
+            self.reads_page(&who, id)
         };
+        let reads = |who: &Key| case.record.id.as_ref().is_some_and(|id| may_read(who, id));
         let named = |whom: &Whom| match whom {
             Whom::Is(key) => Some(key.clone()),
             Whom::Property(id) => {
@@ -761,17 +785,30 @@ impl<S: Store> Team<S> {
         };
         let ends = if is_told { "It only tells you: move it to done when you have read it.\n\n" } else { "" };
         let from = quoted(&format!("{}: {}", works.kept.name, works.sentence.words));
+        let page = Input { key: case.record.key.clone(), version: Some(case.record.version), newest: false };
+        // Whoever gets the task may read less than whoever said yes.
+        let named =
+            case.causes.named.iter().filter(|one| agent.as_ref().is_none_or(|who| may_read(who, &one.id)));
+        let named: Vec<&worked::Cause> = named.collect();
+        let others = named.iter().filter(|one| one.is_page && one.key != page.key);
+        let others =
+            others.map(|one| Input { key: one.key.clone(), version: Some(one.version), newest: false });
+        let inputs = std::iter::once(page.clone()).chain(others).collect();
+        let changes: Vec<_> =
+            named.iter().map(|one| format!("version {} of `{}`", one.version.0, one.key)).collect();
+        let why = match (&changes[..], case.causes.of_many) {
+            ([], 0) => String::new(),
+            ([], many) => format!("{many} changes came together, and at least one of them did it.\n\n"),
+            ([one], _) => format!("This change did it: {one}.\n\n"),
+            (all, _) => format!("These changes did it: {}.\n\n", all.join(", ")),
+        };
         NewTask {
             name: "rule".into(),
             title: words.to_owned(),
-            goal: format!("{words}\n\n{ends}It comes from what the kind of the page says:\n\n{from}"),
+            goal: format!("{words}\n\n{ends}{why}It comes from what the kind of the page says:\n\n{from}"),
             agent,
             page: Some(case.record.key.clone()),
-            inputs: vec![Input {
-                key: case.record.key.clone(),
-                version: Some(case.record.version),
-                newest: false,
-            }],
+            inputs,
             reason: Some(works.reason(&json!([case.record.id, case.is]))),
             ..empty()
         }
@@ -934,6 +971,12 @@ fn empty() -> NewTask {
         gives: Vec::new(),
         reason: None,
     }
+}
+
+/// The last day of which this rule told everything. The day of the yes itself still counts.
+fn last_day(mark: &Mark, since: Since) -> String {
+    let before_the_yes = day_of(before(since.at));
+    mark.time.clone().map_or(before_the_yes.clone(), |last| last.max(before_the_yes))
 }
 
 fn when(sentence: &Sentence) -> Option<&When> {

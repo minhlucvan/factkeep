@@ -79,6 +79,16 @@ impl World {
         act(&self.server, who, "kind.change", &ask)
     }
 
+    /// Lets the kind make a task when this happens, with the yes of Ana.
+    fn rule(&self, when: &Value) {
+        let now = self.does(&self.ana, &json!({"does": "When little is kept, sow again"})).is(200).json();
+        let id = now["kind"]["does"].as_array().unwrap().last().unwrap()["id"].clone();
+        let rule = json!({"when": when, "then": {"task": {"words": "Sow again"}}});
+        let now = self.does(&self.agent, &json!({"rule": {"id": id, "rule": rule}})).is(200).json();
+        let yes = json!({"key": SEED, "saw": now["kind"]["saw"], "id": id});
+        act(&self.server, &self.ana, "kind.approve_rule", &yes).is(200);
+    }
+
     fn save(&self, name: &str, fields: &str) -> Value {
         let text = format!("---\n{fields}\n---\n\nBeans.\n");
         let ask = json!({"key": format!("seeds/{name}"), "title": name, "text": text});
@@ -411,11 +421,70 @@ fn worked_out_among_10000_pages() {
     }
     before.set("with three checks");
     looks();
+    let id = all.has(SEED, "Kept")["id"].clone();
+    all.rule(&json!({"becomes": {"property": id, "test": "under", "value": "100"}}));
+    before.set("with three checks and a rule that waits for the sum");
+    looks();
     for at in 0..1_000 {
         all.does(&all.ana, &json!({"at": [at, 1]})).is(200);
     }
-    before.set("with three checks and 1,000 more versions of the kind");
+    before.set("with all that and 1,000 more versions of the kind");
     looks();
+}
+
+/// Scenario: computed-values: Below a limit
+/// Scenario: computed-values: Another page changes what a sum counts
+///
+/// The page and the rule work the value out in two places, so each step holds one against the other.
+#[test]
+fn a_rule_goes_by_what_the_page_shows() {
+    let all = World::new();
+    let add = json!({"add_worked_out": {"name": "Kept", "how": kept("sum", &json!("w"))}});
+    all.change(&all.ana, SEED, &add).is(200);
+    let id = all.has(SEED, "Kept")["id"].clone();
+    all.save("bean", "stock: 1");
+    let done = |name: &str, ask: &Value| act(&all.server, &all.ana, name, ask).is(200).json();
+    let saw = std::cell::Cell::new(None);
+    let batch = |link: &str, weight: u32| {
+        let text = format!("---\ntype: batch\nseed: \"{link}\"\nweight: {weight}\n---\n");
+        let mut ask = json!({"key": "in/one", "title": "One", "text": text});
+        if let Some(saw) = saw.get() {
+            ask["saw"] = json!(saw);
+        }
+        done("page.save", &ask);
+        saw.set(Some(saw.get().unwrap_or(0) + 1));
+    };
+    batch("[[seeds/bean]]", 150);
+    all.rule(&json!({"becomes": {"property": id, "test": "under", "value": "100"}}));
+    let tasks =
+        || look(&all.server, &all.ana, "tasks?limit=50").is(200).json()["lines"].as_array().unwrap().len();
+    let shown = |at: &str| {
+        let page = look(&all.server, &all.ana, &format!("page?key={at}")).is(200).json();
+        let list = page["text"]["properties"]["list"].as_array().unwrap().clone();
+        list.iter().find(|one| one["name"] == "kept").unwrap()["worked"]["value"].clone()
+    };
+    let is_told = |many: usize, why: &str| {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while tasks() < many && std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert_eq!(tasks(), many, "{why}");
+    };
+    batch("[[seeds/bean]]", 90);
+    assert_eq!(shown("seeds/bean"), "90");
+    is_told(1, "it fell");
+    // By its title, and then by the address that it left.
+    batch("[[Bean]]", 150);
+    assert_eq!(shown("seeds/bean"), "150");
+    batch("[[Bean]]", 80);
+    assert_eq!(shown("seeds/bean"), "80");
+    is_told(2, "a title leads there too");
+    batch("[[seeds/bean]]", 150);
+    done("place.move", &json!({"key": "seeds/bean", "to": "seeds/broad"}));
+    assert_eq!(shown("seeds/broad"), "150");
+    batch("[[seeds/bean]]", 70);
+    assert_eq!(shown("seeds/broad"), "70");
+    is_told(3, "a page that moved is the same page");
 }
 
 /// Scenario: computed-values: A check that nobody approved

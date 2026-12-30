@@ -72,8 +72,8 @@ function Find({ things, onChoose }: Pick<Own, "things" | "onChoose">) {
         ref={box}
         type="search"
         autoComplete="off"
-        placeholder="Find in the graph"
-        aria-label="Find in the graph"
+        placeholder="Search in the graph"
+        aria-label="Search in the graph"
         value={words}
         onFocus={() => setOpen(true)}
         onChange={({ target }) => {
