@@ -431,7 +431,9 @@ fn a_file_that_is_no_text_says_how_to_get_it() {
     // The same rule over HTTP, for the command line and every other program.
     let ask = json!({"key": "offers/june"});
     let card = office.server.post(&office.writer, "/v1/ask/document", &ask).is(200).json();
-    assert_eq!((&card["what"], &card["parts"]), (&json!("a PDF"), &json!([])), "{card}");
+    // An empty list is left out. No part, and no byte of it in any other place.
+    assert_eq!((&card["what"], card.get("parts")), (&json!("a PDF"), None), "{card}");
+    assert!(card.to_string().len() < 400, "{card}");
 }
 
 /// Scenario: agent-documents: A person decides about a file that nobody can look into
