@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{AddUp, Each, Property, ViewFile, ViewWork, WorkHow};
 
+use super::over::ViewTold;
 use super::rows::{ViewCell, ViewLack, ViewRows};
 use super::source::source;
 use super::{RowsRead, ViewWorld, part_problem};
@@ -24,6 +25,8 @@ pub struct ViewResult {
     pub left_out: BTreeMap<(String, ViewLack), usize>,
     /// By which sums that left something out some rows were judged, as in [`ViewRows::judged_partly`].
     pub judged_partly: BTreeSet<String>,
+    /// What stands below rows of several days, as in [`ViewRows::told`].
+    pub told: Option<ViewTold>,
 }
 
 /// One value, or one for each group.
@@ -117,7 +120,7 @@ fn one(
     };
     let result = |gives| {
         let (left_out, judged_partly) = (read.left_out.clone(), read.judged_partly.clone());
-        ViewResult { gives, unit, left_out, judged_partly }
+        ViewResult { gives, unit, left_out, judged_partly, told: read.told.clone() }
     };
     if let Some(says) = part_problem(work, read.read) {
         return Ok(result(Err(says)));

@@ -40,6 +40,7 @@ fn page(key: &str, kind: &str, front: &str) -> ViewThing {
         fixed: vec![Field { name: "title".into(), held: FieldValue::One(title) }],
         fields: fields(&format!("---\n{front}\n---\n")),
         worked: BTreeMap::new(),
+        then: ViewThen::default(),
     }
 }
 
@@ -86,7 +87,16 @@ fn read(data: Value, look: &Look<'_>) -> Result<BTreeMap<String, ViewRows>, Stri
         let key = Key::parse(if inside == "Our Tomato" { "seeds/tomato" } else { inside }).ok()?;
         Some(now(&key).unwrap_or(key))
     };
-    let land = ViewLand { pages: look.pages, tasks: &[], journal: &[], facts: &[], now: &now, leads: &leads };
+    let land = ViewLand {
+        pages: look.pages,
+        tasks: &[],
+        journal: &[],
+        facts: &[],
+        now: &now,
+        leads: &leads,
+        gone: &[],
+        over: &BTreeMap::new(),
+    };
     let this = look.this.map(|this| Key::parse(this).unwrap());
     let set = look.set.iter().map(|(name, words)| ((*name).to_owned(), (*words).to_owned())).collect();
     let reader = ViewReader { me: look.me, today: "2026-12-29", this: this.as_ref(), set: &set };

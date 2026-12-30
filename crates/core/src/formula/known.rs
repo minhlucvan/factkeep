@@ -152,7 +152,13 @@ impl KnownPages {
     /// Where each page stands that has a kind, with where that kind stands. One that only shows others has none here.
     #[must_use]
     pub fn kinds(&self) -> BTreeMap<Key, Key> {
-        self.each().into_iter().map(|(page, kind)| (page.key.clone(), kind)).collect()
+        self.each(&self.pages).into_iter().map(|(page, kind)| (page.key.clone(), kind)).collect()
+    }
+
+    /// The same for the pages in the trash, which had a kind before they went there.
+    #[must_use]
+    pub fn kinds_in_trash(&self) -> BTreeMap<Key, Key> {
+        self.each(&self.trash).into_iter().map(|(page, kind)| (page.key.clone(), kind)).collect()
     }
 
     /// What the pages of this kind have, or those of a folder that describes its own.
@@ -176,7 +182,7 @@ impl KnownPages {
             kinds.into_iter().map(|key| (key, self.properties(key, &standard))).collect();
         let kinds: Vec<KindOf<'_>> =
             has.iter().map(|(key, has)| KindOf { key, called: "", properties: has, checks: &[] }).collect();
-        let pages = self.each();
+        let pages = self.each(&self.pages);
         let pages: Vec<KindPage<'_>> = pages
             .iter()
             .map(|(page, kind)| KindPage { key: &page.key, kind, fields: &page.fields })
@@ -244,8 +250,8 @@ impl KnownPages {
         })?
     }
 
-    /// Each page that has a kind, with the address of that kind.
-    fn each(&self) -> Vec<(&KnownPage, Key)> {
+    /// Each of these pages that has a kind, with the address of that kind.
+    fn each<'a>(&self, pages: &'a BTreeMap<Key, Arc<KnownPage>>) -> Vec<(&'a KnownPage, Key)> {
         let known: RefCell<BTreeMap<Key, Means>> = RefCell::default();
         let means = |key: &Key| {
             if let Some(means) = known.borrow().get(key) {
@@ -260,7 +266,7 @@ impl KnownPages {
         };
         let folders: BTreeMap<Option<Key>, Gives> = self.beside.iter().filter_map(gives).collect();
         let ground = Ground { folders: Cow::Owned(folders), gates: BTreeSet::new(), means: &means };
-        let of = self.pages.values().filter(|page| !page.shows_a_whole).filter_map(|page| {
+        let of = pages.values().filter(|page| !page.shows_a_whole).filter_map(|page| {
             if let Some(kind) = kind_by_place(&page.key) {
                 return Some((&**page, kind));
             }

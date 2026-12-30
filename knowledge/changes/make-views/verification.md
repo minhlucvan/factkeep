@@ -231,7 +231,10 @@ After release/0.3.0 (61258ed5) came in: contract 96 passed, core 486 passed, non
 
 - `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. The test of two worlds, `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`, has not run either. **It knows no worked-out value of a kind yet,** so a view calls those unclear. The tests of core give such values by hand.
+- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. The test of two worlds, `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`, has not run either. **Since a9b487dd it takes the worked-out values of a kind from `KnownPages`,** the way that kinds already have, so no second sum is written. It gives in only pages that `may_read` allows. This and its tests were never compiled either, so none of them was seen red or green.
+- **How a value went over time (3.6) is written and was never compiled.** The rule is `crates/core/src/views/over.rs` with `over_tests.rs`, and the reading is `Facts::view_answer` in `crates/app`. The tests were written beside the code, and none was seen red or green. Not run: `cargo test`, `cargo clippy`, `cargo xtask check` and `cargo xtask verify`, because 0.3 has the only build slot. Only `cargo fmt` and `openspec validate` ran.
+- Nothing passes in a real history yet: the doors of 3.5 have to give `ViewSight::may_open` the function that `editor::history` asks, and `was_trashed` the answer of the tree. The tests give both by hand.
+- No test has a page that a mandate accepted, and no time was measured. The limit of 2 seconds is not built, because it belongs to the doors.
 - `cargo clippy` over the rows and the sums of 3.3.
 - 3.4 and all after it are not built.
 

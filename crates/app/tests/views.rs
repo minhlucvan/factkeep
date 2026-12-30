@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use common::{World, block_on, key};
-use factkeep_app::{Facts, ViewAnswer, ViewOpened};
-use factkeep_contract::{Record, ViewNames};
+use factkeep_app::{Facts, ViewAnswer, ViewOpened, ViewSight};
+use factkeep_contract::{Key, Record, ViewNames};
 use factkeep_core::{ViewCell, ViewGives, ViewLack};
 use factkeep_store_memory::MemoryStore;
 use serde_json::{Value, json};
@@ -89,6 +89,7 @@ fn rows(facts: &Facts<Arc<MemoryStore>>, may_read: impl Fn(&Record) -> bool) -> 
         Err(ViewLack::OutOfSight) => "out of sight".into(),
         Err(ViewLack::Empty) => "empty".into(),
         Err(ViewLack::Unclear) => "unclear".into(),
+        Err(ViewLack::OtherUnit) => "another unit".into(),
     };
     let rows = all.rows.remove("low").unwrap().rows;
     rows.into_iter().map(|row| row.cells.into_iter().map(word).collect()).collect()
@@ -420,4 +421,149 @@ fn what_views_cannot_read_yet_is_said_and_not_empty() {
     let opened = ViewOpened { me: None, this: None, set: &BTreeMap::new() };
     let says = ground.read(&view, &ViewNames::default(), &opened).unwrap_err();
     assert!(says[0].contains("tasks") && says[0].contains("yet"), "{says:?}");
+}
+
+const WENT: &str = r#"view = 1
+title = "How our stock went"
+
+[read.stock]
+kind = "variety"
+over = { every = "month", last = 4 }
+fields = ["page.day", "title", "Stock"]
+
+[work.all]
+of = "stock"
+how = "sum"
+field = "Stock"
+by = "page.day"
+
+[[show]]
+look = "line"
+rows = "all"
+
+[[show]]
+look = "table"
+rows = "stock"
+"#;
+
+/// The answer over time, with what this reader may read and which versions they may open.
+fn went(
+    facts: &Facts<Arc<MemoryStore>>,
+    may_read: impl Fn(&Record) -> bool,
+    may_open: &dyn Fn(&Key, &Record) -> bool,
+) -> Result<ViewAnswer, Vec<String>> {
+    let ground = block_on(facts.view_ground(may_read, 0)).unwrap();
+    let view = ground.view("went", WENT, &|_| None).unwrap();
+    let opened = ViewOpened { me: None, this: None, set: &BTreeMap::new() };
+    let sight = ViewSight { may_open, was_trashed: &|_, _| false };
+    block_on(facts.view_answer(&ground, &view, &ViewNames::default(), &opened, &sight)).unwrap()
+}
+
+/// The day, the title and the stock of each row.
+fn points(answer: &ViewAnswer) -> Vec<String> {
+    let word =
+        |cell: &ViewCell| cell.words().map_or_else(|lack| format!("{lack:?}"), |words| words.join(", "));
+    let row = |row: &factkeep_core::ViewRow| row.cells.iter().map(word).collect::<Vec<_>>().join(" ");
+    answer.rows["stock"].rows.iter().map(row).collect()
+}
+
+fn stock_of(world: &World, name: &str, title: &str, day: &str, saw: u64, stock: u32) {
+    world.on(day).set(name, saw, page(title, &format!("type: variety\nstock: {stock}")));
+}
+
+/// Scenario: view-reading: A page that Ben may not read now
+#[test]
+fn over_time_a_hidden_page_has_no_point_and_changes_no_sum() {
+    let (with, without) = (hidden_world(true), hidden_world(false));
+    for world in [&with, &without] {
+        stock_of(world, "seeds/kale", "Kale", "03-05", 1, 90);
+    }
+    stock_of(&with, "secret/pea", "Pea", "03-06", 1, 7);
+    for world in [&with, &without] {
+        world.on("04-10");
+    }
+    let of_ben = went(&with.facts, ben, &|_, _| true).unwrap();
+    assert_eq!(of_ben, went(&without.facts, ben, &|_, _| true).unwrap());
+    assert_eq!(
+        points(&of_ben),
+        [
+            "2026-01-31 Kale 40",
+            "2026-01-31 Leek 60",
+            "2026-02-28 Kale 40",
+            "2026-02-28 Leek 60",
+            "2026-03-31 Kale 90",
+            "2026-03-31 Leek 60",
+            "2026-04-10 Kale 90",
+            "2026-04-10 Leek 60",
+        ]
+    );
+    // Whoever may read it gets it, right after the other one.
+    let of_all = points(&went(&with.facts, everybody, &|_, _| true).unwrap());
+    assert!(of_all.contains(&"2026-02-28 Pea 5".into()) && of_all.contains(&"2026-03-31 Pea 7".into()));
+}
+
+/// Scenario: view-reading: A version that the history hides
+#[test]
+fn over_time_a_version_that_the_history_hides_is_a_gap() {
+    let world = hidden_world(false);
+    stock_of(&world, "seeds/kale", "Kale", "02-05", 1, 777);
+    stock_of(&world, "seeds/kale", "Kale", "03-05", 2, 90);
+    world.on("04-10");
+    let hides = |page: &Key, one: &Record| *page != key("seeds/kale") || one.version.0 != 2;
+    let answer = went(&world.facts, ben, &hides).unwrap();
+    assert!(points(&answer).contains(&"2026-02-28 Kale OutOfSight".into()), "{answer:?}");
+    assert!(!format!("{answer:?}").contains("777"));
+}
+
+/// Scenario: view-reading: A past view
+#[test]
+fn over_time_a_past_view_ends_on_its_day() {
+    let world = hidden_world(false);
+    world.on("03-02");
+    let before = went(&world.as_of("03-01"), ben, &|_, _| true).unwrap();
+    let public = went(&world.public_by("03-01"), ben, &|_, _| true).unwrap();
+    stock_of(&world, "seeds/kale", "Kale", "03-05", 1, 90);
+    world.on("04-10");
+    assert_eq!(went(&world.as_of("03-01"), ben, &|_, _| true).unwrap(), before);
+    assert_eq!(went(&world.public_by("03-01"), ben, &|_, _| true).unwrap(), public);
+    assert_eq!(points(&before).last().unwrap(), "2026-03-01 Leek 60");
+    assert_eq!(points(&before), points(&public));
+}
+
+#[test]
+fn over_time_a_page_that_moved_or_went_to_the_trash_keeps_its_points() {
+    let world = hidden_world(false);
+    world.on("02-05").go("seeds/kale", "store/kale");
+    let trashed = json!({"value": {"_artifact": {"title": "Leek", "trashed": true,
+        "body": {"markdown": "---\ntype: variety\nstock: 60\n---\n"}}}, "kind": "derived"});
+    world.on("03-05").set("seeds/leek", 1, trashed);
+    world.on("04-10");
+    let points = points(&went(&world.facts, ben, &|_, _| true).unwrap());
+    assert_eq!(points.iter().filter(|point| point.ends_with("Kale 40")).count(), 4);
+    assert_eq!(
+        points.iter().filter(|point| point.ends_with("Leek 60")).collect::<Vec<_>>(),
+        ["2026-01-31 Leek 60", "2026-02-28 Leek 60"]
+    );
+}
+
+/// Scenario: view-reading: More than it may read
+#[test]
+fn over_time_one_version_too_many_gives_a_sentence_and_no_part() {
+    let world = hidden_world(false);
+    let all = went(&world.facts, ben, &|_, _| true).unwrap();
+    assert!(!points(&all).is_empty());
+    // Two pages, and the versions that say what a Variety has.
+    let facts = [key("seeds/kale"), key("seeds/leek"), key("types/variety/collection.views")];
+    let there =
+        block_on(factkeep_contract::Store::history(world.store(), &facts, factkeep_contract::At::Latest));
+    let there: usize = there.unwrap().iter().map(Vec::len).sum();
+    for version in there as u64..factkeep_contract::ViewFile::MOST_VERSIONS as u64 {
+        let version = version - there as u64 + 1;
+        stock_of(&world, "seeds/kale", "Kale", "02-05", version, u32::try_from(version % 90).unwrap());
+    }
+    assert!(went(&world.facts, ben, &|_, _| true).is_ok());
+    let last = factkeep_contract::ViewFile::MOST_VERSIONS as u64 - there as u64 + 1;
+    stock_of(&world, "seeds/kale", "Kale", "02-05", last, 1);
+    let says = went(&world.facts, ben, &|_, _| true).unwrap_err();
+    assert!(says.len() == 1 && says[0].contains("5,000 versions"), "{says:?}");
 }

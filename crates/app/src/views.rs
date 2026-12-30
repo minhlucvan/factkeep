@@ -8,14 +8,14 @@ use factkeep_contract::{
     is_beside, is_type, is_views, place_of_views, type_name,
 };
 use factkeep_core::{
-    Field, FieldValue, KnownPage, KnownPages, ViewLand, ViewReader, ViewResult, ViewRows, ViewSource,
-    ViewStep, ViewThing, ViewWorld, Worked, day_of, standard, view_faults, view_results, view_rows,
-    with_view_names,
+    Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult,
+    ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, follow_problem,
+    standard, view_faults, view_follows, view_results, view_rows, view_went, with_view_names,
 };
 use toml::de::{DeTable, DeValue};
 
 use crate::load::Wanted;
-use crate::{Error, Facts, Seen, from_toml};
+use crate::{Error, Facts, Seen, View, from_toml};
 
 /// All that one reader may read for views, at one moment.
 ///
@@ -26,6 +26,11 @@ pub struct ViewGround {
     places: Vec<Known>,
     /// The addresses that these pages left.
     left: BTreeMap<Key, Key>,
+    /// The pages in the trash that this reader may read. Only a read with `over` asks for them.
+    gone: Vec<ViewThing>,
+    /// The moment of this reading, or that of the past view.
+    now: Timestamp,
+    minutes_ahead: i32,
     /// The same pages, for where a link leads.
     known: KnownPages,
     today: String,
@@ -64,6 +69,19 @@ pub struct ViewOpened<'a> {
     pub set: &'a BTreeMap<String, String>,
 }
 
+/// What a view over time asks of whoever knows it. Both are asked for this reader.
+#[derive(Clone, Copy)]
+pub struct ViewSight<'a> {
+    /// Whether the reader can open this version now, in the history of the page at this address.
+    ///
+    /// **It must be the function that the history itself asks.** It is asked for the versions of a kind too, at the address
+    /// where its views are kept.
+    pub may_open: &'a dyn Fn(&Key, &Record) -> bool,
+    /// Whether this page was in the trash at that moment with a page above it. The versions of a page say only whether it
+    /// was there by itself.
+    pub was_trashed: &'a dyn Fn(&Key, Timestamp) -> bool,
+}
+
 impl<S: Store> Facts<S> {
     /// Reads what views need, all from one moment, and keeps only what `may_read` allows. In a past view it is what that
     /// view shows. `minutes_ahead` says how far the days of the reader are ahead of UTC.
@@ -91,18 +109,21 @@ impl<S: Store> Facts<S> {
             let Some(page) = known_page(record).filter(|_| !is_beside(&record.key)) else { continue };
             let page = Arc::new(page);
             known.put(Arc::clone(&page));
-            if let (false, Some(Ok(says))) = (page.trashed, Artifact::read(&record.fact)) {
+            if let Some(Ok(says)) = Artifact::read(&record.fact) {
                 pages.push((seen, says.title, page));
             }
         }
 
-        let titles: BTreeMap<&Key, &str> =
-            pages.iter().map(|(seen, title, _)| (&seen.record.key, title.as_str())).collect();
+        let titles: BTreeMap<&Key, &str> = pages
+            .iter()
+            .filter(|(.., page)| !page.trashed)
+            .map(|(seen, title, _)| (&seen.record.key, title.as_str()))
+            .collect();
         let mut described: BTreeMap<Key, String> =
             standard().into_iter().map(|one| (one.key, one.name.to_owned())).collect();
         let kinds = titles.iter().filter(|(key, _)| is_type(key));
         described.extend(kinds.map(|(key, title)| ((*key).clone(), (*title).to_owned())));
-        let of = known.kinds();
+        let (of, of_gone) = (known.kinds(), known.kinds_in_trash());
         let mut worked: BTreeMap<Key, BTreeMap<String, Worked>> = BTreeMap::new();
         let mut kinds = Vec::new();
         for (key, called) in described {
@@ -124,7 +145,7 @@ impl<S: Store> Facts<S> {
 
         let now = self.now();
         let mut left: BTreeMap<Key, (factkeep_contract::CommitId, Key)> = BTreeMap::new();
-        for (seen, ..) in &pages {
+        for (seen, ..) in pages.iter().filter(|(.., page)| !page.trashed) {
             for address in &seen.record.addresses {
                 let one = (address.commit, seen.record.key.clone());
                 let known = left.entry(address.key.clone()).or_insert_with(|| one.clone());
@@ -133,15 +154,17 @@ impl<S: Store> Facts<S> {
                 }
             }
         }
-        let mut things = Vec::new();
+        let (mut things, mut gone) = (Vec::new(), Vec::new());
         for (seen, title, page) in &pages {
             let key = &seen.record.key;
-            things.push(ViewThing {
+            let (of, all) = if page.trashed { (&of_gone, &mut gone) } else { (&of, &mut things) };
+            all.push(ViewThing {
                 key: key.clone(),
                 kind: of.get(key).and_then(|kind| type_name(kind)).map(str::to_owned),
                 fixed: fixed(seen, title, now, minutes_ahead)?,
                 fields: page.fields.clone(),
                 worked: worked.remove(key).unwrap_or_default(),
+                then: ViewThen::default(),
             });
         }
         Ok(ViewGround {
@@ -150,7 +173,68 @@ impl<S: Store> Facts<S> {
             places,
             left: left.into_iter().map(|(key, (_, now))| (key, now)).collect(),
             pages: things,
+            gone,
+            now,
+            minutes_ahead,
             known,
+        })
+    }
+
+    /// What a view shows to the reader of this ground, also how values went over time. It is [`ViewGround::read`] with the
+    /// versions that a read with `over` needs, and of those only what `sight` lets this reader see.
+    ///
+    /// The ground must come from the same facts, with the same past view.
+    ///
+    /// # Errors
+    ///
+    /// Outside, if the store cannot be read. Inside, what the view needs and is gone, or why it cannot be read here.
+    pub async fn view_answer(
+        &self,
+        ground: &ViewGround,
+        view: &ViewFile,
+        names: &ViewNames,
+        opened: &ViewOpened<'_>,
+        sight: &ViewSight<'_>,
+    ) -> Result<Result<ViewAnswer, Vec<String>>, Error> {
+        let follows = match ground.follows(view, names, opened) {
+            Ok(follows) => follows,
+            Err(says) => return Ok(Err(says)),
+        };
+        let is_public = matches!(self.view, View::PublicBy(_));
+        let most = if is_public { ViewFile::MOST_PUBLIC_VERSIONS } else { ViewFile::MOST_VERSIONS };
+        let mut histories = BTreeMap::new();
+        let mut read = 0;
+        for (name, follow) in &follows {
+            if let Some(says) = follow_problem(follow.pages.len(), 0, is_public) {
+                return Ok(Err(vec![says]));
+            }
+            // Two reads of one view share what they may read.
+            let Some(records) = self.histories(&follow.facts(), most - read).await? else {
+                return Ok(Err(follow_problem(0, most + 1, is_public).into_iter().collect()));
+            };
+            read += records.len();
+            histories.insert(name.clone(), records);
+        }
+        let went = |name: &String, land: &ViewLand<'_>| {
+            let history = ViewHistory {
+                records: &histories[name],
+                is_public,
+                until: ground.now,
+                minutes_ahead: ground.minutes_ahead,
+                may_open: sight.may_open,
+                was_trashed: sight.was_trashed,
+            };
+            view_went(&follows[name], land, &history)
+        };
+        let over = ground.with_land(opened, &BTreeMap::new(), |land, _| {
+            follows
+                .keys()
+                .map(|name| Ok((name.clone(), went(name, land)?)))
+                .collect::<Result<BTreeMap<_, _>, String>>()
+        });
+        Ok(match over {
+            Ok(over) => ground.read_with(view, names, opened, &over),
+            Err(says) => Err(vec![says]),
         })
     }
 }
@@ -196,6 +280,7 @@ fn fixed(seen: &Seen, title: &str, now: Timestamp, minutes_ahead: i32) -> Result
         ("page.changed", changed),
         ("page.changed_by", record.by.agent.clone().or_else(|| record.by.person.clone())),
         ("page.place", above),
+        ("page", Some(record.key.to_string())),
     ];
     let field = |(name, held): (&str, Option<String>)| {
         Some(Field { name: name.into(), held: FieldValue::One(held?) })
@@ -236,7 +321,8 @@ impl ViewGround {
         Err(faults.iter().map(|fault| fault.in_words(line)).collect())
     }
 
-    /// What a view that is stored with these names reads and works out for this reader.
+    /// What a view that is stored with these names reads and works out for this reader. One with `over` needs
+    /// [`Facts::view_answer`].
     ///
     /// # Errors
     ///
@@ -247,6 +333,42 @@ impl ViewGround {
         names: &ViewNames,
         opened: &ViewOpened<'_>,
     ) -> Result<ViewAnswer, Vec<String>> {
+        self.read_with(view, names, opened, &BTreeMap::new())
+    }
+
+    fn read_with(
+        &self,
+        view: &ViewFile,
+        names: &ViewNames,
+        opened: &ViewOpened<'_>,
+        over: &BTreeMap<String, ViewWent>,
+    ) -> Result<ViewAnswer, Vec<String>> {
+        self.with_view(view, names, opened, over, |view, world, land, reader| {
+            let rows = view_rows(view, world, land, reader)?;
+            let results = view_results(view, world, &rows)?;
+            Ok(ViewAnswer { rows, results })
+        })
+    }
+
+    /// What the reads with `over` in this view need.
+    fn follows(
+        &self,
+        view: &ViewFile,
+        names: &ViewNames,
+        opened: &ViewOpened<'_>,
+    ) -> Result<BTreeMap<String, ViewFollow>, Vec<String>> {
+        self.with_view(view, names, opened, &BTreeMap::new(), view_follows)
+    }
+
+    /// Asks something of the view with its words of now.
+    fn with_view<T>(
+        &self,
+        view: &ViewFile,
+        names: &ViewNames,
+        opened: &ViewOpened<'_>,
+        over: &BTreeMap<String, ViewWent>,
+        ask: impl FnOnce(&ViewFile, &ViewWorld<'_>, &ViewLand<'_>, &ViewReader<'_>) -> Result<T, String>,
+    ) -> Result<T, Vec<String>> {
         if let Some((name, from)) = view.read.iter().find_map(|(name, read)| Some((name, read.from?))) {
             // An empty table would look as if there were nothing.
             return Err(vec![format!(
@@ -254,20 +376,37 @@ impl ViewGround {
                 from.word()
             )]);
         }
-        let now = |key: &Key| self.left.get(key).cloned();
-        let leads = |page: &Key, word: &str| self.known.leads(page, word);
-        let land =
-            ViewLand { pages: &self.pages, tasks: &[], journal: &[], facts: &[], now: &now, leads: &leads };
-        let reader = ViewReader { me: opened.me, today: &self.today, this: opened.this, set: opened.set };
         self.with_world(&|_| None, |world| {
             let now = with_view_names(view, names, world);
             if !now.faults.is_empty() {
                 return Err(now.faults.iter().map(|fault| fault.in_words(|_| None)).collect());
             }
-            let rows = view_rows(&now.view, world, &land, &reader).map_err(|says| vec![says])?;
-            let results = view_results(&now.view, world, &rows).map_err(|says| vec![says])?;
-            Ok(ViewAnswer { rows, results })
+            self.with_land(opened, over, |land, reader| ask(&now.view, world, land, reader))
+                .map_err(|says| vec![says])
         })
+    }
+
+    /// Asks something of all that this reader may read.
+    fn with_land<T>(
+        &self,
+        opened: &ViewOpened<'_>,
+        over: &BTreeMap<String, ViewWent>,
+        ask: impl FnOnce(&ViewLand<'_>, &ViewReader<'_>) -> T,
+    ) -> T {
+        let now = |key: &Key| self.left.get(key).cloned();
+        let leads = |page: &Key, word: &str| self.known.leads(page, word);
+        let land = ViewLand {
+            pages: &self.pages,
+            tasks: &[],
+            journal: &[],
+            facts: &[],
+            now: &now,
+            leads: &leads,
+            gone: &self.gone,
+            over,
+        };
+        let reader = ViewReader { me: opened.me, today: &self.today, this: opened.this, set: opened.set };
+        ask(&land, &reader)
     }
 }
 

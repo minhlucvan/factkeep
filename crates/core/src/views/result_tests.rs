@@ -45,6 +45,7 @@ fn page(key: &str, kind: &str, front: &str) -> ViewThing {
         fixed: vec![Field { name: "title".into(), held: FieldValue::One(key.into()) }],
         fields: fields(&format!("---\n{front}\n---\n")),
         worked: BTreeMap::new(),
+        then: ViewThen::default(),
     }
 }
 
@@ -105,7 +106,16 @@ fn results_on(
         let key = Key::parse(word.trim_matches(['[', ']']).split('|').next()?).ok()?;
         Some(now(&key).unwrap_or(key))
     };
-    let land = ViewLand { pages, tasks: &[], journal: &[], facts: &[], now: &now, leads: &leads };
+    let land = ViewLand {
+        pages,
+        tasks: &[],
+        journal: &[],
+        facts: &[],
+        now: &now,
+        leads: &leads,
+        gone: &[],
+        over: &BTreeMap::new(),
+    };
     let this = this.map(|this| Key::parse(this).unwrap());
     let reader = ViewReader { me: None, today: "2026-12-29", this: this.as_ref(), set: &BTreeMap::new() };
     let fields = ["title", "Amount", "State", "Due", "Who", "Tags", "Open", "Who.Load"];

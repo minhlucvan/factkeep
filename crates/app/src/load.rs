@@ -12,6 +12,8 @@ use crate::{Decision, Error, Facts, Finding, Reason, Seen, UnderMandate, View};
 
 const PAGE: usize = 1_000;
 const READINGS: usize = 10;
+/// How many histories are read at once, where somebody counts how many versions they are.
+const HISTORIES: usize = 300;
 
 /// Which facts to start from. Everything they rest on is loaded too.
 #[derive(Clone, Copy)]
@@ -148,6 +150,32 @@ impl<S: Store> Facts<S> {
         let may_be_copy = names.values().any(Option::is_none) || versions.keys().any(Edge::may_be_outside);
         let copied = if may_be_copy { self.edge().await?.map(|edge| edge.scope) } else { None };
         Ok(Read { versions, unreadable, decisions, copied })
+    }
+
+    /// Every version of these facts that the view may ask for, and in a view of what was public also of all that they rest
+    /// on. `None` if they are more than `most`: then it stopped, and nobody gets a part.
+    ///
+    /// A fact that cannot be read is not there. Whoever asks looks for those that they need.
+    pub(crate) async fn histories(
+        &self,
+        facts: &BTreeSet<Key>,
+        most: usize,
+    ) -> Result<Option<Vec<Record>>, Error> {
+        let at = if let View::AsOf(date) = self.view { At::Time(date) } else { At::Latest };
+        let keys: Vec<Key> = facts.iter().cloned().collect();
+        let mut all = Versions::new();
+        for some in keys.chunks(HISTORIES) {
+            let found = if let View::PublicBy(_) = self.view {
+                self.with_sources(some.iter().cloned().collect(), &[], at, true).await?.versions
+            } else {
+                self.readable(some.to_vec(), at, true).await?
+            };
+            all.extend(found);
+            if all.values().map(Vec::len).sum::<usize>() > most {
+                return Ok(None);
+            }
+        }
+        Ok(Some(all.into_values().flatten().collect()))
     }
 
     /// Reads these facts and all below them. A link can name an address that its fact left, and another fact can stand there

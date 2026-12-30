@@ -153,9 +153,11 @@ pub use types::{
 };
 pub use value_story::{Began, stand_without, value_alone, value_since, value_story};
 pub use views::{
-    Respelled, RowsRead, ViewAdded, ViewCell, ViewFault, ViewGives, ViewGroup, ViewLack, ViewLand,
-    ViewReader, ViewResult, ViewRow, ViewRows, ViewSource, ViewStep, ViewThing, ViewWorld, nesting_problem,
-    part_problem, setting_problem, view_faults, view_names, view_results, view_rows, with_view_names,
+    Respelled, RowsRead, ViewAdded, ViewCell, ViewFault, ViewFollow, ViewGives, ViewGroup, ViewHistory,
+    ViewLack, ViewLand, ViewOtherUnit, ViewReader, ViewResult, ViewRow, ViewRows, ViewSource, ViewStep,
+    ViewThen, ViewThing, ViewTold, ViewWent, ViewWorld, follow_problem, nesting_problem, part_problem,
+    setting_problem, view_faults, view_follows, view_names, view_results, view_rows, view_went,
+    with_view_names,
 };
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
 pub use word_edits::{WordEdits, nearly, once};

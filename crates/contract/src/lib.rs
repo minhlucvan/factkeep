@@ -95,6 +95,6 @@ pub use tip::Tip;
 pub use tree::{Change, Entry, Pointer, Spot, Still};
 pub use types::{TYPE_WORD, is_type, type_at, type_name};
 pub use view::{
-    Each, Given, Look, ReadFrom, Show, ViewAsk, ViewFile, ViewNamed, ViewNamedThere, ViewNames, ViewRead,
-    ViewSetting, ViewSort, ViewWork, WorkHow,
+    Each, Every, Given, Look, ReadFrom, Show, ViewAsk, ViewFile, ViewNamed, ViewNamedThere, ViewNames,
+    ViewOver, ViewRead, ViewSetting, ViewSort, ViewWork, WorkHow,
 };

@@ -9,18 +9,20 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    FieldKind, Given, Key, Property, ReadFrom, Test, Timestamp, ViewAsk, ViewFile, ViewRead, ViewSort,
+    FieldKind, Given, Key, Property, ReadFrom, Test, Timestamp, ViewAsk, ViewFile, ViewOver, ViewRead,
+    ViewSort, type_at,
 };
 
+use super::over::{ViewFollow, ViewThen, ViewTold, ViewWent, count_of_points, over_days, said, wrong_points};
 use super::slots::{Days, Slot, alone, count_of_days, pieces, plain};
-use super::source::{Meaning, Source, kind, kind_at_the_end, place, source};
+use super::source::{DAY, Meaning, Source, kind, kind_at_the_end, place, source};
 use super::{RowsRead, ViewWorld, setting_problem};
 use crate::collections::{compared, holds_on, words};
 use crate::fields::{Field, FieldValue, Said, fits, said_of};
 use crate::formula::{Got, Lack, LeadsTo, Worked};
 use crate::plain::quoted;
 
-const DAY: i64 = 24 * 60 * 60 * 1_000;
+const MILLIS: i64 = 24 * 60 * 60 * 1_000;
 
 /// Something that can be a row: a page, a task, a line of the journal or a fact.
 #[derive(Clone, Debug)]
@@ -39,6 +41,8 @@ pub struct ViewThing {
     /// **It is worked out for this reader alone.** A sum in it, and how many pages it left out, count only pages that the
     /// reader may read. A page that is hidden must not change either of them, or the answer would tell of it.
     pub worked: BTreeMap<String, Worked>,
+    /// What is known of the page on an earlier day. For a page of now there is nothing.
+    pub then: ViewThen,
 }
 
 /// All that the reader may read, and nothing else. In a past view, all of it is of that day.
@@ -57,6 +61,10 @@ pub struct ViewLand<'a> {
     /// Where a link on a page leads, as everywhere else: by address, by title, or by what stands nearby. Say nothing if it
     /// leads to a page that the reader may not read, as if it led nowhere.
     pub leads: LeadsTo<'a>,
+    /// The pages in the trash. No read gives them, but one with `over` follows them up to the day when they went there.
+    pub gone: &'a [ViewThing],
+    /// How the pages of each read with `over` went, by its name. Ask [`view_follows`] which ones are needed.
+    pub over: &'a BTreeMap<String, ViewWent>,
 }
 
 /// Who looks, and from where.
@@ -113,6 +121,8 @@ pub enum ViewLack {
     Unclear,
     /// It stands on a page that is not there, or that the reader may not read. Nobody is told which.
     OutOfSight,
+    /// It was in another unit on that day, and nothing is turned into another one.
+    OtherUnit,
 }
 
 /// One row, with the page from which it came.
@@ -122,6 +132,8 @@ pub struct ViewRow {
     pub from: Key,
     /// What it has, in the order of `fields`.
     pub cells: Vec<ViewCell>,
+    /// The day since when each of them stands, if the read has `over` and the day is known. Else it is empty.
+    pub since: Vec<Option<String>>,
 }
 
 /// What a read gives.
@@ -137,6 +149,8 @@ pub struct ViewRows {
     /// The properties by whose sums some rows were judged, although these sums left out pages without a value. Such a row
     /// can be in the rows or not. Whoever shows a result of these rows says it once, by the names.
     pub judged_partly: BTreeSet<String>,
+    /// What stands below rows of several days. Nothing, if they are of now.
+    pub told: Option<ViewTold>,
 }
 
 /// The rows of each read, by its name.
@@ -152,33 +166,8 @@ pub fn view_rows(
     land: &ViewLand<'_>,
     reader: &ViewReader<'_>,
 ) -> Result<BTreeMap<String, ViewRows>, String> {
-    if view.read.len() > ViewFile::MOST_READS {
-        return Err(format!("a view has at most {} reads", ViewFile::MOST_READS));
-    }
-    for (name, words) in reader.set {
-        if let Some(says) = setting_problem(view, name, words) {
-            return Err(says);
-        }
-    }
-    let pages = land.pages.iter().map(|page| (&page.key, page)).collect();
-    let reading = Reading { view, world, land, reader, pages };
-    let mut found: BTreeMap<&str, Picked<'_>> = BTreeMap::new();
-    // A read can take the rows of another one, so each round does those that have what they need.
-    for _ in 0..view.read.len() {
-        for (name, read) in
-            view.read.iter().filter(|(name, _)| !found.contains_key(name.as_str())).collect::<Vec<_>>()
-        {
-            let before = match &read.read {
-                Some(other) => match found.get(other.as_str()) {
-                    Some(before) => Some(before),
-                    None => continue,
-                },
-                None => None,
-            };
-            let picked = reading.pick(name, read, before)?;
-            found.insert(name, picked);
-        }
-    }
+    let reading = Reading::new(view, world, land, reader)?;
+    let mut found = reading.picked(true)?;
     let mut all = BTreeMap::new();
     for (name, read) in &view.read {
         let picked = found.remove(name.as_str()).ok_or("the reads go in a circle")?;
@@ -187,10 +176,58 @@ pub fn view_rows(
         let mut rows = Vec::new();
         for thing in picked.things {
             let cells = words.iter().map(|meaning| reading.cell(thing, meaning)).collect();
-            rows.push(ViewRow { from: thing.key.clone(), cells });
+            let since = |meaning: &Meaning| thing.then.since.get(&meaning.property.id).cloned();
+            let since = picked.told.iter().flat_map(|_| words.iter().map(since)).collect();
+            rows.push(ViewRow { from: thing.key.clone(), cells, since });
         }
-        let Picked { read, left_out, judged_partly, .. } = picked;
-        all.insert(name.clone(), ViewRows { rows, read, left_out, judged_partly });
+        let Picked { read, left_out, judged_partly, told, .. } = picked;
+        all.insert(name.clone(), ViewRows { rows, read, left_out, judged_partly, told: told.cloned() });
+    }
+    Ok(all)
+}
+
+/// What each read with `over` follows, by its name. Without such a read there is nothing.
+///
+/// Whoever calls it reads the versions, asks [`view_went`](super::view_went), and gives the answer to [`view_rows`].
+///
+/// # Errors
+///
+/// In a sentence for people, as with [`view_rows`].
+pub fn view_follows(
+    view: &ViewFile,
+    world: &ViewWorld<'_>,
+    land: &ViewLand<'_>,
+    reader: &ViewReader<'_>,
+) -> Result<BTreeMap<String, ViewFollow>, String> {
+    let mut all = BTreeMap::new();
+    if view.read.values().all(|read| read.over.is_none()) {
+        return Ok(all);
+    }
+    let reading = Reading::new(view, world, land, reader)?;
+    let found = reading.picked(false)?;
+    for (name, read) in &view.read {
+        let Some(over) = &read.over else { continue };
+        let pages = match &read.read {
+            Some(other) => {
+                let before = found
+                    .get(other.as_str())
+                    .ok_or("a read with `over` cannot take the rows of another one")?;
+                before.things.iter().map(|page| page.key.clone()).collect()
+            }
+            None => {
+                let gone = land.gone.iter().filter(is_there(read)?);
+                reading.things(read)?.into_iter().chain(gone).map(|page| page.key.clone()).collect()
+            }
+        };
+        let of = reading.source(name)?;
+        let described_at = match of.word() {
+            Some(word) if of.is_place => Key::parse(word).ok(),
+            Some(word) => type_at(word),
+            None => None,
+        };
+        let days = over_days(over.every, reading.points(over)?, reader.today);
+        let properties = reading.asked_of(name)?;
+        all.insert(name.clone(), ViewFollow { pages, days, described_at, properties });
     }
     Ok(all)
 }
@@ -201,6 +238,7 @@ struct Picked<'a> {
     read: RowsRead,
     left_out: BTreeMap<(String, ViewLack), usize>,
     judged_partly: BTreeSet<String>,
+    told: Option<&'a ViewTold>,
 }
 
 /// Whether a row belongs to a read.
@@ -250,7 +288,90 @@ struct Reading<'a> {
     pages: BTreeMap<&'a Key, &'a ViewThing>,
 }
 
+/// Whether a page stands where the read takes its rows.
+fn is_there(read: &ViewRead) -> Result<impl Fn(&&ViewThing) -> bool, String> {
+    let below = read.below.as_deref().map(place).filter(|place| !place.is_empty());
+    let below = below.map(Key::parse).transpose().map_err(|wrong| wrong.to_string())?;
+    Ok(move |thing: &&ViewThing| {
+        read.kind.as_ref().is_none_or(|kind| thing.kind.as_ref() == Some(kind))
+            && below.as_ref().is_none_or(|below| thing.key != *below && thing.key.is_within(below))
+    })
+}
+
 impl<'a> Reading<'a> {
+    fn new(
+        view: &'a ViewFile,
+        world: &'a ViewWorld<'a>,
+        land: &'a ViewLand<'a>,
+        reader: &'a ViewReader<'a>,
+    ) -> Result<Self, String> {
+        if view.read.len() > ViewFile::MOST_READS {
+            return Err(format!("a view has at most {} reads", ViewFile::MOST_READS));
+        }
+        for (name, words) in reader.set {
+            if let Some(says) = setting_problem(view, name, words) {
+                return Err(says);
+            }
+        }
+        let pages = land.pages.iter().map(|page| (&page.key, page)).collect();
+        Ok(Self { view, world, land, reader, pages })
+    }
+
+    /// What each read chose, or only those that need nothing of an earlier day.
+    fn picked(&self, with_over: bool) -> Result<BTreeMap<&'a str, Picked<'a>>, String> {
+        let view = self.view;
+        let mut found: BTreeMap<&str, Picked<'_>> = BTreeMap::new();
+        // A read can take the rows of another one, so each round does those that have what they need.
+        for _ in 0..view.read.len() {
+            for (name, read) in &view.read {
+                if found.contains_key(name.as_str()) || (read.over.is_some() && !with_over) {
+                    continue;
+                }
+                let before = match &read.read {
+                    Some(other) => match found.get(other.as_str()) {
+                        Some(before) => Some(before),
+                        None => continue,
+                    },
+                    None => None,
+                };
+                let picked = self.pick(name, read, before)?;
+                found.insert(name, picked);
+            }
+        }
+        Ok(found)
+    }
+
+    /// How many days a read with `over` looks at.
+    fn points(&self, over: &ViewOver) -> Result<usize, String> {
+        match self.value(&over.last, 0, self.reader.today)? {
+            Some(Wanted::Words(Some(words))) => count_of_points(&words).ok_or_else(|| wrong_points(&words)),
+            _ => Err("nobody said how many days the view looks at: set it first".into()),
+        }
+    }
+
+    /// Every property that something asks of the rows of this read, also over other reads.
+    fn asked_of(&self, name: &str) -> Result<Vec<Property>, String> {
+        let mut all: BTreeMap<String, Property> = BTreeMap::new();
+        for (other, read) in &self.view.read {
+            let next = |other: &&str| self.view.read.get(*other)?.read.as_deref();
+            let way = std::iter::successors(Some(other.as_str()), next).take(self.view.read.len() + 1);
+            if !way.into_iter().any(|one| one == name) {
+                continue;
+            }
+            let of = self.source(other)?;
+            let asked = read.only.iter().flat_map(|ask| std::iter::once(ask).chain(&ask.any));
+            let asked = asked.filter_map(|ask| ask.property.as_ref());
+            let words = read.fields.iter().chain(asked).chain(read.sort.iter().map(|sort| &sort.property));
+            for word in words {
+                let meaning = of.find(word)?;
+                if !meaning.is_fixed() {
+                    all.insert(meaning.property.id.clone(), meaning.property);
+                }
+            }
+        }
+        Ok(all.into_values().collect())
+    }
+
     fn source(&self, name: &str) -> Result<Source<'a>, String> {
         source(self.view, name, self.world)
             .ok_or_else(|| format!("nobody knows where the rows of {} come from", quoted(name)))
@@ -258,17 +379,40 @@ impl<'a> Reading<'a> {
 
     fn pick(&self, name: &str, read: &ViewRead, before: Option<&Picked<'a>>) -> Result<Picked<'a>, String> {
         let of = self.source(name)?;
-        let only = read.only.iter().filter_map(|ask| self.asked(ask, &of).transpose());
-        let only = only.collect::<Result<Vec<_>, _>>()?;
-        let things = match before {
-            Some(before) => before.things.clone(),
-            None => self.things(read)?,
+        let mut told = before.and_then(|before| before.told);
+        let things = match (&read.over, before) {
+            (Some(_), before) => {
+                let went = self.land.over.get(name);
+                let went =
+                    went.ok_or_else(|| format!("nobody read how the pages of {} went", quoted(name)))?;
+                told = Some(&went.told);
+                let followed: Option<BTreeSet<&Key>> =
+                    before.map(|before| before.things.iter().map(|page| &page.key).collect());
+                let is_there = is_there(read)?;
+                let is_followed = |page: &&ViewThing| {
+                    followed.as_ref().map_or_else(|| is_there(page), |all| all.contains(&page.key))
+                };
+                went.things.iter().filter(is_followed).collect()
+            }
+            (None, Some(before)) => before.things.clone(),
+            (None, None) => self.things(read)?,
         };
+        // On an earlier day, `{today}` was that day.
+        let only = |today: &str| {
+            let only = read.only.iter().filter_map(|ask| self.asked(ask, &of, today).transpose());
+            only.collect::<Result<Vec<_>, _>>()
+        };
+        let mut asked: BTreeMap<String, Vec<Asked>> = BTreeMap::new();
+        asked.insert(self.reader.today.to_owned(), only(self.reader.today)?);
         let mut left_out = before.map(|before| before.left_out.clone()).unwrap_or_default();
         let mut judged_partly = before.map(|before| before.judged_partly.clone()).unwrap_or_default();
         let mut kept = Vec::new();
         for thing in things {
-            let verdict = all(only.iter().map(|one| self.judge(thing, one)));
+            let day = said(thing, DAY).filter(|_| of.is_over).unwrap_or_else(|| self.reader.today.to_owned());
+            if !asked.contains_key(&day) {
+                asked.insert(day.clone(), only(&day)?);
+            }
+            let verdict = all(asked[&day].iter().map(|one| self.judge(thing, one)));
             judged_partly.extend(verdict.partly);
             match verdict.judged {
                 Judged::Yes => kept.push(thing),
@@ -280,11 +424,14 @@ impl<'a> Reading<'a> {
             self.sort(&mut kept, &of.find(&sort.property)?, sort);
         }
         let read = match before {
-            Some(before) => before.read.kept(kept.len()),
-            None => RowsRead::found(kept.len()),
+            // Of one page there are several rows here, so they can be more than before.
+            Some(before) if read.over.is_none() || matches!(before.read, RowsRead::Part(_)) => {
+                before.read.kept(kept.len())
+            }
+            _ => RowsRead::found(kept.len()),
         };
         kept.truncate(ViewFile::MOST_ROWS);
-        Ok(Picked { things: kept, read, left_out, judged_partly })
+        Ok(Picked { things: kept, read, left_out, judged_partly, told })
     }
 
     /// What the read takes before its conditions, by title, so that the same pages always stand in the same order.
@@ -295,13 +442,7 @@ impl<'a> Reading<'a> {
             Some(ReadFrom::Journal) => self.land.journal,
             Some(ReadFrom::Facts) => self.land.facts,
         };
-        let below = read.below.as_deref().map(place).filter(|place| !place.is_empty());
-        let below = below.map(Key::parse).transpose().map_err(|wrong| wrong.to_string())?;
-        let is_there = |thing: &&ViewThing| {
-            read.kind.as_ref().is_none_or(|kind| thing.kind.as_ref() == Some(kind))
-                && below.as_ref().is_none_or(|below| thing.key != *below && thing.key.is_within(below))
-        };
-        let mut things: Vec<&ViewThing> = all.iter().filter(is_there).collect();
+        let mut things: Vec<&ViewThing> = all.iter().filter(is_there(read)?).collect();
         if read.from != Some(ReadFrom::Journal) {
             things.sort_by_cached_key(|thing| (title(thing), thing.key.clone()));
         }
@@ -332,9 +473,9 @@ impl<'a> Reading<'a> {
     }
 
     /// The condition for this reader. `None` if it asks for a setting that nobody set: then it does not count.
-    fn asked(&self, ask: &ViewAsk, of: &Source<'_>) -> Result<Option<Asked>, String> {
+    fn asked(&self, ask: &ViewAsk, of: &Source<'_>, today: &str) -> Result<Option<Asked>, String> {
         if !ask.any.is_empty() {
-            let any = ask.any.iter().filter_map(|one| self.asked(one, of).transpose());
+            let any = ask.any.iter().filter_map(|one| self.asked(one, of, today).transpose());
             let any = any.collect::<Result<Vec<_>, _>>()?;
             return Ok((!any.is_empty()).then_some(Asked::Any(any)));
         }
@@ -344,7 +485,7 @@ impl<'a> Reading<'a> {
         let meaning = Box::new(of.find(word)?);
         let wanted = match &ask.value {
             None => Wanted::Words(None),
-            Some(given) => match self.value(given, 0)? {
+            Some(given) => match self.value(given, 0, today)? {
                 Some(wanted) => wanted,
                 None => return Ok(None),
             },
@@ -353,7 +494,7 @@ impl<'a> Reading<'a> {
     }
 
     /// What this means now for this reader. `None` for a setting that nobody set.
-    fn value(&self, given: &Given, deep: usize) -> Result<Option<Wanted>, String> {
+    fn value(&self, given: &Given, deep: usize, today: &str) -> Result<Option<Wanted>, String> {
         let text = given.to_string();
         let known = |words: String| Ok(Some(Wanted::Words(Some(words))));
         let Some(slot) = alone(&pieces(&text)?) else { return known(plain(&text)) };
@@ -374,21 +515,21 @@ impl<'a> Reading<'a> {
                     Ok(words) => Wanted::Words(words.into_iter().next()),
                 }))
             }
-            Slot::Today(None) => known(self.reader.today.to_owned()),
-            Slot::Today(Some(Days::Fixed(days))) => known(self.day(days)?),
-            Slot::Today(Some(Days::Setting { name, is_back })) => match self.setting(&name, deep)? {
+            Slot::Today(None) => known(today.to_owned()),
+            Slot::Today(Some(Days::Fixed(days))) => known(days_after(today, days)?),
+            Slot::Today(Some(Days::Setting { name, is_back })) => match self.setting(&name, deep, today)? {
                 None => Ok(None),
-                Some(Wanted::Words(Some(words))) => known(self.day_away(&words, is_back)?),
+                Some(Wanted::Words(Some(words))) => known(day_away(&words, is_back, today)?),
                 Some(Wanted::Partly(words, name)) => {
-                    Ok(Some(Wanted::Partly(self.day_away(&words, is_back)?, name)))
+                    Ok(Some(Wanted::Partly(day_away(&words, is_back, today)?, name)))
                 }
                 Some(other) => Ok(Some(other)),
             },
-            Slot::Name(name) => self.setting(&name, deep),
+            Slot::Name(name) => self.setting(&name, deep, today),
         }
     }
 
-    fn setting(&self, name: &str, deep: usize) -> Result<Option<Wanted>, String> {
+    fn setting(&self, name: &str, deep: usize, today: &str) -> Result<Option<Wanted>, String> {
         if let Some(words) = self.reader.set.get(name) {
             return Ok(Some(Wanted::Words(Some(words.clone()))));
         }
@@ -398,20 +539,7 @@ impl<'a> Reading<'a> {
         if deep > self.view.can_set.len() {
             return Err(format!("the setting {} goes in a circle", quoted(name)));
         }
-        setting.start.as_ref().map_or(Ok(None), |start| self.value(start, deep + 1))
-    }
-
-    fn day_away(&self, words: &str, is_back: bool) -> Result<String, String> {
-        let days = count_of_days(words).ok_or_else(|| format!("{} is no number of days", quoted(words)))?;
-        self.day(if is_back { -days } else { days })
-    }
-
-    /// So many days after the day on which somebody looks.
-    fn day(&self, days: i64) -> Result<String, String> {
-        let today = Timestamp::end_of_day(self.reader.today, 0).map_err(|wrong| wrong.to_string())?;
-        let day =
-            Timestamp::from_millis(today.as_millis() + days * DAY).map_err(|wrong| wrong.to_string())?;
-        Ok(crate::day_of(day))
+        setting.start.as_ref().map_or(Ok(None), |start| self.value(start, deep + 1, today))
     }
 
     fn this(&self) -> Result<&'a ViewThing, String> {
@@ -447,6 +575,9 @@ impl<'a> Reading<'a> {
             Err(lack) => return ViewCell::Lacks(lack),
         };
         let property = &meaning.property;
+        if let Some(lack) = lack_then(holder, meaning) {
+            return ViewCell::Lacks(lack);
+        }
         let fields = if meaning.is_fixed() {
             &holder.fixed
         } else if property.is_worked_out() {
@@ -473,6 +604,9 @@ impl<'a> Reading<'a> {
         let holder = self.holder(thing, meaning)?;
         if meaning.is_fixed() {
             return Ok(Cow::Borrowed(&holder.fixed));
+        }
+        if let Some(lack) = lack_then(holder, meaning) {
+            return Err(lack);
         }
         if !meaning.property.is_worked_out() {
             return Ok(Cow::Borrowed(&holder.fields));
@@ -614,8 +748,25 @@ fn led_to(word: &str) -> Option<Key> {
     Key::parse(to.strip_suffix(".md").unwrap_or(to)).ok()
 }
 
+fn day_away(words: &str, is_back: bool, today: &str) -> Result<String, String> {
+    let days = count_of_days(words).ok_or_else(|| format!("{} is no number of days", quoted(words)))?;
+    days_after(today, if is_back { -days } else { days })
+}
+
+/// So many days after this one, or before it.
+pub(super) fn days_after(day: &str, days: i64) -> Result<String, String> {
+    let day = Timestamp::end_of_day(day, 0).map_err(|wrong| wrong.to_string())?;
+    let day = Timestamp::from_millis(day.as_millis() + days * MILLIS).map_err(|wrong| wrong.to_string())?;
+    Ok(crate::day_of(day))
+}
+
 fn is_in_brackets(word: &str) -> bool {
     word.trim().starts_with("[[")
+}
+
+/// Why nobody takes this from a page of an earlier day, whatever it says.
+fn lack_then(page: &ViewThing, meaning: &Meaning) -> Option<ViewLack> {
+    page.then.lacks.get(&meaning.property.id).filter(|_| !meaning.is_fixed()).copied()
 }
 
 fn is_link(property: &Property) -> bool {

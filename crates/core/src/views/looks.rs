@@ -43,6 +43,22 @@ fn written(show: &Show) -> Vec<&'static str> {
     all.into_iter().filter(|(_, is_there)| *is_there).map(|(word, _)| word).collect()
 }
 
+/// What a view has with all views that stand in it.
+#[derive(Default)]
+struct Sums {
+    looks: usize,
+    reads: usize,
+    over: usize,
+}
+
+impl Sums {
+    fn is_too_much(&self) -> bool {
+        self.looks > ViewFile::MOST_LOOKS
+            || self.reads > ViewFile::MOST_READS_IN_ALL
+            || self.over > ViewFile::MOST_OVER
+    }
+}
+
 fn is_group(kind: Option<FieldKind>) -> bool {
     matches!(
         kind,
@@ -348,31 +364,32 @@ impl Check<'_> {
 
     /// Why the view with all that stand in it is too much, or nothing. It ends as soon as that is sure.
     fn too_much(&self) -> Option<String> {
-        let (mut looks, mut reads) = (0, 0);
-        self.add_up(self.view, 1, &mut looks, &mut reads);
+        let mut sums = Sums::default();
+        self.add_up(self.view, 1, &mut sums);
         let most = |what: &str, most: usize| {
             format!("with all views in it, the view has more than {most} {what}: take some out")
         };
-        if looks > ViewFile::MOST_LOOKS {
+        if sums.looks > ViewFile::MOST_LOOKS {
             return Some(most("looks", ViewFile::MOST_LOOKS));
         }
-        (reads > ViewFile::MOST_READS_IN_ALL).then(|| most("reads", ViewFile::MOST_READS_IN_ALL))
+        if sums.over > ViewFile::MOST_OVER {
+            return Some(most("reads with `over`", ViewFile::MOST_OVER));
+        }
+        (sums.reads > ViewFile::MOST_READS_IN_ALL).then(|| most("reads", ViewFile::MOST_READS_IN_ALL))
     }
 
-    fn add_up(&self, view: &ViewFile, deep: usize, looks: &mut usize, reads: &mut usize) {
-        *looks += all_looks(&view.show);
-        *reads += view.read.len();
+    fn add_up(&self, view: &ViewFile, deep: usize, sums: &mut Sums) {
+        sums.looks += all_looks(&view.show);
+        sums.reads += view.read.len();
+        sums.over += view.read.values().filter(|read| read.over.is_some()).count();
         let mut inner = Vec::new();
         views_in(&view.show, &mut inner);
         for name in inner {
-            if deep == ViewFile::MOST_DEEP
-                || *looks > ViewFile::MOST_LOOKS
-                || *reads > ViewFile::MOST_READS_IN_ALL
-            {
+            if deep == ViewFile::MOST_DEEP || sums.is_too_much() {
                 return;
             }
             if let Some(other) = self.other(name) {
-                self.add_up(&other, deep + 1, looks, reads);
+                self.add_up(&other, deep + 1, sums);
             }
         }
     }

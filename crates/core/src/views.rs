@@ -6,6 +6,7 @@ mod check;
 mod limits;
 mod looks;
 mod names;
+mod over;
 mod results;
 mod rows;
 mod slots;
@@ -18,8 +19,13 @@ use crate::plain::short;
 pub use check::{setting_problem, view_faults};
 pub use looks::nesting_problem;
 pub use names::{view_names, with_view_names};
+pub use over::{
+    ViewFollow, ViewHistory, ViewOtherUnit, ViewThen, ViewTold, ViewWent, follow_problem, view_went,
+};
 pub use results::{ViewAdded, ViewGives, ViewGroup, ViewResult, view_results};
-pub use rows::{ViewCell, ViewLack, ViewLand, ViewReader, ViewRow, ViewRows, ViewThing, view_rows};
+pub use rows::{
+    ViewCell, ViewLack, ViewLand, ViewReader, ViewRow, ViewRows, ViewThing, view_follows, view_rows,
+};
 
 /// A kind or a place that a view can read, with what its pages have.
 #[derive(Clone, Copy, Debug)]

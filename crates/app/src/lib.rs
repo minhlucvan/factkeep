@@ -55,7 +55,7 @@ pub use shapes::{
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
 pub use surfaces::Surfaces;
-pub use views::{ViewAnswer, ViewGround, ViewOpened};
+pub use views::{ViewAnswer, ViewGround, ViewOpened, ViewSight};
 pub use words::{Looked, searched, writers};
 pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};
 

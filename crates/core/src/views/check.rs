@@ -5,13 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use factkeep_contract::{
-    FieldKind, Given, Key, Property, ReadFrom, Test, ViewAsk, ViewFile, ViewRead, ViewSetting, ViewWork,
-    WorkHow, type_name,
+    FieldKind, Given, Key, Property, ReadFrom, Test, ViewAsk, ViewFile, ViewOver, ViewRead, ViewSetting,
+    ViewWork, WorkHow, type_name,
 };
 
-use super::limits::{counts_days, limits};
+use super::limits::{counts_days, counts_points, limits};
+use super::over::{count_of_points, wrong_points};
 use super::slots::{Days, Piece, Slot, TAKEN, alone, is_days, is_name, pieces};
-use super::source::{Source, TITLE, kind, not_there, source};
+use super::source::{DAY, Source, TITLE, kind, not_there, source};
 use super::{Place, ViewFault, ViewSource, ViewWorld};
 use crate::fields::{FieldValue, fits};
 use crate::plain::{quoted, short};
@@ -233,6 +234,9 @@ impl<'a> Check<'a> {
 
     fn read(&mut self, name: &str, read: &'a ViewRead, at: &Place) {
         self.takes_from(name, read, at);
+        if let Some(over) = &read.over {
+            self.over(read, over, &at.word("over"));
+        }
         let source = self.sources.get(name).cloned();
         for (number, ask) in read.only.iter().enumerate() {
             self.ask(ask, source.as_ref(), &at.word("only").at(number), true);
@@ -251,6 +255,48 @@ impl<'a> Check<'a> {
                 self.find(source, word, &at.word("fields").at(number));
             }
         }
+    }
+
+    /// Whether these pages can be followed over time, and over how many days.
+    fn over(&mut self, read: &ViewRead, over: &ViewOver, at: &Place) {
+        if let Some(from) = read.from {
+            let says =
+                format!("only pages are followed over time, and {} are none: take `over` out", from.word());
+            self.wrong(at, says);
+        }
+        let next = |read: &&ViewRead| self.view.read.get(read.read.as_deref()?);
+        // With a circle this ends too.
+        let mut before = std::iter::successors(next(&read), next).take(self.view.read.len());
+        if before.any(|read| read.over.is_some()) {
+            self.wrong(at, "the read whose rows it takes has `over` already: take one of the two out");
+        }
+        let place = at.word("last");
+        let points = Property {
+            id: "last".into(),
+            field: "last".into(),
+            kind: Some(FieldKind::Number),
+            ..Property::default()
+        };
+        self.compared(&points, Test::Is, &over.last, &place);
+        let text = over.last.to_string();
+        match pieces(&text).ok().as_deref().map(alone) {
+            // What is no number at all was told already.
+            Some(None) if literal(&points, Test::Is, &text).is_none() && count_of_points(&text).is_none() => {
+                self.wrong(&place, wrong_points(&text));
+            }
+            Some(Some(Slot::OfThis(_))) => {
+                self.wrong(
+                    &place,
+                    "how many days a read looks at is a number or a setting, and not what a page says",
+                );
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether the rows of this read are pages on several days.
+    fn is_over(&self, read: &str) -> bool {
+        self.sources.get(read).is_some_and(|source| source.is_over)
     }
 
     /// Whether the read names one thing, and one that is there.
@@ -313,8 +359,14 @@ impl<'a> Check<'a> {
     /// Whether a number that is counted in days is one of those that can be.
     pub(super) fn days(&mut self, view: &ViewFile, name: &str, given: &Given, at: &Place) {
         let text = given.to_string();
-        if counts_days(view, name) && !text.contains('{') && !is_days(&text) {
+        if text.contains('{') {
+            return;
+        }
+        if counts_days(view, name) && !is_days(&text) {
             self.wrong(at, wrong_days(name));
+        }
+        if counts_points(view, name) && count_of_points(&text).is_none() {
+            self.wrong(at, wrong_points(&text));
         }
     }
 
@@ -523,6 +575,14 @@ impl<'a> Check<'a> {
                 }
             }
         }
+        if self.is_over(&work.of) && (work.by.as_deref() != Some(DAY) || work.how == WorkHow::Share) {
+            let says = format!(
+                "{} has each page once for each day, so they are worked out only day by day: write `by = \"{DAY}\"`, and no \
+                 `share`",
+                quoted(&work.of)
+            );
+            return self.wrong(at, says);
+        }
         let Some(by) = &work.by else {
             if work.how == WorkHow::Share {
                 self.wrong(
@@ -538,6 +598,11 @@ impl<'a> Check<'a> {
         let Some(property) = self.given_field(&work.of, by, &at.word("by")) else { return };
         let (name, class) = (called(&property), property.kind.map(Class::of));
         match (class, work.each) {
+            (_, None) if by == DAY => {}
+            (_, Some(_)) if by == DAY => {
+                let says = "`every` in `over` says already how far the days are apart: take `each` out";
+                self.wrong(&at.word("each"), says);
+            }
             (Some(Class::Day), None) => {
                 let says = format!(
                     "{name} is a day: say with `each` if a group is a `day`, `week`, `month` or `year`"
@@ -666,7 +731,9 @@ pub fn setting_problem(view: &ViewFile, name: &str, words: &str) -> Option<Strin
         return Some(not_there("nobody can set", name, "", &known));
     };
     let wrong = literal(&as_property(name, setting), Test::Is, words);
-    wrong.or_else(|| (counts_days(view, name) && !is_days(words)).then(|| wrong_days(name)))
+    let wrong = wrong.or_else(|| (counts_days(view, name) && !is_days(words)).then(|| wrong_days(name)));
+    let is_wrong = || counts_points(view, name) && count_of_points(words).is_none();
+    wrong.or_else(|| is_wrong().then(|| wrong_points(words)))
 }
 
 fn wrong_days(name: &str) -> String {

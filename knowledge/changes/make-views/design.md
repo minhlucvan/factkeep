@@ -368,7 +368,7 @@ Rejected: a lock in the server, because two programs can use one store. Rejected
 
 ## How a value went over time
 
-**A plan, agreed with the lead on 29 December 2026. Nothing of it is built.** We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this. It is built after 3.3, and the index comes after 0.3.
+**A plan, agreed with the lead on 29 December 2026.** The first step is written and not compiled yet: see `verification.md`. We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this. It is built after 3.3, and the index comes after 0.3.
 
 ### The file
 
@@ -439,6 +439,14 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **Taken off** | The view says "This needs Stock, which was taken off Variety", as every view does. The values stay in the pages, and the whole line is back with the property |
 | **Worked out** | Refused at first, with the reason. The value depends on the formula of that day and, for a sum, on every page that led there. **Most sums over time need none:** read the Batches with `over` and add up their Weight by `page.day` |
 | **A step, as in `Who.Hours`** | Refused at first. It would need the story of the other page too |
+
+### What the first step leaves out
+
+- **A read with `over` knows only `title`, `page`, `page.place`, `page.day` and the properties of the page.** Who changed it and what waits is known for now alone, so `page.state` and `page.changed` are refused there.
+- **More than 10,000 rows give no sum.** 500 pages on 60 days are 30,000 rows. Then the view says that it has only a part, as every read does. To sum page by page, without rows, comes with the index.
+- **A page that is `wrong` or `superseded` now has no points,** also none of the days before, because no read shows it.
+- **"Public by" says no "since when",** because the day of recording is no answer there.
+- **If the versions of one page cannot be read, there is no line,** and the view names that page.
 
 ### Never more than the history
 
