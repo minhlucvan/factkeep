@@ -77,31 +77,57 @@ export function Picture({ at: { name, version, path }, title, onRead }: Own & { 
 }
 
 const usePdf = coming(() => import("../pdf/index.tsx"));
+const useOffice = coming(() => import("../files/index.tsx"));
+
+/** Which part of the app shows a file that a browser cannot show by itself. One from before says only that it is a file, and
+ * then its name says more. */
+export function shownBy({ name, media }: Pick<FileInfo, "name" | "media">): "pdf" | "office" | undefined {
+  if (media === "application/pdf") return "pdf";
+  if (/^application\/(vnd\.openxmlformats-officedocument|vnd\.ms-|msword)/.test(media)) return "office";
+  if (media !== "application/octet-stream") return undefined;
+  if (/\.pdf$/i.test(name)) return "pdf";
+  return /\.(xls|doc|ppt)[xmb]?$/i.test(name) ? "office" : undefined;
+}
+
+/** What stands in a PDF or in a file of Office. */
+export function Inside({ at, by, since, title, onRead }: Own & { by: "pdf" | "office"; since?: number | null | undefined; title: string }) {
+  const { part: pdf, why: whyNoPdf } = usePdf(by === "pdf");
+  const { part: office, why: whyNoOffice } = useOffice(by === "office");
+  if (by === "pdf" && pdf) return <pdf.Pdf at={at} title={title} onRead={onRead} />;
+  if (by === "office" && office) return <office.Office at={at} since={since} onRead={onRead} />;
+  return whyNoPdf || whyNoOffice ? <p role="alert">This part of the app did not come. Load the page again.</p> : <p className="soft">Opening…</p>;
+}
 
 /** Any other file is named, and a person takes it to their computer to look at it. */
-export function MadeFile({ at, file: { name, media, size, show }, title, onRead }: Own & { file: FileInfo; title: string }) {
-  // One from before says only that it is a file, and then its name says more.
-  const isPdf = media === "application/pdf" || (media === "application/octet-stream" && /\.pdf$/i.test(name));
-  const isShown = isPdf || show === "frame" || show === "image";
-  const { part: pdf, why } = usePdf(isPdf);
+export function MadeFile({ at, file: { name, media, size, show }, since, title, onRead }: Own & { file: FileInfo; since?: number | null | undefined; title: string }) {
+  const by = shownBy({ name, media });
+  const isShown = by !== undefined || show === "frame" || show === "image";
+  const kind = kindOf(media === "application/octet-stream" ? name : media);
   useEffect(() => {
     if (!isShown) onRead?.();
     // It is told once, and `onRead` is a new one with each drawing.
   }, [isShown]);
   return (
     <>
-      <p className="soft made-about">
-        <span>
-          <bdi>{name}</bdi>, {kindOf(media)}, {sizeOf(size)}
-        </span>
-        <Download at={at} name={name} />
-      </p>
-      {isPdf && (pdf ? <pdf.Pdf at={at} title={title} onRead={onRead} /> : why ? <p role="alert">This part of the app did not come. Load the page again.</p> : <p className="soft">Opening…</p>)}
+      <About at={at} name={name} kind={kind} size={size} />
+      {by && <Inside at={at} by={by} since={since} title={title} onRead={onRead} />}
       {show === "frame" && <MadePage at={at} onRead={onRead} />}
       {show === "image" && <Picture at={at} title={title} onRead={onRead} />}
     </>
   );
 }
+
+/** What a file is, and the way to have it. */
+export const About = ({ at, name, kind, size }: { at: Lies; name: string; kind: string; size?: number | undefined }) => (
+  <p className="soft made-about">
+    <span>
+      <bdi>{name}</bdi>, {kind}
+      {size !== undefined && `, ${sizeOf(size)}`}
+      {(kind === "Word" || kind === "PowerPoint") && ", simple view"}
+    </span>
+    <Download at={at} name={name} />
+  </p>
+);
 
 function Download({ at: { name: key, version, path }, name }: { at: Lies; name: string }) {
   const space = useSpace();
@@ -126,15 +152,15 @@ function Download({ at: { name: key, version, path }, name }: { at: Lies; name: 
 }
 
 const KINDS: readonly (readonly [RegExp, string])[] = [
-  [/spreadsheet|ms-excel/, "Excel"],
-  [/wordprocessing|msword/, "Word"],
-  [/presentation|powerpoint/, "PowerPoint"],
-  [/pdf$/, "PDF"],
+  [/spreadsheet|ms-excel|\.xls[xmb]?$/i, "Excel"],
+  [/wordprocessing|msword|\.doc[xm]?$/i, "Word"],
+  [/presentation|powerpoint|\.ppt[xm]?$/i, "PowerPoint"],
+  [/pdf$/i, "PDF"],
   [/^image\//, "a picture"],
   [/^text\/html/, "a web page"],
   [/^text\//, "text"],
 ];
-/** What people call this type of file. */
+/** What people call this type of file, or a file with this name. */
 export const kindOf = (media: string): string => KINDS.find(([type]) => type.test(media))?.[1] ?? "a file";
 
 export function sizeOf(size: number): string {
