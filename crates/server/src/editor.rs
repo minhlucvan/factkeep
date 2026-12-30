@@ -13,7 +13,7 @@ use factkeep_review::{
 };
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    KindOfPage, KindProperty, LedHere, LockedPage, Made, PageOfJob, Push, Role, Unfit, ValueWaits,
+    KindOfPage, KindProperty, LedHere, LockedPage, Made, PageOfJob, Push, Role, Unfit, ValueWaits, WorkPage,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -48,7 +48,8 @@ pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<InAp
     let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
     let page = opened(server, caller, &key, version)?;
     let job = block_on(caller.workspace.team.job_of_page(&caller.who, &page.shown.key))?;
-    Ok(InApp { page, job })
+    let work = block_on(caller.workspace.team.page_of_work(&caller.who, &page.shown.key))?;
+    Ok(InApp { page, job, work })
 }
 
 pub(crate) fn opened(
@@ -139,6 +140,9 @@ pub(crate) struct InApp {
     /// The job that it belongs to, if it is the page of one or its plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     job: Option<PageOfJob>,
+    /// What it says of its work, if a task was opened as this page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    work: Option<WorkPage>,
 }
 
 /// A page in Markdown, open to be read and changed.

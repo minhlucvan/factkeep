@@ -225,3 +225,29 @@ fn a_page_says_which_job_it_belongs_to() {
     office.server.post(&office.ana, "/v1/team/push", &other).is(200);
     assert_eq!(opens(&json!({"key": "people/holidays"})).get("job"), None);
 }
+
+/// Scenario: work-pages: Ana still writes
+#[test]
+fn a_page_says_of_its_work_how_far_it_is() {
+    let office = office();
+    let ask = json!({"title": "A letter", "writing": true});
+    let job = act(&office.server, &office.ana, "job.begin", &ask).is(200).json();
+    let key = job["page"]["key"].as_str().unwrap();
+    let open = |path: &str| office.server.with(&office.ana, "GET", path, b"").is(200).json()["work"].clone();
+    let both = || {
+        let app = open(&format!("/api/page?key={key}"));
+        assert_eq!(
+            app,
+            open(&format!("/v1/page?key={}", key.replace('/', "%2F"))),
+            "both routes say the same"
+        );
+        app
+    };
+    let work = both();
+    assert_eq!((&work["writing"], &work["may_give"]), (&json!(true), &json!(true)), "{work}");
+    assert_eq!((&work["task"]["key"], &work["order"]), (&job["task"], &Value::Null));
+    let give = json!({"task": job["task"], "saw": job["page"]["version"]});
+    act(&office.server, &office.ana, "task.give", &give).is(200);
+    let work = both();
+    assert_eq!((&work["writing"], &work["order"]["by"]), (&json!(false), &json!("people/ana")), "{work}");
+}
