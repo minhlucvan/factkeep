@@ -1306,6 +1306,7 @@ textarea#title::placeholder {
 }
 /* Other words that an agent suggests, below the parts that they are about. */
 #doc [data-suggested] {
+  scroll-margin: 80px 0 70px;
   margin: 6px 0 14px;
   padding: 10px 14px;
   border-left: 3px solid var(--act);

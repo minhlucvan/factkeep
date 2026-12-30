@@ -77,10 +77,10 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
             <Company />
           </PlaceMenu>
           <h2>Team</h2>
-          <Team to="/people" name="Members" look={LOOKS.people} />
+          <Team to="/people" does="members" name="Members" look={LOOKS.people} />
           <SideAgents />
-          <Team to="/tasks" name="Tasks" look={LOOKS.tasks} isHere={isAtTasks} />
-          <Team to="/journal" name="Journal" look={LOOKS.journal} />
+          <Team to="/tasks" does="tasks" name="Tasks" look={LOOKS.tasks} isHere={isAtTasks} />
+          <Team to="/journal" does="journal" name="Journal" look={LOOKS.journal} />
         </div>
       </div>
       <div className="ft">
@@ -113,9 +113,9 @@ function Line({ to, name, sign, does, children }: { to: string; name: string; si
 }
 const onOpenOf = ({ href, onOpen }: ReturnType<ReturnType<typeof useGoing>["link"]>) => ({ href, onClick: onOpen });
 
-function Team({ to, name, look, isHere = false }: { to: string; name: string; look: (typeof LOOKS)[keyof typeof LOOKS]; isHere?: boolean }) {
+function Team({ to, does, name, look, isHere = false }: { to: string; does: string; name: string; look: (typeof LOOKS)[keyof typeof LOOKS]; isHere?: boolean }) {
   const { place, link } = useGoing();
-  return <Row look={look} name={name} {...link(to)} isHere={isHere || place.path === to} />;
+  return <Row look={look} name={name} {...link(to)} tells={says(does)} isHere={isHere || place.path === to} />;
 }
 
 /** How much waits for this person. It is the number that Today says too. */

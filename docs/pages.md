@@ -25,6 +25,8 @@ Click into the text and type. It is saved while you type. Others can write in th
 | `@` and a name, or `[[Name]]` | A link to a page |
 | Choose some words | A bar to make them bold, make a link of them, or [comment](comments.md) on them |
 
+To move, delete or change a whole part, press the handle beside it, or [`X`](keys.md#change-a-part-of-a-page).
+
 **A page can show other things.** Press "Add to this page" below the text, or type `/`:
 
 - **Tasks:** those of this page and of all pages in it.

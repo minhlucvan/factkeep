@@ -48,6 +48,8 @@ cost/hosting-year  version 1  written
 
 ## Read
 
+If you use the web app in a browser, `factkeep keys` lists its keys, or the address `/keys` of the server. For most of them it also names the address that does the same without a browser. That one is better for you.
+
 Search with words, then read what fits. If you know the key, use `get`. It also takes [the address of a page](commands.md#a-link-from-the-browser) that a person gives you.
 
 ```sh

@@ -7,6 +7,7 @@ import { Dialog } from "../../design/dialog.tsx";
 import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { coloursNow, otherColours, setColours } from "../look.ts";
 import { useOpening, useSpace, useTelling } from "../using.tsx";
+import { says } from "../key-names.ts";
 import { nameOf, whyOf } from "../words.ts";
 
 /** Who one is, at the foot of the side list: the settings, light or dark, the keys, and the way out. */
@@ -53,7 +54,7 @@ export function Me({ onKeys }: { onKeys: () => void }) {
           else signOut.first();
         }}
       />
-      <SignButton sign="settings" name="Settings" onClick={() => settings()} />
+      <SignButton sign="settings" name="Settings" {...says("settings")} onClick={() => settings()} />
       <SignOut back={button} isOpen={isAsking} onClose={() => setAsking(false)} onOut={signOut.now} />
     </div>
   );

@@ -24,6 +24,7 @@ import { passageOf } from "./says.ts";
 import type { Suggesting } from "./editor/suggested.tsx";
 import { askFor, suggestionOf } from "./suggested.ts";
 import { useWhom } from "./whom.ts";
+import { says } from "../key-names.ts";
 import { apartIn, passageIn, sorted, threadsOf } from "./threads.ts";
 
 /** What stands in the small window at words: a thread, or the words that a person begins one on. */
@@ -264,7 +265,7 @@ export function CommentsTab({ comments, onShown }: { comments: Comments; onShown
 }
 
 export const CommentsButton = ({ open, isOn, onPress }: { open: number; isOn: boolean; onPress: () => void }) => (
-  <button type="button" className="ib cb" aria-label={`Comments, ${open} open`} title="Comments" aria-controls="pan" aria-expanded={isOn} onClick={onPress}>
+  <button type="button" className="ib cb" aria-label={`Comments, ${open} open`} title="Comments" {...says("comments")} aria-controls="pan" aria-expanded={isOn} onClick={onPress}>
     <Sign name="ask" />
     {open > 0 && <i>{open}</i>}
   </button>

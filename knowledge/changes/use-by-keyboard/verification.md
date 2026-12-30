@@ -126,3 +126,11 @@ Carrying saved the page on the way, against "no version of the page was written"
 - **In Chrome,** with the new screens over the server of 0.2.0 and a script as the agent, in light at 1280 and in dark at 375 pixels: `X`, `I`, a wish, the answer of the agent below its parts with the new words marked, `Y` as one version by this person, `Z` with the old words and the suggestion back, `N`, and words that somebody else changed meanwhile, where `Y` replaced nothing and both stood with the comments.
 - **Not seen:** the scenario "The yes to the page stays apart" was not walked. That `Y` never approves the page while parts are selected was seen once, as the line that says so. A real model has not answered. Safari's engine was not tried.
 - **Found on the way:** a paragraph that somebody else just changed got the look of a link in the list of tasks, because both had the class `came`. The style is for links only now. The trial server still gives the old style sheet for that part, so the mended look was read in the built file and not seen.
+
+### 4.1, 4.2 and 4.4, on 30 December 2026
+
+- **The film `keys`** plays a day with keys only, on the new screens over the program 0.2.0, in Chrome, light. The film program throws an error at each use of the mouse, and it went through to the end: Today, the report, the yes, the hint, handing over, one value and the same on three more pages, other words from an agent, the result, the graph. 56 seconds, 2.61 MB. It is a try and lies outside of the repository, because no program is like that yet. The task stays open until it is recorded with the program of 0.4.
+- **Different from the table in the design:** the day has "ask for other words" in the place of a comment on a number.
+- **Found by it:** on a low window the answer of an agent came below the edge. Whoever has those parts selected sees it now.
+- **Not done of 4.2:** the walk as a Rust test, Safari's engine, dark and 375 pixels for the whole day, Vietnamese and Japanese by hand, VoiceOver.
+- **4.1:** the docs are written, and New page, Settings, Comments, Members, Tasks and Journal say their command too. The Rust part is not compiled.

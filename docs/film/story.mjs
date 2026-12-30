@@ -59,6 +59,10 @@ const SHOW = `1. **Book the stand.** 900 for three days. They want to know befor
 - Mia has all of it on 10 March
 `;
 
+const SUPPLIERS = ['ardent-cells', 'kiteline-cases', 'lowfield-sensors', 'marlow-cartons'];
+const BUY = 'notes/processes/how-we-buy', SHORTER = '1. Look what is left, and what open offers need.\n2. Order for two months.\n3. Over 500, Ana says yes first.';
+/** The agent that the app asked, as the page names it. */
+const asked = async o => (await o.said('[data-suggested] footer span')).split(':')[0].toLowerCase();
 const COST = 'notes/prices/what-a-sensor-costs-us', QUAY = 'notes/customers/north-quay-marina', MEETING = 'notes/meetings/2026-11-18-north-quay', OFFER = 'notes/offers/offer-for-north-quay';
 /** What the first agent types in the folder, and what the program really says. */
 const LOOK = 'factkeep folder look .';
@@ -280,6 +284,42 @@ export const flows = [
           await world.does('keeper', 'question.reply', { held, text: 'If a sensor fails, a new one within two days, free until the end of June. Tom comes for a day. All 60 are there before 15 February.', rests_on: [await of(MEETING), await of(OFFER)] });
           await o.see('within two days'); await o.w(1500); await o.still(); } },
       { seconds: 2.6, words: 'You look it up.', play: async o => { await o.press({ css: 'main a', has: 'North Quay, 18 November' }, 300); await o.see('We promised'); await o.w(900); await o.still(); } },
+    ] },
+
+  { id: 'keys', noMouse: true, most: 4e6, scale: 1.2, first: 'A day<br>without a mouse.', who: 'G T is Today. Y is yes.', last: 'All of it with keys.<br>All of it with a mouse too.', note: NOTE,
+    see: 'A person reads what an agent wrote, asks about it, says yes, hands over work and changes four pages, and never touches the mouse.',
+    before: async o => {
+      const { world } = o; await world.yes(CELLS); await costs(world, 'Add up what a sensor costs us', '11.40', '11.40', '36.90', '36.90'); await world.yes(COST);
+      await world.does('ana', 'page.set', { key: CELLS, in: 'notes/suppliers', name: 'price', was: '11.40', now: '13.20' }); await world.yes(CELLS);
+      await costs(world, 'Bring our costs up to date', '11.40', '13.20', '36.90', '38.70');
+      for (const name of SUPPLIERS) await world.does('ana', 'page.set', { key: 'notes/suppliers/' + name, in: 'notes/suppliers', name: 'agreed-for', was: null, now: '2026' });
+      await o.open('/pages/notes/home');
+    },
+    beats: [
+      { seconds: 4, words: 'You begin with Today.', play: async o => { await o.w(500); await o.keys('g t'); await o.see('What a sensor costs us', 'main'); await o.w(700); await o.still(); } },
+      { seconds: 5, words: 'You read what an agent wrote.', play: async o => { await o.keys('j', 500); await o.keys('Enter', 900); await o.see('38.70', '.review'); await o.w(900); await o.still(); } },
+      { seconds: 2.6, words: 'It is right, so you say yes.', play: async o => { await o.keys('y', 1200); await o.still(); await o.W(3500); await counts(o, COST); } },
+      { seconds: 4.6, words: 'You do not remember a key. So you wait.', play: async o => { await o.keys('a', 1800); await o.still(); await o.keys('Escape', 300); } },
+      { seconds: 6, words: 'You hand work to the team, from where you are.',
+        play: async o => { await o.keys('h', 500); await o.type('Ask Kiteline for a price for 500 cases', 26); await o.still(); await o.keys('Enter', 1100); await o.see('Handed to'); } },
+      { seconds: 8, words: 'One change, and the same again on three more.', face: true,
+        before: async o => { o.held = (await o.world.does('builder', 'task.claim', {})).held; await o.open('/pages/notes/suppliers'); await o.see('2026', 'main table'); },
+        play: async o => {
+          await o.keys('ArrowRight', 300); for (let n = 0; n < 4; n++) await o.key('Tab', 'Tab');
+          await o.key('Enter', 'Enter'); await o.key('a', null, true); await o.type('2027', 60); await o.key('Enter', 'Enter'); await o.w(500); await o.key('Escape', 'Esc');
+          for (let n = 0; n < 3; n++) { await o.keys('j', 60); await o.keys('.', 350); }
+          await o.w(300); await o.still(); } },
+      { seconds: 9.5, words: 'You ask for a shorter text, and take it.',
+        before: async o => { await o.open('/pages/' + BUY); await o.w(400); },
+        play: async o => {
+          await o.keys('x', 500); await o.keys('i', 400); await o.type('Shorter', 45); await o.key('Enter', 'Enter'); await o.w(700);
+          const { held, task } = await o.world.does(await asked(o), 'task.claim', {}); if (!task.goal.includes('Shorter')) throw Error('another question came first');
+          await o.world.does(await asked(o), 'question.reply', { held, text: SHORTER }); await o.see('Take it', '#parts'); await o.w(2000); await o.still(); await o.keys('y', 1100); } },
+      { seconds: 5, words: 'The work is done, and waits for you.',
+        before: async o => {
+          await o.world.does('builder', 'task.hand_in', { held: o.held, done: true, note: 'Kiteline asks 5.40 for each.', artifacts: [{ key: 'notes/offers/kiteline-500-cases', artifact: page('A price for 500 cases', 'Kiteline Cases asks 5.40 for each case if we take 500. That is 0.70 less than now.\n') }] }); },
+        play: async o => { await o.keys('g t', 700); await o.see('A price for 500 cases', 'main'); await o.keys('j', 300); await o.keys('Enter', 1000); await o.see('5.40', '.review'); await o.still(); await o.keys('y', 900); } },
+      { seconds: 4, words: 'And this is all that you know.', play: async o => { await o.keys('g g', 1800); await o.still(); } },
     ] },
 
   { id: 'deepagent-work', boxed: 'buyer', first: 'An agent without<br>an open window.', who: 'DeepAgent works on your Mac. You see each step.', last: 'You see what it does,<br>and you can stop it.', needs: ['/v1/do/message.write'],

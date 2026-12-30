@@ -12,15 +12,7 @@ Press the wheel at the foot of the side list. One window has two parts: **You**,
 
 **Single letters as keys** turns keys such as Y and G off, for example if you speak to your computer. All of them are in the box too, with ⌘K or Ctrl+K.
 
-**The same again:** `.` does your last change again on the entry or page in front. That is a property or a move.
-
-**Macros** are for steps that you do on one entry after the other:
-
-1. Press `Q` and `R`, do the steps, and press `Q` and `R` again.
-2. `Q` and `Q` plays them on the entry in front. `Esc` stops it.
-3. "Macros" in the box shows the steps. There you give a macro a letter, and `Q` with this letter plays it.
-
-A macro never says yes or no, gives work, invites somebody or takes back. It stops before that and says so. Your macros are only in this browser, and go when you sign out.
+[The keys](keys.md) says what they do.
 
 ### Your computers
 

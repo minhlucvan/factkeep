@@ -44,6 +44,8 @@ const ease=k=>k<.5?2*k*k:1-(2-2*k)**2/2;
 async function to(x,y,ms){clearTimeout(rest);$('cur').style.opacity=1;const a=cx,b=cy,t0=performance.now();for(;;){const k=ms?Math.min(1,(performance.now()-t0)/ms):1,e=ease(k);cx=a+(x-a)*e;cy=b+(y-b)*e;$('cur').style.left=cx-5+'px';$('cur').style.top=cy-3+'px';if(k===1)break;await new Promise(requestAnimationFrame)}rest=setTimeout(()=>$('cur').style.opacity=0,1500)}
 function rip(){$('rip').style.left=cx+'px';$('rip').style.top=cy+'px';$('rip').animate([{opacity:1,transform:'translate(-50%,-50%) scale(.3)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.3)'}],{duration:420})}
 function pressed(t){$('key').textContent=t;$('key').style.opacity=1;setTimeout(()=>$('key').style.opacity=0,700)}
+/** In a film without a mouse the keys stand beside the words, where they cover nothing. */
+function keysLow(){Object.assign($('key').style,{left:'auto',right:'36px',translate:'none',top:'638px',bottom:'auto'})}
 function file(name,text){$('file').firstElementChild.textContent=name??'';if(text!=null)$('file').lastElementChild.textContent=text;$('file').className=name?'on':''}
 function mark(t){const p=$('file').lastElementChild,[x,y]=p.textContent.split(t),m=document.createElement('mark');m.textContent=t;p.replaceChildren(x,m,y)}
 function swap(a,b){const p=$('file').lastElementChild,[x,y]=p.textContent.split(a),m=document.createElement('mark');m.textContent=b;p.replaceChildren(x,m,y)}

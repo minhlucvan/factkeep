@@ -83,6 +83,12 @@ export function Parts({ editor, onSettled, suggesting }: { editor: Editor; onSet
     own.style.left = `${Math.max(EDGE, Math.min(part.left, innerWidth - box.width - EDGE))}px`;
     own.style.top = `${Math.max(EDGE, Math.min(part.bottom + EDGE, lowest))}px`;
   });
+  // Whoever waits for an answer about what is selected sees it, also if it comes below the edge.
+  const waited = place ? `${place.thread} ${place.hasAnswer}` : "";
+  useEffect(() => {
+    const thread = waited.split(" ")[0];
+    if (thread) elementOf(editor.state, thread)?.scrollIntoView({ block: "nearest" });
+  }, [editor, waited]);
   const shows = (at: number) => (view.nodeDOM(editor.state.doc.resolve(0).posAtIndex(at, 0)) as Element | null)?.scrollIntoView({ block: "nearest" });
 
   /** Whether the keyboard is in this text or in nothing, and not in a list or beside it. */
