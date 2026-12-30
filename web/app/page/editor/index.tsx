@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import type { SeenNotes } from "../../handed.ts";
 import type { Doc } from "../../../client/shapes.ts";
 import { HiddenNotes } from "../../../design/notes.tsx";
-import { linkLines } from "../../file-line.ts";
+import { isFileLine, linkLines } from "../../file-line.ts";
 import { toStep } from "../../plans.ts";
 import { BEGIN, REVEAL } from "../aim.ts";
 import { Asking, type Make } from "./asking.tsx";
@@ -139,7 +139,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGi
         handleClickOn(view, _, node, at, event) {
           if (node.type.name !== "mention" || event.button) return false;
           // On a line of a file there are no words to write in, so one press opens it.
-          if ((event.target as Element).closest(".file-line")) {
+          if (isFileLine(view.state.doc.resolve(at).parent.toJSON() as Doc)) {
             opener.current(String(node.attrs["text"]));
             return true;
           }
