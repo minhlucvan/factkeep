@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use super::*;
 use crate::index::file::{Index, damage};
+use crate::index::files::{FileWords, ReadFiles};
 use crate::index::take::tests::{Shelf, fill, key, open, page, picture};
 use crate::index::words::Asked;
 
@@ -31,10 +32,14 @@ impl Said {
 }
 
 fn follow(shelf: &Shelf) -> (Follower, Said) {
+    follow_with(shelf, Arc::new(|_| FileWords::Read(Vec::new())))
+}
+
+fn follow_with(shelf: &Shelf, files: ReadFiles) -> (Follower, Said) {
     let said = Said::default();
     let to = said.clone();
     let say = move |what: &str| to.0.lock().unwrap().push(what.to_owned());
-    (Follower::start(Bell::default(), shelf.folder.clone(), shelf.clone(), say).unwrap(), said)
+    (Follower::start(Bell::default(), shelf.folder.clone(), shelf.clone(), files, say).unwrap(), said)
 }
 
 /// How far the pages are that someone gets who waits for this commit.
@@ -305,4 +310,109 @@ fn what_a_reader_finds_broken_is_built_anew_and_the_answer_comes() {
     let (_, (found, _)) = follower.ask(goal, NEVER, |index| index.having(&Asked::read("leaf"))).unwrap();
     assert_eq!(found.into_iter().collect::<Vec<_>>(), [key("teas/ash")]);
     assert_eq!(said.all().iter().filter(|said| said.contains("built anew")).count(), 1, "{:?}", said.all());
+}
+
+/// A page with a text file of this name. What it says comes from whoever reads it.
+fn with_file(name: &str) -> factkeep_contract::Fact {
+    use factkeep_contract::{Artifact, Body, Bytes, Fact, File, Kind, Status};
+    let bytes = Bytes::Base64(String::new());
+    let body = Body::File(File { name: name.into(), media: "text/plain".into(), bytes });
+    let page = Artifact { title: "A file".into(), body, cites: Vec::new(), from_file: None, trashed: false };
+    Fact::new(page.to_value(), Kind::Derived, Status::Proposed)
+}
+
+fn line(says: &str) -> Vec<factkeep_app::FileLine> {
+    vec![factkeep_app::FileLine { file: None, at: "line 1".into(), says: says.into() }]
+}
+
+/// Which pages have a word now, and how many still have files to read.
+fn has(follower: &Follower, goal: CommitId, word: &str) -> (Vec<String>, usize) {
+    let ask = |index: &Index| Ok((index.having(&Asked::read(word))?.0, index.files_wait()?));
+    let (_, (keys, wait)) = follower.ask(goal, NEVER, ask).unwrap();
+    (keys.iter().map(ToString::to_string).collect(), wait)
+}
+
+#[track_caller]
+fn soon(what: &str, is_so: impl Fn() -> bool) {
+    let until = Instant::now() + NEVER;
+    while !is_so() {
+        assert!(Instant::now() < until, "{what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Scenario: file-views: Words in a file
+#[test]
+fn a_search_does_not_wait_for_a_file_and_says_so() {
+    let shelf = Shelf::new();
+    shelf.save("a/file", with_file("tea.txt"));
+    let gate = Arc::new(Mutex::new(()));
+    let closed = gate.lock().unwrap();
+    let held = Arc::clone(&gate);
+    let read = move |_: &str| {
+        drop(held.lock());
+        FileWords::Read(line("oolong 1200"))
+    };
+    let (follower, _) = follow_with(&shelf, Arc::new(read));
+    assert_eq!(has(&follower, shelf.last(), "oolong"), (vec![], 1));
+    // What is saved meanwhile is found, although the file is still being read.
+    shelf.save("b/page", page("Ash", "leaf"));
+    assert_eq!(has(&follower, shelf.last(), "leaf"), (vec!["b/page".into()], 1));
+    drop(closed);
+    let goal = shelf.last();
+    soon("the file was never read", || has(&follower, goal, "x").1 == 0);
+    for (word, is_there) in [("oolong", true), ("olon", true), ("120", true), ("200", false), ("file", true)]
+    {
+        assert_eq!(has(&follower, goal, word).0, if is_there { vec!["a/file"] } else { vec![] }, "{word}");
+    }
+    let asked = Asked::read("oolong");
+    let lines = |index: &Index| index.lines_in_files([key("a/file"), key("b/page")].iter(), &asked);
+    let (_, lines) = follower.ask(goal, NEVER, lines).unwrap();
+    assert!(matches!(&lines[..], [Some((_, says)), None] if says == "oolong 1200"));
+}
+
+/// Scenario: file-views: The file changed or went away
+#[test]
+fn words_of_a_file_that_is_gone_are_not_written() {
+    let shelf = Shelf::new();
+    shelf.save("a/file", with_file("old.txt"));
+    let (gate, begun) = (Arc::new(Mutex::new(())), Arc::new(std::sync::atomic::AtomicBool::new(false)));
+    let closed = gate.lock().unwrap();
+    let (held, began) = (Arc::clone(&gate), Arc::clone(&begun));
+    let read = move |files: &str| {
+        began.store(true, Ordering::SeqCst);
+        drop(held.lock());
+        FileWords::Read(line(if files.contains("old.txt") { "oolong" } else { "sencha" }))
+    };
+    let (follower, _) = follow_with(&shelf, Arc::new(read));
+    soon("nobody read it", || begun.load(Ordering::SeqCst));
+    shelf.save("a/file", with_file("new.txt"));
+    let goal = shelf.last();
+    follower.wait(goal, NEVER).unwrap();
+    drop(closed);
+    soon("the new file was never read", || has(&follower, goal, "sencha").0 == ["a/file"]);
+    assert_eq!(has(&follower, goal, "oolong"), (vec![], 0));
+}
+
+/// Scenario: file-views: Too large, locked or damaged
+#[test]
+fn a_file_that_nobody_can_read_is_told_and_given_up() {
+    let shelf = Shelf::new();
+    shelf.save("a/away", with_file("away.txt"));
+    shelf.save("b/panic", with_file("panic.txt"));
+    shelf.save("c/good", with_file("good.txt"));
+    let read = |files: &str| {
+        assert!(!files.contains("panic.txt"), "a mistake of ours");
+        if files.contains("away.txt") {
+            FileWords::Away("not here".into())
+        } else {
+            FileWords::Read(line("oolong"))
+        }
+    };
+    let (follower, said) = follow_with(&shelf, Arc::new(read));
+    let goal = shelf.last();
+    soon("it never ends", || has(&follower, goal, "x").1 == 0);
+    assert_eq!(has(&follower, goal, "oolong").0, ["c/good"]);
+    assert_eq!(has(&follower, goal, "away").0, ["a/away"], "the page itself is found");
+    assert!(said.all().iter().any(|said| said.contains("not here")), "{:?}", said.all());
 }

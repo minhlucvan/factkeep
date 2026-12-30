@@ -18,7 +18,7 @@ fn find_all(office: &Office, key: &str, words: &str) -> Value {
     let started = Instant::now();
     loop {
         let told = find(office, key, words);
-        if told.get("files_wait").is_none() {
+        if told["files_wait"] == 0 {
             return told;
         }
         assert!(started.elapsed() < Duration::from_secs(60), "a file was never read: {told}");

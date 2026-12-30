@@ -152,7 +152,7 @@ fn whoever_may_not_read_the_file_hears_that_nothing_is_there() {
     let bob = office.folder.key("beta", "people/bob", "manage").1;
     let (hidden, missing) = (office.ask(&bob, "key=sales/may"), office.ask(&bob, "key=sales/june"));
     assert_eq!((hidden.status, missing.status), (404, 404));
-    assert_eq!(hidden.text().replace("may", "june"), missing.text());
+    assert_eq!(hidden.text().replace("sales/may", "sales/june"), missing.text());
     let id = office.look("key=sales/may")["id"].as_str().unwrap().to_owned();
     assert_eq!(office.ask(&bob, &format!("id={id}")).status, 404);
     // A key that may only read sees all of it, and one that has ended sees nothing.

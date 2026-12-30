@@ -193,7 +193,8 @@ const samples = /* samples */ {
         "id": "F1-V3H4V3H402", "title": "Zhu", "opens": true, "icon": "leaf", "version": 1, "at": "2026-02-06T09:00:00Z",
         "by": { "person": "people/ana", "session": "run-1" } }
     ],
-    "total": 1
+    "total": 1,
+    "files_wait": 0
   },
   "versions": {
     "id": "F1-V3H4V3H402", "key": "teas/zhu", "upto": 1, "complete": true,
@@ -1066,6 +1067,7 @@ const samples = /* samples */ {
   "found_result": {
     "found": [],
     "total": 0,
+    "files_wait": 0,
     "drafts": [
       { "key": "sys/drafts/2026-02-06-6ed03d6a9fd0/step-1/1", "line": "Words",
         "id": "F1-2-V3H4", "title": "News of 14", "opens": true, "version": 1, "at": "2026-02-06T09:00:00Z",
