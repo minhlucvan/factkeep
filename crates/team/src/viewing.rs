@@ -124,6 +124,8 @@ impl<S: Store> Team<S> {
     /// It is the yes that every page has, so one from Today counts the same.
     pub async fn approve_view(&self, who: &Who, ask: &ApproveView) -> Result<SavedView, Error> {
         self.may_as_a_person(who, OnlyPeople::Decide)?;
+        // Another view can stand there since, and the yes must not go to the one that left.
+        self.refresh().await?;
         let kept = self.view_kept(who, &ask.view).await?.ok_or_else(|| Error::NotFound(ask.view.clone()))?;
         let judge = Judge {
             key: kept.key.clone(),
@@ -143,6 +145,7 @@ impl<S: Store> Team<S> {
     pub async fn switch_view(&self, who: &Who, ask: &SwitchView) -> Result<SwitchView, Error> {
         self.may_as_a_person(who, OnlyPeople::Decide)?;
         too_long(&ask.why, "the reason")?;
+        self.refresh().await?;
         let kept = self.view_kept(who, &ask.view).await?.ok_or_else(|| Error::NotFound(ask.view.clone()))?;
         let key = ViewSwitch::key(&kept.id);
         let now = SwitchView { view: kept.key, on: ask.on, why: ask.why.trim().to_owned() };

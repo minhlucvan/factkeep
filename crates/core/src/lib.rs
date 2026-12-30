@@ -112,7 +112,7 @@ pub use page_kinds::{
     standard_page_problem, with_standard, word_for,
 };
 pub use passages::{Passage, passages};
-pub use past::{public_by, versions_public_by};
+pub use past::{public_by, versions_public_among, versions_public_by};
 pub use plain::{cell, markdown, plain, visible, visible_json};
 pub use playbooks::playbook_problem;
 pub use power::{

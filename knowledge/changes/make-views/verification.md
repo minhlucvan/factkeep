@@ -285,6 +285,15 @@ What came after a first reading by somebody else, also without a build of the Ru
 
 - **A closed view hid one that had left its address.** The old address led nowhere, and so told that something came there. Now only what this reader may open counts, also within a view. Found by checker by reading. Test: `a_closed_view_does_not_stand_before_one_that_left`. It did not run.
 
+- **What checker's attacks found on 2d20e63b,** all red there, in `attack-views-red-on-2d20e63b-app.txt` and `-team.txt` of the shared notes:
+  - A hidden version told by the gap whether it was in the trash or only proposed, and a hidden version of a kind which properties and which unit it had. Now nothing goes by what a hidden version says. Tests: `a_gap_is_the_same_whatever_the_hidden_version_was`, `a_hidden_version_of_a_kind_does_not_tell_its_unit`.
+  - A page of which nothing can be opened left a row with its title. Now it leaves nothing. Test: `a_page_of_which_nothing_can_be_opened_has_no_gap_either`. `a_condition_does_not_tell_a_value_that_the_history_hides` expected a gap for such a page, so its page now has one open version too.
+  - In a view of what was public, a hidden page took the address from one that the reader may read. Test: `a_closed_fact_takes_no_address_and_its_date_still_counts`.
+  - A yes to a new view went to the one that had left its address, if nobody had looked since. Approving, switching, the view on top and the views in need now look at the newest first.
+  - Two of our own tests were set up wrong and never got to what they test.
+
+**These mends were not compiled and no test of them ran** when they were written.
+
 **No test holds the list of links of a page against a closed view.** The server cannot close a place yet: `Caller::may_see` says yes to everything. At the doors only a draft can be out of sight, and `a_view_that_somebody_may_not_see_is_none_at_each_door` holds that. Whoever brings closed places to the server writes the test for the links.
 
 ### 4.3, the first screen: asking for a new view
