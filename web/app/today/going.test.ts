@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, trashAsked, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
 import { inSentences, saysOfAsk, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
@@ -167,6 +167,13 @@ test("only what was not there before is a new page", () => {
   expect(allIsNew({ key, version: 2 })).toBe("This page was there before, but no earlier version of it is approved. So a yes is for all of it.");
   // A draft that went back and came again is no page yet, also if it has no place to go to.
   for (const draft of [{ key: "sys/drafts/a/1", place: "reports/may" }, { key: "sys/drafts/a/1" }]) expect(allIsNew({ ...draft, version: 3 })).toBe("All of it is new. Nothing stood there before.");
+});
+
+// Scenario: work-pages: An agent throws the page away
+test("a question about the trash says why the page needs a yes for that", () => {
+  expect(trashAsked({ asks: "trash", before: 2 })).toBe("A person approved this page. With a yes it goes to the trash, and with a no it stays.");
+  expect(trashAsked({ asks: "trash" })).toBe("A person handed this page over as work. With a yes it goes to the trash, and with a no it stays.");
+  expect(trashAsked({ asks: "back" })).toBe("A person put this page into the trash. With a yes it comes back, and with a no it stays there.");
 });
 
 const ONE: NeedsYes = { kind: "page", key: "teas/zhu", version: 2, title: "Zhu", by: "agents/writer", at: "2026-12-29T09:00:00Z" };
