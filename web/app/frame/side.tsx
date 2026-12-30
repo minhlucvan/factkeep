@@ -82,7 +82,6 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
         </div>
       </div>
       <div className="ft">
-        <Line to="/marketplace" name="Marketplace" sign="plug" />
         <Trash />
         <Me onKeys={showKeys} />
       </div>

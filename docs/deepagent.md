@@ -38,11 +38,11 @@ admin then looks through the space at once, and after that each morning at 06:00
 
 ### Another agent
 
-A researcher, a writer and a builder come with the program too. Open **Marketplace** at the foot of the side list and press one: its page says what it reads, whether it may write, where it works and what it costs. **Add** brings its handbook in, and the page goes on with the same steps as for admin. In Terminal, `factkeep agent take researcher` does the same as **Add**.
+A researcher, a writer and a builder come with the program too. Press **Add another agent** on the page DeepAgent, or **Open the marketplace** under **Invite**, and choose one: its page says what it reads, whether it may write, where it works and what it costs. **Add** brings its handbook in, and the page goes on with the same steps as for admin. In Terminal, `factkeep agent take researcher` does the same as **Add**.
 
 ### An agent or a plugin of your own
 
-**Marketplace** also takes a folder from your computer. Press **Choose a folder**. A folder with `AGENTS.md` at its top is an agent, and one with `plugin.toml` is a plugin. It comes in under the name of the folder and waits for your yes, so read it first. Hidden files and `node_modules` stay on your computer, and at most 200 files come in.
+The marketplace also takes a folder from your computer. Press **Choose a folder**. A folder with `AGENTS.md` at its top is an agent, and one with `plugin.toml` is a plugin. It comes in under the name of the folder and waits for your yes, so read it first. Hidden files and `node_modules` stay on your computer, and at most 200 files come in.
 
 **Nobody checked such a folder for you.** Factkeep looks only for what looks like a key or a password in it.
 

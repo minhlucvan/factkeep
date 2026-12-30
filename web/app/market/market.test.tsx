@@ -32,6 +32,7 @@ test("each one says whether this space has it", () => {
   expect(found(all, "plugins", "").map(({ name }) => name)).toEqual(["DeepSeek Harness", "Morning round"]);
   expect(found(all, "all", " ANSWERS ").map(({ name }) => name)).toEqual(["researcher"]);
   const html = words(drawn(<Shelves all={all} />));
+  for (const noise of ["Nothing works", "Somebody gave you"]) expect(html).not.toContain(noise);
   for (const part of ["In this space", "Waits for a yes", "Morning round", "Choose a folder"]) expect(html).toContain(part);
 });
 

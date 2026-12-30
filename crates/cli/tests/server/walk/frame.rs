@@ -320,7 +320,6 @@ fn the_keyboard_never_gets_lost() {
         "Members",
         "Tasks",
         "Journal",
-        "Marketplace",
         "Trash",
         "AAna",
         "Settings",

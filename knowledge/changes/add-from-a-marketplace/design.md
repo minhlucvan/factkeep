@@ -1,6 +1,6 @@
 # Design
 
-- **As Notion does it:** the entry stands at the foot of the side, beside Trash. Cards in a grid, tabs, a field to search, and a page for each. No stars, no numbers of users: we count nothing.
+- **No entry in the side list.** The owner said so on 30 December 2026: what is rarely used does not stand there. It opens where somebody adds something. Cards in a grid, tabs, a field to search, and a page for each. No stars, no numbers of users: we count nothing.
 - **One list, `GET /v1/offers`.** It has `plugins` beside `offers`. What is in the space already is known to the app from its other lists, so the server does not say it twice.
 - **Taking a plugin never approves it.** It is written as if somebody handed it in, and its page asks for the yes. Only the setup of an agent approves the program that runs it, as before.
 - **A folder comes in by the ways that exist:** each file by `PUT /v1/files`, then one push without a version, so it writes over nothing. Which kind it is, its files say: `plugin.toml` is a plugin, `AGENTS.md` an agent. The server looks into it as into every folder that is handed in.

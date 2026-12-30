@@ -12,7 +12,7 @@ Looked at on the same day, in 0.3.0 with the real `dsh`:
 
 ## What Changes
 
-- **A page, Marketplace,** at the foot of the side, as in Notion. It has the agents and the plugins that come with the program, each as a card, and one page for each with what it does, reads, writes and costs.
+- **A page, Marketplace,** which opens from Invite, the settings of plugins, DeepAgent and the first steps. It has the agents and the plugins that come with the program, each as a card, and one page for each with what it does, reads, writes and costs.
 - **Add** takes one. An agent goes on to its setup, where the one yes is. A plugin waits for its yes on its own page.
 - **From a folder:** a person chooses a folder of their computer. If it holds an agent or a plugin, it comes in and waits for a yes.
 - **The page of an agent shows its last answer** for each question that a plugin asks it, such as the round of admin, with a button to ask again now.

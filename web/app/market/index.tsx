@@ -44,7 +44,6 @@ export function Shelves({ all }: { all: readonly Ware[] }) {
   const shown = found(all, shelf, words);
   return (
     <div className="market">
-      <p className="soft">Agents and plugins for this space. Nothing works before you say yes to it.</p>
       <Tabs
         name="What to show"
         all={[
@@ -103,7 +102,6 @@ function FromFolder() {
   return (
     <section className="own-folder" aria-label="From a folder">
       <h2>From a folder</h2>
-      <p className="soft">Somebody gave you an agent or a plugin, or you made one? Choose its folder. You read it before it counts.</p>
       <input ref={input} type="file" multiple hidden aria-hidden="true" tabIndex={-1} {...{ webkitdirectory: "" }} onChange={(event) => void take(event)} />
       <Button disabled={isSending} onClick={() => input.current?.click()}>
         <Sign name="folder" />
@@ -163,7 +161,6 @@ export function One({ ware }: { ware: Ware }) {
         {handbook && stands === "new" && (
           <section aria-label="Its handbook">
             <h2>Its handbook</h2>
-            <p className="soft">You can change every word of it later.</p>
             <Plain text={handbook} />
           </section>
         )}
