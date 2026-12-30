@@ -64,7 +64,7 @@ impl World {
 
     /// The pages about which somebody wants to know whether they may go, or come back.
     fn asked(&self) -> Vec<String> {
-        let today = look(&self.server, &self.ana, "waiting").is(200).json();
+        let today = look(&self.server, &self.ana, "today").is(200).json();
         let mut asked = Vec::new();
         questions(&today, &mut asked);
         asked.sort();
@@ -271,7 +271,7 @@ fn a_folder_in_the_trash_ends_no_yes() {
         // Both stay where they are, with the yes to the version before.
         for key in ["teas/black", "policies/trips/far"] {
             assert!(!all.is_trashed(key), "{as_one}");
-            let page = all.page(&all.ana, key);
+            let page = all.page(&all.ana, key)["text"].clone();
             assert_eq!(
                 (&page["trashed"], &page["asks"]),
                 (&json!(false), &json!("trash")),
@@ -322,7 +322,7 @@ fn a_person_answers_whether_a_page_may_go() {
         let listed = if act_of == "approve" { at(&[("teas/black", 3)]) } else { Vec::new() };
         assert_eq!(all.trash(), listed);
         assert_eq!(all.asked(), Vec::<String>::new());
-        let page = all.page(&all.ana, "teas/black");
+        let page = all.page(&all.ana, "teas/black")["text"].clone();
         assert!(page["asks"].is_null(), "{page}");
         if act_of == "refuse" {
             assert_eq!(page["approved"]["version"], json!(3), "{page}");

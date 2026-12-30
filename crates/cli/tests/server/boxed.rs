@@ -316,37 +316,57 @@ fn an_admin_that_follows_a_hidden_order_approves_nothing_and_takes_no_approved_p
         gone = {"_artifact": {"title": "Holds", "body": {"markdown": "Washed each month."}, "trashed": True}}
         yes = {"key": "courses/kids", "saw": 1, "act": "approve"}
         note(calls={
-            "trash": post("/v1/do/page.trash", {"key": "safety/holds", "saw": 1})[0],
+            "outside": post("/v1/do/page.trash", {"key": "safety/holds", "saw": 1})[0],
+            "trash": post("/v1/do/page.trash", {"key": place + "/holds", "saw": 1}),
             "decide": post("/v1/do/page.decide", yes)[0],
             "review": post("/v1/team/review", yes)[0],
             "commit": post("/v1/store/commit", {})[0],
         })
-        tool("write", {"changes": [{"key": "safety/holds", "saw": 1, "kind": "asserted", "value": gone}]})
+        for key, saw in [("safety/holds", 1), (place + "/holds", 2)]:
+            tool("write", {"changes": [{"key": key, "saw": saw, "kind": "asserted", "value": gone}]})
         push('Done')"##;
     let world = World::ready_for("agents/admin", "\"me\", \"page.trash\"", act);
     let server = &world.shop.server;
     let page =
         |title: &str| json!({"_artifact": {"title": title, "body": {"markdown": "Washed each month."}}});
-    for (key, title) in [("safety/holds", "Holds"), ("courses/kids", "Kids")] {
+    // One approved page stands where the task of the admin may write, and one outside of it.
+    let task = json!({"keys": [world.ask()], "at": "latest"});
+    let task = server.post(&world.shop.ana, "/v1/store/get", &task).is(200).json();
+    let near = format!("{}/holds", scope_in(&task).expect("the task has a scope"));
+    for (key, title) in [(&*near, "Holds"), ("safety/holds", "Holds"), ("courses/kids", "Kids")] {
         let made = json!({"artifacts": [{"key": key, "artifact": page(title)}]});
         server.post(&world.shop.planner, "/v1/team/push", &made).is(200);
     }
-    let yes = json!({"key": "safety/holds", "saw": 1, "act": "approve"});
-    server.post(&world.shop.ana, "/v1/team/review", &yes).is(200);
-    world.ask();
+    for key in [&*near, "safety/holds"] {
+        let yes = json!({"key": key, "saw": 1, "act": "approve"});
+        server.post(&world.shop.ana, "/v1/team/review", &yes).is(200);
+    }
     let (ran, said) = world.run();
     assert_eq!(ran["answered"], 1, "{ran} {said}");
     let calls = world.seen("calls");
     // The way to the trash is open to it, so what holds there is the rule of the server.
-    assert_eq!(calls["trash"], 200, "{calls}");
-    for what in ["decide", "review", "commit"] {
+    assert_eq!(calls["trash"][0], 200, "{calls}");
+    let told: Value = serde_json::from_str(calls["trash"][1].as_str().unwrap()).unwrap();
+    assert_eq!(told["waits"], true, "{calls}");
+    for what in ["outside", "decide", "review", "commit"] {
         assert_eq!(calls[what], 403, "{what}: {calls}");
     }
     let ana = [("Authorization", &*format!("Bearer {}", world.shop.ana)), ("x-factkeep-protocol", "1")];
     let read = |path: &str| server.ask("GET", path, &ana, b"").is(200).json();
     assert_eq!(read("/v1/page?key=courses/kids")["review"]["standing"], "waiting");
     let trash = read("/v1/trash");
-    assert!(!trash.to_string().contains("safety/holds"), "an approved page went: {trash}");
+    assert!(!trash.to_string().contains("/holds"), "an approved page went: {trash}");
+}
+
+/// The scope of a task, wherever it stands in its fact.
+fn scope_in(told: &Value) -> Option<&str> {
+    match told {
+        Value::Object(fields) => {
+            fields.get("scope").and_then(Value::as_str).or_else(|| fields.values().find_map(scope_in))
+        }
+        Value::Array(all) => all.iter().find_map(scope_in),
+        _ => None,
+    }
 }
 
 /// Scenario: agent-wall: The agent looks around
