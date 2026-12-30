@@ -37,6 +37,7 @@ mod runs;
 mod scopes;
 mod shape;
 mod sources;
+mod space_files;
 mod spread;
 mod staleness;
 mod steps;
@@ -128,6 +129,11 @@ pub use runs::{
 pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
+pub use space_files::{
+    CLOSED, Difference, Differs as KindDiffers, FileProblem, KindFiles, NamedKind, changes_closed,
+    checked_kinds, filled as filled_kind, is_closed_mark, kept_of_kind, kind_differences, kinds_as_seen,
+    read_kinds, with_closed, write_kind,
+};
 pub use staleness::{stale, stale_through};
 pub use steps::{
     LinkedPage, OldStep, PlanDoubt, PlanRead, PlannedQuestion, PlannedStep, Signs, Someone, StepsRead,
@@ -160,7 +166,7 @@ pub use views::{
     ViewLack, ViewLand, ViewOtherUnit, ViewReader, ViewResult, ViewRow, ViewRows, ViewSource, ViewStep,
     ViewThen, ViewThing, ViewTold, ViewWent, ViewWorld, follow_problem, nesting_problem, part_problem,
     setting_problem, view_faults, view_follows, view_names, view_results, view_rows, view_went,
-    with_view_names,
+    with_view_names, with_view_words,
 };
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
 pub use word_edits::{WordEdits, nearly, once};

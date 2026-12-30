@@ -7,8 +7,8 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    Artifact, At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Message, Page, Record,
-    Review, Store, StoreError, Suggestion,
+    Artifact, At, Changed, Clock, Commit, CommitId, Committed, Folder, HandIn, Key, Lock, Message, Page,
+    Record, Review, Store, StoreError, Suggestion,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -190,7 +190,24 @@ pub(crate) struct Told {
 
 /// The store of a space for all of this server but the team. The rules about who may write what are those of the team, so
 /// nothing here can write past it.
+///
+/// It holds nothing of what was handed in, for nobody: whoever handed it in may see more than who reads it later. Only the
+/// team opens that, and gives each reader their part. So a new way to read facts is closed before anyone thinks of it.
 pub(crate) struct ReadOnly(Arc<Told>);
+
+/// Whether something is a space that somebody handed in as files.
+pub(crate) fn is_handed_in(key: &Key) -> bool {
+    is_within(key.as_str(), HandIn::SCOPE)
+}
+
+/// The same error without the words of what was handed in.
+fn without_words(error: StoreError) -> StoreError {
+    let StoreError::Unreadable(mut all) = error else { return error };
+    for bad in all.iter_mut().filter(|bad| is_handed_in(&bad.key)) {
+        "it cannot be read".clone_into(&mut bad.problem);
+    }
+    StoreError::Unreadable(all)
+}
 
 impl ReadOnly {
     pub(crate) fn news(&self) -> watch::Receiver<u64> {
@@ -210,15 +227,35 @@ impl ReadOnly {
 
 impl Store for ReadOnly {
     async fn get_many(&self, keys: &[Key], at: At) -> Result<Vec<Option<Record>>, StoreError> {
-        self.0.get_many(keys, at).await
+        // The answer says where each one stands, because it can be asked for by its id too.
+        let mut found = self.0.get_many(keys, at).await.map_err(without_words)?;
+        for one in &mut found {
+            one.take_if(|record| is_handed_in(&record.key));
+        }
+        Ok(found)
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
-        self.0.history(keys, at).await
+        let mut found = self.0.history(keys, at).await.map_err(without_words)?;
+        for all in &mut found {
+            all.retain(|record| !is_handed_in(&record.key));
+        }
+        Ok(found)
     }
 
-    async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
-        self.0.scan(scope, page, at).await
+    async fn scan(&self, scope: Option<&Key>, mut page: Page, at: At) -> Result<Vec<Key>, StoreError> {
+        let (wanted, mut all) = (page.limit, Vec::new());
+        loop {
+            let found = self.0.scan(scope, page.clone(), at).await?;
+            let (many, before, last) = (found.len(), all.len(), found.last().cloned());
+            all.extend(found.into_iter().filter(|key| !is_handed_in(key)));
+            // A part with fewer keys than there are would look like the end.
+            if all.len() - before == many || all.len() >= wanted {
+                return Ok(all);
+            }
+            page.limit = wanted - all.len();
+            page.after = last;
+        }
     }
 
     async fn apply(&self, _: Commit) -> Result<Committed, StoreError> {
@@ -226,7 +263,10 @@ impl Store for ReadOnly {
     }
 
     async fn changed(&self, after: CommitId, limit: usize) -> Result<Changed, StoreError> {
-        self.0.changed(after, limit).await
+        let mut news = self.0.changed(after, limit).await?;
+        news.records.retain(|record| !is_handed_in(&record.key));
+        news.unreadable.retain(|bad| !is_handed_in(&bad.key));
+        Ok(news)
     }
 }
 
@@ -347,6 +387,12 @@ pub(crate) fn not_yours(key: &str) -> String {
     if is_within(key, Message::SCOPE) {
         return format!("`{key}` is a message to an agent: write one with `factkeep agent say`");
     }
+    if is_within(key, HandIn::SCOPE) {
+        return format!(
+            "`{key}` is a space that somebody handed in: read it with `factkeep space show`, and hand in files with \
+             `factkeep space hand-in`"
+        );
+    }
     format!(
         "`{key}` belongs to Factkeep: use the calls for tasks, such as claim and push, and the page of the server \
          for reviews"
@@ -401,6 +447,10 @@ impl Store for Guarded {
         let is_lock =
             |key: &Key| key.as_str().strip_prefix(Lock::SCOPE).is_some_and(|of| of.starts_with('/'));
         expected.retain(|one| !is_lock(&one.key));
+        // A refusal would say which version it has.
+        if let Some(one) = expected.iter().find(|one| is_handed_in(&one.key)) {
+            return Err(StoreError::NotAllowed(not_yours(one.key.as_str())));
+        }
         // The key proves the name. The rest is what the program says.
         let mut who = self.who.clone();
         who.model = by.model.or(who.model);
@@ -421,9 +471,183 @@ impl Store for Guarded {
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
-    use factkeep_contract::{Author, Fact, Kind, Status, Timestamp, Write};
+    use std::path::PathBuf;
+
+    use factkeep_app::{Facts, Search};
+    use factkeep_contract::{
+        Author, Expected, Fact, HandedNow, HandedPart, Kind, Status, Timestamp, Version, Write,
+    };
+    use factkeep_team::shapes::Role;
 
     use super::*;
+
+    /// A space in a folder of its own, where somebody handed something in twice. Only they may read all of it.
+    struct Waiting {
+        space: Option<Arc<Workspace>>,
+        folder: PathBuf,
+        id: Key,
+    }
+
+    const WAITS: &str = "sys/hand-ins/5f0c2a917be34d18";
+    const WORDS: &str = "marzipan";
+
+    impl Waiting {
+        fn new() -> Self {
+            let folder =
+                std::env::temp_dir().join(format!("factkeep-waiting-{}", crate::keys::random().unwrap()));
+            std::fs::create_dir(&folder).unwrap();
+            let clock: Clock = Arc::new(|| Timestamp::from_millis(0).unwrap());
+            let store = SqliteStore::open(&folder.join(FACTS), clock.clone()).unwrap();
+            let one = |title: &str| {
+                let now = HandedNow::Page { title: WORDS.into(), text: Some(format!("All about {WORDS}")) };
+                let part = HandedPart { key: Key::parse("types/sweet").unwrap(), saw: None, now };
+                HandIn { title: format!("{title} {WORDS}"), parts: vec![part], ended: None }.fact()
+            };
+            let at = Key::parse(WAITS).unwrap();
+            // Something stands before it and after it, also in the order of the keys.
+            let page = |name: &str| {
+                Write::new(Key::parse(name).unwrap(), Fact::new("tea", Kind::Asserted, Status::Proposed))
+            };
+            let put = |write: Write, version: Option<Version>| {
+                let expected = vec![Expected { key: write.key.clone(), version }];
+                block_on(store.commit(vec![write], expected, Author::default())).unwrap()
+            };
+            put(page("notes/tea"), None);
+            let made = put(Write::new(at.clone(), one("First")), None);
+            put(Write::new(at.clone(), one("Second")), Some(made.versions[0]));
+            put(page("types/tea"), None);
+            let id = block_on(store.get_many(&[at], At::Latest)).unwrap().remove(0).unwrap().id.unwrap();
+            drop(store);
+            let keys = Arc::new(Keys::open(&folder.join("keys.db"), clock.clone()).unwrap());
+            let space = Arc::new(Workspace::open(&folder, "", &clock, &keys).unwrap());
+            Self { space: Some(space), folder, id: id.address() }
+        }
+
+        /// The store of somebody with this role.
+        fn store(&self, role: Role) -> Guarded {
+            let name = Key::parse("people/bo").unwrap();
+            let who = Who { name, role, instance: "page".into(), chosen: true, model: None };
+            Guarded::new(self.space.as_ref().unwrap(), who)
+        }
+
+        fn names(&self) -> [Key; 2] {
+            [Key::parse(WAITS).unwrap(), self.id.clone()]
+        }
+    }
+
+    impl Drop for Waiting {
+        fn drop(&mut self) {
+            self.space = None;
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
+    }
+
+    /// The highest role too: what one may do says nothing about what one may read.
+    const ROLES: [Role; 4] = [Role::Read, Role::Work, Role::Approve, Role::Manage];
+
+    /// Scenario: space-code: No way around the doors
+    #[test]
+    fn nobody_opens_what_was_handed_in() {
+        let waiting = Waiting::new();
+        for role in ROLES {
+            let store = waiting.store(role);
+            for name in waiting.names() {
+                let ask = [name.clone(), Key::parse("notes/tea").unwrap()];
+                for at in [At::Latest, At::Commit(CommitId(2))] {
+                    let found = block_on(store.get_many(&ask, at)).unwrap();
+                    assert_eq!((found[0].as_ref(), found[1].is_some()), (None, true), "{name}");
+                    assert!(store.read(&ask, at).unwrap()[0].is_none(), "{name}");
+                }
+            }
+        }
+    }
+
+    /// Scenario: space-code: No way around the doors
+    #[test]
+    fn the_history_has_nothing_of_it() {
+        let waiting = Waiting::new();
+        for role in ROLES {
+            let store = waiting.store(role);
+            for name in waiting.names() {
+                let ask = [name.clone(), Key::parse("notes/tea").unwrap()];
+                let found = block_on(store.history(&ask, At::Latest)).unwrap();
+                assert_eq!((found[0].len(), found[1].len()), (0, 1), "{name}");
+                assert!(store.read_history(&ask, At::Latest).unwrap()[0].is_empty(), "{name}");
+            }
+        }
+    }
+
+    /// Scenario: space-code: No way around the doors
+    #[test]
+    fn a_search_does_not_find_it() {
+        let waiting = Waiting::new();
+        let clock: Clock = Arc::new(|| Timestamp::from_millis(0).unwrap());
+        for role in ROLES {
+            let facts = Facts::new(waiting.store(role), clock.clone());
+            for scope in [None, Some("sys"), Some(HandIn::SCOPE), Some(WAITS)] {
+                let scope = scope.map(|scope| Key::parse(scope).unwrap());
+                let search = Search { words: WORDS.into(), scope, ..Search::default() };
+                let found = block_on(facts.find(&search, 10)).unwrap();
+                assert_eq!((found.facts, found.total), (Vec::new(), 0), "{:?}", search.scope);
+            }
+        }
+    }
+
+    /// Scenario: space-code: No way around the doors
+    #[test]
+    fn a_copy_of_the_space_leaves_it_out() {
+        let waiting = Waiting::new();
+        for role in ROLES {
+            let store = waiting.store(role);
+            // A copy reads the list part by part, and stops at a part without a key.
+            for limit in [1, 2, 100] {
+                let (mut all, mut after) = (Vec::new(), None);
+                loop {
+                    let page = Page::next(after, limit);
+                    let part = block_on(store.scan(None, page, At::Latest)).unwrap();
+                    let Some(last) = part.last() else { break };
+                    after = Some(last.clone());
+                    all.extend(part);
+                }
+                let names: Vec<&str> = all.iter().map(Key::as_str).collect();
+                assert_eq!(names, ["notes/tea", "types/tea"], "in parts of {limit}");
+            }
+            let scope = Key::parse(HandIn::SCOPE).unwrap();
+            assert_eq!(block_on(store.scan(Some(&scope), Page::first(10), At::Latest)).unwrap(), []);
+        }
+    }
+
+    /// Scenario: space-code: No way around the doors
+    #[test]
+    fn whoever_keeps_in_step_hears_nothing_of_it() {
+        let waiting = Waiting::new();
+        for role in ROLES {
+            let store = waiting.store(role);
+            let news = store.read_changed(CommitId(0), 100).unwrap();
+            let names: Vec<&str> = news.records.iter().map(|record| record.key.as_str()).collect();
+            // It goes on past the commits that say nothing here, so nobody asks for ever.
+            assert_eq!(
+                (names, news.upto, news.last),
+                (vec!["notes/tea", "types/tea"], CommitId(4), CommitId(4))
+            );
+            let small = store.read_changed(CommitId(1), 1).unwrap();
+            assert!(!format!("{small:?}").contains(WORDS), "{small:?}");
+        }
+    }
+
+    /// Scenario: space-code: No way around the doors
+    #[test]
+    fn a_write_does_not_tell_its_version() {
+        let waiting = Waiting::new();
+        let store = waiting.store(Role::Approve);
+        let write =
+            || Write::new(Key::parse("notes/b").unwrap(), Fact::new(1, Kind::Asserted, Status::Proposed));
+        let none = |name: &str| Expected { key: Key::parse(name).unwrap(), version: None };
+        let expects = vec![none("notes/b"), none(WAITS)];
+        let refused = block_on(store.commit(vec![write()], expects, Author::default())).unwrap_err();
+        assert!(matches!(refused, StoreError::NotAllowed(_)), "{refused:?}");
+        assert!(refused.to_string().contains("factkeep space show"), "{refused}");
+    }
 
     /// Only [`Guarded`] writes, and that goes through the team.
     #[test]

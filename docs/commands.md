@@ -67,6 +67,7 @@ END
 | `factkeep hook` | Called by [the plugin for Claude Code](#keep-an-agent-at-work-in-claude-code). Nobody types it | no |
 | `factkeep edge` | Copies a part of a server into a folder in Git or a SQLite file, with its history. See [edge](#edge) | only the copy |
 | `factkeep folder` | Keeps a folder of notes and the pages of a server in step. See [folder](#folder) | after a person approved it |
+| `factkeep space` | Writes the kinds of a space with their rules into a folder, says what that folder would change, and hands it in for a yes. See [space](#space) | with `hand-in`, `yes`, `no` and `withdraw` |
 | `factkeep inbox` and [others](#work-in-a-team) | Do and give tasks in a team of agents | some do |
 | `factkeep server` | Runs one server for teams, who need only a key. See [Run a server](#run-a-server) | whoever has a key can |
 
@@ -439,6 +440,25 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | `--dry-run` | The same as `status` |
 
 `sync` and `status` end with 1 if something waits for a person. The text shows the first 20 names of a kind, and `--json` has all of them.
+
+### space
+
+`factkeep space` writes how a space is built into a folder: each kind with what its pages have, its rules and its texts. An agent or a person changes the files, asks what that would do, and hands it in. The space changes only when a person says yes, and then all of it changes at once.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep space get FOLDER` | Writes the files, or brings them up to date. What you changed there stays, also your comments. If the space changed the same lines, both stand in the file between marks, and the command ends with 1 |
+| `factkeep space check FOLDER` | Says in plain words what the folder would change. If something is wrong it names the file and the line, and ends with 1 |
+| `factkeep space hand-in TITLE FOLDER` | Hands in what the folder would change, as one change that waits for a person |
+| `factkeep space list` | What waits |
+| `factkeep space show KEY` | All that a yes would change, with each new text. It gives the word for `--shown` |
+| `factkeep space yes KEY --shown WORD` | A person says yes to exactly what they read. The rules and checks in it count from the same moment. If something changed since, nothing is written |
+| `factkeep space no KEY WHY` | A person says no, and what should be different |
+| `factkeep space withdraw KEY` | Whoever handed it in takes it back |
+
+Without a folder, it is the one where you are. The first time it must be new or empty, and it cannot lie inside a vault. A file that you delete changes nothing in the space.
+
+If a hand-in changes something that you may not read, you learn only that something in it is closed to you, and somebody else decides. If a part of the space changed since it was handed in, nobody can say yes to it: get the space again, and hand in the folder once more. No other command shows what was handed in, also not `get`, `history`, `find` or `edge`, if the space is on a server.
 
 ## Work in a team
 
@@ -1140,6 +1160,7 @@ The message can change between releases. The code does not. `current` is there w
 | `conflict` | A fact has another version than you saw | Read it again, then redo the change |
 | `does_not_fit` | A value is not what the kind of the page allows. Nothing was written | Correct each value in `values`, as `fits` says |
 | `moved` | The fact stands at another key now | Use the key in the message |
+| `out_of_date` | The space, or what was handed in, is not as it was read. Nothing was written | Look at it again. If the space changed, get it again and hand in the folder once more |
 | `past_view` | You tried to write with `--as-of` or `--public-by` | Leave out the past date |
 | `unreadable` | A note has a mistake | Correct the file and line in the message |
 | `busy` | The store kept changing while it was read | Try again |

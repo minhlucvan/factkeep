@@ -4,8 +4,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use factkeep_app::Facts;
 use factkeep_contract::{
-    Act, At, Author, Clock, CommitId, Committed, Expected, FactId, Follows, Key, Lock, Marks, Record, Review,
-    Sees, State, Store, StoreError, Tally, Task, Timestamp, Tip, Unreadable, Version, Write, is_today,
+    Act, At, Author, Clock, CommitId, Committed, Expected, FactId, Follows, HandIn, Key, Lock, Marks, Record,
+    Review, Sees, State, Store, StoreError, Tally, Task, Timestamp, Tip, Unreadable, Version, Write,
+    is_today,
 };
 use factkeep_core::{NeedsPerson as Person, OnlyPeople, Standing, is_all_their_own, standing};
 use serde_json::Value;
@@ -444,11 +445,13 @@ impl<S: Store> Team<S> {
         let limit = within(limit, MOST_CHANGES)?;
         let news = self.store.changed(since, limit).await?;
         let more = news.records.len() + news.unreadable.len() >= limit;
-        // The Today of a person is for them alone, so nobody hears of it here, not even that it is broken.
-        let unreadable = news.unreadable.into_iter().filter(|one| !is_today(&one.key)).collect();
+        // The Today of a person is for them alone, so nobody hears of it here, not even that it is broken. What was handed
+        // in is read only as far as the rights of a reader go.
+        let is_shut = |key: &Key| is_today(key) || is_below(key, HandIn::SCOPE);
+        let unreadable = news.unreadable.into_iter().filter(|one| !is_shut(&one.key)).collect();
         let shown = news.records.into_iter().filter(|record| {
             ![Lock::SCOPE, Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place))
-                && !is_today(&record.key)
+                && !is_shut(&record.key)
         });
         let changed = shown.map(|record| ChangedFact {
             id: record.id,

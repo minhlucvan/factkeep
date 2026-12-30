@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use factkeep_app::{fits_their_kinds, to_csv};
 use factkeep_contract::{
-    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, Key, Kind, Mandate, Message,
-    Record, Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState, Version,
-    Write, Wrote,
+    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, HandIn, Key, Kind, Mandate,
+    Message, Record, Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState,
+    Version, Write, Wrote,
 };
 use factkeep_core::{
     Approval, NotNow, OnlyPeople, WordEdits, approval, artifacts, asks, asks_the_same, can, judged, once,
@@ -55,6 +55,12 @@ pub(crate) fn only_through(key: &Key) -> String {
     }
     if is_below(key, Message::SCOPE) {
         return format!("`{key}` is a message to an agent: write one with `factkeep agent say`");
+    }
+    if is_below(key, HandIn::SCOPE) {
+        return format!(
+            "`{key}` is a space that somebody handed in: read it with `factkeep space show`, and hand in files with \
+             `factkeep space hand-in`"
+        );
     }
     format!("`{key}` changes only when someone claims, pushes or answers")
 }

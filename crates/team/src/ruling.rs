@@ -267,6 +267,65 @@ impl<S: Store> Team<S> {
         Err(Error::Busy)
     }
 
+    /// The yes to those rules and checks of a kind that this version of it makes, or makes another one. It goes into the
+    /// same commit. Whatever stood there before and waits goes on waiting: the person who says yes now was not asked about
+    /// it. `upto` is what they know already.
+    pub(crate) async fn yes_to_kind(
+        &self,
+        who: &Who,
+        kind: &Key,
+        now: &Collection,
+        version: Version,
+        upto: CommitId,
+    ) -> Result<Option<(Write, Expected)>, Error> {
+        let kept = self.kind(kind).await?;
+        let before = kept.as_ref().and_then(Kept::newest).map(|(_, before)| before);
+        let has = has_of_kind(kind, now.properties.clone());
+        let mut ids = Vec::new();
+        for one in &now.kind.does {
+            let is_same =
+                |old: &Sentence| (&old.id, &old.words, &old.rule) == (&one.id, &one.words, &one.rule);
+            let was_there = before.is_some_and(|before| before.kind.does.iter().any(is_same));
+            let Some(rule) = one.rule.as_ref().filter(|_| !was_there) else { continue };
+            if one.id.starts_with(Mark::CHECK) {
+                return Err(Error::Invalid(
+                    "a sentence has an id that belongs to a check: make it anew".into(),
+                ));
+            }
+            if let Some(problem) = kind_rule_problem(rule, &has) {
+                return Err(Error::Invalid(problem));
+            }
+            ids.push(one.id.clone());
+        }
+        let is_new = |one: &&KindCheck| before.is_none_or(|before| !before.kind.checks.contains(one));
+        ids.extend(now.kind.checks.iter().filter(is_new).map(|one| Mark::of_check(&one.id)));
+        if ids.is_empty() {
+            return Ok(None);
+        }
+        let mut yeses = self.yeses(kind).await?;
+        let at = self.now();
+        let today = day_of(at);
+        go_on(&mut yeses, upto, &today);
+        let Yeses { mut marks, version: stands, .. } = yeses;
+        for id in ids {
+            let asked = marks.0.get(&id).filter(|mark| mark.day == today).map_or(0, |mark| mark.asked);
+            let yes = Some(RuleYes { by: who.name.clone(), at });
+            let mark = Mark {
+                upto,
+                time: None,
+                day: today.clone(),
+                asked,
+                approval: version,
+                last: Vec::new(),
+                yes,
+            };
+            marks.0.insert(id, mark);
+        }
+        marks.0.retain(|id, _| has_what_it_approves(now, id));
+        let key = Marks::key(kind);
+        Ok(Some((Write::new(key.clone(), marks.fact()), Expected { key, version: stands })))
+    }
+
     /// The sentences of these kinds whose rule has a yes that counts, by their ids. One that is switched off is among them,
     /// because it goes on without another yes. Beside each stands the last task that it made.
     pub async fn approved_rules(
@@ -924,7 +983,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The keys of everything below this place, or of everything there is.
-    async fn all_below(&self, place: &str) -> Result<Vec<Key>, Error> {
+    pub(crate) async fn all_below(&self, place: &str) -> Result<Vec<Key>, Error> {
         let scope = Key::parse(place).ok();
         let (mut all, mut after) = (Vec::new(), None);
         loop {

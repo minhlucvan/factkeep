@@ -22,6 +22,7 @@ use crate::workspace::Workspace;
 pub(crate) mod briefs;
 pub(crate) mod collections;
 pub(crate) mod following;
+pub(crate) mod hand_ins;
 pub(crate) mod jobs;
 pub(crate) mod kinds;
 pub(crate) mod messages;

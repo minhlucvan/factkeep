@@ -19,26 +19,28 @@ use factkeep_team::shapes::{
     AskForMandate, AskPage, AskedForMandate, AskedPage, Assign, Assigned, BeginJob, BeginPage, BeginThread,
     BeginTry, Beginning, BriefAsk, BriefShown, Briefs, BundlePages, ChangeBrief, ChangeCollection,
     ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind, ChangedMandate,
-    ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecidePage,
-    DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow, FollowableAsk,
-    Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandOver, HarnessAgents, HarnessAsk, HearMessage,
-    Inbox, JobAsk, JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
-    MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk,
-    NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine,
-    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query,
-    ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine,
-    RunList, RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember,
-    SetProperty, SettleComment, ShowPage, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop,
-    SuggestPages, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk,
-    TookBack, TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread,
-    TurnedPage, TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk,
-    WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
+    ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecideHandIn,
+    DecidePage, DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow,
+    FollowableAsk, Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandInSpace, HandIns, HandOver,
+    HandedIn, HarnessAgents, HarnessAsk, HearMessage, Inbox, JobAsk, JobShown, KeepAnswer, KeepAtHand,
+    KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList, Messages, MessagesAsk, MovePlace,
+    MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask, PageAt,
+    PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList,
+    Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadDocument, ReadFrom, ReadSteps, Reply,
+    ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk, SaidInThread,
+    SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, Sign,
+    Skip, Start, StartPlan, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack, TakeForDay, TakeSet,
+    TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList, TrashPlace,
+    TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPage, TurnedPlace, Under, UndoMandate,
+    Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk,
+    WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
 use crate::api::actions::{self, Did, collections, following, work};
 use crate::api::lists::Part;
+use crate::api::reads::hand_ins::{self, HandInAsk, HandInRead, HandInsAsk};
 use crate::api::reads::messages;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
@@ -489,6 +491,27 @@ pub(crate) const ROUTES: &[Route] = &[
             "suggestion",
             "Gives one of them, with its results and all that a person needs to decide.",
             || get(suggestions::one),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<HandInsAsk>),
+        gives: json::<HandIns>(),
+        ..Route::read(
+            "/v1/hand-ins",
+            "hand_ins",
+            "Lists what waits of the spaces that somebody handed in as files, the oldest first.",
+            || get(hand_ins::list),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<HandInAsk>),
+        gives: json::<HandInRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/hand-in",
+            "hand_in",
+            "Gives one of them: all that a yes would change, as far as you may read it.",
+            || get(hand_ins::one),
         )
     },
     Route {
@@ -1810,6 +1833,43 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<HandInSpace>(),
+        gives: json::<Did<HandedIn>>(),
+        refuses: HAND_IN,
+        ..Route::action(
+            "/v1/do/hand_in.begin",
+            "hand_in_begin",
+            "Hands in the files of a space as one change. Nothing of it counts before a person says yes.",
+            || post(actions::hand_ins::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<WithdrawHandIn>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: HAND_IN,
+        ..Route::action(
+            "/v1/do/hand_in.withdraw",
+            "hand_in_withdraw",
+            "Takes back what you handed in. It stays in the history.",
+            || post(actions::hand_ins::withdraw),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<DecideHandIn>(),
+        gives: json::<Did<Dependency>>(),
+        refuses: HAND_IN,
+        ..Route::action(
+            "/v1/do/hand_in.decide",
+            "hand_in_decide",
+            "Says yes or no to what was handed in. A yes changes all of it at once, or nothing.",
+            || post(actions::hand_ins::decide),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Approve),
         rule: Some(OnlyPeople::DecideTry),
         takes: json::<TakeValue>(),
@@ -2225,6 +2285,18 @@ const TRY: &[Refusal] = &[
     (409, "locked"),
     (409, "moved"),
     (409, "words_gone"),
+    (503, "busy"),
+];
+/// Handing in a space as files, and deciding about it.
+const HAND_IN: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "only_sees"),
+    (403, "outside_scope"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (409, "conflict"),
+    (409, "locked"),
+    (409, "out_of_date"),
     (503, "busy"),
 ];
 /// The list of them can be asked for one page, which may be gone or somewhere else.

@@ -8,17 +8,23 @@ about = "Orders, suppliers and what to buy next"
 needs = "factkeep 0.3"
 
 [brings]                 # folders beside this file
-kinds = ["Order", "Supplier"]
+kinds = ["order", "supplier"]          # the names of their folders in types/
 views = ["what-to-order"]
 mandates = ["small-orders"]
 agents = ["buyer"]
 
 [asks]                   # all else is closed
-reads = ["Product"]
-writes = ["Order"]
+reads = ["product"]
+writes = ["order"]
 sends_to = []
 runs_programs = false
 ```
+
+**The form is the one of a space,** as [keep-a-space-as-code](../keep-a-space-as-code/design.md) says it, with these three points:
+
+- **A plugin needs no tool.** Today `plugin.toml` is refused without a tool or a harness. From here on it is enough that it brings something.
+- **A kind goes by the name of its folder,** such as `order` for `types/order`. Its title is only for people, and two kinds can have the same one.
+- **No name of a person or an agent of the first space comes along.** A rule that says `for = "people/ana"` gets an open place instead. Whoever adds the plugin is asked for somebody for each place, and nothing of the plugin begins before each has one.
 
 **Levels of trust, by what the system can hold:**
 

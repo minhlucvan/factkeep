@@ -16,6 +16,7 @@ mod server;
 mod settings;
 mod setup;
 mod show;
+mod space;
 mod start;
 mod team;
 #[cfg(test)]

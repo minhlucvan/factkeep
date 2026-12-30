@@ -13,6 +13,7 @@ use factkeep_server::Role;
 use serde_json::Value;
 
 use crate::folder::FolderCommand;
+use crate::space::SpaceCommand;
 use crate::team::TeamCommand;
 
 /// Facts with evidence, history and freshness, for people and agents.
@@ -379,6 +380,14 @@ First look, then suggest what may come in. A person approves that, and then sync
     Folder {
         #[command(subcommand)]
         command: FolderCommand,
+    },
+    /// Write how a space is built into a folder, and say what the folder would change
+    #[command(after_help = "\
+Example: factkeep space get nursery
+Each kind is a folder with what its pages have, its rules and its texts. Change them there, then ask with `space check`.")]
+    Space {
+        #[command(subcommand)]
+        command: SpaceCommand,
     },
     #[command(flatten)]
     Team(TeamCommand),

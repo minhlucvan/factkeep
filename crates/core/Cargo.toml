@@ -17,6 +17,7 @@ workspace = true
 factkeep-contract.workspace = true
 pulldown-cmark.workspace = true
 similar.workspace = true
+toml_edit.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

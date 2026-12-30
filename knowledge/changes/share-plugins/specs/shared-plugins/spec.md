@@ -9,6 +9,15 @@ A plugin SHALL be one folder that can hold agents, tools, connectors, mandates, 
 - **WHEN** a person takes the kind Order and its view out of a space as a plugin and adds it to an empty one
 - **THEN** both work there, and no page and no name of the first space came along
 
+#### Scenario: Only a kind
+- **WHEN** a plugin brings a kind and has no tool
+- **THEN** it can be added like any other
+
+#### Scenario: A rule names somebody
+- **GIVEN** a plugin was taken out of a space where a rule makes a task for Ana
+- **WHEN** a person adds it to another space
+- **THEN** they are asked who gets the task there, Ana is not named, and nothing of the plugin begins before each open place has a name
+
 ### Requirement: A person knows before the yes
 Before a plugin counts, a person who may approve there SHALL read what it brings, reads, changes, sends out and runs, in plain words. Nothing of it MUST run or count before.
 
