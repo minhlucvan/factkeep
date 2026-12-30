@@ -118,57 +118,120 @@ fn as_is(title: &str, front: &str, status: &str, trashed: bool) -> Value {
 
 // The limits.
 
-/// A page that Ben reads rests on one that he may not read. How often the hidden one changed is no business of his.
+/// So often does something hidden change that no reading gets to its end, even one that goes far beyond its limit.
+const FAR_BEYOND: usize = 4;
+
+/// Kale over time, public by 1 March. It rests on a page that Ben may not read, and that one changed so often.
+fn resting_on_a_hidden_page(changes: usize) -> Told {
+    let world = hidden_world(true);
+    let mut kale = page("Kale", "type: variety\nstock: 41");
+    kale["rests_on"] = json!([{"key": "secret/pea"}]);
+    world.on("02-01").set("seeds/kale", 1, kale);
+    for one in 1..=changes {
+        stock_of(&world, "secret/pea", "Pea", "02-10", one as u64, u32::try_from(one).unwrap() + 5);
+    }
+    world.on("04-10");
+    let said = answer(&world.public_by("03-01"), &ben, OPENS_ALL, WENT);
+    // What it says of this page alone does not depend on the hidden one either.
+    assert!(changes > 1 || points(said.as_ref().unwrap()).contains(&"2026-03-01 Kale 41".into()));
+    said
+}
+
+/// A page that Ben reads rests on one that Ben may not read. How often the hidden one changed is not told.
 #[test]
 fn a_limit_does_not_count_a_hidden_page_on_which_one_rests() {
-    let says = |changes: usize| {
-        let world = hidden_world(true);
-        let mut kale = page("Kale", "type: variety\nstock: 41");
-        kale["rests_on"] = json!([{"key": "secret/pea"}]);
-        world.on("02-01").set("seeds/kale", 1, kale);
-        for one in 1..=changes {
-            stock_of(&world, "secret/pea", "Pea", "02-10", one as u64, u32::try_from(one).unwrap() + 5);
-        }
-        world.on("04-10");
-        answer(&world.public_by("03-01"), &ben, OPENS_ALL, WENT)
+    assert_eq!(resting_on_a_hidden_page(ViewFile::MOST_PUBLIC_VERSIONS + 1), resting_on_a_hidden_page(1));
+}
+
+#[test]
+fn no_reading_stops_for_a_hidden_page_on_which_one_rests() {
+    let many = FAR_BEYOND * ViewFile::MOST_PUBLIC_VERSIONS + 1;
+    assert_eq!(resting_on_a_hidden_page(many), resting_on_a_hidden_page(1));
+}
+
+/// A hidden page stood where Chard stands now, and changed so often.
+fn where_a_hidden_page_stood(changes: usize) -> Told {
+    let world = hidden_world(false);
+    world.on("01-05").add("seeds/chard", page("Hush", "type: variety\nstock: 777"));
+    for one in 1..=changes {
+        stock_of(&world, "seeds/chard", "Hush", "01-06", one as u64, u32::try_from(one).unwrap() + 1_000);
+    }
+    world.on("01-07").go("seeds/chard", "secret/hush");
+    world.on("02-01").add("seeds/chard", page("Chard", "type: variety\nstock: 3"));
+    world.on("04-10");
+    let hush = id_of(&world, "secret/hush");
+    let hides = |record: &Record| record.id.as_ref() != Some(&hush);
+    answer(&world.public_by("03-01"), &hides, OPENS_ALL, WENT)
+}
+
+#[test]
+fn a_limit_does_not_count_a_hidden_page_that_had_the_address() {
+    let few = where_a_hidden_page_stood(1);
+    assert!(few.is_ok(), "{few:?}");
+    assert_eq!(where_a_hidden_page_stood(ViewFile::MOST_PUBLIC_VERSIONS + 1), few);
+}
+
+#[test]
+fn no_reading_stops_for_a_hidden_page_that_had_the_address() {
+    let many = FAR_BEYOND * ViewFile::MOST_PUBLIC_VERSIONS + 1;
+    assert_eq!(where_a_hidden_page_stood(many), where_a_hidden_page_stood(1));
+}
+
+/// Past views of 1 March, before and after Kale changed so often.
+fn before_and_after(changes: usize) -> [[Told; 2]; 2] {
+    let world = hidden_world(false);
+    let both = || {
+        [world.as_of("03-01"), world.public_by("03-01")].map(|facts| answer(&facts, &ben, OPENS_ALL, WENT))
     };
-    assert_eq!(says(ViewFile::MOST_PUBLIC_VERSIONS + 1), says(1));
+    world.on("03-02");
+    let before = both();
+    assert!(before.iter().all(Result::is_ok));
+    for one in 1..=changes {
+        stock_of(&world, "seeds/kale", "Kale", "03-05", one as u64, u32::try_from(one).unwrap() + 100);
+    }
+    world.on("04-10");
+    [before, both()]
 }
 
 /// Scenario: view-reading: A past view
 #[test]
 fn a_limit_does_not_tell_what_came_after_the_day() {
-    let world = hidden_world(false);
-    world.on("03-02");
-    let as_of = answer(&world.as_of("03-01"), &ben, OPENS_ALL, WENT);
-    let public = answer(&world.public_by("03-01"), &ben, OPENS_ALL, WENT);
-    assert!(as_of.is_ok() && public.is_ok());
-    for one in 1..=ViewFile::MOST_PUBLIC_VERSIONS as u64 {
-        stock_of(&world, "seeds/kale", "Kale", "03-05", one, u32::try_from(one).unwrap() + 100);
-    }
-    world.on("04-10");
-    assert_eq!(answer(&world.as_of("03-01"), &ben, OPENS_ALL, WENT), as_of);
-    assert_eq!(answer(&world.public_by("03-01"), &ben, OPENS_ALL, WENT), public);
+    let [before, after] = before_and_after(ViewFile::MOST_PUBLIC_VERSIONS);
+    assert_eq!(after, before);
 }
 
-/// Ben may read the kind and not what describes it.
+/// Scenario: view-reading: A past view
 #[test]
-fn a_limit_does_not_count_what_describes_a_kind_and_is_hidden() {
+fn no_reading_stops_for_what_came_after_the_day() {
+    let [before, after] = before_and_after(FAR_BEYOND * ViewFile::MOST_PUBLIC_VERSIONS + 1);
+    assert_eq!(after, before);
+}
+
+/// Only titles over time. Ben may read the kind and not what describes it, and that changed so often.
+fn with_a_hidden_description(changes: usize) -> Told {
     let titles =
         WENT.replace(", \"Stock\"]", "]").replace("how = \"sum\"\nfield = \"Stock\"", "how = \"count\"");
     let hides = |record: &Record| ben(record) && record.key != key(VIEWS_OF_VARIETY);
     let opens = |page: &Key, _: &Record| *page != key(VIEWS_OF_VARIETY);
-    let says = |changes: usize| {
-        let world = hidden_world(false);
-        for one in 1..=changes {
-            world.set(VIEWS_OF_VARIETY, one as u64, described(&["Stock", "Store"][one % 2..][..1], "g"));
-        }
-        world.on("04-10");
-        answer(&world.facts, &hides, &opens, &titles)
-    };
-    let few = says(1);
+    let world = hidden_world(false);
+    for one in 1..=changes {
+        world.set(VIEWS_OF_VARIETY, one as u64, described(&["Stock", "Store"][one % 2..][..1], "g"));
+    }
+    world.on("04-10");
+    answer(&world.facts, &hides, &opens, &titles)
+}
+
+#[test]
+fn a_limit_does_not_count_what_describes_a_kind_and_is_hidden() {
+    let few = with_a_hidden_description(1);
     assert!(few.is_ok(), "{few:?}");
-    assert_eq!(says(ViewFile::MOST_VERSIONS + 1), few);
+    assert_eq!(with_a_hidden_description(ViewFile::MOST_VERSIONS + 1), few);
+}
+
+#[test]
+fn no_reading_stops_for_what_describes_a_kind_and_is_hidden() {
+    let many = FAR_BEYOND * ViewFile::MOST_VERSIONS + 1;
+    assert_eq!(with_a_hidden_description(many), with_a_hidden_description(1));
 }
 
 /// What describes a variety: a stock with this name and unit, or nothing.
