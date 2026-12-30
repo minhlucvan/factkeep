@@ -91,7 +91,7 @@ impl<S: Store> Team<S> {
             })?;
             if matches!(act, Act::Approve | Act::Refuse) && Artifact::asks(&record.fact).is_some() {
                 is_newest(key, *saw, &versions)?;
-                match self.answer(who, judge, &versions, &decisions).await? {
+                match self.answer_page(who, judge, &versions, &decisions).await? {
                     Some(done) => return Ok(done),
                     None => continue,
                 }
@@ -217,7 +217,7 @@ impl<S: Store> Team<S> {
 
     /// Answers whether a page may go to the trash, or come back. A no with words sends a task back that gave this, like
     /// each other no. One without words only ends the question. `None` means that something moved.
-    async fn answer(
+    async fn answer_page(
         &self,
         who: &Who,
         judge: &Judge,
@@ -226,7 +226,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Decided>, Error> {
         let Judge { key, saw, act, at, unmoved, .. } = judge;
         let (text, about) = (judge.text.trim(), Dependency::new(key.clone(), *saw));
-        let mut done = self.answered(who, versions, decisions, *act).await?;
+        let mut done = self.page_answered(who, key, (versions, decisions), *act).await?;
         done.expected.extend(self.still(unmoved).await?);
         if !text.is_empty() {
             let record = versions.last().ok_or_else(|| Error::NotFound(key.clone()))?;

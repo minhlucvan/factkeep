@@ -254,7 +254,7 @@ fn nobody_answers_beside_the_question<S: Store>(world: World<S>) {
     let decision = Review::decision_key(&key("teas/green"));
     let saw = world.get(decision.as_str()).map(|record| record.version);
     for act in [Act::Approve, Act::Refuse] {
-        let said = Review::new(act, "people/ana".into()).to_value();
+        let said = Review::new(act, "people/ana").to_value();
         let mut fact = Fact::new(said, Kind::Asserted, Status::Supported);
         fact.rests_on = vec![at("teas/green", 2)];
         let expected = vec![Expected { key: decision.clone(), version: saw }];

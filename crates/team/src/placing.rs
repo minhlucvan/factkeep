@@ -329,7 +329,7 @@ impl<S: Store> Team<S> {
                 return Err(Error::NotFound(record.key.clone()));
             };
             is_newest(&record.key, record.version, versions)?;
-            let done = self.answered(who, versions, decisions, Act::Approve).await?;
+            let done = self.page_answered(who, &record.key, (versions, decisions), Act::Approve).await?;
             return Ok(Brought { writes: done.writes, expected: done.expected, ..Brought::default() });
         }
         let decisions = self.history(std::slice::from_ref(&decision)).await?.pop().unwrap_or_default();

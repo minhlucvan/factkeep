@@ -90,8 +90,8 @@ impl<S: Store> Team<S> {
         let is_page = |one: &Wanted<'_>| one.value.get("_artifact").is_some();
         let has_mark = |value: &Value| !value["_artifact"]["asks"].is_null();
         // Most are pages of a person that stay where they are, and cost nothing here.
-        let concerns =
-            |one: &Wanted<'_>| has_mark(one.value) || if is_trashed(one.value) { may_not } else { agent };
+        let may_only_ask = |value: &Value| if is_trashed(value) { may_not } else { agent };
+        let concerns = |one: &Wanted<'_>| has_mark(one.value) || may_only_ask(one.value);
         let wanted: Vec<Wanted<'_>> =
             wanted.into_iter().filter(|one| is_page(one) && concerns(one)).collect();
         if wanted.is_empty() {
@@ -105,19 +105,19 @@ impl<S: Store> Team<S> {
             &read
         };
         for Wanted { key, stood, value } in wanted {
-            let now = stood.and_then(|stood| known.get(stood));
-            if now.is_some_and(|now| now.fact.value == *value) {
+            let now = stood.and_then(|stood| Some((stood, known.get(stood)?)));
+            if now.is_some_and(|(_, now)| now.fact.value == *value) {
                 continue;
             }
-            let before = now.and_then(|now| Some((now, Artifact::read(&now.fact)?.ok()?)));
-            let turns = before.as_ref().is_some_and(|(_, page)| page.trashed != is_trashed(value));
+            let before = now.and_then(|(at, now)| Some((at, now, Artifact::read(&now.fact)?.ok()?)));
+            let turns = before.as_ref().is_some_and(|(_, _, page)| page.trashed != is_trashed(value));
             // Nobody asks for what an agent cannot have at all: whoever writes refuses that.
             let is_refused = agent && is_type(key) && is_trashed(value);
-            if let Some((now, page)) = before.filter(|_| turns && !is_refused) {
-                let both = [now.key.clone(), Review::decision_key(&now.key)];
+            if let Some((at, now, page)) = before.filter(|_| turns && !is_refused && may_only_ask(value)) {
+                let both = [at.clone(), Review::decision_key(at)];
                 let histories = self.store().history(&both, At::Latest).await?;
                 let [versions, decisions] = histories.as_slice() else {
-                    return Err(Error::NotFound(now.key.clone()));
+                    return Err(Error::NotFound(at.clone()));
                 };
                 // Someone was faster, and then all is looked at again.
                 first.expected.extend([
@@ -174,13 +174,13 @@ impl<S: Store> Team<S> {
         self.ask_first(who, wanted.collect(), None).await
     }
 
-    /// Writes what a person answered about this version, which must be the newest: the next version of the page, and the
-    /// decision about that one.
-    pub(crate) async fn answered(
+    /// Writes what a person answered about the newest version of this page: the next version, and the decision about that
+    /// one. An older version names the address where it was written, so `key` says where the page stands now.
+    pub(crate) async fn page_answered(
         &self,
         who: &Who,
-        versions: &[Record],
-        decisions: &[Record],
+        key: &Key,
+        (versions, decisions): (&[Record], &[Record]),
         act: Act,
     ) -> Result<Placed, Error> {
         let Some((record, asks)) = versions.last().and_then(|one| Some((one, Artifact::asks(&one.fact)?)))
@@ -188,9 +188,9 @@ impl<S: Store> Team<S> {
             return Err(Error::Busy);
         };
         let Some(Ok(page)) = Artifact::read(&record.fact) else {
-            return Err(Error::NotFound(record.key.clone()));
+            return Err(Error::NotFound(key.clone()));
         };
-        let (key, decision) = (record.key.clone(), Review::decision_key(&record.key));
+        let (key, decision) = (key.clone(), Review::decision_key(key));
         // What stood there before somebody asked.
         let before = versions.iter().rposition(|one| Artifact::asks(&one.fact).is_none());
         let pages = artifacts(versions);

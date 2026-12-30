@@ -64,7 +64,7 @@ pub use messages::{
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     MovePlace, MovedPlace, NO_ADDRESS, PageAt, RestorePlace, SavePage, SavedPage, SetLook, SetProperty,
-    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPlace, Verdict, address,
+    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPage, TurnedPlace, Verdict, address,
 };
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
