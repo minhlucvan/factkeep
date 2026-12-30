@@ -12,6 +12,11 @@ fn lists(title: &str) -> String {
     format!("[...document.querySelectorAll('#main .lst b > a')].some((it) => it.textContent === '{title}')")
 }
 
+/// The same at the side, which stands beside every page.
+fn at_the_side(title: &str) -> String {
+    format!("[...document.querySelectorAll('#side .go > span[title]')].some((it) => it.title === '{title}')")
+}
+
 /// Waits in one tab, however long this may take.
 #[track_caller]
 fn comes(browser: &mut Browser, wanted: &str, most: Duration) -> Duration {
@@ -78,7 +83,7 @@ fn two_tabs_on_one_page_hear_of_a_change() {
 #[ignore = "it needs a browser"]
 fn who_types_keeps_every_letter() {
     let (mut tab, _) = Tab::in_a_new_space("Corner shop");
-    tab.go("/pages", "document.querySelector('.let-in input') && document.querySelector('.pages-here')");
+    tab.go("/agents/admin?setup=window", "document.querySelector('.let-in input')");
     has_lines(&tab, 1);
     tab.run("window.isSame = true; document.querySelector('.let-in input').focus()");
     tab.browser.write("bcd");
@@ -86,7 +91,7 @@ fn who_types_keeps_every_letter() {
     let typed = "[document.activeElement.value, document.activeElement.selectionStart]";
     assert_eq!(tab.run(typed), json!(["bcd", 2]));
     tab.page("coffee", "Coffee", "cup");
-    tab.until(&lists("Coffee"));
+    tab.until(&at_the_side("Coffee"));
     assert_eq!(tab.run(typed), json!(["bcd", 2]), "the words and the place in them");
 
     // The line is cut, and two pages come meanwhile.
@@ -94,9 +99,9 @@ fn who_types_keeps_every_letter() {
     tab.until("document.getElementById('news').innerText.includes('The server does not answer')");
     tab.page("milk", "Milk", "cup");
     tab.page("bread", "Bread", "cup");
-    assert_eq!(tab.run(&lists("Milk")), false);
+    assert_eq!(tab.run(&at_the_side("Milk")), false);
     tab.door.set(&json!({"away": false}));
-    tab.until(&format!("{} && {}", lists("Milk"), lists("Bread")));
+    tab.until(&format!("{} && {}", at_the_side("Milk"), at_the_side("Bread")));
     tab.until("document.getElementById('news').innerText === ''");
     assert_eq!(tab.run(typed), json!(["bcd", 2]));
 
@@ -107,10 +112,10 @@ fn who_types_keeps_every_letter() {
     tab.page("sugar", "Sugar", "cup");
     tab.door.sign_in_with(&tab.key.clone());
     tab.run("document.dispatchEvent(new Event('visibilitychange'))");
-    tab.until(&format!("{} && {}", lists("Sugar"), lists("Milk")));
+    tab.until(&format!("{} && {}", at_the_side("Sugar"), at_the_side("Milk")));
     assert_eq!(tab.run("document.querySelector('.let-in input').value"), "bcd");
     tab.page("salt", "Salt", "cup");
-    tab.until(&lists("Salt"));
+    tab.until(&at_the_side("Salt"));
     assert_eq!(tab.run("window.isSame"), true, "nothing was loaded again");
     tab.ends_clean();
 }

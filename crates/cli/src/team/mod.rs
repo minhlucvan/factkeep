@@ -9,15 +9,19 @@ mod show;
 mod suggestions;
 mod talks;
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use factkeep_app::{Address, Error, Place, Source, visible};
-use factkeep_contract::{Act, Artifact, Author, Clock, Dependency, Key, Mandate, State, Version};
+use factkeep_contract::{
+    Act, Artifact, Author, CellAt, CellValue, Clock, Dependency, DocumentEdit, Key, Mandate, State, Version,
+};
+use factkeep_server::offered;
 use factkeep_team::folder_of;
 use factkeep_team::shapes::{
     Answer, Ask, Assign, ClaimAsk, Edit, EditedPage, GiveUp, Held, Inbox, Judge, Made, NewTask, Push, Pushed,
-    Query, Reply, Stage, TakeBack, TipsAsk,
+    Query, ReadDocument, Reply, Stage, TakeBack, TipsAsk,
 };
 use factkeep_team::workspace::{self, Desk, From, List, Workspace};
 use serde_json::{Value, json};
@@ -535,6 +539,9 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             let office = desktop.office()?.0;
             saved(&office, office.agent(&name)?, into)?
         }
+        TeamCommand::Agent { command: AgentCommand::Take { offer, name } } => {
+            taken(&desktop.office_to_write()?, &offer, name.as_deref())?
+        }
         TeamCommand::Agent { command } => talks::run(command, desktop)?,
         TeamCommand::Artifact { command: ArtifactCommand::Get { key: Source { key, version }, into } } => {
             let office = desktop.office()?.0;
@@ -557,9 +564,16 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
             put(&office, made, approve)?
         }
         TeamCommand::Artifact {
-            command: ArtifactCommand::Edit { key, saw, old, new, edits, claim, dry },
+            command: ArtifactCommand::Read { key: Source { key, version }, part, file },
         } => {
-            let edits = pairs("artifact edit", &key, saw, old, new, edits.as_deref())?;
+            let read = desktop.office()?.0.read_document(&ReadDocument { key, version, file, part })?;
+            Said::new(show::document(&read), json!(read))
+        }
+        TeamCommand::Artifact {
+            command: ArtifactCommand::Edit { key, saw, old, new, cell, value, file, slide, edits, claim, dry },
+        } => {
+            let typed = Typed { old, new, cell, value, file, slide };
+            let edits = typed.edits(&key, saw, edits.as_deref())?;
             let (office, held) = match claim {
                 Some(claim) => {
                     if desktop.around()?.is_some_and(|(_, list)| list.held.task == claim.key) {
@@ -651,12 +665,81 @@ fn pairs(
     }
 }
 
+/// The edits of a document as somebody typed them.
+struct Typed {
+    old: Vec<String>,
+    new: Vec<String>,
+    cell: Vec<CellAt>,
+    value: Vec<String>,
+    file: Option<String>,
+    slide: Option<NonZeroU32>,
+}
+
+impl Typed {
+    fn edits(self, key: &Key, saw: Version, given: Option<&Path>) -> Result<Vec<DocumentEdit>, Error> {
+        let Self { old, new, cell, value, file, slide } = self;
+        let example = if cell.is_empty() && value.is_empty() {
+            r#"--old 'old words' --new 'new words', or --edits - with [{"old": "…", "new": "…"}]"#
+        } else {
+            r#"--cell 'May!B7' --value 443, or --edits - with [{"cell": "May!B7", "value": 443}]"#
+        };
+        let wrong = |problem: &str| {
+            Error::Invalid(format!(
+                "{problem}. Nothing was sent. An example: factkeep artifact edit {key} --saw {} {example} on standard input",
+                saw.0
+            ))
+        };
+        if let Some(given) = given {
+            if !(old.is_empty() && new.is_empty() && cell.is_empty() && value.is_empty()) {
+                return Err(wrong("the edits come from --edits or are typed, not both"));
+            }
+            return serde_json::from_str(&input(given)?).map_err(|error| {
+                wrong(&format!("the edits in {} cannot be read: {error}", given.display()))
+            });
+        }
+        if cell.len() != value.len() {
+            let (cells, values) = (cell.len(), value.len());
+            return Err(wrong(&format!("--cell is there {cells} times and --value {values} times")));
+        }
+        if slide.is_some() && !cell.is_empty() {
+            return Err(wrong("--slide goes with --old and --new, not with --cell"));
+        }
+        let words = if cell.is_empty() || !old.is_empty() || !new.is_empty() {
+            pairs("artifact edit", key, saw, old, new, None)?
+        } else {
+            Vec::new()
+        };
+        let words = words
+            .into_iter()
+            .map(|Edit { old, new }| Ok(DocumentEdit::Words { file: file.clone(), slide, old, new }));
+        let cells = cell.into_iter().zip(value).map(|(cell, value)| {
+            let value = typed_value(value).map_err(|problem| wrong(&format!("{cell}: {problem}")))?;
+            Ok(DocumentEdit::Cell { file: file.clone(), cell, value })
+        });
+        words.chain(cells).collect()
+    }
+}
+
+/// A number is a number, and `"7"` in quotes is words. Whatever is no JSON is words as it stands, such as `007`.
+fn typed_value(typed: String) -> Result<CellValue, String> {
+    if typed.is_empty() {
+        return Ok(CellValue::Empty);
+    }
+    match serde_json::from_str::<serde_json::Value>(&typed) {
+        Ok(serde_json::Value::Array(_) | serde_json::Value::Object(_)) | Err(_) => {
+            Ok(CellValue::Words(typed))
+        }
+        Ok(value) => value.try_into(),
+    }
+}
+
 fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) -> Result<Said, Problem> {
     let Pushed { written, drafts, edited, locked, held, .. } = office.push(&Push {
         held,
         used: vec![],
         artifacts: vec![],
         edits: vec![page],
+        rests_on: std::collections::BTreeMap::new(),
         facts: vec![],
         done: false,
         note: String::new(),
@@ -696,6 +779,7 @@ fn only(made: Made) -> Push {
         used: vec![],
         artifacts: vec![made],
         edits: vec![],
+        rests_on: std::collections::BTreeMap::new(),
         facts: vec![],
         done: false,
         note: String::new(),
@@ -706,11 +790,39 @@ fn only(made: Made) -> Push {
     }
 }
 
+/// Hands in the folder of an agent that comes with this program. It waits for a yes like any other.
+fn taken(office: &Office, wanted: &str, name: Option<&str>) -> Result<Said, Problem> {
+    let offer = offered::offer(wanted).map_err(Error::Invalid)?;
+    let name = name.unwrap_or(offer.name);
+    let name = name.strip_prefix("agents/").unwrap_or(name);
+    let key = Key::parse(&format!("agents/{name}")).map_err(|error| Error::Invalid(error.to_string()))?;
+    if !office.history(&key)?.0.is_empty() {
+        let help = format!(
+            "there is an agent `{key}` already, and its handbook stays as it is: choose another name with --as NAME"
+        );
+        return Err(Problem::new("exists", help));
+    }
+    let lost = |error: std::io::Error| Problem::new("io", format!("its folder cannot be made here: {error}"));
+    let place = tempfile::tempdir().map_err(lost)?;
+    for (file, text) in offer.named(name) {
+        let file = place.path().join(file);
+        file.parent().map_or(Ok(()), std::fs::create_dir_all).map_err(lost)?;
+        std::fs::write(&file, text).map_err(lost)?;
+    }
+    let made = workspace::made(office, key.clone(), place.path(), Some(name.to_owned()), None)?;
+    let mut said = put(office, made, false)?;
+    said.text += "It waits for a yes. Nothing of it runs before.\n";
+    Ok(said)
+}
+
 fn put(office: &Office, made: Made, approve: bool) -> Result<Said, Problem> {
     let is_text = made.artifact["_artifact"]["body"]["markdown"].is_string();
-    let Pushed { written, locked, .. } = office.push(&only(made))?;
-    let mut shown = show::written(&written) + &show::locked(&locked);
+    let Pushed { written, locked, unseen, .. } = office.push(&only(made))?;
+    let mut shown = show::written(&written) + &show::locked(&locked) + &show::unseen(&unseen);
     let mut json = json!({"written": written});
+    if !unseen.is_empty() {
+        json["unseen"] = json!(unseen);
+    }
     if !locked.is_empty() {
         json["locked"] = json!(locked);
     }

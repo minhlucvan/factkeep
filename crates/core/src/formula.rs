@@ -16,12 +16,16 @@ use crate::plain::short;
 
 mod exact;
 mod kinds;
+mod known;
+mod pages;
 pub(crate) mod reading;
 mod units;
 
 use exact::Unmoved;
 pub use exact::{Exact, Moment};
-pub use kinds::{KindOf, Settled, settled};
+pub use kinds::{KindOf, Settled, added_in_words, formula_in_words, settled, settled_anew};
+pub use known::{KnownPage, KnownPages, as_if_written};
+pub use pages::{KindPage, LeadsTo, worked_values};
 use reading::{Gives, Said, Sign, Unread, kind_of};
 use units::Unit;
 
@@ -84,6 +88,13 @@ pub enum Lack {
     NotWhole,
     /// The day is further away than any calendar goes.
     NoSuchDay,
+}
+
+impl Lack {
+    /// Whether simply nothing stands there. All else is something that cannot be read or reckoned with.
+    pub(crate) fn is_nothing(&self) -> bool {
+        matches!(self, Self::Missing(_) | Self::Nobody(_) | Self::Gone(_))
+    }
 }
 
 /// In a few words for people, such as `Germination is missing`.
@@ -150,6 +161,21 @@ impl Worked {
 
     fn lacks(lack: Lack) -> Self {
         Self::new(Err(lack))
+    }
+
+    /// The value as if somebody had written it into the page, for whatever shows, sorts and filters fields. Nothing if
+    /// there is none, and the reason if nobody can work it out.
+    #[must_use]
+    pub fn as_written(&self) -> Option<FieldValue> {
+        match &self.value {
+            Ok(Got::People(all)) => Some(FieldValue::Many(all.iter().cloned().collect())),
+            Ok(got) => Some(FieldValue::One(got.to_string())),
+            Err(lacks) if lacks.iter().all(Lack::is_nothing) => None,
+            Err(lacks) => {
+                let why: Vec<String> = lacks.iter().map(ToString::to_string).collect();
+                Some(FieldValue::AsIs(why.join(", and ")))
+            }
+        }
     }
 
     /// Takes over what a part of it did not find.
@@ -435,10 +461,11 @@ pub fn added<'a>(how: AddUp, name: &str, rows: impl IntoIterator<Item = (Worked,
         let mut got = match row.value {
             Ok(got) => got,
             Err(lacks) => {
-                let is_empty =
-                    |lack: &Lack| matches!(lack, Lack::Missing(_) | Lack::Nobody(_) | Lack::Gone(_));
-                let count =
-                    if lacks.iter().all(is_empty) { &mut left_out.empty } else { &mut left_out.unread };
+                let count = if lacks.iter().all(Lack::is_nothing) {
+                    &mut left_out.empty
+                } else {
+                    &mut left_out.unread
+                };
                 *count += 1;
                 continue;
             }

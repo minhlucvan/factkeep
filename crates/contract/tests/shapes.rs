@@ -3,9 +3,10 @@
 use factkeep_conformance::shapes::{agrees, described};
 use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Refusal, Scan, Since};
 use factkeep_contract::{
-    Access, AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Dependency, Edge, Entry,
-    Face, Folder, Lock, Marks, Member, Message, Page, Playbook, Pointer, Question, Recipe, Record, Review,
-    Rules, Run, Seat, Steps, Still, Suggestion, Task, Tip, ToolAnswer, ToolRequest, Unreadable, Views, Write,
+    Access, AnswerFact, Artifact, Bundle, Change, Changed, Collection, Committed, Dependency, DocumentEdit,
+    DocumentPart, Edge, Entry, Face, Folder, Lock, Marks, Member, Message, Page, Playbook, Pointer, Question,
+    Recipe, Record, Review, Rules, Run, Seat, Steps, Still, Suggestion, Task, Tip, ToolAnswer, ToolRequest,
+    Unreadable, Views, Write,
 };
 use serde_json::{Value, json};
 
@@ -340,6 +341,29 @@ fn tools_and_members() {
         "parts": [{"path": "p", "to": "a", "files": 3}], "out": [{"path": "o", "why": "w"}],
         "held": [{"why": "no_text", "count": 1}], "kept_by": "ana",
     })]);
+}
+
+/// Scenario: agent-documents: One address for reading and changing
+#[test]
+fn a_part_of_a_document_and_an_edit() {
+    let parts = [
+        "May!B7",
+        "'May''s sales'!A1:C20",
+        "# Prices",
+        "lines 200-400",
+        "line 7",
+        "slide 2",
+        "paragraphs 1-9",
+    ];
+    agrees::<DocumentPart>(&parts.map(|part| json!(part)));
+    agrees::<DocumentEdit>(&[
+        json!({"old": "440 pots", "new": "443 pots"}),
+        json!({"old": "zoom = 2", "new": "", "file": "app.js"}),
+        json!({"old": "40 boxes", "new": "55 boxes", "slide": 2}),
+        json!({"cell": "May!B7", "value": 443}),
+        json!({"cell": "May!B7", "value": null, "file": "plans/may.xlsx"}),
+        json!({"cell": "May!B7", "value": "sold out"}),
+    ]);
 }
 
 /// These stand by name in the description, each once, and say what a program must send.

@@ -7,12 +7,13 @@ import type { MenuItem } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Page, PageMenu, Star, Versions } from "../frame/index.tsx";
+import { To } from "../link.tsx";
 import { LOOKS } from "../looks.ts";
 import type { One } from "../people/index.tsx";
 import { harnessOf, messagesOf, workOf } from "../questions.ts";
 import { GiveWork } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
-import { nameOf } from "../words.ts";
+import { nameOf, setupAddress } from "../words.ts";
 import { isHalted, isOff, isPlace, limitsOf, notYet, pageAddressOf, placeAddress, standOf, TABS, tokensOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand, type TabId } from "../harness/index.ts";
 import { AgentSpace, InItsSpace, ItsJournal } from "./space.tsx";
 import { State, Tokens } from "./state.tsx";
@@ -91,6 +92,16 @@ function Its({ one, line, harnessed: listed, page, decides, placing, tab }: Own 
         {stand.is === "itself" && (
           <Note>
             <b>{name} stopped by itself.</b> <bdi>{whyStopped(harnessed, Date.now())}</bdi>
+          </Note>
+        )}
+        {stand.is === "never" && mayWork && (
+          <Note>
+            <b>{name} needs a Mac that is on.</b> What you give it waits until then.{" "}
+            {decides && (
+              <span className="ways">
+                <To to={setupAddress(agent)}>Set up its Mac</To> <To to={setupAddress(agent, "window")}>Let it work in a window of my own</To>
+              </span>
+            )}
           </Note>
         )}
         <nav className="deep-tabs" aria-label={`About ${name}`}>

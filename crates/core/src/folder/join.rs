@@ -48,17 +48,22 @@ pub fn joined_lines(base: &str, one: &str, other: &str) -> Option<String> {
 
 fn changes<'a>(base: &[&str], text: &'a str) -> Option<Vec<Change<'a>>> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let start = base.iter().zip(&lines).take_while(|(old, new)| old == new).count();
-    let (old, new) = (&base[start..], &lines[start..]);
+    let change = |(of, now): (Range<usize>, Range<usize>)| Change { of, now: lines[now].to_vec() };
+    Some(other_lines(base, &lines)?.into_iter().map(change).collect())
+}
+
+/// Where two lists of lines are not the same: which of the old ones, and which of the new ones stand in their place.
+/// `None` if they are too long to compare.
+pub fn other_lines(old: &[&str], new: &[&str]) -> Option<Vec<(Range<usize>, Range<usize>)>> {
+    let start = old.iter().zip(new).take_while(|(old, new)| old == new).count();
+    let (old, new) = (&old[start..], &new[start..]);
     let end = old.iter().rev().zip(new.iter().rev()).take_while(|(old, new)| old == new).count();
     let (old, new) = (&old[..old.len() - end], &new[..new.len() - end]);
     if old.len() + new.len() > LINES {
         return None;
     }
-    let change = |op: &DiffOp| Change {
-        of: start + op.old_range().start..start + op.old_range().end,
-        now: new[op.new_range()].to_vec(),
-    };
+    let place = |of: Range<usize>| start + of.start..start + of.end;
     let ops = capture_diff_slices(Algorithm::Myers, old, new);
-    Some(ops.iter().filter(|op| !matches!(op, DiffOp::Equal { .. })).map(change).collect())
+    let others = ops.iter().filter(|op| !matches!(op, DiffOp::Equal { .. }));
+    Some(others.map(|op| (place(op.old_range()), place(op.new_range()))).collect())
 }

@@ -9,6 +9,7 @@ mod error;
 mod ignored;
 mod index;
 mod judging;
+mod looked;
 mod moving;
 mod page;
 mod round;

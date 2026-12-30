@@ -26,6 +26,13 @@ test("what needs a yes says who did what, and where a yes puts it", () => {
   expect(says({ by: null })[1]).toBe("Someone changed it after a yes");
 });
 
+test("a check that waits says what it asks, and leads to its kind", () => {
+  const one: NeedsYes = { kind: "check", key: "types/seed/collection.views", version: 3, title: "Seed", by: "agents/sorter", at, checks: ["A harvest comes after the sowing."] };
+  const row = yesRow(one, ME);
+  expect([row.name, ...row.says, row.to]).toEqual(["Seed", "sorter wrote a check: “A harvest comes after the sowing.”", "/pages/types/seed"]);
+  expect(yesRow({ ...one, checks: ["One.", "Two."] }, ME).says).toEqual(["sorter wrote 2 checks: “One.”, “Two.”"]);
+});
+
 test("what a mandate did and left says so", () => {
   const stopped: NeedsYes = { kind: "stopped", key: "shop/market/tea", version: 3, title: "tea", by: "agents/reader", at, why: "it moved by 40 percent, and 20 percent is the limit" };
   expect(yesRow(stopped, ME).says).toEqual(["reader changed it, and it waits: it moved by 40 percent, and 20 percent is the limit"]);
@@ -71,7 +78,7 @@ test("what is new says what is there now, and beside it who did it and when", ()
   const [left, note, gone] = [{ name: "left", was: "26", now: "20" }, { name: "note", was: null, now: "Fresh" }, { name: "old-name", was: "Zu", now: null }];
   expect(says(page(2, { changed: { values: [left, price], more: 0, text: false } }))).toEqual(["Zhu", "Left 20, was 26", "Price 1.50, was 1.20", "Ben", "/pages/teas/zhu"]);
   const stock = { name: "stock", called: "Grams left", type: "number", unit: "g", was: "310", now: "140" };
-  expect(newsRow(page(2, { changed: { values: [stock], more: 0, text: false } }), ME).says).toEqual(["Grams left 140 g, was 310 g"]);
+  expect(newsRow(page(2, { changed: { values: [stock], more: 0, text: false } }), ME).says).toEqual(["Grams left 140\u00a0g, was 310\u00a0g"]);
   expect(newsRow(page(2, { changed: { values: [note, gone], more: 3, text: true } }), ME).says).toEqual(["Note Fresh", "Old name taken away, was Zu", "And 3 more", "Edited the text"]);
   expect(says(page(2, { page: { key: "agents/buyer", version: 2 }, changed: { values: [price], more: 0, text: false } })).slice(1, 3)).toEqual(["Changed its handbook", "Price 1.50, was 1.20"]);
   expect(says(page(2, { trashed: true }))).toEqual(["Zhu", "Moved it to the trash", "Ben", "/pages/teas/zhu"]);

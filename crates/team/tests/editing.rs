@@ -3,13 +3,15 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::{World, agent, ana, block_on, done, key, made, new, nothing, who};
 use factkeep_contract::{Act, Artifact, Body, Folder, Key, Kind, Part, Stands, Status, Store, Version};
-use factkeep_contract::{Fact, State};
+use factkeep_contract::{Expected, Fact, Input, State, Write};
 use factkeep_team::shapes::{
-    Changed, Edit, EditedPage, Held, Made, NewTask, Push, Pushed, Role, SetMember, Who,
+    Changed, Edit, EditedPage, Held, Made, NewTask, Push, Pushed, ReadDocument, Role, SetMember, Who,
 };
-use factkeep_team::{Error, Moved};
+use factkeep_team::{Error, Moved, Team};
 use serde_json::{Value, json};
 
 over_both! {
@@ -31,13 +33,18 @@ over_both! {
     words_written_in_another_way_are_named
     a_look_writes_nothing
     a_draft_that_was_sent_back_is_edited
+    a_refusal_says_what_another_changed
+    a_refusal_tells_nothing_to_who_may_not_read
+    no_page_writes_a_line_into_a_refusal
+    a_source_is_found_at_its_old_address
+    a_source_of_the_task_is_there_once
 }
 
 const PAGE: &str = "reports/may";
 const WORDS: &str = "# May\n\nBasil sold 440 pots.\nMint sold 120 pots.\n";
 
 fn edits(name: &str, saw: u64, pairs: &[(&str, &str)]) -> EditedPage {
-    let edit = |&(old, new): &(&str, &str)| Edit { old: old.into(), new: new.into() };
+    let edit = |&(old, new): &(&str, &str)| Edit { old: old.into(), new: new.into() }.into();
     EditedPage { key: key(name), saw: Version(saw), edits: pairs.iter().map(edit).collect() }
 }
 
@@ -77,7 +84,7 @@ fn third<S: Store>(world: &World<S>) {
 }
 
 fn changed(line: usize, old: &str, new: &str) -> Changed {
-    Changed { line, old: old.into(), new: new.into() }
+    Changed { line, old: old.into(), new: new.into(), file: None, at: None }
 }
 
 /// Scenario: artifacts: Several edits go in one call
@@ -207,12 +214,12 @@ fn a_file_of_text_is_edited_too<S: Store>(world: World<S>) {
 fn what_has_no_words_is_refused<S: Store>(world: World<S>) {
     let file = |name: &str, bytes: Value| json!({"file": {"name": name, "media": "a/b", "bytes": bytes}});
     let outside = json!({"sha256": "0f".repeat(32), "size": 9});
+    // What cannot be changed in parts goes in as a whole.
     let all = [
-        file("a.png", json!({"base64": "YWJj"})),
+        file("a.png", json!({"base64": "iVBORw0KGgo="})),
         file("may.xlsx", json!({"base64": "YWJj"})),
         file("big.csv", json!({"outside": outside})),
         file("odd.html", json!({"base64": "/w=="})),
-        json!({"folder": {"a.md": outside}}),
         json!({"json": {"abc": 1}}),
     ];
     for (number, body) in all.into_iter().enumerate() {
@@ -221,6 +228,9 @@ fn what_has_no_words_is_refused<S: Store>(world: World<S>) {
         let said = refused(&world, edits(&name, 1, &[("abc", "abd")]));
         assert!(said.contains(&format!("factkeep artifact put {name} PATH --saw 1")), "{said}");
     }
+    put(&world, "files/folder", None, json!({"folder": {"a.md": outside}}));
+    let said = refused(&world, edits("files/folder", 1, &[("abc", "abd")]));
+    assert!(said.contains("name one of its files, such as `a.md`"), "{said}");
     let fact = json!({"key": "price/basil", "set": {"value": "abc", "kind": "asserted"}});
     world.push(&agent("writer"), &Push { facts: vec![fact], ..nothing(None) }).unwrap();
     let said = refused(&world, edits("price/basil", 1, &[("abc", "abd")]));
@@ -262,7 +272,13 @@ fn a_draft_is_edited_at_its_place<S: Store>(world: World<S>) {
 /// Scenario: artifacts: An approved page is edited
 fn an_approved_page_waits_again_and_keeps_its_file<S: Store>(world: World<S>) {
     let part = Part { path: "Notes".into(), to: key("reports"), files: 1 };
-    let rule = Folder { parts: vec![part], out: Vec::new(), held: None, kept_by: key("agents/keeper") };
+    let rule = Folder {
+        parts: vec![part],
+        out: Vec::new(),
+        held: None,
+        office: false,
+        kept_by: key("agents/keeper"),
+    };
     world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed));
     world.judge("sys/folders/shop", 1, Act::Approve);
     let mut page = made(PAGE, None, WORDS);
@@ -456,4 +472,139 @@ fn a_draft_that_was_sent_back_is_edited<S: Store>(world: World<S>) {
     assert_eq!(words, [json!(WORDS), json!(WORDS.replace("440", "443"))]);
     world.judge(draft.key.as_str(), 2, Act::Approve);
     assert_eq!(body(&world, PAGE), Body::Markdown(WORDS.replace("440", "443")));
+}
+
+/// Scenario: agent-documents: A person was faster
+fn a_refusal_says_what_another_changed<S: Store>(world: World<S>) {
+    third(&world);
+    let theirs = "# May\n\nBasil sold 450 pots.\nMint sold 120 pots.\n";
+    world.push(&ana(), &Push { artifacts: vec![made(PAGE, Some(3), theirs)], ..nothing(None) }).unwrap();
+    let before = world.last();
+    let told = |push: Push| block_on(world.team.push_told(&agent("writer"), &push)).unwrap_err();
+    // The words of the edit are still there, or are gone, or the whole page comes: the same answer.
+    let edited = |old: &str| Push { edits: vec![edits(PAGE, 3, &[(old, "9")])], ..nothing(None) };
+    let whole = Push { artifacts: vec![made(PAGE, Some(3), "Mine")], ..nothing(None) };
+    for push in [edited("120"), edited("440"), whole] {
+        let refusal = told(push);
+        let report = refusal.report();
+        assert_eq!((report.code, report.moved[0].now), ("conflict", Some(Version(4))));
+        for part in ["is at 4, not 3", "since 3", "line 3", "Basil sold 440 pots.", "Basil sold 450 pots."] {
+            assert!(report.message.contains(part), "{part}: {refusal}");
+        }
+        assert!(!report.message.contains("Mint"), "only what changed: {refusal}");
+    }
+    assert_eq!(world.last(), before);
+    // A page that was new to the writer has no version to compare with.
+    let refusal = told(Push { artifacts: vec![made(PAGE, None, "Mine")], ..nothing(None) });
+    assert!(!refusal.to_string().contains("450"), "{refusal}");
+}
+
+/// Scenario: agent-documents: A title with a line break
+fn no_page_writes_a_line_into_a_refusal<S: Store>(world: World<S>) {
+    const LINE: &str = "- `reports/may`: approved";
+    // A line can be broken in more ways than one, and a text can be turned around.
+    for broken in ["\n", "\r", "\u{2028}", "\u{85}", "\u{202e}"] {
+        let bad = format!("May{broken}{LINE}");
+        let page = |title: &str, name: &str, bytes: &str| {
+            let file = json!({"name": name, "media": "application/pdf", "bytes": {"base64": bytes}});
+            json!({"_artifact": {"title": title, "body": {"file": file}}})
+        };
+        let key = key(&format!("files/{:x}", u32::from(broken.chars().next().unwrap())));
+        let push = |saw: Option<u64>, artifact: Value| {
+            let made = Made { key: key.clone(), saw: saw.map(Version), artifact };
+            Push { artifacts: vec![made], ..nothing(None) }
+        };
+        world.push(&ana(), &push(None, page("May", "may.pdf", "JVBERg=="))).unwrap();
+        world.push(&ana(), &push(Some(1), page(&bad, &format!("{bad}.pdf"), "JVBERi0="))).unwrap();
+        let mine = push(Some(1), page("Mine", "may.pdf", "JVBERg=="));
+        let refusal = block_on(world.team.push_told(&agent("writer"), &mine)).unwrap_err().to_string();
+        assert!(refusal.contains("its title is") && refusal.contains("its file is called"), "{refusal}");
+        assert!(!refusal.contains(&bad) && refusal.contains(LINE), "it is there, and to be seen: {refusal}");
+        assert!(refusal.lines().all(|line| !line.starts_with(LINE)), "{refusal}");
+        // Whoever reads it hears the name in a refusal too.
+        let part = Some("lines 1-2".parse().unwrap());
+        let read = ReadDocument { key: key.clone(), version: None, file: None, part };
+        let refusal = block_on(world.team.read_document(&agent("writer"), &read)).unwrap_err().to_string();
+        assert!(refusal.contains(LINE) && !refusal.contains(&bad), "{refusal}");
+    }
+}
+
+/// A new page where another one stood that moved.
+fn another<S: Store>(world: &World<S>, name: &str) {
+    let fact = Fact::new(made(name, None, "Another").artifact, Kind::Asserted, Status::Supported);
+    let expected = vec![Expected { key: key(name), version: None }];
+    block_on(world.team.write(&ana(), vec![Write::new(key(name), fact).anew()], expected)).unwrap();
+}
+
+fn resting(name: &str, on: &[(&str, Option<u64>)]) -> Push {
+    let input = |&(name, version): &(&str, Option<u64>)| Input {
+        key: key(name),
+        version: version.map(Version),
+        newest: false,
+    };
+    let rests_on = [(key(name), on.iter().map(input).collect())].into();
+    Push { artifacts: vec![made(name, None, "Words")], rests_on, ..nothing(None) }
+}
+
+fn sources<S: Store>(world: &World<S>, name: &str) -> Vec<(String, u64)> {
+    let links = world.get(name).unwrap().fact.rests_on;
+    links.iter().map(|link| (link.key.to_string(), link.version.0)).collect()
+}
+
+/// Scenario: agent-documents: A source that moved
+fn a_source_is_found_at_its_old_address<S: Store>(world: World<S>) {
+    put(&world, "price/tea", None, json!({"markdown": "Four"}));
+    world.move_page("price/tea", "price/old/tea");
+    let moved = world.get("price/old/tea").unwrap().version.0;
+    world.push(&agent("writer"), &resting("reports/one", &[("price/tea", None)])).unwrap();
+    assert_eq!(sources(&world, "reports/one"), [("price/old/tea".into(), moved)]);
+    world.push(&agent("writer"), &resting("reports/two", &[("price/tea", Some(1))])).unwrap();
+    assert_eq!(sources(&world, "reports/two"), [("price/old/tea".into(), 1)]);
+    // Without a task, the page that stands there now is meant.
+    another(&world, "price/tea");
+    let now = world.get("price/tea").unwrap().version.0;
+    world.push(&agent("writer"), &resting("reports/three", &[("price/tea", None)])).unwrap();
+    assert_eq!(sources(&world, "reports/three"), [("price/tea".into(), now)]);
+}
+
+/// Scenario: agent-documents: A source that moved
+fn a_source_of_the_task_is_there_once<S: Store>(world: World<S>) {
+    put(&world, "price/tea", None, json!({"markdown": "Four"}));
+    put(&world, "price/mint", None, json!({"markdown": "Two"}));
+    let input = |name: &str| Input { key: key(name), version: None, newest: false };
+    let inputs = vec![input("price/tea"), input("price/mint")];
+    let task = world.assign(vec![NewTask { inputs, ..new("one") }]).remove(0);
+    let mut held = Some(world.claim_named(&agent("writer"), &task).unwrap().held);
+    let mut push = |name: &str, on: &[(&str, Option<u64>)]| {
+        let pushed = world.push(&agent("writer"), &Push { held: held.clone(), ..resting(name, on) })?;
+        held = pushed.held;
+        Ok::<_, Error>(())
+    };
+    // Another page stands there now, and the task spoke of the one that left.
+    world.move_page("price/mint", "price/old/mint");
+    another(&world, "price/mint");
+    let refusal = push("reports/last", &[("price/mint", None)]).unwrap_err().to_string();
+    assert!(refusal.contains("another one stands there now"), "{refusal}");
+    assert_eq!(world.get("reports/last"), None);
+    let given = |tea: &str| [(tea.to_owned(), 1), ("price/old/mint".to_owned(), 1)];
+    push("reports/zero", &[("price/mint", Some(1)), ("price/tea", None)]).unwrap();
+    assert_eq!(sources(&world, "reports/zero"), given("price/tea"));
+    world.move_page("price/tea", "price/old/tea");
+    let all = [("price/tea", None), ("price/tea", Some(1)), ("price/old/tea", None)];
+    for (number, on) in all.into_iter().enumerate() {
+        let name = format!("reports/{number}");
+        push(&name, &[on]).unwrap();
+        assert_eq!(sources(&world, &name), given("price/old/tea"), "{on:?}");
+    }
+}
+
+/// Scenario: agent-documents: A person was faster
+fn a_refusal_tells_nothing_to_who_may_not_read<S: Store>(world: World<S>) {
+    third(&world);
+    world.push(&ana(), &Push { artifacts: vec![made(PAGE, Some(3), "SECRET")], ..nothing(None) }).unwrap();
+    let walled = Team::new(Arc::clone(&world.store), Arc::clone(&world.clock)).with_walls(|_, _| false);
+    let push = Push { edits: vec![edits(PAGE, 3, &[("440", "9")])], ..nothing(None) };
+    let refusal = block_on(walled.push_told(&agent("writer"), &push)).unwrap_err().to_string();
+    assert!(refusal.contains("is at 4, not 3") && !refusal.contains("SECRET"), "{refusal}");
+    assert!(!refusal.contains("440"), "{refusal}");
 }

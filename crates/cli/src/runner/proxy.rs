@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use factkeep_contract::Harness;
 use factkeep_store_remote::{Forward, May, Passed};
 use factkeep_team::files::Hash;
 use factkeep_team::{Used, may_reach, most_tokens};
@@ -92,6 +93,8 @@ pub struct Plan {
     pub login: String,
     /// The running copy that holds the task, so that the server takes the agent for its holder.
     pub instance: String,
+    /// What it may ask of its space beside the tools, by the names in the contract.
+    pub calls: Vec<String>,
     pub limit: u64,
 }
 
@@ -141,6 +144,7 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
             |_| true,
             vec![("authorization", bearer), ("x-factkeep-instance", plan.instance)],
         )?,
+        calls: plan.calls,
         limit: plan.limit,
         most_written: MOST_WRITTEN,
         used: plan.place.join(USED),
@@ -183,6 +187,8 @@ pub struct Door {
     pub model: Forward,
     /// The space of the agent, with its login.
     pub facts: Forward,
+    /// What it may ask there beside the tools.
+    pub calls: Vec<String>,
     pub limit: u64,
     /// So many tokens may the model write in one answer.
     pub most_written: u64,
@@ -429,11 +435,23 @@ impl Door {
                 let _room = self.room(call)?;
                 self.ask_facts(call, &read_body(call, from)?, caller)
             }
+            (method, path) if self.may_call(method, path) => {
+                let _room = self.room(call)?;
+                self.ask_facts(call, &read_body(call, from)?, caller)
+            }
             _ => {
                 let what = shown(&format!("{} {}", call.method, call.path));
                 Err(no(403, format!("`{what}` is not allowed: only the model and `{FACTS}` answer here")))
             }
         }
+    }
+
+    /// Whether this is one of the calls that this agent has. Only what follows the address, after a `?`, is its own.
+    fn may_call(&self, method: &str, path: &str) -> bool {
+        let address = path.split('?').next().unwrap_or_default();
+        Harness::CALLS.iter().any(|(name, by, at)| {
+            *by == method && *at == address && self.calls.iter().any(|call| call == name)
+        })
     }
 
     /// A place for the body of this call, if it is large.
@@ -453,11 +471,18 @@ impl Door {
     fn ask_facts(&self, call: &Call, body: &[u8], caller: &TcpStream) -> Result<(), No> {
         let keeps = kept(
             call,
-            &["accept", "content-type", "mcp-session-id", "mcp-protocol-version", "last-event-id"],
+            &[
+                "accept",
+                "content-type",
+                "mcp-session-id",
+                "mcp-protocol-version",
+                "last-event-id",
+                "x-factkeep-protocol",
+            ],
         );
         let body = (call.method == "POST").then_some(body);
         let mut answer =
-            self.facts.pass(&call.method, FACTS, &keeps, body).map_err(|lost| no(502, lost.words))?;
+            self.facts.pass(&call.method, &call.path, &keeps, body).map_err(|lost| no(502, lost.words))?;
         let names = ["content-type", "mcp-session-id"];
         let headers: Vec<_> = names.iter().filter_map(|name| Some((*name, answer.header(name)?))).collect();
         if write_head(caller, answer.status, &headers).is_ok() {

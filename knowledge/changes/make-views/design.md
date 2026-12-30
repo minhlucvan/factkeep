@@ -302,8 +302,27 @@ holds = "State != \"Done\" or not empty(Release)"
 ### A yes for a check
 
 - **An agent may add a check, and it waits for a yes,** as a rule does. Else an agent could keep a team from writing. Only a person changes one or takes it away.
-- **The yes ends** when the check says something else, or when a property that it asks does: another formula, unit, field or kind, also two steps away.
+- **The yes stands beside those of the rules,** in the marks of the kind under `check:` and the id. A sentence with such an id gets no yes, or a yes to a harmless sentence could count for a check.
+- **It stays when that person may no longer approve.** That differs from a rule and a mandate, and here is why. Those two act: they make tasks, or let a change count, with the right of whoever said yes. Without that right nothing may happen in their name. A check does nothing and lets nobody do more. It only refuses, so it gives no right that could be lost. If it stopped, a kind would lose its order because somebody left the team, and nobody would see it. Another person who may approve can take it away.
+- **A yes goes along when its kind gets another address,** for rules and for checks. A new kind at the old address has none.
+- **Whoever writes a kind past the app** must write it as it is stored, with ids, type and unit. The answer says how. Nothing is rewritten in silence. The app does that for people.
+- **A kind that was wrong before can still be changed,** for example if the kind that it adds up is gone. Only its formulas, sums and checks must then stay as they were.
+- **Two people can each change one kind at the same moment** and so make a circle that neither write shows. So the reckoning itself must end in a circle too, and say so.
+- **A changed check waits, and the approved one goes on until then.** The same if a formula below it changes: the check goes on with the one that was approved. Else whoever may write could switch off what a person approved, and nobody would hear of it. A rule stops instead, because it acts, and a check only refuses.
+- **Only a person who may approve ends it:** by taking it away, or something without which it cannot be worked out. A check with the id of one that was taken away has no yes.
+- **It rests if something that it asks is gone or holds another thing,** such as another unit or kind, and the page of the kind says so. An approver did that, or somebody at a vault without a server.
 - **Whoever moves a visit to an earlier day** changes the beginning first, and to a later day the end first, or both in one write. The value of before stays if not, as the scenario wants it. The app can later save both at once.
+
+### A rule that waits for such a value
+
+- **Nothing is stored.** The mark of a rule says up to which commit it looked. It works out the values as they were there and as they are after each commit since, and compares. Other readers can read the marks, so a sum must not stand in them.
+- **With the rights of whoever said yes, as they are at this moment,** and that for the time before too. What Ana may not read is not there for her rule: no value, no count, no name. A right that comes or goes changes both sides, so it wakes nothing.
+- **The task says which change did it,** as a page and its version, never the number. If the task is for somebody who may not read that page, it says nothing of it. An open task names it, and the page is one of its inputs. In 0.3 everybody in a space reads every page. With the one tree, whoever may not read an input does not see the task: see `keep-one-tree`.
+- **It goes by what the page shows.** A Variety without a Germination shows 0 g, so a new one is below the limit at once.
+- **Commit by commit,** as with a written value: down, up and down again is two times. One look works out at most 40 steps. After more than 20 commits at once, neighbours count as one step, and a value that fell and rose again within a step is not seen. If several changes came together, the task says how many.
+- **No circle.** What the work on a task of a rule changes is taken in and wakes no rule, also over a sum and also if it only moves a page. The next change by somebody else is compared with that.
+- **One write can move thousands of sums.** It is the brake of every rule that holds: 100 tasks on one day, and one that says so.
+- **What pages say is kept in memory once,** and only in a space with such a rule. It is the same for everybody, because nothing in it is worked out.
 
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.
 
@@ -497,6 +516,9 @@ It belongs after 3.5, because it needs the doors and the desk. It is no part of 
 - **What is hidden is not counted.** The view says "of what you may see" if the reader has no right to a whole place that it names. It gives no number of what is hidden.
 - **A worked-out value follows the same rule,** so Kept can differ between two people. A rule or a mandate that uses it takes the rights of whoever gave the yes.
 - **An answer that is kept** is kept for one set of rights, and is dropped when a page in it or a right changes.
+- **Views ask one function for the worked-out values of a kind:** it takes the reader, the kind and the pages, and gives each value by the id of its property, with its unit, what was left out and whether it was rounded. The pages below a sum are filtered for that reader first, and only then counted. That holds for each step of a sum of sums, so a sum never takes the kept answer of another reader.
+- **This function alone can keep the counts clean.** `Worked` carries what was left out, whether it was rounded and why there is no value, and a view passes all of it on. The core sees only finished values, so it cannot notice that a hidden page is among them. For the same reason a link to a hidden page gives the same words as one that leads nowhere.
+- **The index keeps only what stands on one page,** and sums in it only beside the set of rights that they were made for. The key of a kept answer has the whole set in it, so a reader with other rights cannot meet it. If the rights of a reader are not known, nothing kept is used.
 
 ## Who can do what
 

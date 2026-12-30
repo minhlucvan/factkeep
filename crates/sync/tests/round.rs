@@ -22,6 +22,10 @@ use pollster::block_on;
 mod anything;
 #[path = "round/approved.rs"]
 mod approved;
+#[path = "../../office/tests/files/mod.rs"]
+mod files;
+#[path = "round/office.rs"]
+mod office;
 
 type Moment = Box<dyn FnMut(&[Key]) + Send>;
 
@@ -35,6 +39,8 @@ struct Space {
     damaged: Mutex<Option<Key>>,
     /// A server refuses to say what changed after a commit that it does not have.
     refuses: bool,
+    /// A newer program wrote every version of the rule but the first, with a word that this one does not know.
+    is_newer: AtomicBool,
 }
 
 /// Counts every call of a round to the outside, and can end the round at one of them.
@@ -97,7 +103,13 @@ impl Store for Space {
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
         self.can_read(keys)?;
-        self.calls.ask(self.store.history(keys, at))
+        let mut found = self.calls.ask(self.store.history(keys, at))?;
+        if self.is_newer.load(Ordering::SeqCst) {
+            for record in found.iter_mut().flatten().filter(|record| record.key.as_str() == RULE).skip(1) {
+                record.fact.value["_folder"]["later"] = true.into();
+            }
+        }
+        Ok(found)
     }
 
     async fn scan(&self, scope: Option<&Key>, page: Page, at: At) -> Result<Vec<Key>, StoreError> {
@@ -181,11 +193,13 @@ impl World {
             calls: calls.clone(),
             damaged: Mutex::default(),
             refuses: true,
+            is_newer: AtomicBool::new(false),
         };
         let rule = Folder {
             parts: vec![part("notes", "wiki/notes")],
             out: Vec::new(),
             held: None,
+            office: false,
             kept_by: key("agents/admin"),
         };
         let world = Self { home, space, kept: Kept(Mutex::default(), calls), rule };

@@ -12,6 +12,7 @@ pub mod proxy;
 mod rules;
 mod script;
 mod session;
+mod setup;
 mod shift;
 mod staff;
 pub mod trial;
@@ -63,6 +64,9 @@ pub fn run(
     match command {
         Some(RunnerCommand::Allow { bundle, saw }) => {
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
+        }
+        Some(RunnerCommand::Setup { agent, address, computer, with }) => {
+            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref(), with.as_ref())
         }
         Some(RunnerCommand::Check) => check(desktop, &file),
         Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),
@@ -589,6 +593,7 @@ fn handed_in(
         used: Vec::new(),
         artifacts: vec![Made { key: place, saw: None, artifact }],
         edits: Vec::new(),
+        rests_on: std::collections::BTreeMap::new(),
         facts,
         done: true,
         note: format!("Answered by {} version {}", question.bundle.key, question.bundle.version.0),

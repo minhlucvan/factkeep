@@ -9,7 +9,7 @@ import { calledOf, reviewOf, runOf } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
 import { signedBy } from "../work/index.tsx";
 import { runWith } from "../words.ts";
-import { Above } from "./above.tsx";
+import { Above, RulesRest } from "./above.tsx";
 import { coversOf, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
 import { useMadeIn, type OfWork } from "./of-work.tsx";
@@ -94,6 +94,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     <>
       {own && <Marked review={own} />}
       {version > 0 && !page.trashed && <Doubt name={key} title={page.title} version={version} review={own} />}
+      <RulesRest page={page} />
       <Above
         page={asked}
         review={review}

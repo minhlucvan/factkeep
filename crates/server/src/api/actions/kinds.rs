@@ -42,6 +42,14 @@ pub(crate) async fn approve_rule(
     act_as(&server, &caller, request, |caller, ask: ApproveRule| changing::approve_rule(caller, &ask)).await
 }
 
+pub(crate) async fn approve_check(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<ChangedKind>> {
+    act_as(&server, &caller, request, |caller, ask: ApproveRule| changing::approve_check(caller, &ask)).await
+}
+
 pub(crate) async fn take_set(
     State(server): Here,
     Extension(caller): Asker,

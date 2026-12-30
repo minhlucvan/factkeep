@@ -73,6 +73,35 @@ pub struct Harness {
     /// there is gone each time, so one bad session cannot change the settings of the next one.
     #[serde(default)]
     pub keeps: Vec<String>,
+    /// What it asks of its space beside the tools for agents, by the names in [`Harness::CALLS`]. Only `agents/admin` gets
+    /// them, whatever another agent with this harness asks for.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<String>,
+}
+
+impl Harness {
+    /// All that a harness can ask for: the name, the method and the address. None of them approves, refuses or gives a right.
+    /// `page.trash` takes a page away for everybody. An approved one stays until a person says yes to that, unless a mandate
+    /// allows it there.
+    pub const CALLS: [(&str, &str, &str); 15] = [
+        ("me", "GET", "/v1/me"),
+        ("page", "GET", "/v1/page"),
+        ("waiting", "GET", "/v1/waiting"),
+        ("tasks", "GET", "/v1/tasks"),
+        ("agents", "GET", "/v1/agents"),
+        ("mandates", "GET", "/v1/mandates"),
+        ("journal", "GET", "/v1/journal"),
+        ("tips", "GET", "/v1/tips"),
+        ("trash", "GET", "/v1/trash"),
+        ("store.history", "POST", "/v1/store/history"),
+        ("task.assign", "POST", "/v1/do/task.assign"),
+        ("task.hand_in", "POST", "/v1/do/task.hand_in"),
+        ("page.trash", "POST", "/v1/do/page.trash"),
+        ("page.restore", "POST", "/v1/do/page.restore"),
+        ("page.comment", "POST", "/v1/do/page.comment"),
+    ];
+    /// The one agent that gets them.
+    pub const OFFICE: &str = "agents/admin";
 }
 
 /// Asks a tool when something happens.
@@ -173,7 +202,17 @@ pub struct Mark {
     pub yes: Option<RuleYes>,
 }
 
-/// Who said yes to the rule of a kind, and when. It does nothing for what happened before.
+impl Mark {
+    /// Before the id of a check, so that no sentence of the kind can have the same name here.
+    pub const CHECK: &str = "check:";
+
+    /// The name of the mark that holds the yes to a check of a kind.
+    pub fn of_check(id: &str) -> String {
+        format!("{}{id}", Self::CHECK)
+    }
+}
+
+/// Who said yes to the rule or to a check of a kind, and when. It does nothing for what happened before.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuleYes {

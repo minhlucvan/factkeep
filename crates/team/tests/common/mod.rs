@@ -174,6 +174,7 @@ pub fn nothing(held: Option<&Held>) -> Push {
         used: Vec::new(),
         artifacts: Vec::new(),
         edits: Vec::new(),
+        rests_on: std::collections::BTreeMap::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),

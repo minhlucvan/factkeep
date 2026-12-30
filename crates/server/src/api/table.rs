@@ -19,19 +19,19 @@ use factkeep_team::shapes::{
     AskedForMandate, AskedPage, Assign, Assigned, BeginPage, BeginThread, BeginTry, Beginning, BriefAsk,
     BriefShown, Briefs, BundlePages, ChangeBrief, ChangeCollection, ChangeKind, ChangeMandate, ChangeTask,
     ChangedCollection, ChangedKind, ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage,
-    CommentedPage, ConfirmedPage, DayAsk, DecidePage, DecideSteps, DecidedPage, DropBrief, FolderRound,
-    Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, HarnessAgents, HarnessAsk, HearMessage, Inbox,
-    KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList, Messages,
-    MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask,
-    OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList,
-    PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadFrom,
-    ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
-    SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
-    ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop, SuggestPages, TakeBack, TakeForDay,
-    TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList,
-    TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPlace, Under, UndoMandate,
-    Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry,
-    Work, WriteBrief, WriteMessage,
+    CommentedPage, ConfirmedPage, DayAsk, DecidePage, DecideSteps, DecidedPage, DocumentRead, DropBrief,
+    FolderRound, Follow, FollowableAsk, Followed, Framed, GiveStep, GiveUp, HarnessAgents, HarnessAsk,
+    HearMessage, Inbox, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
+    MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk,
+    NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine,
+    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query,
+    ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine,
+    RunList, RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember,
+    SetProperty, SettleComment, ShowPage, Sign, Skip, Start, Started, StepDone, StillRight, Stop,
+    SuggestPages, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk,
+    TookBack, TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread,
+    TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside,
+    WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -60,6 +60,9 @@ use crate::listing::{FindAsk, FoundPages, Places, PlacesAsk};
 use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogin};
 use crate::map::{Map, MapAsk};
 use crate::news::line;
+use crate::offered::{
+    AgentSetup, BeginAgent, OfferList, OpenAgent, SetupAsk, TakeOffer, ThisAgent, TookOffer,
+};
 use crate::refused::Refused;
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
@@ -558,6 +561,18 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        takes: json::<ReadDocument>(),
+        gives: json::<DocumentRead>(),
+        refuses: &[(404, "not_found")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/document",
+            "ask_document",
+            "Says what a document is and which parts it has, or gives one part of it as text.",
+            || post(pages::document),
+        )
+    },
+    Route {
         takes: json::<TryMandate>(),
         gives: json::<TriedRead>(),
         ..Route::new(
@@ -920,6 +935,26 @@ pub(crate) const ROUTES: &[Route] = &[
             "bundle_agents",
             "Lists the agents that the harness of a bundle runs, with what each does now and the tokens it used today.",
             || get(messages::harnessed),
+        )
+    },
+    Route {
+        gives: json::<OfferList>(),
+        ..Route::read(
+            "/v1/offers",
+            "offers",
+            "Lists the agents that come with the program, each with its handbook.",
+            || get(read_people::offers),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<SetupAsk>),
+        gives: json::<AgentSetup>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/agent/setup",
+            "agent_setup",
+            "Says how far the setup of an agent is: its handbook, the yes to it, and the computer that is ready for it.",
+            || get(read_people::setup),
         )
     },
     Route {
@@ -1438,6 +1473,41 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Work),
+        takes: json::<TakeOffer>(),
+        gives: json::<Did<TookOffer>>(),
+        ..Route::action(
+            "/v1/do/offer.take",
+            "offer_take",
+            "Takes an agent that comes with the program. Its handbook then waits for a yes.",
+            || post(actions::offers::take),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<BeginAgent>(),
+        gives: json::<Did<ThisAgent>>(),
+        ..Route::action(
+            "/v1/do/agent.begin",
+            "agent_begin",
+            "Says yes to an agent that works by itself, and to the program that runs it.",
+            || post(actions::offers::begin),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<OpenAgent>(),
+        gives: json::<Did<ThisAgent>>(),
+        ..Route::action(
+            "/v1/do/agent.window",
+            "agent_window",
+            "Says yes to an agent that works in a window, and no longer by itself.",
+            || post(actions::offers::window),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
         takes: json::<WriteMessage>(),
         gives: json::<Did<Dependency>>(),
         ..Route::action(
@@ -1674,6 +1744,19 @@ pub(crate) const ROUTES: &[Route] = &[
             "kind_approve_rule",
             "Says yes to the rule of one sentence of a kind, exactly as it was read. From then on it happens by itself.",
             || post(actions::kinds::approve_rule),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<ApproveRule>(),
+        gives: json::<Did<ChangedKind>>(),
+        refuses: COLLECTION,
+        ..Route::action(
+            "/v1/do/kind.approve_check",
+            "kind_approve_check",
+            "Says yes to a check of a kind, exactly as it was read. From then on no page of this kind is written that breaks it.",
+            || post(actions::kinds::approve_check),
         )
     },
     Route {

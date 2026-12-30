@@ -1,8 +1,9 @@
+use std::num::NonZeroU32;
 use std::path::PathBuf;
 
 use clap::Subcommand;
 use factkeep_app::{Place, Source};
-use factkeep_contract::{Key, Version};
+use factkeep_contract::{CellAt, DocumentPart, Key, Version};
 
 use crate::args::{Dry, version};
 
@@ -277,6 +278,24 @@ Examples:
         /// The version that you read. Without it, nothing is allowed and what changed is shown
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
+    },
+    /// Set up this Mac for an agent that works by itself. It asks you four things here. Only for a person
+    #[command(after_help = "\
+Example:
+  factkeep runner setup agents/admin https://facts.example.com
+It asks whether the pages may go to the model, whether it may download the harness, for your key, and for the limit of a
+day. The key stays on this computer. Nothing works before you say yes to the agent in the app.")]
+    Setup {
+        #[arg(value_parser = Key::parse)]
+        agent: Key,
+        /// The address of your space. Without it, the one that this computer is logged in to
+        address: Option<String>,
+        /// A name for this computer, which only you and those who manage the server see
+        #[arg(long, value_name = "NAME")]
+        computer: Option<String>,
+        /// The bundle that shall run it, such as `plugins/dsh`. Without it, the one that its settings name
+        #[arg(long, value_name = "BUNDLE", value_parser = Key::parse)]
+        with: Option<Key>,
     },
     /// Try the wall around each agent with a harness, without starting it
     Check,
@@ -737,6 +756,19 @@ pub enum AgentCommand {
         #[arg(long, value_name = "FOLDER")]
         into: Option<PathBuf>,
     },
+    /// Take an agent that comes with this program: admin, researcher, writer or builder
+    #[command(after_help = "\
+Examples:
+  factkeep agent take researcher
+  factkeep agent take researcher --as scout
+Its handbook then waits for a yes, and you can change every word of it.")]
+    Take {
+        /// Which one
+        offer: String,
+        /// What it is called here: `scout` means agents/scout. Without it, as it comes
+        #[arg(long = "as", value_name = "NAME")]
+        name: Option<String>,
+    },
     /// Write to an agent that a harness runs. It answers below: see `agent talk`
     #[command(after_help = "\
 Examples:
@@ -785,6 +817,22 @@ pub enum ArtifactCommand {
         #[arg(long, value_name = "PATH")]
         into: Option<PathBuf>,
     },
+    /// Show what an artifact is and which parts it has, or read one part of it
+    #[command(after_help = "\
+Examples:
+  factkeep artifact read reports/weekly
+  factkeep artifact read reports/weekly 'lines 1-40'
+  factkeep artifact read sales/may 'May!A1:C20'
+The parts: `# Prices` for a heading, `lines 200-400`, `May!A1:C20` for cells, `paragraphs 1-20` or `slide 2`.")]
+    Read {
+        /// Its key, or its key and a version such as reports/weekly@2
+        key: Source,
+        /// The part, with the words that the list of parts shows. Without it, that list
+        part: Option<DocumentPart>,
+        /// The file, if the artifact is a folder
+        #[arg(long, value_name = "NAME")]
+        file: Option<String>,
+    },
     /// Write a file or a folder as an artifact
     #[command(after_help = "Example: factkeep artifact put reports/weekly weekly.md --saw 2")]
     Put {
@@ -802,10 +850,11 @@ pub enum ArtifactCommand {
         #[arg(long)]
         approve: bool,
     },
-    /// Change words of a page or a table without sending all of it. All edits are written, or none
-    #[command(
-        after_help = "Example: factkeep artifact edit reports/weekly --saw 2 --old '440 pots' --new '443 pots'"
-    )]
+    /// Change words or cells without sending all of it. All edits are written, or none
+    #[command(after_help = "\
+Examples:
+  factkeep artifact edit reports/weekly --saw 2 --old '440 pots' --new '443 pots'
+  factkeep artifact edit sales/may --saw 1 --cell 'May!B7' --value 443")]
     Edit {
         #[arg(value_parser = Key::parse)]
         key: Key,
@@ -818,7 +867,20 @@ pub enum ArtifactCommand {
         /// What stands there instead, or '' for nothing
         #[arg(long, value_name = "WORDS", allow_hyphen_values = true)]
         new: Vec<String>,
-        /// The edits as JSON: [{"old": "…", "new": "…"}], in a file or - for standard input
+        /// A cell of a workbook, such as May!B7. Give --cell and --value once for each
+        #[arg(long, value_name = "CELL")]
+        cell: Vec<CellAt>,
+        /// What the cell holds: a number, words, or '' for nothing. '"7"' is words too
+        #[arg(long, value_name = "VALUE", allow_hyphen_values = true)]
+        value: Vec<String>,
+        /// The file that all these edits are in, if the artifact is a folder
+        #[arg(long, value_name = "NAME", conflicts_with = "edits")]
+        file: Option<String>,
+        /// The slide that all these words are on, in a presentation
+        #[arg(long, value_name = "NUMBER", conflicts_with = "edits")]
+        slide: Option<NonZeroU32>,
+        /// The edits as JSON: [{"old": "…", "new": "…"}, {"cell": "May!B7", "value": 443}], in a file or - for standard
+        /// input
         #[arg(long, value_name = "FILE")]
         edits: Option<PathBuf>,
         /// The task that you do this for, with the version of your claim

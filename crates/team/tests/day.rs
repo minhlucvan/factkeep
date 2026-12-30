@@ -122,7 +122,7 @@ fn today_has_three_parts<S: Store>(world: World<S>) {
 /// Suggests what comes in from the folder, and who keeps it in step.
 fn rule<S: Store>(world: &World<S>, by: &str) -> Version {
     let part = Part { path: "Notes".into(), to: key("notes"), files: 3_000 };
-    let rule = Folder { parts: vec![part], out: Vec::new(), held: None, kept_by: key(by) };
+    let rule = Folder { parts: vec![part], out: Vec::new(), held: None, office: false, kept_by: key(by) };
     world.put("sys/folders/shop", Fact::new(rule.to_value(), Kind::Derived, Status::Proposed))
 }
 

@@ -398,18 +398,25 @@ impl<'a> Reader<'a> {
         let (mut said, mut gives) = self.product()?;
         while let Some(sign) = self.sign(&[("+", Sign::Plus), ("-", Sign::Minus)]) {
             let (next, other) = self.product()?;
-            gives = added(&gives, sign, &other)?;
+            gives = added((&self.said_as(&said), &gives), sign, (&self.said_as(&next), &other))?;
             said = Said::Two(Box::new(said), sign, Box::new(next));
         }
         Ok((said, gives))
+    }
+
+    /// How a message names a value: by its property if it is one.
+    fn said_as(&self, said: &Said) -> String {
+        let Said::Property(id) = said else { return "this".into() };
+        self.properties.iter().find(|one| one.id == *id).map_or("this".into(), |one| short(one.called()))
     }
 
     fn product(&mut self) -> Part {
         let (mut said, mut gives) = self.signed()?;
         while let Some(sign) = self.sign(&[("*", Sign::Times), ("/", Sign::Over)]) {
             let (next, other) = self.signed()?;
-            let (one, two) =
-                (unit_of(&gives, "multiplied or divided")?, unit_of(&other, "multiplied or divided")?);
+            let done = "multiplied or divided";
+            let one = unit_of(&self.said_as(&said), &gives, done)?;
+            let two = unit_of(&self.said_as(&next), &other, done)?;
             gives = Gives::Number(one.with(&two, if sign == Sign::Times { 1 } else { -1 }));
             said = Said::Two(Box::new(said), sign, Box::new(next));
         }
@@ -422,7 +429,8 @@ impl<'a> Reader<'a> {
         }
         self.deeper(|reader| {
             let (said, gives) = reader.signed()?;
-            Ok((Said::Minus(Box::new(said)), Gives::Number(unit_of(&gives, "below zero")?)))
+            let unit = unit_of(&reader.said_as(&said), &gives, "below zero")?;
+            Ok((Said::Minus(Box::new(said)), Gives::Number(unit)))
         })
     }
 
@@ -542,7 +550,7 @@ impl<'a> Reader<'a> {
             }
             "round" => {
                 let (said, gives) = self.any().map_err(|why| format!("round needs a number: {why}"))?;
-                let unit = unit_of(&gives, "rounded")?;
+                let unit = unit_of(&self.said_as(&said), &gives, "rounded")?;
                 let mut places = 0;
                 if self.takes(",") {
                     let given = self.next_words().and_then(|word| word.parse().ok());
@@ -592,11 +600,11 @@ fn is_yes_or_no(gives: &Gives, word: &str) -> Result<(), String> {
     (*gives == Gives::YesNo).then_some(()).ok_or_else(|| format!("“{word}” needs yes or no: {}", why()))
 }
 
-fn unit_of(gives: &Gives, done: &str) -> Result<Unit, String> {
+fn unit_of(said: &str, gives: &Gives, done: &str) -> Result<Unit, String> {
     match gives {
         Gives::Number(unit) => Ok(unit.clone()),
         Gives::Nothing(why) => Err(format!("this cannot be {done}: {why}")),
-        other => Err(format!("only a number can be {done}, and this is {}", other.word())),
+        other => Err(format!("only a number can be {done}, and {said} is {}", other.word())),
     }
 }
 
@@ -626,7 +634,7 @@ fn two_units((one, two): &(String, String), place: &str) -> String {
     format!("{place} are {} and {}, and nothing turns one unit into another", short(one), short(two))
 }
 
-fn added(one: &Gives, sign: Sign, two: &Gives) -> Result<Gives, String> {
+fn added((left, one): (&str, &Gives), sign: Sign, (right, two): (&str, &Gives)) -> Result<Gives, String> {
     let days = Unit::read(Some("days"));
     match (one, two) {
         (Gives::Day { .. }, Gives::Day { .. }) if sign == Sign::Minus => Ok(Gives::Number(days)),
@@ -644,7 +652,7 @@ fn added(one: &Gives, sign: Sign, two: &Gives) -> Result<Gives, String> {
             }
         }
         _ => {
-            let (one, two) = (unit_of(one, "added")?, unit_of(two, "added")?);
+            let (one, two) = (unit_of(left, one, "added")?, unit_of(right, two, "added")?);
             one.both(&two).map(Gives::Number).map_err(|two| two_units(&two, "on both sides"))
         }
     }

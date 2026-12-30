@@ -9,25 +9,35 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{has_of_kind, kinds_of_pages, text_of};
+use factkeep_app::{
+    Yeses, approved_checks, checks_now, has_of_kind, has_what_it_approves, kinds_of_pages, text_of,
+    yeses_of_kind,
+};
 use factkeep_contract::{
-    At, Collection, CommitId, Expected, Input, Key, Mark, Marks, Page, Property, Record, RuleYes, Sentence,
-    Store, Task, Then, Timestamp, Version, When, Whom, Write, is_type, views_of,
+    Artifact, At, Collection, CommitId, Dependency, Expected, FactId, Input, Key, KindCheck, Mark, Marks,
+    Page, Property, Record, RuleYes, Sentence, Store, StoreError, Task, Then, Timestamp, Version, When, Whom,
+    Write, is_type, place_of_views, views_of,
 };
 use factkeep_core::{
-    Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, counting, day_of, fields,
-    is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop, visible,
+    ApprovedCheck, Field, FieldValue, MOST_DEPTH, MOST_FAILURES, MOST_PER_DAY, Stop, checks_that_count,
+    counting, day_of, fields, is_of_a_bundle, kind_rule_day, kind_rule_happens, kind_rule_problem, stop,
+    visible,
 };
 use serde_json::{Value, json};
 
 use crate::Error;
-use crate::asking::{Origin, event_reason};
+use crate::asking::{Origin, event_reason, is_agent};
 use crate::error::Moved;
 use crate::index::is_below;
 use crate::mandates::name_in_words;
-use crate::shapes::{ApproveRule, KindsActed, NewTask, Role, Who};
-use crate::team::{ROUNDS, Team, is_ours};
+use crate::shapes::{ApproveRule, KindsActed, NeedsYes, NewTask, Role, Wants, Who};
+use crate::team::{ROUNDS, Team, is_ours, role};
 use crate::triggering::{BEHIND, TOLD, approves, decided};
+
+mod worked;
+
+use worked::Causes;
+pub(crate) use worked::Seen as SeenByRules;
 
 /// So many pages are read at once.
 const PART: usize = 1_000;
@@ -61,6 +71,58 @@ impl Kept {
         let at = if is_older { yes.at } else { first.recorded_at };
         let after = if is_older { mark.upto } else { first.commit.max(mark.upto) };
         Some((sentence, Since { at: at.max(yes.at), after }))
+    }
+
+    /// The version in which this check became what it is now, with all that it asks.
+    fn written(&self, id: &str) -> Option<&Record> {
+        let now = &self.newest()?.1;
+        let is_same = |then: &Collection| checks_that_count(now, Some(then)).iter().any(|one| one.id == id);
+        let run = self.versions.iter().rev().take_while(|(_, then)| is_same(then));
+        run.last().map(|(record, _)| record)
+    }
+
+    /// The checks that wait for a yes, as one line of what waits for a person.
+    fn asks(&self, approved: &BTreeMap<String, Collection>) -> Option<NeedsYes> {
+        let (newest, now) = self.newest()?;
+        let stands = checks_now(now, approved);
+        let counts = |check: &KindCheck| {
+            let is_it = |one: &ApprovedCheck| match one {
+                ApprovedCheck::Holds(held) => held.is_newest && held.check.id == check.id,
+                ApprovedCheck::Rests { .. } => false,
+            };
+            stands.iter().any(is_it)
+        };
+        let waiting: Vec<&KindCheck> = now.kind.checks.iter().filter(|check| !counts(check)).collect();
+        let written: Vec<&Record> = waiting.iter().filter_map(|check| self.written(&check.id)).collect();
+        let oldest = written.iter().min_by_key(|record| record.version)?;
+        let latest = written.iter().map(|record| record.version).max()?;
+        let by = |record: &Record| record.by.agent.clone().or_else(|| record.by.person.clone());
+        // Nobody wrote all of them, if two did.
+        let is_of_one = written.iter().all(|record| by(record) == by(oldest));
+        Some(NeedsYes {
+            kind: Wants::Check,
+            // Another change of the kind is nothing new to whoever put these aside.
+            what: Dependency::new(newest.key.clone(), latest),
+            title: self.name.clone(),
+            by: by(oldest).filter(|_| is_of_one),
+            at: oldest.recorded_at,
+            task: None,
+            place: None,
+            folder: None,
+            trashed: false,
+            why: None,
+            checks: waiting.iter().map(|check| check.words.clone()).collect(),
+        })
+    }
+}
+
+/// Lets those that were left behind go on with what comes after this commit, and with nothing before it.
+fn go_on(yeses: &mut Yeses, upto: CommitId, today: &str) {
+    for id in std::mem::take(&mut yeses.left) {
+        if let Some(mark) = yeses.marks.0.get_mut(&id) {
+            mark.upto = upto.max(mark.upto);
+            mark.time = Some(today.to_owned());
+        }
     }
 }
 
@@ -96,6 +158,8 @@ struct Case {
     /// What makes it this case and no other one.
     is: Value,
     origin: Option<Origin>,
+    /// What changed a worked-out value. Nothing for a written one: the page itself did.
+    causes: Causes,
 }
 
 #[derive(Default)]
@@ -121,7 +185,45 @@ impl<S: Store> Team<S> {
     /// Says yes to the rule of a sentence, exactly as it was read. Needs `approve`, and no agent has that.
     pub async fn approve_rule(&self, who: &Who, ask: &ApproveRule) -> Result<(), Error> {
         self.may(who, Role::Approve, "saying yes to what a kind does")?;
-        let ApproveRule { key: kind, saw, id } = ask;
+        if ask.id.starts_with(Mark::CHECK) {
+            let help =
+                "this sentence has an id that belongs to a check, so nobody can say yes to it: make it anew";
+            return Err(Error::Invalid(help.into()));
+        }
+        self.say_yes(who, ask, &ask.id, |now| {
+            let sentence =
+                now.kind.does.iter().find(|one| one.id == ask.id).ok_or_else(|| {
+                    Error::Invalid("this kind has no such sentence: look at it again".into())
+                })?;
+            let Some(rule) = &sentence.rule else {
+                let help = "this sentence has no rule yet, so there is nothing to say yes to: ask an agent to make one";
+                return Err(Error::Invalid(help.into()));
+            };
+            kind_rule_problem(rule, &now.properties).map_or(Ok(()), |problem| Err(Error::Invalid(problem)))
+        })
+        .await
+    }
+
+    /// Says yes to a check of a kind, exactly as it was read. From then on every write to a page of this kind is held to it.
+    /// Needs `approve`, and no agent has that.
+    pub async fn approve_check(&self, who: &Who, ask: &ApproveRule) -> Result<(), Error> {
+        self.may(who, Role::Approve, "saying yes to a check of a kind")?;
+        self.say_yes(who, ask, &Mark::of_check(&ask.id), |now| {
+            let is_there = now.kind.checks.iter().any(|one| one.id == ask.id);
+            let help = || Error::Invalid("this kind has no such check: look at it again".into());
+            is_there.then_some(()).ok_or_else(help)
+        })
+        .await
+    }
+
+    /// Keeps a yes under this name, if what a person read is still what stands there.
+    async fn say_yes(
+        &self,
+        who: &Who,
+        ApproveRule { key: kind, saw, .. }: &ApproveRule,
+        id: &str,
+        may_have_one: impl Fn(&Collection) -> Result<(), Error>,
+    ) -> Result<(), Error> {
         for _ in 0..ROUNDS {
             let kept = self.kind(kind).await?.ok_or_else(|| Error::NotFound(kind.clone()))?;
             let Some((record, now)) = kept.newest() else { return Err(Error::NotFound(kind.clone())) };
@@ -129,24 +231,15 @@ impl<S: Store> Team<S> {
                 let (key, now) = (record.key.clone(), Some(record.version));
                 return Err(Error::Conflict(vec![Moved { key, saw: Some(*saw), now }]));
             }
-            let sentence =
-                now.kind.does.iter().find(|one| one.id == *id).ok_or_else(|| {
-                    Error::Invalid("this kind has no such sentence: look at it again".into())
-                })?;
-            let Some(rule) = &sentence.rule else {
-                let help = "this sentence has no rule yet, so there is nothing to say yes to: ask an agent to make one";
-                return Err(Error::Invalid(help.into()));
-            };
-            if let Some(problem) = kind_rule_problem(rule, &now.properties) {
-                return Err(Error::Invalid(problem));
-            }
+            may_have_one(now)?;
             let at = Marks::key(kind);
-            let old = self.newest([at.clone()].into()).await?.remove(&at);
-            let mut marks = old.as_ref().and_then(|one| Marks::read(&one.fact)).unwrap_or_default();
+            let mut yeses = self.yeses(kind).await?;
             // What stands there already is no news.
             let (_, upto) = self.news(record.commit, |_| false).await?;
             let now = self.now();
             let today = day_of(now);
+            go_on(&mut yeses, upto, &today);
+            let Yeses { mut marks, version, .. } = yeses;
             let asked = marks.0.get(id).filter(|mark| mark.day == today).map_or(0, |mark| mark.asked);
             let mark = Mark {
                 upto,
@@ -157,14 +250,12 @@ impl<S: Store> Team<S> {
                 last: Vec::new(),
                 yes: Some(RuleYes { by: who.name.clone(), at: now }),
             };
-            marks.0.insert(id.clone(), mark);
-            // A sentence that is gone needs none any more. Its id is never used again.
-            marks.0.retain(|id, _| {
-                kept.newest().is_some_and(|(_, now)| now.kind.does.iter().any(|one| one.id == *id))
-            });
+            marks.0.insert(id.to_owned(), mark);
+            // What is gone needs none any more. Its id is never used again.
+            marks.0.retain(|id, _| kept.newest().is_some_and(|(_, now)| has_what_it_approves(now, id)));
             let expected = vec![
                 Expected { key: record.key.clone(), version: Some(*saw) },
-                Expected { key: at.clone(), version: old.map(|one| one.version) },
+                Expected { key: at.clone(), version },
             ];
             if self.commit(who, vec![Write::new(at, marks.fact())], expected).await?.is_some() {
                 return Ok(());
@@ -179,11 +270,10 @@ impl<S: Store> Team<S> {
         &self,
         kinds: &[Key],
     ) -> Result<BTreeMap<Key, BTreeMap<String, Option<Key>>>, Error> {
-        let known = self.newest(kinds.iter().map(Marks::key).collect()).await?;
         let mut all = BTreeMap::new();
         for kind in kinds {
-            let marks = known.get(&Marks::key(kind)).and_then(|one| Marks::read(&one.fact));
-            let Some((marks, kept)) = marks.zip(self.kind(kind).await?) else { continue };
+            let marks = self.yeses(kind).await?.marks;
+            let Some(kept) = self.kind(kind).await?.filter(|_| !marks.0.is_empty()) else { continue };
             let Some((_, now)) = kept.newest() else { continue };
             let mut now = now.clone();
             now.kind.does.iter_mut().for_each(|one| one.on = true);
@@ -199,16 +289,119 @@ impl<S: Store> Team<S> {
         Ok(all)
     }
 
+    /// The kinds with checks that wait for a yes, by where they are kept.
+    pub(crate) async fn checks_that_ask(&self) -> Result<BTreeMap<Key, NeedsYes>, Error> {
+        let kinds: BTreeSet<Key> = self.index().kinds().iter().map(|kind| views_of(Some(kind))).collect();
+        let mut all = BTreeMap::new();
+        for (at, record) in self.newest(kinds).await? {
+            // Few kinds have any, and only for those the versions are read.
+            let has_some = Collection::read(&record.fact)
+                .and_then(Result::ok)
+                .is_some_and(|one| !one.kind.checks.is_empty());
+            let Some(kind) = place_of_views(&at).filter(|_| has_some) else { continue };
+            let Some(kept) = self.kind(&kind).await? else { continue };
+            let asks = kept.asks(&approved_checks(self.store(), &kind).await?);
+            all.extend(asks.map(|one| (at, one)));
+        }
+        Ok(all)
+    }
+
+    /// How the approved checks of these kinds stand, as every write asks them.
+    pub async fn checks_now(&self, kinds: &[Key]) -> Result<BTreeMap<Key, Vec<ApprovedCheck>>, Error> {
+        let mut all = BTreeMap::new();
+        for kind in kinds {
+            let approved = approved_checks(self.store(), kind).await?;
+            let Some(kept) = self.kind(kind).await?.filter(|_| !approved.is_empty()) else { continue };
+            let Some((_, now)) = kept.newest() else { continue };
+            all.insert(kind.clone(), checks_now(now, &approved));
+        }
+        Ok(all)
+    }
+
+    /// Refuses if someone who may not approve takes away a check that a person approved, or something without which it
+    /// cannot be worked out. A changed one goes on as it was approved, so anybody who may write may change it. Gives what
+    /// the commit must expect, so that no yes comes in between.
+    pub(crate) async fn checks_stay(&self, who: &Who, writes: &[Write]) -> Result<Vec<Expected>, Error> {
+        // An agent changes no check at all, whoever approved it.
+        if role(who) >= Role::Approve || is_agent(who) {
+            return Ok(Vec::new());
+        }
+        // What moves says the same as before, and only a person who may approve moves a kind.
+        let here = writes.iter().filter(|write| write.from.is_none());
+        let kinds = here.filter_map(|write| {
+            let views = place_of_views(&write.key).filter(is_type);
+            Some((views.or_else(|| Some(write.key.clone()).filter(is_type))?, write))
+        });
+        let mut expected = BTreeMap::new();
+        for (kind, write) in kinds {
+            let before =
+                self.checks_now(std::slice::from_ref(&kind)).await?.remove(&kind).unwrap_or_default();
+            let at = Marks::key(&kind);
+            let now = self.newest([at.clone(), write.key.clone()].into()).await?;
+            expected.extend([at, write.key.clone()].map(|key| {
+                let version = now.get(&key).map(|record| record.version);
+                (key, version)
+            }));
+            if before.is_empty() {
+                continue;
+            }
+            let approved = approved_checks(self.store(), &kind).await?;
+            let after = if write.key == kind {
+                // Without its page there is no kind, and nothing holds its pages.
+                let is_page = matches!(Artifact::read(&write.fact), Some(Ok(page)) if !page.trashed);
+                if is_page { before.clone() } else { Vec::new() }
+            } else {
+                let after = Collection::read(&write.fact).and_then(Result::ok).map(|mut after| {
+                    after.properties = has_of_kind(&kind, after.properties);
+                    checks_now(&after, &approved)
+                });
+                after.unwrap_or_default()
+            };
+            // One that rests may stay so. Whoever puts back what it asks finds it again.
+            let stays = |one: &ApprovedCheck| {
+                let mut same = after.iter().filter(|other| other.check().id == one.check().id);
+                let rests = |one: &ApprovedCheck| matches!(one, ApprovedCheck::Rests { .. });
+                same.any(|other| rests(one) || !rests(other))
+            };
+            if let Some(gone) = before.iter().find(|one| !stays(one)) {
+                return Err(StoreError::NotAllowed(format!(
+                    "a person approved the check “{}”, and this would switch it off: only a person who may approve does \
+                     that. Ask one, or change the check instead: the approved one goes on until the new one has a yes",
+                    visible(&gone.check().words)
+                ))
+                .into());
+            }
+        }
+        Ok(expected.into_iter().map(|(key, version)| Expected { key, version }).collect())
+    }
+
     /// Does what the rules of all kinds do, for all that happened since the last time.
     ///
     /// The program that keeps a space calls it. It writes with the name and the right of whoever said yes to each rule, and
     /// never two of them in one commit.
     pub async fn act_for_kinds(&self) -> Result<KindsActed, Error> {
         let mut done = KindsActed::default();
+        self.refresh().await?;
+        let mut kinds = BTreeSet::new();
         for key in self.all_below(Marks::SCOPE).await? {
             let kind = key.as_str().strip_prefix(Marks::SCOPE);
             let kind = kind.and_then(|key| Key::parse(key.trim_start_matches('/')).ok());
             let Some(kind) = kind.filter(is_type) else { continue };
+            let went = self.index().names.all_that_left(&views_of(Some(&kind)));
+            kinds.extend(went.iter().filter_map(place_of_views));
+            kinds.insert(kind);
+        }
+        for kind in kinds {
+            if !is_type(&kind) {
+                for id in self.yeses(&kind).await?.marks.0.into_keys() {
+                    let why = format!(
+                        "its page is at `{kind}` now, and a kind stands right below `types`: move it back there"
+                    );
+                    done.quiet.insert(format!("{kind} {id}"), why);
+                }
+                continue;
+            }
+            self.take_up(&kind).await?;
             for giver in self.givers(&kind).await? {
                 let plan = self.act_for(&kind, &giver).await?;
                 done.made.extend(plan.made);
@@ -221,9 +414,80 @@ impl<S: Store> Team<S> {
 
     /// Who said yes to a rule of this kind.
     async fn givers(&self, kind: &Key) -> Result<BTreeSet<Key>, Error> {
-        let marks = self.newest([Marks::key(kind)].into()).await?.pop_first();
-        let marks = marks.and_then(|(_, record)| Marks::read(&record.fact)).unwrap_or_default();
+        let marks = self.yeses(kind).await?.marks;
         Ok(marks.0.into_values().filter_map(|mark| Some(mark.yes?.by)).collect())
+    }
+
+    /// What people said yes to in the kind that stands here now.
+    async fn yeses(&self, kind: &Key) -> Result<Yeses, Error> {
+        Ok(yeses_of_kind(self.store(), kind).await?)
+    }
+
+    /// Whether this page was a kind with approved rules, and stands where no kind can be. Then the rules do nothing until it
+    /// comes back.
+    pub async fn rules_rest(&self, page: &Key) -> Result<bool, Error> {
+        if is_type(page) {
+            return Ok(false);
+        }
+        self.refresh().await?;
+        // Almost no page ever was a kind, and this needs no look into the store.
+        let was_a_kind = self.index().names.page(&views_of(Some(page))).is_some_and(|views| {
+            views.addresses.iter().filter_map(|left| place_of_views(&left.key)).any(|place| is_type(&place))
+        });
+        Ok(was_a_kind && self.yeses(page).await?.marks.0.values().any(|mark| mark.yes.is_some()))
+    }
+
+    /// What people said yes to in the kinds that these writes move, for their new addresses. It goes into the same commit,
+    /// so nothing that happens after it is missed.
+    pub(crate) async fn yes_along(&self, writes: &[Write]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
+        let (mut along, mut unmoved) = (Vec::new(), BTreeMap::new());
+        for write in writes {
+            let from = write.from.as_ref().and_then(place_of_views);
+            let to = place_of_views(&write.key).filter(is_type);
+            let Some((from, to)) = from.zip(to) else { continue };
+            let mut yeses = self.yeses(&from).await?;
+            if yeses.marks.0.is_empty() {
+                continue;
+            }
+            if !yeses.left.is_empty() {
+                let (upto, today) = (self.last_commit(&yeses.marks).await?, day_of(self.now()));
+                go_on(&mut yeses, upto, &today);
+            }
+            let at = Marks::key(&to);
+            let there = self.newest([at.clone()].into()).await?.remove(&at).map(|one| one.version);
+            unmoved.insert(Marks::key(&from), yeses.version);
+            unmoved.insert(at.clone(), there);
+            along.push(Write::new(at, yeses.marks.fact()));
+        }
+        let unmoved = unmoved.into_iter().map(|(key, version)| Expected { key, version });
+        Ok((along, unmoved.collect()))
+    }
+
+    /// Takes up what people said yes to before the kind came here, if the move itself did not bring it, as in 0.2.
+    ///
+    /// Nobody did anything by it since, and nobody was told. So it goes on with what happens from now on: else a person
+    /// would get a heap of tasks about days that are long over.
+    async fn take_up(&self, kind: &Key) -> Result<(), Error> {
+        for _ in 0..ROUNDS {
+            let mut yeses = self.yeses(kind).await?;
+            let by = yeses.left.iter().find_map(|id| Some(yeses.marks.0.get(id)?.yes.as_ref()?.by.clone()));
+            let Some(by) = by else { return Ok(()) };
+            let upto = self.last_commit(&yeses.marks).await?;
+            go_on(&mut yeses, upto, &day_of(self.now()));
+            let at = Marks::key(kind);
+            let expected = vec![Expected { key: at.clone(), version: yeses.version }];
+            let writes = vec![Write::new(at, yeses.marks.fact())];
+            if self.commit(&as_giver(&by, "the rules of a kind"), writes, expected).await?.is_some() {
+                return Ok(());
+            }
+        }
+        Err(Error::Busy)
+    }
+
+    /// The newest commit there is.
+    async fn last_commit(&self, marks: &Marks) -> Result<CommitId, Error> {
+        let known = marks.0.values().map(|mark| mark.upto).max().unwrap_or(CommitId(0));
+        Ok(self.news(known, |_| false).await?.1)
     }
 
     async fn act_for(&self, kind: &Key, giver: &Key) -> Result<Plan, Error> {
@@ -244,10 +508,8 @@ impl<S: Store> Team<S> {
     async fn plan_for(&self, kind: &Key, giver: &Key) -> Result<Plan, Error> {
         let mut plan = Plan::default();
         let at = Marks::key(kind);
-        let Some(old) = self.newest([at.clone()].into()).await?.remove(&at) else { return Ok(plan) };
-        let (Some(mut marks), Some(kept)) = (Marks::read(&old.fact), self.kind(kind).await?) else {
-            return Ok(plan);
-        };
+        let Yeses { mut marks, version, .. } = self.yeses(kind).await?;
+        let Some(kept) = self.kind(kind).await? else { return Ok(plan) };
         let Some((views, now)) = kept.newest() else { return Ok(plan) };
         let mut rules = Vec::new();
         for (id, mark) in &marks.0 {
@@ -269,15 +531,21 @@ impl<S: Store> Team<S> {
             return Ok(plan);
         }
         let today = day_of(self.now());
+        let is_worked_out = |rule: &Sentence| {
+            let of = when(rule).map(property_of).unwrap_or_default();
+            now.properties.iter().any(|one| one.id == of && !one.removed && one.is_worked_out())
+        };
+        // Written values are read from the pages that changed. All others need more: see `worked_cases`.
+        let is_written = rules.iter().any(|(_, rule, ..)| !is_worked_out(rule));
         let waits_for_a_day =
             |rule: &Sentence| matches!(when(rule), Some(When::Before { .. } | When::Quiet { .. }));
-        let looks_at_all = rules
-            .iter()
-            .any(|(id, rule, ..)| waits_for_a_day(rule) && marks.0[id].time.as_ref() != Some(&today));
+        let looks_at_all = rules.iter().any(|(id, rule, ..)| {
+            waits_for_a_day(rule) && !is_worked_out(rule) && marks.0[id].time.as_ref() != Some(&today)
+        });
         let since = rules.iter().map(|(_, _, since, _)| since.after).min().unwrap_or(views.commit);
         let is_about_yes = rules.iter().any(|(_, rule, ..)| matches!(when(rule), Some(When::Approved)));
         let is_wanted = |record: &Record| {
-            may_be_of_a_kind(&record.key)
+            is_written && may_be_of_a_kind(&record.key)
                 || is_about_yes && decided(&record.key).is_some_and(|key| may_be_of_a_kind(&key))
         };
         let (news, upto) = self.news(since, is_wanted).await?;
@@ -298,7 +566,13 @@ impl<S: Store> Team<S> {
             if mark.day != today {
                 (mark.day, mark.asked) = (today.clone(), 0);
             }
-            let cases = self.cases(&works, mark, since, &pages, &news, &today).await?;
+            let (cases, upto) = if is_worked_out(sentence) {
+                let found = self.worked_cases(&works, mark, since, upto, &today).await?;
+                plan.moved |= found.is_worth_a_commit;
+                (found.cases, found.upto)
+            } else {
+                (self.cases(&works, mark, since, &pages, &news, &today).await?, upto)
+            };
             self.act_on(&works, mark, cases, &mut plan).await?;
             if waits_for_a_day(sentence) && mark.time.as_ref() != Some(&today) {
                 mark.time = Some(today.clone());
@@ -308,7 +582,7 @@ impl<S: Store> Team<S> {
             mark.upto = upto.max(mark.upto);
         }
         if plan.moved {
-            plan.expected.push(Expected { key: at.clone(), version: Some(old.version) });
+            plan.expected.push(Expected { key: at.clone(), version });
             plan.expected.push(Expected { key: views.key.clone(), version: Some(views.version) });
             plan.writes.push(Write::new(at, marks.fact()));
         }
@@ -344,7 +618,13 @@ impl<S: Store> Team<S> {
                         }
                         let Some(origin) = self.led_by(record).await? else { continue };
                         let is = json!(record.version);
-                        cases.push(Case { record: record.clone(), fields: texts[at].clone(), is, origin });
+                        cases.push(Case {
+                            record: record.clone(),
+                            fields: texts[at].clone(),
+                            is,
+                            origin,
+                            causes: Causes::default(),
+                        });
                     }
                 }
                 When::Approved => {
@@ -363,6 +643,7 @@ impl<S: Store> Team<S> {
                             fields: fields_of(record),
                             is,
                             origin: None,
+                            causes: Causes::default(),
                         });
                     }
                 }
@@ -373,10 +654,7 @@ impl<S: Store> Team<S> {
                     let Some(due) = day(newest, &seen.fields).filter(|due| due.as_str() <= today) else {
                         continue;
                     };
-                    // The day of the yes itself still counts.
-                    let last = mark.time.clone().unwrap_or_else(|| day_of(before(since.at)));
-                    let last = last.max(day_of(before(since.at)));
-                    let comes_now = due > last;
+                    let comes_now = due > last_day(mark, since);
                     // Somebody wrote a day whose time to tell is over, and that is still ahead.
                     let is_near = || {
                         let was = seen.versions.iter().rev().find(|one| !since.is_news(one));
@@ -393,6 +671,7 @@ impl<S: Store> Team<S> {
                             fields: seen.fields.clone(),
                             is,
                             origin: None,
+                            causes: Causes::default(),
                         });
                     }
                 }
@@ -468,8 +747,7 @@ impl<S: Store> Team<S> {
     }
 
     fn task_for(&self, works: &Works<'_>, case: &Case) -> NewTask {
-        let id = case.record.id.as_ref();
-        let reads = |who: &Key| {
+        let may_read = |who: &Key, id: &FactId| {
             let who = Who {
                 name: who.clone(),
                 role: Role::Read,
@@ -477,8 +755,9 @@ impl<S: Store> Team<S> {
                 chosen: true,
                 model: None,
             };
-            id.is_some_and(|id| self.reads_page(&who, id))
+            self.reads_page(&who, id)
         };
+        let reads = |who: &Key| case.record.id.as_ref().is_some_and(|id| may_read(who, id));
         let named = |whom: &Whom| match whom {
             Whom::Is(key) => Some(key.clone()),
             Whom::Property(id) => {
@@ -506,17 +785,30 @@ impl<S: Store> Team<S> {
         };
         let ends = if is_told { "It only tells you: move it to done when you have read it.\n\n" } else { "" };
         let from = quoted(&format!("{}: {}", works.kept.name, works.sentence.words));
+        let page = Input { key: case.record.key.clone(), version: Some(case.record.version), newest: false };
+        // Whoever gets the task may read less than whoever said yes.
+        let named =
+            case.causes.named.iter().filter(|one| agent.as_ref().is_none_or(|who| may_read(who, &one.id)));
+        let named: Vec<&worked::Cause> = named.collect();
+        let others = named.iter().filter(|one| one.is_page && one.key != page.key);
+        let others =
+            others.map(|one| Input { key: one.key.clone(), version: Some(one.version), newest: false });
+        let inputs = std::iter::once(page.clone()).chain(others).collect();
+        let changes: Vec<_> =
+            named.iter().map(|one| format!("version {} of `{}`", one.version.0, one.key)).collect();
+        let why = match (&changes[..], case.causes.of_many) {
+            ([], 0) => String::new(),
+            ([], many) => format!("{many} changes came together, and at least one of them did it.\n\n"),
+            ([one], _) => format!("This change did it: {one}.\n\n"),
+            (all, _) => format!("These changes did it: {}.\n\n", all.join(", ")),
+        };
         NewTask {
             name: "rule".into(),
             title: words.to_owned(),
-            goal: format!("{words}\n\n{ends}It comes from what the kind of the page says:\n\n{from}"),
+            goal: format!("{words}\n\n{ends}{why}It comes from what the kind of the page says:\n\n{from}"),
             agent,
             page: Some(case.record.key.clone()),
-            inputs: vec![Input {
-                key: case.record.key.clone(),
-                version: Some(case.record.version),
-                newest: false,
-            }],
+            inputs,
             reason: Some(works.reason(&json!([case.record.id, case.is]))),
             ..empty()
         }
@@ -679,6 +971,12 @@ fn empty() -> NewTask {
         gives: Vec::new(),
         reason: None,
     }
+}
+
+/// The last day of which this rule told everything. The day of the yes itself still counts.
+fn last_day(mark: &Mark, since: Since) -> String {
+    let before_the_yes = day_of(before(since.at));
+    mark.time.clone().map_or(before_the_yes.clone(), |last| last.max(before_the_yes))
 }
 
 fn when(sentence: &Sentence) -> Option<&When> {

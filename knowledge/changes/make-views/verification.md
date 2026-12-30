@@ -234,3 +234,178 @@ After release/0.3.0 (61258ed5) came in: contract 96 passed, core 486 passed, non
 - **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. The test of two worlds, `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`, has not run either. **It knows no worked-out value of a kind yet,** so a view calls those unclear. The tests of core give such values by hand.
 - `cargo clippy` over the rows and the sums of 3.3.
 - 3.4 and all after it are not built.
+
+### Task 2.2b
+
+Red first, the new tests of `factkeep-app` on the `kinds.rs` of `release/0.3.0`:
+
+```text
+a_kind_is_stored_only_as_its_formulas_say        FAILED  (it took a formula that cannot be)
+a_check_counts_after_a_yes_and_for_what_is_new   FAILED  (it took a page that breaks a check)
+test result: FAILED. 8 passed; 2 failed
+```
+
+- `nobody_writes_a_worked_out_value` was green there already: task 2.2a holds it.
+- `a_check_has_a_yes_of_its_own` was not seen red as a whole, because the old code has no `approve_check`. Its part about a kind that moves fails if `yes_along` is switched off.
+- `a_kind_that_was_wrong_before_can_still_be_changed` in the core was written together with its code, so it was never seen red.
+- Task 2.2b2 went in alone, as a fault of 0.2: see `let-a-kind-act`.
+
+### A yes that belongs to another kind
+
+The new test of `factkeep-app` ran on `kinds.rs` and `lib.rs` of commit 1d894a81. It stopped at the first part, a kind that moved without a server. With that line out, it stopped at the second:
+
+```text
+a_yes_belongs_to_the_kind_that_had_it   FAILED  (kinds.rs:236: the check of the moved kind no longer refused)
+a_yes_belongs_to_the_kind_that_had_it   FAILED  (kinds.rs:248: the other one still has its yes)
+```
+
+Both are green now, with all 11 tests of that file.
+
+### Task 2.2c
+
+The three new server tests ran on the server and the shapes of 1d894a81: 0 passed, 3 failed, each with 400, because nobody knew the actions.
+
+The first run with the actions found a fault in the core. `Sown * 2` was refused with "this is a day" and did not name Sown, although the scenario "A formula that cannot be" says that the answer names the place. Red first: `what_cannot_be_says_why` with `Next visit * 2`.
+
+### Tasks 2.2d and 2.2e
+
+**A promise changed: "What a formula stands on changes".** It said that a rule and a check both stop until the next yes. Now the rule stops, and the check goes on with the formula that was approved. It is stronger for the check and the same for the rule. Three scenarios are new: "A check that is changed after its yes", "Somebody without the right takes a check away", "What a check asks is gone".
+
+Red first, the new tests on the code of 2.2c:
+
+```text
+a_check_counts_after_a_yes_and_for_what_is_new   FAILED  (a page that breaks the approved check was taken)
+computed::a_check_counts_after_a_yes             FAILED  (left: Null, right: the approved one that goes on)
+```
+
+- Two rules were shown by switching them off: without `checks_stay` a person who only may write took the check away, and without `rests` the kind said nothing.
+- The line on the page has a test of its words, red first. **Nobody has looked at it in a browser.**
+- A move of the kind out of Kinds was refused before for whoever may not approve. The test now holds that too.
+
+The suites on ff983108, with 2.2c, 2.2d and 2.2e together:
+
+| Crate | Passed | Failed | Ignored |
+| --- | --- | --- | --- |
+| core | 524 | 0 | 1 |
+| app | 170 | 0 | 4 |
+| review | 124 | 0 | 0 |
+| sync | 114 | 0 | 0 |
+| team | 1723 | 0 | 807 |
+| server | 146 | 1 | 1 |
+| `factkeep`, `--test server` | 789 | 1 | 193 |
+
+Both failures say that `docs/openapi.json` is not what the server does. It is written anew at the join. `cargo clippy --all-targets` of these crates without sync, and `cargo xtask check`, found nothing. `cargo xtask verify` did not run, and neither did the tests that are ignored, such as those over a vault.
+
+### Task 2.3a
+
+**No server test can show two readers in 0.3.** `Caller::may_see` answers yes to everything, because folder rights come with the one tree. So the tests for two readers, for two worlds and for a right that is taken away run on the function itself, `worked_values`, with only the pages that each reader may read. The test over the server is task 5.4b of `keep-one-tree`, before the first closed page.
+
+Nothing is kept between two questions, so no copy can reach another reader.
+
+What these tests do not show: the function is only given the pages that a reader may read, so the test of two worlds would hold for any function that keeps nothing. That the server leaves the others out is the work of `Known::seen`, which `Kinds::of` asks before anything else. Only task 5.4b can show both together. A page has no unit of its own, because the unit belongs to the property, so no hidden page can bring another one.
+
+Red first:
+
+```text
+$ cargo test -p factkeep-core --lib formula::pages        # with a stand-in that finds no value
+test result: FAILED. 2 passed; 3 failed
+$ cargo test -p factkeep --test server computed::         # with a server that tells no value
+the_values_stand_on_the_page_and_in_the_table   left: Null   right: {"left_out": [...], "unit": "g", "value": "100"}
+test result: FAILED. 3 passed; 1 failed
+$ pnpm --dir web exec vitest run app/kinds app/page/kind.test.tsx
+Tests  2 failed | 21 passed
+```
+
+What it costs, with `cargo test --release -p factkeep --test server worked_out_among -- --ignored --nocapture`: 10,000 batches lead to 100 seeds, and the kind of the seeds has a sum of all batches and a formula. It is the middle of 9 answers over HTTP, in ms.
+
+| | Open a seed | Table of 100 seeds | Save a seed |
+| --- | --- | --- | --- |
+| Without worked-out values | 1 | 2 | 4 |
+| With a sum and a formula, first try | 58 | 59 | 3 |
+| With a sum and a formula, now | 21 | 23 | 3 |
+| And three approved checks, now | 21 | 22 | 3 |
+| And 1,000 more versions of the kind, first try | 58 | 59 | 27 |
+| And 1,000 more versions of the kind, now | 21 | 23 | 13 |
+
+- The first try asked for each page anew what its kind means and read each link as a whole text. Now it remembers both, for this one answer only.
+- A save read the history of the kind twice, and then once more for each check. Now it reads it once. It still grows with the history, by about 1 ms for 100 versions.
+- A page or a table of a kind without worked-out values does not pay for this: it only looks whether a kind has one.
+
+The suites with 2.3a: core 529 passed, app 170, review 124, sync 114, team 1723, server 146 and `--test server` 790. One test of the server and one of `--test server` failed: `it_is_the_stored_one` and `a_program_without_a_key_reads_it`. Both say that `docs/openapi.json` is not what the server does, and it is written anew at the join. All 927 web tests, the type check, clippy of these crates without sync with `--all-targets`, and `cargo xtask check` found nothing. `cargo xtask verify` and the walks in a browser did not run, and nobody has looked at these values in a browser yet.
+
+### How worked-out values look, after 2.3a
+
+The pictures showed what no test caught: a value broke before its unit, the explanation stood beside it, a cell had no room on the right, and a typed number had no unit. A walk now measures all of it in the browser, at 1200 and at 375 px. Red first, on the old app:
+
+```text
+walk::kinds::what_is_worked_out_has_its_room_on_a_page_and_in_a_table
+"150.5 g" on 2 lines, the explanation beside it
+$ pnpm --dir web exec vitest run
+Tests  4 failed
+```
+
+The test that sorts and filters a table by a worked-out value was never red. It worked already, and only the test was missing.
+
+### Task 2.3c
+
+Red first:
+
+```text
+$ cargo test -p factkeep --test server computed::a_check_waits
+assertion `left == right` failed: []   left: 0   right: 1
+$ pnpm --dir web exec vitest run app/today app/kinds
+Tests  3 failed | 60 passed
+```
+
+- **Nothing in Today says yes to a check.** Its line leads to the page of the kind, and the button there approves exactly the version that a person sees. Before, that page had no button for a check at all.
+- **One line for each kind.** If two people wrote the checks, it names nobody.
+- **Put aside, it stays aside** when something else of the kind changes, and comes back when a check does.
+- **A check that nobody approved can be taken away there too,** with a way back. One that was approved and then changed has no such button, because it would end the approved one: a person puts it aside, or changes it back over the actions.
+- A waiting check can always be worked out, because nobody can take away a property that it asks. The server test holds that too.
+
+
+What Today costs, with the same measure as for 2.3a, in ms: 2 before, 3 with three approved checks, and 25 after 1,000 more versions of the kind. It reads the history of each kind that has a check, so it grows with that history, and a space without checks does not pay for it.
+
+The suites with 2.3c: core 529 passed, app 170, review 124, sync 114, team 1723, server 147 and `--test server` 793, and none failed. For this run `docs/openapi.json` was written anew. The change does not hold that file, so without the join two tests fail on it. All 929 web tests, the type check, clippy with `--all-targets`, and `cargo xtask check` found nothing.
+
+Walks in the browser: all 8 of `walk::kinds`, 10 of `walk::folder` and 18 of `walk::mandates` passed. Of `walk::day` 9 passed and 1 failed: in `what_one_types_at_once_is_the_title_and_then_the_text` the words " all" went to a line of their own. Alone it then passed 10 times of 10, so it fails only sometimes. The cause is not known. `cargo xtask verify` and the other walks did not run.
+
+### Task 2.3b
+
+Red first, with a rule that waits for a sum and the code of before:
+
+```text
+$ cargo test -p factkeep-team --test kind_rules worked
+worked::a_sum_falls_below_a_limit   KindsActed { made: [], stopped: [], quiet: {} }
+worked::one_change_moves_many_sums   left: (0, 0)   right: (100, 1)
+worked::a_worked_out_day_comes   left: []   right: [(people/tom, varieties/krim)]
+test result: FAILED. 2 passed; 16 failed
+```
+
+The two that passed hold that a right that comes or goes wakes nothing. Before this change nothing woke a rule, so they could not fail. With a fault put in on purpose, each of these fails:
+
+| Fault | Fails |
+| --- | --- |
+| Every page counts, whatever the approver may read | `pages_that_the_approver_may_not_read`, `a_right_comes_and_goes` |
+| The work on the task of a rule wakes rules | `the_work_on_the_task_of_a_rule` |
+| A move counts as the work of whoever wrote the page | `the_work_on_the_task_of_a_rule` |
+| All commits of a look are one step | three tests |
+
+Over the server, `a_rule_goes_by_what_the_page_shows` holds the rule against the number on the page: with a link by address, by title, and by the address that a page left. The two work it out in different places, so this is the guard against a difference.
+
+What it costs, with 10,000 pages that lead to 100, over SQLite. A look runs beside the saves, once a second at most and only after a write:
+
+| | Time |
+| --- | --- |
+| Save a seed over HTTP, without such a rule | 3 ms |
+| Save a seed over HTTP, with one | 4 ms |
+| The first look after a start | 210 ms |
+| A look after one change, without the commit itself | 42 ms |
+| A look after a change that no value depends on, with its commit | 0.2 ms |
+| A look after 40 commits at once | 370 ms |
+
+They come from `cargo test --release -p factkeep-team --test kind_rules what_a_look_costs -- --ignored --nocapture` and from the measure named under 2.3a. A space without such a rule reads and keeps nothing more than before.
+
+The suites: core 529 passed, app 170, review 124, sync 114, team 1743, server 147 and `--test server` 794, and none failed. The new tests also passed over a vault. Clippy with `--all-targets` and `cargo xtask check` found nothing. `cargo xtask verify` did not run.
+
+Not built: a mandate that uses a worked-out value. The requirement names it, and no task does.

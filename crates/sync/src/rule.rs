@@ -49,7 +49,13 @@ pub async fn approved<S: Store>(store: &S, name: &str) -> Result<Approved, Error
     let fact = versions.iter().find(|record| record.version == version).map(|record| &record.fact);
     let rule = match fact.and_then(Folder::read) {
         Some(Ok(rule)) => rule,
-        Some(Err(problem)) => return Err(Error::Wrong(format!("`{key}`: {problem}"))),
+        // Never an older version instead: it could let more in than the person wants now.
+        Some(Err(problem)) => {
+            return Err(Error::Wrong(format!(
+                "`{key}`: {problem}. Nothing was sent or written. If a newer program handed this rule in, update the \
+                 one on this computer"
+            )));
+        }
         None => return Err(Error::Wrong(format!("`{key}` is no rule of a folder: hand one in again"))),
     };
     Ok(Approved { rule, version, waiting: (newest > version).then_some(newest) })

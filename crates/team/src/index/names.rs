@@ -52,6 +52,11 @@ impl Names {
         Dependency::new(page.map_or(&link.key, |page| &page.key).clone(), link.version)
     }
 
+    /// Where all of them stand now that ever left this address.
+    pub fn all_that_left(&self, key: &Key) -> Vec<Key> {
+        self.that_left(key).map(|page| page.key.clone()).collect()
+    }
+
     /// The page that was last at this address. Whoever asks knows that nothing stands there.
     pub fn went(&self, key: &Key) -> Option<&Record> {
         let when = |page: &&Record| {

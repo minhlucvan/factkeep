@@ -426,7 +426,7 @@ With `--json`, `commits` is how many commits were made now, `edge` says how far 
 | Command | What it does |
 | --- | --- |
 | `factkeep folder look FOLDER` | Counts what could come in, and names what never does. It sends nothing |
-| `factkeep folder suggest NAME FOLDER --part PATH=KEY` | Hands in the rule at `sys/folders/NAME`. A person must approve it. `--part` can be repeated, and `--out PATH=WHY` leaves something out |
+| `factkeep folder suggest NAME FOLDER --part PATH=KEY` | Hands in the rule at `sys/folders/NAME`. A person must approve it. `--part` can be repeated, and `--out PATH=WHY` leaves something out. With `--office`, [Excel, Word and PowerPoint files](folder.md#excel-word-and-powerpoint-files) come in too |
 | `factkeep folder sync NAME` | Does one round. The first time on a computer, write the folder after the name |
 | `factkeep folder status NAME` | Says what a round would do, and changes nothing |
 
@@ -468,12 +468,14 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep mandate` | [Approves a kind of change ahead of time](#mandate): lists, tries, stops and takes back |
 | `factkeep query` | Asks a tool that the team added, and waits for its answer, 100 seconds or as many as `--wait` says. With `--no-wait` it only asks and gives the task, and `factkeep query TASK` looks at it later. Without a tool, it lists them. With `--event change-41` the same event asks that tool only once, and whoever names it again gets the first question |
 | `factkeep runner` | Runs the scripts and starts the agents that answer such questions, on this computer, until Ctrl-C. With `--once` it answers what waits and ends. `factkeep runner allow` shows what is in a version, and allows it with `--saw`. Only a person can. `factkeep runner check` tries the wall around such agents. What may run is in `runner.toml` in your settings folder, or in the file that `--settings` names. See [the limits](limits.md#scripts-of-a-team) |
+| `factkeep runner setup` | [Sets up a Mac](deepagent.md#turn-it-on) for an agent that works by itself, such as `factkeep runner setup agents/admin`. It asks four questions in your own terminal, and with `--computer` you name this Mac. `--with` names the bundle that shall run it, if there is more than one. Only for a person, and only on a Mac |
 | `factkeep plugin test` | `factkeep plugin` has this one command. It tries the tools in a folder before you hand it in. **It runs the scripts of the folder at once, on this computer and with your rights, and nobody has approved them.** It opens no store and gives them no key. See [the example](../kits/shop-plugin/README.md) |
 | `factkeep agent` | [Writes to an agent](#agent) that runs by itself, stops it, or shows what it does |
 | `factkeep agent pull` | Makes a folder with the newest version of an agent that a person approved |
-| `factkeep artifact get` | `factkeep artifact` has three commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
-| `factkeep artifact put` | Writes a file or folder as an artifact. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once, but never a mandate |
-| `factkeep artifact edit` | Changes [a few words](#artifact-edit) of a page or a table, without sending all of it |
+| `factkeep artifact get` | `factkeep artifact` has four commands. This one makes a file or folder from an artifact, or from one version such as `reports/weekly@2` |
+| `factkeep artifact read` | Says what an artifact is and [which parts it has](#artifact-read), or gives one part of it |
+| `factkeep artifact put` | Writes a file or folder as an artifact. One in which something looks like a key or a password is refused. `--saw` is the version that you changed, and `--title` its name for people. With `--approve`, a person also approves it at once, but never a mandate |
+| `factkeep artifact edit` | Changes [a few words or cells](#artifact-edit), without sending all of it |
 
 ### artifact edit
 
@@ -490,17 +492,43 @@ reports/may  version 2  written
 line 3: "440 pots" is now "443 pots"
 ```
 
-It works for a page in Markdown or HTML, and for a table as it stands in CSV.
+It works for a page in Markdown or HTML, for a table as it stands in CSV, for files of text, and for Excel, Word and PowerPoint files.
 
+- **A cell** of a workbook is `--cell 'May!B7' --value 443`. It takes a number, words, or `''` for nothing. It keeps its look. `'"7"'` in quotes is words, and so is `007`. A formula cannot be written.
+- **`--file app.js`** names the file in a folder, and **`--slide`** the slide of a presentation. Both count for all edits of the call.
+- **In an Office file only what you name changes.** Everything else in it stays the same. The answer has a note if something waits until Excel opens the file, such as the result of a formula.
 - **The old words must stand there exactly once.** If they are there twice, give more of the words around them.
 - **Several edits are one version, or nothing.** Give `--old` and `--new` once for each, and they are made one after the other. If one does not fit, nothing is written, and the message says which one, why, and what to do.
 - **`--saw` is the version that you read.** If there is a newer one, nothing is written, and the message names it.
 - **`--dry-run` shows** the version that would be written and what would change, and writes nothing.
 - **The same words are the same bytes.** If the words stand there with other spaces, line ends, accents or capitals, the message names the line.
-- **Many or long edits** go as JSON, from a file or with `--edits -` from standard input: `[{"old": "440 pots", "new": "443 pots"}]`. `"new": ""` takes the old words away.
+- **Many or long edits** go as JSON, from a file or with `--edits -` from standard input: `[{"old": "440 pots", "new": "443 pots"}, {"cell": "May!B7", "value": 443}]`, each with a `"file"` if you like. `"new": ""` takes the old words away.
+- **New words that look like a key or a password are refused.**
 - **For a task that you hold,** name your claim with `--claim`. The answer has the claim to name from then on. In the folder of a task, change the file and run `factkeep push`.
 
 All rules for a new version hold: an approved page waits for a yes again, and so on.
+
+### artifact read
+
+```sh
+factkeep artifact read reports/may
+factkeep artifact read reports/may 'lines 3-3'
+```
+
+Without a part it says what the artifact is and lists its parts, which is short also for a large file. Ask for a part with the words of that list:
+
+| Part | For |
+| --- | --- |
+| `# Prices` | All below this heading of a page |
+| `lines 200-400` | These lines of a page, a table or a file of text |
+| `May!A1:C20` | These cells of an Excel file |
+| `paragraphs 1-20` | These paragraphs of a Word file |
+| `slide 2` | A slide of a PowerPoint file |
+
+- **For a folder,** name the file with `--file app.js`.
+- **An older version** is `sales/may@1`.
+- **What does not fit in one answer** is named at its end, to be asked for next.
+- **A picture or a PDF** has no parts. Get it with `factkeep artifact get`.
 
 ### playbook
 
@@ -623,6 +651,7 @@ A person writes to an agent that [runs by itself](#runner). Its page needs `runs
 
 | Command | What it does |
 | --- | --- |
+| `factkeep agent take` | Takes an agent that comes with the program: `admin`, `researcher`, `writer` or `builder`. With `--as` it gets another name. Its handbook then waits for a yes |
 | `factkeep agent say` | Writes to it. It hears this when its turn is over. With `--now` it stops its turn, hears this at once, and keeps its task |
 | `factkeep agent talk` | Shows what was said, the answers, and whether it is stopped |
 | `factkeep agent work` | Shows what it does right now. Nobody stores this |

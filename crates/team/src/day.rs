@@ -102,7 +102,10 @@ impl<S: Store> Team<S> {
         let upto = self.index().upto;
         let mut work = self.news_of_work(who, seen, NEWS).await?;
         // Before the index is held below.
-        let asked = self.tries_that_ask(who);
+        let mut asked = self.tries_that_ask(who);
+        if decides {
+            asked.extend(self.checks_that_ask().await?);
+        }
         let mentions = self.mentions(who).await?;
         let mut briefs = self.briefs(who).await?.briefs;
         briefs.retain(|one| one.is == BriefIs::Suggested);
@@ -123,6 +126,8 @@ impl<S: Store> Team<S> {
             News::Work { page, .. } if page.version == Version(1) => Some(page.key.clone()),
             _ => None,
         }));
+        // What a mandate left is decided first, and stands there once.
+        asked.retain(|key, _| !stopped.iter().any(|one| one.what.key == *key));
         yes.extend(asked);
         // Whoever may not read a page hears nothing of what waits there, and it is not counted.
         let may = |one: &NeedsYes| self.sees_place(who, &index, one.place.as_ref().unwrap_or(&one.what.key));

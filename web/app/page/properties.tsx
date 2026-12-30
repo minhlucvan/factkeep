@@ -8,7 +8,7 @@ import { NewProperty, type KindOfProperty } from "../frame/index.tsx";
 import { folderAddress } from "../questions.ts";
 import { copyName } from "../programs.ts";
 import { useGoing, useTelling } from "../using.tsx";
-import { nameOf, lastPart, nameInWords, plainly, whyOf } from "../words.ts";
+import { comesFrom, lastPart, leftOut, nameInWords, nameOf, plainly, whyOf, withUnit } from "../words.ts";
 import type { ItsKind } from "./kind.tsx";
 import { freeName, KINDS, whyNoName } from "./naming.ts";
 import { OfName } from "./of-name.tsx";
@@ -65,12 +65,14 @@ export function rowsIn({ properties: { list }, fields = [], look, kind }: Page, 
     const { name, held, choice, has, called } = own;
     const known = columnOf(columns, `field:${name}`) ?? columns.find(({ id }) => id === older[name]);
     // What its kind says of it counts more than what the values around it look like.
-    const column: Column = has ? { ...known, name, id: has.id, called: called ?? has.name, kind: has.type, ...(has.choices && { choices: has.choices }) } : (known ?? guessed(name, held, !!choice));
+    const column: Column = has ? { ...known, name, id: has.id, called: called ?? has.name, kind: has.type, ...(has.choices && { choices: has.choices }), ...(has.unit && { unit: has.unit }) } : (known ?? guessed(name, held, !!choice));
     const changed = fields.find((one) => one.name === name && hasRow(one));
     return { column, value: held, own, ...(changed && { changed }) };
   });
   // The folder says that its pages have these too.
-  const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !rows.some(({ column }) => column.id === one.id));
+  // One that this person just made has only its name. The page can hear of its id before the folder does.
+  const stands = (one: Column) => rows.some(({ column }) => column.id === one.id || (one.id === one.name && column.name === one.name));
+  const missing = columns.filter((one) => !one.id.startsWith("field:") && !drawn.includes(one.name) && !stands(one));
   rows.push(...missing.map((column) => ({ column, value: null })));
   // Two that would look the same are called as they are written, if both stand on this page.
   const named = apart(rows.map(({ column }) => column));
@@ -125,7 +127,7 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
   const { beside } = page.properties;
   const writes = page.writes && page.version === page.newest && !page.trashed;
   if (!rows.length && !beside.length && !apart.length && !adding) return null;
-  const isEmpty = ({ column, value, changed }: Row) => column.name !== fresh && calledIn(column) !== fresh && (value === null || (Array.isArray(value) && !value.length)) && !changed;
+  const isEmpty = ({ column, value, changed, own }: Row) => !own?.has?.says && column.name !== fresh && calledIn(column) !== fresh && (value === null || (Array.isArray(value) && !value.length)) && !changed;
   const empty = rows.filter(isEmpty);
   // Many empty ones say nothing, and take the room of the text.
   const isFolded = !isAll && empty.length > 1;
@@ -219,7 +221,9 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
   }, [isFresh]);
   const [isOpen, setOpen] = useState(false);
   const decides = page.may_approve === true && page.version === page.newest && !page.trashed;
-  const end = own && endOf(own, column, me, decides);
+  /** Nobody wrote it, so nobody types it, and what the page itself says of it does not count. */
+  const isWorkedOut = !!own?.has?.says;
+  const end = own && !isWorkedOut && endOf(own, column, me, decides);
   // Where all of a value leads somewhere, the value is the way. Else the menu of its name has it.
   const isLink = leads.length > 0 && leads.length === [value].flat().length;
   const ways = (isLink ? [] : leads).map(({ name, to, isOutside }) => ({ name, isOutside, ...(isOutside ? { href: to, onOpen: () => undefined } : link(to)) }));
@@ -237,8 +241,8 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
     }
   };
   const links = isLink ? <Leads all={leads} /> : undefined;
-  const drawn = links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} />;
-  const was = changed && <Was one={changed} kind={column.kind} />;
+  const drawn = isWorkedOut ? <WorkedOut own={own} /> : links && !writes ? links : <OneValue title={page.title} value={value} column={column} writes={writes} onPut={onPut} link={links} {...(column.unit && typeof value === "string" && { drawn: <bdi>{withUnit(said(value, column.kind), column.unit)}</bdi> })} />;
+  const was = changed && !isWorkedOut && <Was one={changed} kind={column.kind} />;
   const name = calledIn(column);
   return (
     <div className="prop" ref={line}>
@@ -287,9 +291,9 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
           onEnd={() => setNamed(false)}
         />
       </Small>
-      <span className="value">
-        {value === null && !writes ? <span className="soft">Empty</span> : drawn}
-        {own?.fits && <span className="soft fits">{plainly(own.fits)}</span>}
+      <span className={isWorkedOut ? "value worked" : "value"}>
+        {value === null && !writes && !isWorkedOut ? <span className="soft">Empty</span> : drawn}
+        {own?.fits && !isWorkedOut && <span className="soft fits">{plainly(own.fits)}</span>}
         {own && end ? (
           <Small
             name={`Where ${name} comes from`}
@@ -309,6 +313,16 @@ function OneRow({ page, me, row: { column, value, changed, own }, leads, writes,
         {seen}
       </span>
     </div>
+  );
+}
+
+/** A value that is worked out, with where it comes from. An older version of a page has none, because it is worked out from what is there now. */
+function WorkedOut({ own: { has, worked } }: { own: OneProperty }) {
+  const value = worked && (worked.value === undefined ? <span className="soft">{worked.why}</span> : <bdi>{withUnit(worked.value, worked.unit)}</bdi>);
+  return (
+    <>
+      {value} <span className="soft fits">{`${comesFrom({ says: has?.says })}.${leftOut(worked?.left_out)}${worked?.rounded ? " It is rounded." : ""}`}</span>
+    </>
   );
 }
 

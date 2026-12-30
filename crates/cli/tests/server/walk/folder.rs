@@ -537,6 +537,47 @@ fn who_only_reads_looks_in_their_own_way_and_a_phone_is_wide_enough() {
     tab.ends_clean();
 }
 
+/// The words stand above the yes, and are read as well as the rest at each width and in each light. With
+/// `FACTKEEP_PICTURES` they are also kept as pictures there.
+/// Scenario: agent-documents: A person reads what the yes lets in
+#[test]
+#[ignore = "it needs a browser"]
+fn a_rule_says_that_office_files_come_in() {
+    let (mut tab, address) = Tab::in_a_new_space("Tea shop");
+    let admin = tab.door.folder().key(&address, "agents/admin", "work").1;
+    let rule = json!({"_folder": {
+        "parts": [{"path": "Buying", "to": "buying", "files": 14}],
+        "held": [{"why": "key", "count": 1}],
+        "office": true,
+        "kept_by": "agents/admin",
+    }});
+    let ask = crate::client::commit("sys/folders/shop", &rule, "proposed");
+    tab.post_as(&admin, "/v1/store/commit", &ask);
+    let line = "[...document.querySelectorAll('main p')].find((it) => it.innerText.startsWith('Excel, Word and PowerPoint files come in too. They go one way'))";
+    for (look, width, scheme) in [
+        ("wide-light", 1130, "light"),
+        ("wide-dark", 1130, "dark"),
+        ("phone-light", 375, "light"),
+        ("phone-dark", 375, "dark"),
+    ] {
+        sized(&mut tab.browser, width, 900);
+        let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
+        tab.browser.call("Emulation.setEmulatedMedia", &wanted);
+        tab.go("/w/sys/folders/shop", line);
+        let yes = "[...document.querySelectorAll('button')].find((it) => it.innerText.trim() === 'Yes')";
+        tab.until(yes);
+        let above = format!("{line}.getBoundingClientRect().top < {yes}.getBoundingClientRect().top");
+        assert_eq!(tab.run(&above), true, "{look}");
+        assert_eq!(tab.run("document.documentElement.scrollWidth <= innerWidth"), true, "{look}");
+        // Two links of this page are small to touch, which has nothing to do with the line.
+        let wrong = tab.run(READ)["wrong"].to_string();
+        assert!(!wrong.contains("Excel"), "{look}: {wrong}");
+        if let Ok(folder) = std::env::var("FACTKEEP_PICTURES") {
+            shot(&mut tab, &folder, "folder-office", look, "", "", "0");
+        }
+    }
+}
+
 /// Scenario: page-editing: A large collection
 #[test]
 #[ignore = "it needs a browser and some minutes"]

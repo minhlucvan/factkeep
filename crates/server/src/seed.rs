@@ -11,7 +11,7 @@ use pollster::block_on;
 use crate::workspace::Workspace;
 
 const HANDBOOK: &str = include_str!("seed/how-we-work.md");
-const ADMIN: [(&str, &str); 2] =
+pub(crate) const ADMIN: [(&str, &str); 2] =
     [("AGENTS.md", include_str!("seed/admin.md")), (Seat::FILE, include_str!("seed/agent.toml"))];
 
 /// Fills an empty workspace. It is all approved in the name of the person, because they make the space with it.
@@ -53,6 +53,7 @@ pub(crate) fn fill(space: &Workspace, person: &Key) -> Result<(), Error> {
         used: Vec::new(),
         artifacts,
         edits: Vec::new(),
+        rests_on: std::collections::BTreeMap::new(),
         facts: Vec::new(),
         done: false,
         note: String::new(),

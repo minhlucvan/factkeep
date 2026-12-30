@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use factkeep_app::Search;
 use factkeep_contract::{
     Act, Artifact, At, CommitId, Dependency, Drafted, Event, Evidence, Expected, FactId, Key, Meant, Record,
-    Review, Ruling, Run, State, Status, Store, StoreError, Tally, Task, Version, Write,
+    Review, Ruling, Run, State, Status, Store, StoreError, Tally, Task, Version, Write, place_of_views,
 };
 use factkeep_core::{Approval, OnlyPeople, PageChange, about, approval, artifacts, page_changes};
 
@@ -80,6 +80,11 @@ impl<S: Store> Team<S> {
             return Err(missing());
         }
         let Some(one) = one else {
+            if let Some(kind) = self.checks_that_ask().await?.remove(&ask.key).and(place_of_views(&ask.key)) {
+                return Err(Error::Invalid(format!(
+                    "checks of a kind wait here, and a person says yes to each on the page of the kind: open `{kind}`"
+                )));
+            }
             return Err(Error::Invalid(format!(
                 "nothing about `{}` waits for a yes: look at Today again",
                 ask.key

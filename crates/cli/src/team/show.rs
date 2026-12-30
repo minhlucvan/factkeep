@@ -4,8 +4,8 @@ use std::path::Path;
 use factkeep_app::visible;
 use factkeep_contract::{Applied, Dependency, Drafted, Folder, Key, State, Tip, Wanted};
 use factkeep_team::shapes::{
-    Assigned, Changed, Claimed, Count, Doubt, Edited, ForPerson, Given, Inbox, Line, LockedPage, NewWords,
-    Outbox, Queried, Reach, SaidNo, TipLine, ToolLine, ToolList,
+    Assigned, Changed, Claimed, Count, DocumentRead, Doubt, Edited, ForPerson, Given, Inbox, Line,
+    LockedPage, NewWords, Outbox, PartLine, Queried, Reach, SaidNo, TipLine, ToolLine, ToolList, Unseen,
 };
 use factkeep_team::workspace::{Changes, Pulled, Sent, Stray};
 use factkeep_team::{Power, is_asked_for, needs_yes, power_of};
@@ -373,19 +373,72 @@ pub fn locked(all: &[LockedPage]) -> String {
     LockedPage::told(all).map(|told| format!("{}\n", visible(&told))).unwrap_or_default()
 }
 
+/// What came in and nobody can look into. It refuses nothing.
+pub fn unseen(all: &[Unseen]) -> String {
+    let one = |Unseen { key, file, says }: &Unseen| {
+        let file = file.iter().map(|file| format!(", {}", visible(file))).collect::<String>();
+        format!("Note: {key}{file}: {}\n", visible(says))
+    };
+    all.iter().map(one).collect()
+}
+
+/// Lines and tabs stay, and everything else that a terminal would act on is written out.
+fn visible_lines(text: &str) -> String {
+    let line = |line: &str| line.split('\t').map(visible).collect::<Vec<_>>().join("\t");
+    text.lines().map(line).collect::<Vec<_>>().join("\n")
+}
+
+/// The card of a document, or one part of it. A part is shown as it is, with nothing around it but what is left.
+pub fn document(read: &DocumentRead) -> String {
+    let DocumentRead { key, version, title, file, what, parts, more, text, rest, notes, .. } = read;
+    let mut said = String::new();
+    if let Some(text) = text {
+        said += &visible_lines(text);
+        if !said.ends_with('\n') {
+            said.push('\n');
+        }
+        for part in rest {
+            said += &format!("There is more: ask for '{}'\n", visible(&part.to_string()));
+        }
+    } else {
+        let what = what.as_deref().unwrap_or("Document");
+        let file = file.iter().map(|file| format!("  {}", visible(file))).collect::<String>();
+        said += &format!("{key}  version {}{file}  {}: {}\n", version.0, visible(what), visible(title));
+        for PartLine { file, part, says } in parts {
+            let name = part.as_ref().map(ToString::to_string).or_else(|| file.clone()).unwrap_or_default();
+            said += &format!("  {}  {}\n", visible(&name), visible(says));
+        }
+        if *more > 0 {
+            said += &format!("  and {more} more\n");
+        }
+    }
+    for note in notes {
+        said += &format!("Note: {}\n", visible(note));
+    }
+    said
+}
+
 /// One line for each edit. Line breaks in the words are shown as `\n`.
 pub fn edited(all: &[Edited], dry_run: bool) -> String {
     let (gone, now) = if dry_run { ("would be gone", "would be") } else { ("is gone", "is now") };
-    let one = |Changed { line, old, new }: &Changed| match new.as_str() {
-        "" => format!("line {line}: {} {gone}\n", json!(old)),
-        new => format!("line {line}: {} {now} {}\n", json!(old), json!(new)),
+    let one = |Changed { line, file, at, old, new }: &Changed| {
+        let at = at.as_deref().map_or_else(|| format!("line {line}"), visible);
+        let at = file.iter().map(|file| format!("{}, ", visible(file))).collect::<String>() + &at;
+        match new.as_str() {
+            "" => format!("{at}: {} {gone}\n", json!(old)),
+            new => format!("{at}: {} {now} {}\n", json!(old), json!(new)),
+        }
     };
-    all.iter().flat_map(|page| &page.changes).map(one).collect()
+    let note = |note: &String| format!("Note: {}\n", visible(note));
+    let page = |page: &Edited| -> String {
+        page.changes.iter().map(one).chain(page.notes.iter().map(note)).collect()
+    };
+    all.iter().map(page).collect()
 }
 
 pub fn sent(sent: &Sent) -> String {
-    let Sent { written: all, drafts, locked, tasks, new_words: words, finished } = sent;
-    let mut text = written(all) + &self::drafts(drafts) + &self::locked(locked);
+    let Sent { written: all, drafts, locked, unseen, tasks, new_words: words, finished } = sent;
+    let mut text = written(all) + &self::drafts(drafts) + &self::locked(locked) + &self::unseen(unseen);
     for task in tasks {
         text += &format!("{task}  asked for\n");
     }

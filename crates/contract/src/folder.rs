@@ -24,6 +24,10 @@ pub struct Folder {
     /// and an empty list that it was nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<Vec<HeldBack>>,
+    /// Whether Excel, Word and PowerPoint files come in too. A rule without this word keeps them back, and whoever approved
+    /// it was told so. An older program refuses a rule with it, and then keeps nothing in step.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub office: bool,
     /// The login that keeps the folder in step, such as `agents/admin`. Nobody else can say which file a page is.
     pub kept_by: Key,
 }
@@ -187,6 +191,7 @@ mod tests {
             parts: vec![Part { path: path.into(), to: key(to), files: 41 }],
             out: vec![out],
             held: None,
+            office: false,
             kept_by: key("agents/admin"),
         }
     }
@@ -206,7 +211,13 @@ mod tests {
 
     #[test]
     fn a_rule_that_leads_astray_is_refused() {
-        let none = Folder { parts: Vec::new(), out: Vec::new(), held: None, kept_by: key("agents/admin") };
+        let none = Folder {
+            parts: Vec::new(),
+            out: Vec::new(),
+            held: None,
+            office: false,
+            kept_by: key("agents/admin"),
+        };
         for (wrong, says) in [
             (rule("../other", "notes"), "`..`"),
             (rule("/etc", "notes"), "empty name"),
@@ -236,6 +247,22 @@ mod tests {
             value["_folder"]["held"] = wrong;
             assert!(Folder::read(&fact(value)).unwrap().is_err());
         }
+    }
+
+    /// Scenario: agent-documents: A rule from before Office files
+    #[test]
+    fn a_rule_says_that_office_files_come_in() {
+        // Without the word nothing is another, to the byte, so an older program goes on reading it.
+        let old = r#"{"_folder":{"kept_by":"agents/admin","out":[{"path":"raw","why":"raw data"}],"parts":[{"files":41,"path":".","to":"notes"}]}}"#;
+        let read = |text: &str| Folder::read(&fact(serde_json::from_str(text).unwrap())).unwrap();
+        assert_eq!(read(old), Ok(rule(".", "notes")));
+        assert_eq!(rule(".", "notes").to_value().to_string(), old);
+        let new = Folder { office: true, ..rule(".", "notes") };
+        assert!(new.to_value().to_string().contains(r#""office":true"#));
+        assert_eq!(read(&new.to_value().to_string()), Ok(new));
+        // Every program refuses a word that it does not know, as one of before this does with `office`.
+        let refused = read(&old.replace(r#""parts""#, r#""later":true,"parts""#)).unwrap_err().to_string();
+        assert!(refused.contains("later"), "{refused}");
     }
 
     #[test]

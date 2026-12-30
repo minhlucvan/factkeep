@@ -207,7 +207,7 @@ fn the_frame_says_what_each_thing_is() {
     for wanted in [
         "navigation \"This space\"",
         "button \"acme\" hasPopup=\"menu\" expanded=false",
-        "button \"Find\"",
+        "button \"Search\"",
         "button \"New page\" hasPopup=\"dialog\"",
         "link \"Today\"",
         "link \"Graph\"",
@@ -297,7 +297,7 @@ fn the_keyboard_never_gets_lost() {
     let order = tab.tab_to("Ana looks after");
     let wanted = [
         "acme",
-        "Find⌘K",
+        "Search⌘K",
         "New page",
         "Today",
         "Graph",
@@ -401,7 +401,7 @@ fn the_way_back_leads_to_the_same_place() {
         )
     };
     // What comes in above the list later would move the page, so that the same rows stay in sight.
-    tab.until("document.querySelector('#main .steps')?.textContent.includes('/llms.txt')");
+    tab.until("document.querySelector('#main .steps')?.textContent.includes('Set up admin')");
     tab.run("document.querySelector('#scroll').scrollTop = 900");
     tab.run(&press("Members"));
     tab.until("document.title.startsWith('Members') && document.querySelector('#scroll').scrollTop === 0");
@@ -464,7 +464,7 @@ fn a_page_is_found_from_anywhere() {
         tab.page(&format!("teas/tea-{at}"), &format!("Tea {at}"), "leaf");
     }
     tab.go("/people", "document.querySelectorAll('#main .lst > li').length === 6");
-    tab.tab_to("Find⌘K");
+    tab.tab_to("Search⌘K");
     tab.browser.press(&["Mod+k"]);
     has(&tab.browser.heard(), "dialog \"Find a page, do something, or ask\"");
     has(&tab.browser.heard(), "searchbox \"Find a page, do something, or ask\" focused=true");
@@ -483,7 +483,7 @@ fn a_page_is_found_from_anywhere() {
     assert_eq!(tab.here(), "Show all 12", "all that was found stands above it");
     assert_eq!(tab.run("document.activeElement.offsetHeight >= 34"), true, "who comes to it sees it");
     tab.browser.press(&["Escape"]);
-    assert_eq!(tab.here(), "Find⌘K", "the keyboard is back");
+    assert_eq!(tab.here(), "Search⌘K", "the keyboard is back");
     tab.browser.press(&["Enter"]);
     tab.browser.write("nothing-has-this");
     tab.until(
@@ -726,7 +726,7 @@ fn admin_starts_where_the_steps_are() {
     let state = |tab: &Tab, which: &Value| {
         ask(tab, "join/wait", &json!({"secret": which["secret"]}))["state"].clone()
     };
-    tab.go("/pages", "document.querySelector('.steps .paste')");
+    tab.go("/pages", "document.querySelector('.steps a.button.main')");
     tab.until("document.querySelector('.pages-here')");
     // The handbook stands under Company at the side, and is no page of this space.
     let below = "[...document.querySelector('.pages-here').parentElement.children].slice(-2).map((it) => it.innerText)";
@@ -734,13 +734,19 @@ fn admin_starts_where_the_steps_are() {
     let words = tab.run("document.body.innerText").to_string();
     assert!(!words.contains("stranger") && !words.contains(one["code"].as_str().unwrap()), "{words}");
 
+    // The step leads to where admin starts. For a window of one's own there is a text to copy.
+    has(&tab.browser.heard(), "link \"Set up admin\"");
+    tab.tab_to("Let it work in a window of my own");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('.set-up-agent .paste')");
+
     // A wrong code is said beside the box, and what was typed stays.
     tab.tab_to("Copy the text");
     tab.browser.press(&["Tab"]);
     has(&tab.browser.heard(), "textbox \"The code that it shows\" focused=true");
     tab.browser.write("BBBBBBBB");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('.steps [role=alert]').innerText.includes('No computer waits')");
+    tab.until("document.querySelector('.let-in [role=alert]').innerText.includes('No computer waits')");
     assert_eq!(tab.run("document.activeElement.value"), "BBBBBBBB");
 
     // A no lets nobody in.
@@ -768,10 +774,16 @@ fn admin_starts_where_the_steps_are() {
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.innerText.includes('The computer is in')");
     assert_eq!(state(&tab, &two), "allowed");
-    assert_eq!(tab.run("!!document.querySelector('.steps .paste')"), false, "nobody is to paste it again");
+    assert_eq!(
+        tab.run("!!document.querySelector('.set-up-agent .paste')"),
+        false,
+        "nobody is to paste it again"
+    );
+    tab.go("/pages", "document.querySelector('.steps a.button.main')");
     assert_eq!(tab.run("!!document.querySelector('.steps li.done')"), false, "admin has said nothing yet");
 
     // The tick comes by itself, and the keyboard does not go with what it replaces.
+    tab.tab_to("Set up admin");
     let admin = tab.door.folder().key(&address, "agents/admin", "work").1;
     tab.post_as(&admin, "/v1/team/inbox", &json!({}));
     tab.until("document.querySelector('.steps li.done h3').innerText.includes('Start admin')");
@@ -789,7 +801,10 @@ fn each_word_can_be_read() {
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         for (path, wanted) in [
-            ("/pages", "document.querySelector('.steps .paste')"),
+            ("/pages", "document.querySelector('.steps a.button.main')"),
+            ("/agents/admin?setup", "document.querySelector('.set-up-agent .paste')"),
+            ("/agents/admin?setup=window", "document.querySelector('.set-up-agent .paste')"),
+            ("/agents/admin?setup=read", "document.querySelector('.set-up-agent .words')"),
             ("/people", "document.querySelectorAll('#main .lst > li').length > 5"),
             ("/pages?find=shop", "document.querySelectorAll('#main .lst > li').length > 2"),
         ] {
@@ -1303,9 +1318,12 @@ fn pictures_of_the_frame() {
             "first-steps",
             look,
             "/pages",
-            "document.querySelector('.steps .paste')",
+            "document.querySelector('.steps a.button.main')",
             "0",
         );
+        let ready = "document.querySelector('.set-up-agent .paste')";
+        shot(&mut begun, &folder, "set-up-admin", look, "/agents/admin?setup", ready, "0");
+        shot(&mut begun, &folder, "admin-window", look, "/agents/admin?setup=window", ready, "0");
         let code = {
             let server = begun.door.server();
             let path = format!("/s/{address}/v1/join");

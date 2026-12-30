@@ -4,16 +4,20 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Collection, Fact, FactId, GivenType, Key, Pointer, Property, Record, Store, StoreError,
-    TYPE_WORD, Write, is_type, type_at, views_of,
+    Artifact, At, Collection, Fact, FactId, GivenType, Key, KindCheck, Page as Keys, Pointer, Property,
+    Record, Store, StoreError, TYPE_WORD, Write, is_type, place_of_views, type_at, views_of,
 };
 use factkeep_core::{
-    Field, FieldValue, Gives, Ground, Led, Means, Type, Unfitting, fields, is_standard, kind_by_place,
-    standard, type_of, unfit_changes, with_standard,
+    Field, FieldValue, Gives, Ground, HeldCheck, KindOf, Led, Means, Settled, Type, Unfitting, fields,
+    is_standard, kind_by_place, settled_anew, standard, type_of, unfit_changes, unfit_checks, with_standard,
 };
 
-use crate::load::Loaded;
-use crate::{Error, UnfitValue};
+use crate::{Error, UnfitValue, approved_checks, held_checks};
+
+/// Where kinds stand.
+const TYPES: &str = "types";
+/// So many keys are listed at once.
+const PART: usize = 1_000;
 
 /// What does not fit in one page.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,7 +38,8 @@ impl PageUnfit {
     }
 }
 
-/// Refuses if one of these writes brings a page a value that its kind does not take. `place` says where a page should
+/// Refuses if one of these writes brings a page a value that its kind does not take or that breaks a check of it, or if one
+/// gives a kind something that cannot be worked out. `place` says where a page should
 /// stand that is written somewhere else first, such as a draft.
 ///
 /// Everything that writes asks this, with a team or without. What stands there already is no reason to refuse.
@@ -43,12 +48,13 @@ pub async fn fits_their_kinds<S: Store>(
     writes: &[Write],
     place: impl Fn(&Key) -> Key,
 ) -> Result<(), Error> {
+    let mut kinds = Kinds::new(store, writes);
+    kinds.are_settled(writes).await?;
     let after: Vec<(&Write, Vec<Field>)> =
         writes.iter().filter_map(|write| Some((write, fields(text_of(&write.fact)?)))).collect();
     if after.is_empty() {
         return Ok(());
     }
-    let mut kinds = Kinds::new(store, writes);
     let stood = |write: &Write| write.from.clone().unwrap_or_else(|| write.key.clone());
     let before = after.iter().flat_map(|(write, _)| [stood(write), place(&write.key)]);
     kinds.read(before.collect()).await?;
@@ -66,11 +72,14 @@ pub async fn fits_their_kinds<S: Store>(
     let of: Vec<(Page, Type)> =
         pages.into_iter().zip(of).filter_map(|(page, of)| Some((page, of?))).collect();
     kinds.read(of.iter().map(|(_, of)| views_of(Some(&of.at))).collect()).await?;
+    let checks = kinds.checks(of.iter().map(|(_, of)| of.at.clone()).collect()).await?;
+    let checks: Vec<Vec<HeldCheck>> =
+        of.iter().map(|(_, of)| checks.get(&of.at).cloned().unwrap_or_default()).collect();
     let of: Vec<(Page, Vec<Property>)> =
         of.into_iter().map(|(page, of)| (page, kinds.properties(&of.at))).collect();
     let ends = kinds.ends(&of).await?;
     let mut unfit = Vec::new();
-    for (page, properties) in of {
+    for ((page, properties), checks) in of.into_iter().zip(checks) {
         let apart = |property: &Property, word: &str| {
             let wanted = ends.wanted.get(&property.to.as_ref()?.key)?.as_ref()?;
             let is = ends.pages.get(&led_to(word)?)?.as_ref();
@@ -82,7 +91,8 @@ pub async fn fits_their_kinds<S: Store>(
             };
             led.is_apart().then(|| wanted.1.clone())
         };
-        let values = unfit_changes(&page.before, &page.after, &properties, &apart);
+        let mut values = unfit_changes(&page.before, &page.after, &properties, &apart);
+        values.extend(unfit_checks(&page.before, &page.after, &checks));
         if !values.is_empty() {
             unfit.push(PageUnfit { key: page.place, values });
         }
@@ -131,7 +141,7 @@ pub fn words_of(fact: &Fact) -> Option<&str> {
 }
 
 /// What a page says itself about its kind.
-pub(crate) fn word(fields: &[Field]) -> Option<FieldValue> {
+fn word(fields: &[Field]) -> Option<FieldValue> {
     fields.iter().find(|field| field.name == TYPE_WORD).map(|field| field.held.clone())
 }
 
@@ -150,33 +160,60 @@ struct Ends {
     pages: BTreeMap<Key, Option<Type>>,
 }
 
+/// What a kind has and asks, with the addresses of today.
+struct Says {
+    key: Key,
+    called: String,
+    properties: Vec<Property>,
+    checks: Vec<KindCheck>,
+}
+
+impl Says {
+    fn kind(&self) -> KindOf<'_> {
+        KindOf { key: &self.key, called: &self.called, properties: &self.properties, checks: &self.checks }
+    }
+
+    /// How it must be written, if that is not how it is. Nobody rewrites here what someone else brings.
+    fn unlike(&self, settled: &Settled) -> Option<String> {
+        let mut properties = self.properties.iter().zip(&settled.properties);
+        let property = properties.find(|(is, wanted)| is != wanted).map(|(_, wanted)| wanted);
+        let property = property.map(|one| {
+            let kind = one.kind.map(|kind| format!("`\"type\": \"{}\"`", kind.word()));
+            let unit = one.unit.as_ref().map(|unit| format!("`\"unit\": \"{unit}\"`"));
+            let formula = one.formula.as_ref().map(|formula| format!("`\"formula\": \"{formula}\"`"));
+            let all: Vec<String> = [kind, unit, formula].into_iter().flatten().collect();
+            format!("{} is worked out, so write it with {}", one.called(), all.join(", "))
+        });
+        property.or_else(|| {
+            let mut checks = self.checks.iter().zip(&settled.checks);
+            let (_, check) = checks.find(|(is, wanted)| is != wanted)?;
+            Some(format!(
+                "write the check `{}` with the ids of the properties: `\"holds\": \"{}\"`",
+                check.id, check.holds
+            ))
+        })
+    }
+}
+
 /// What a store says about kinds, with what the same commit is about to change.
-pub(crate) struct Kinds<'a, S> {
+struct Kinds<'a, S> {
     store: &'a S,
-    /// If this is there, nothing else is read: a past view must not know more.
-    loaded: Option<&'a Loaded>,
     writes: BTreeMap<&'a Key, &'a Fact>,
+    /// What this commit brings to an address where something else stood: from where, or nothing if it is new.
+    comes: BTreeMap<&'a Key, Option<&'a Key>>,
     known: BTreeMap<Key, Option<Record>>,
 }
 
 impl<'a, S: Store> Kinds<'a, S> {
     fn new(store: &'a S, writes: &'a [Write]) -> Self {
+        let comes = writes.iter().filter(|write| write.anew || write.from.is_some());
+        let comes = comes.map(|write| (&write.key, write.from.as_ref())).collect();
         let writes = writes.iter().map(|write| (&write.key, &write.fact)).collect();
-        Self { store, loaded: None, writes, known: BTreeMap::new() }
-    }
-
-    /// The same for what a view of the store shows, and nothing else.
-    pub(crate) fn of_loaded(store: &'a S, loaded: &'a Loaded) -> Self {
-        Self { store, loaded: Some(loaded), writes: BTreeMap::new(), known: BTreeMap::new() }
+        Self { store, writes, comes, known: BTreeMap::new() }
     }
 
     /// Reads these at once. What nobody can read is as if it were not there, so it keeps nobody from writing.
-    pub(crate) async fn read(&mut self, keys: BTreeSet<Key>) -> Result<(), Error> {
-        if let Some(loaded) = self.loaded {
-            let found = |key: Key| (loaded.find(&key).map(|seen| seen.record.clone()), key);
-            self.known.extend(keys.into_iter().map(found).map(|(record, key)| (key, record)));
-            return Ok(());
-        }
+    async fn read(&mut self, keys: BTreeSet<Key>) -> Result<(), Error> {
         let mut keys: Vec<Key> = keys.into_iter().filter(|key| !self.known.contains_key(key)).collect();
         while !keys.is_empty() {
             match self.store.get_many(&keys, At::Latest).await {
@@ -239,16 +276,146 @@ impl<'a, S: Store> Kinds<'a, S> {
     }
 
     /// What each page of this kind has. Read its views first.
-    pub(crate) fn properties(&self, kind: &Key) -> Vec<Property> {
+    fn properties(&self, kind: &Key) -> Vec<Property> {
         let stored = self.collection(Some(kind)).map(|one| one.properties).unwrap_or_default();
         has_of_kind(kind, stored)
     }
 
+    /// The checks of these kinds that a person approved. One that was changed since goes on as it was approved.
+    ///
+    /// Such a check stays when that person may no longer approve. It gives nobody more than they had, unlike a rule or a
+    /// mandate, which act with the right of that person.
+    async fn checks(&mut self, kinds: BTreeSet<Key>) -> Result<BTreeMap<Key, Vec<HeldCheck>>, Error> {
+        let has_some =
+            |kind: &Key| self.collection(Some(kind)).is_some_and(|one| !one.kind.checks.is_empty());
+        let kinds: Vec<Key> = kinds.into_iter().filter(has_some).collect();
+        let mut all = BTreeMap::new();
+        for kind in kinds {
+            let Some(mut now) = self.collection(Some(&kind)) else { continue };
+            now.properties = has_of_kind(&kind, now.properties);
+            // Until this commit is there, the kind stands where it comes from. A new one never had a yes.
+            let stood = match self.comes.get(&views_of(Some(&kind))) {
+                None => Some(kind.clone()),
+                Some(from) => from.and_then(place_of_views),
+            };
+            let Some(stood) = stood else { continue };
+            let approved = match approved_checks(self.store, &stood).await {
+                // As in `read`: what nobody can read keeps nobody from writing.
+                Err(StoreError::Unreadable(_)) => continue,
+                approved => approved?,
+            };
+            all.insert(kind, held_checks(&now, &approved));
+        }
+        Ok(all)
+    }
+
+    /// Refuses if one of these writes gives a kind a formula, a sum or a check that cannot be, or takes away what another
+    /// kind adds up. Two such writes at the same moment do not see each other, so whoever works values out must still end
+    /// if there is a circle.
+    async fn are_settled(&mut self, writes: &[Write]) -> Result<(), Error> {
+        // The kind, and where what stands beside it stood before.
+        let changed: BTreeMap<Key, Key> = writes
+            .iter()
+            .filter_map(|write| {
+                let kind = place_of_views(&write.key).filter(is_type)?;
+                Some((kind, write.from.clone().unwrap_or_else(|| write.key.clone())))
+            })
+            .collect();
+        if changed.is_empty() {
+            return Ok(());
+        }
+        let went: BTreeMap<&Key, &Key> =
+            writes.iter().filter_map(|write| Some((write.from.as_ref()?, &write.key))).collect();
+        let mut kinds: BTreeSet<Key> = standard().into_iter().map(|one| one.key).collect();
+        kinds.extend(changed.keys().cloned());
+        let types = Key::parse(TYPES).ok();
+        let mut after = None;
+        loop {
+            let keys = self.store.scan(types.as_ref(), Keys::next(after, PART), At::Latest).await?;
+            let Some(last) = keys.last().cloned() else { break };
+            let stays = keys.into_iter().filter(|key| !went.contains_key(key));
+            kinds.extend(stays.filter_map(|key| {
+                if is_type(&key) { Some(key) } else { place_of_views(&key).filter(is_type) }
+            }));
+            after = Some(last);
+        }
+        let beside = kinds.iter().flat_map(|kind| [kind.clone(), views_of(Some(kind))]);
+        self.read(beside.chain(changed.values().cloned()).collect()).await?;
+        let has: Vec<Property> = kinds.iter().flat_map(|kind| self.now(kind).properties).collect();
+        let led = has.into_iter().flat_map(|one| {
+            let [to, from] = [one.to, one.from.map(|from| from.kind)];
+            to.into_iter().chain(from).map(|to| to.key)
+        });
+        self.read(led.collect()).await?;
+
+        let kinds: Vec<&Key> = kinds
+            .iter()
+            .filter(|kind| changed.contains_key(*kind) || matches!(self.means(kind), Means::Type(_)))
+            .collect();
+        let all: Vec<Says> = kinds.into_iter().map(|kind| self.says(kind, self.now(kind), &went)).collect();
+        for (kind, stood) in &changed {
+            let (before, now) = (self.before(stood), self.now(kind));
+            // One that is in the trash has no pages whose values anybody works out.
+            if before == now || matches!(self.means(kind), Means::Trashed(_)) {
+                continue;
+            }
+            let wrong = |why: String| Error::Invalid(format!("`{}`: {why}", views_of(Some(kind))));
+            if now.needs() == Collection::WORKED {
+                if let Some(problem) = now.clash().or_else(|| now.kind.problem()) {
+                    return Err(wrong(problem));
+                }
+                if now.format < Collection::WORKED {
+                    let format = Collection::WORKED;
+                    return Err(wrong(format!(
+                        "it has a value that is worked out, or a check, so write `\"format\": {format}`: a program of \
+                         before would let people write such a value by hand"
+                    )));
+                }
+            }
+            let before = self.says(kind, before, &went);
+            let now = self.says(kind, now, &went);
+            let others: Vec<KindOf<'_>> =
+                all.iter().filter(|other| other.key != *kind).map(Says::kind).collect();
+            let settled = settled_anew(before.kind(), now.kind(), &others).map_err(wrong)?;
+            if let Some(how) = settled.and_then(|settled| now.unlike(&settled)) {
+                return Err(wrong(how));
+            }
+        }
+        Ok(())
+    }
+
+    /// What stands beside a kind after this commit. What nobody can read says nothing.
+    fn now(&self, kind: &Key) -> Collection {
+        self.collection(Some(kind)).unwrap_or_default()
+    }
+
+    /// What stood at this address before it.
+    fn before(&self, views: &Key) -> Collection {
+        let record = self.stored(views);
+        record.and_then(|record| Collection::read(&record.fact)?.ok()).unwrap_or_default()
+    }
+
+    /// Whatever leads to a kind that got another address leads to where it stands now.
+    fn says(&self, kind: &Key, all: Collection, went: &BTreeMap<&Key, &Key>) -> Says {
+        let lead = |to: &mut Pointer| {
+            let now = went.get(&to.key).map(|key| (*key).clone()).or_else(|| match self.means(&to.key) {
+                Means::Type(of) | Means::Trashed(of) => Some(of.at),
+                Means::Nobody => None,
+            });
+            if let Some(now) = now {
+                to.key = now;
+            }
+        };
+        let mut properties = has_of_kind(kind, all.properties);
+        for property in &mut properties {
+            property.to.iter_mut().for_each(&lead);
+            property.from.iter_mut().for_each(|from| lead(&mut from.kind));
+        }
+        Says { key: kind.clone(), called: self.name(kind), properties, checks: all.kind.checks }
+    }
+
     /// The kind of each of these pages, given what each says itself.
-    pub(crate) async fn of(
-        &mut self,
-        pages: Vec<(Key, Option<FieldValue>)>,
-    ) -> Result<Vec<Option<Type>>, Error> {
+    async fn of(&mut self, pages: Vec<(Key, Option<FieldValue>)>) -> Result<Vec<Option<Type>>, Error> {
         let places: BTreeSet<Option<Key>> = pages.iter().flat_map(|(key, _)| above(key)).collect();
         self.read(places.iter().map(|place| views_of(place.as_ref())).collect()).await?;
         let gives: Vec<(Option<Key>, GivenType)> = places

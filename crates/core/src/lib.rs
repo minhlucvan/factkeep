@@ -12,6 +12,7 @@ mod folder;
 mod formula;
 mod found;
 mod gates;
+mod held_checks;
 mod hints;
 mod holds;
 mod kind_rules;
@@ -43,6 +44,7 @@ mod surface;
 mod tasks;
 #[cfg(test)]
 mod testing;
+mod text_parts;
 mod ties;
 mod tips;
 mod triggers;
@@ -51,6 +53,7 @@ mod types;
 mod value_story;
 mod views;
 mod walls;
+mod word_edits;
 
 pub use artifact::{
     Approval, Block, Chart, Found, Grid, Mark, PageChange, Problem, Shape, Spot, Stand, Standing, Style,
@@ -74,17 +77,19 @@ pub use fields::{
 pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_changes, unfit_checks};
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
 pub use folder::{
-    Counting, Held, Left as LeftIn, Step, folder_problem, gives_orders, goes_back, held_content, held_name,
-    imports, is_page_of, joined_lines, looks_like_a_key, loose, moved_path, no_key_in_a_recipe, page_key,
-    page_path, part_of, rule_that_counts, stands_with, step, takes_its_file_along, too_many, too_many_gone,
-    twins,
+    Counting, Held, KeyLines, Left as LeftIn, Step, added_key, folder_problem, gives_orders, goes_back,
+    held_content, held_name, imports, is_page_of, joined_lines, looks_like_a_key, loose, moved_path,
+    no_key_in_a_recipe, other_lines, page_key, page_path, part_of, rule_that_counts, stands_with, step,
+    takes_its_file_along, too_many, too_many_gone, twins,
 };
 pub use formula::{
-    Added, Exact, Formula, Got, KindOf, Lack, LeftOut, Moment, Settled, Worked, added, formula_circle,
-    same_unit, settled, share, work_out, written,
+    Added, Exact, Formula, Got, KindOf, KindPage, KnownPage, KnownPages, Lack, LeadsTo, LeftOut, Moment,
+    Settled, Worked, added, added_in_words, as_if_written, formula_circle, formula_in_words, same_unit,
+    settled, settled_anew, share, work_out, worked_values, written,
 };
 pub use found::{Fitting as Candidate, Hit, Sorted, Trust, joined_by_place, sorted};
 pub use gates::{Unmet, description_for, rule_problem, rules_that_count, unmet};
+pub use held_checks::{ApprovedCheck, HeldCheck, approved_check};
 pub use hints::{Around, Hint, Hints, Led, MOST_HINTS, Why, hint_of_word, hints};
 pub use holds::{Days, Holds, Stands, days, first_sentence, for_whom, holds_now, is_rule_for};
 pub use kind_rules::{kind_rule_day, kind_rule_happens, kind_rule_in_words, kind_rule_problem};
@@ -132,6 +137,7 @@ pub use tasks::{
     Brake, LONGEST_CLAIM, MOST_ASKED, MOST_DEPTH, MOST_TRIES, Turn, brake, circle, gave_up, holds, inputs,
     turn,
 };
+pub use text_parts::{Lines as TextLines, NoSuchPart, Section, lines_of, sections, text_part};
 pub use ties::{
     Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,
     ties_there, with_tied_field,
@@ -152,3 +158,4 @@ pub use views::{
     part_problem, setting_problem, view_faults, view_names, view_results, view_rows, with_view_names,
 };
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
+pub use word_edits::{WordEdits, nearly, once};

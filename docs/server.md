@@ -306,6 +306,8 @@ If a newer version changes how the folder is kept, the older program refuses it.
 
 **From 0.1 to 0.2 there is no way back without that copy.** The file `keys.db` has format 10 in 0.1 and format 11 in 0.2, and 0.2 changes it as soon as it opens the folder. After that, 0.1 stops with "the file with the keys is from another program or a newer Factkeep: update Factkeep, or restore a backup".
 
+**Update every program before a folder lets Office files in.** A rule that was handed in with [`--office`](folder.md#excel-word-and-powerpoint-files) is refused by a server or a program from before 0.3. Such a program then does nothing in that folder, and says that it must be updated.
+
 ## The log
 
 The server writes one line for each request to standard error: the time, the route, the result, how long it took, and the workspace and name of the key. It never writes a key, a query or content. If the storage is damaged, a line can name the fact.

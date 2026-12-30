@@ -6,7 +6,7 @@ DeepAgent is an agent that works on its own, on a Mac that you choose. You write
 
 It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS that keeps it in one folder. **It is not there until you turn it on.**
 
-**Not all of it is proven yet.** The real harness with the real model has worked behind this wall on one day, in one invented space of 226 pages. Four of our tests of Stop and of the limits did not run. Read [what was not tried](#what-was-not-tried) before you begin.
+**Not all of it is proven yet.** The real harness with the real model has worked behind this wall on one day, in one invented space of 226 pages. Our tests of Stop and of the limits passed, in one run on one computer, with a small program in the place of the harness. Read [what was not tried](#what-was-not-tried) before you begin.
 
 ![The page of the agent scout, with Stop and Give work. A question waits in its inbox, because its computer is off](pictures/deepagent.png)
 
@@ -20,14 +20,29 @@ It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS 
 
 ## Turn it on
 
-[The guide of the plugin](../kits/dsh/README.md) has every command. In short:
+### admin, in three steps
 
-1. An agent hands the plugin in, and you say yes to it. **DeepAgent** then stands in the side list. Somebody also allows the plugin on that Mac.
-2. Install the harness there.
-3. Log the agent in. A new one first needs [a handbook with your yes](people.md#bring-somebody-in). Then write its entry into the file `runner.toml`: the folders of its programs, the model with its key, and the limit of tokens for a day.
-4. Give the agent to the plugin: the file `agent.toml` in its folder in the space gets the line `runs = "plugins/dsh"`, and that waits for your yes. Without step 3, this line starts nothing.
-5. Try the walls with `factkeep runner check`. It starts no agent and costs nothing. If a wall is open, no agent starts.
-6. Start `factkeep runner`, and leave it running.
+1. Open **Set up admin**. A new space has the button in its first step, on **All pages**. The page shows one command. Paste it into Terminal on the Mac that stays on, and type the code that it shows into the page.
+2. Answer in Terminal. It asks four things:
+   - whether the pages of this space may go to DeepSeek,
+   - whether it may download the DeepSeek Harness, 740 MB from npm, in exactly the versions that Factkeep names,
+   - for your key of DeepSeek, which nobody sees there and which stays on that Mac,
+   - how many tokens admin may use in a day.
+
+   Then it tries the walls. That costs nothing. If a wall is open, it stops there.
+3. Go back to the page, read what admin does and what it may use, and press **Yes, start admin**. This one yes is for its handbook, for its round each morning and for the program that runs it.
+
+admin then looks through the space at once, and after that each morning at 06:00 UTC. A no to one of the first two questions ends the setup. Without a key, nothing goes to DeepSeek either, and the same command goes on from there later.
+
+**It starts by itself when you log in on that Mac.** Terminal says how to end that.
+
+### Another agent
+
+A researcher, a writer and a builder come with the program too. Take one under **Invite**, or with `factkeep agent take researcher`, and read its handbook. Then open its address with `?setup` at the end, such as `/agents/researcher?setup`: the steps are the same.
+
+### By hand
+
+[The guide of the plugin](../kits/dsh/README.md) has every command, for another harness or other settings. What the setup writes stands in the file `runner.toml` of that Mac.
 
 ## Write to it
 
@@ -42,7 +57,7 @@ A message is talk. **For work that should have a result, press "Give work":** th
 
 ## Stop it
 
-**Read the page of the agent after a Stop, and do not only trust the button.** With the real harness we tried Stop once: no program of it was left after 2.2 seconds, and the page said so after 2.3. Our test of the whole Stop [did not run yet](#what-was-not-tried).
+**Read the page of the agent after a Stop, and do not only trust the button.** With the real harness we tried Stop once: no program of it was left after 2.2 seconds, and the page said so after 2.3. Our own test of the whole Stop [ran once](#what-was-not-tried), and passed.
 
 **Stop** ends its work with all that it started, and gives back every task that it holds.
 

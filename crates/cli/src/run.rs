@@ -35,7 +35,10 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
             RunnerCommand::Proxy => std::process::exit(proxy::stand()),
             RunnerCommand::Keeper => std::process::exit(wall::keep()),
             RunnerCommand::Probe => std::process::exit(walls::probe()),
-            RunnerCommand::Allow { .. } | RunnerCommand::Check | RunnerCommand::On { .. } => {}
+            RunnerCommand::Allow { .. }
+            | RunnerCommand::Setup { .. }
+            | RunnerCommand::Check
+            | RunnerCommand::On { .. } => {}
         }
     }
     let here = std::env::current_dir()
