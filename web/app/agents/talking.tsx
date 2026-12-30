@@ -8,7 +8,7 @@ import { messagesOf } from "../questions.ts";
 import { until } from "../tasks/index.tsx";
 import { useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { isAgent, nameOf, sentence, wholeTime, whyOf } from "../words.ts";
-import { inboxOf, isHalted, isOff, outboxOf, placeAddress, tokensOf, type Harnessed, type Received, type Stand } from "../harness/index.ts";
+import { inboxOf, isHalted, isOff, outboxOf, placeAddress, tokensOf, type Harnessed, type Reader, type Received } from "../harness/index.ts";
 
 const When = ({ at }: { at: string }) => (
   <time className="soft" dateTime={at} title={wholeTime(Date.parse(at))}>
@@ -44,17 +44,21 @@ export function useSaying(agent: string, touches: readonly string[]): { isSendin
 }
 
 /** What becomes of words that the agent has not read. */
-function waitsFor({ is }: Stand): string {
+function waitsFor({ is }: Reader): string {
+  if (is === "closed") return "Waits until its window opens";
+  // Nobody knows whether it is told of the message, so this says only what is sure.
+  if (is === "open") return "Not read yet";
   if (is === "work") return "Waits until its turn is over";
   if (is === "away" || is === "never") return "Waits until its computer is on";
   return is === "off" || is === "stopped" || is === "itself" || is === "closing" ? "Waits until it may go on" : "On its way";
 }
 
-type Own = { agent: string; stand: Stand; talk: Messages | undefined; why: unknown };
+type Own = { agent: string; stand: Reader; talk: Messages | undefined; why: unknown };
 
 /** What people wrote to it, and what became of each. Tasks stand elsewhere: these are only words. */
-export function Inbox({ agent, stand, talk, why, line, work, onSay, isSending }: Own & { line: Harnessed; work: { name: string; task: string | undefined } | undefined; onSay: (says: Saying) => Promise<boolean>; isSending: boolean }) {
+export function Inbox({ agent, stand, talk, why, line, work, mayWrite = true, onSay, isSending }: Own & { line?: Harnessed; work?: { name: string; task: string | undefined } | undefined; mayWrite?: boolean; onSay: (says: Saying) => Promise<boolean>; isSending: boolean }) {
   const { me } = useSpace();
+  const writes = mayWrite && me.role !== "read";
   if (!talk) return <Waiting why={why} />;
   const all = inboxOf(talk.messages, agent);
   return (
@@ -63,19 +67,19 @@ export function Inbox({ agent, stand, talk, why, line, work, onSay, isSending }:
       {all.length ? (
         <ol className="talk" aria-label="Inbox">
           {all.map((one) => (
-            <Got key={one.key} one={one} agent={agent} stand={stand} mayWrite={me.role !== "read" && !isOff(stand)} isSending={isSending} onAgain={() => void onSay({ words: { text: one.text ?? "" } })} />
+            <Got key={one.key} one={one} agent={agent} stand={stand} mayWrite={writes && !isOff(stand)} isSending={isSending} onAgain={() => void onSay({ words: { text: one.text ?? "" } })} />
           ))}
         </ol>
       ) : (
         <p className="soft">Nobody wrote to it yet.</p>
       )}
-      {me.role !== "read" && <Write agent={agent} stand={stand} uses={line.work.uses} onSay={onSay} isSending={isSending} />}
-      {work && <Live work={line.work} name={work.name} />}
+      {writes && <Write agent={agent} stand={stand} uses={line?.work.uses} onSay={onSay} isSending={isSending} />}
+      {work && line && <Live work={line.work} name={work.name} />}
     </>
   );
 }
 
-function Got({ one: { by, at, text, order, isNow, stands, since, why }, agent, stand, mayWrite, isSending, onAgain }: { one: Received; agent: string; stand: Stand; mayWrite: boolean; isSending: boolean; onAgain: () => void }) {
+function Got({ one: { by, at, text, order, isNow, stands, since, why }, agent, stand, mayWrite, isSending, onAgain }: { one: Received; agent: string; stand: Reader; mayWrite: boolean; isSending: boolean; onAgain: () => void }) {
   const { me } = useSpace();
   const { href, onOpen } = useGoing().link(placeAddress(agent, "outbox"), "beside");
   const name = by === me.name ? "You" : nameOf(by);
@@ -102,7 +106,7 @@ function Got({ one: { by, at, text, order, isNow, stands, since, why }, agent, s
           <bdi>{text}</bdi>
         </p>
         {stands === "waits" && <small>{waitsFor(stand)}</small>}
-        {stands === "reads" && <small>It is reading this</small>}
+        {stands === "reads" && <small>{since && (stand.is === "open" || stand.is === "closed") ? <>Read <When at={since} /></> : "It is reading this"}</small>}
         {stands === "answered" && since && (
           <small>
             Answered <When at={since} />{" "}
@@ -163,7 +167,7 @@ export function Outbox({ agent, talk, why }: Omit<Own, "stand">) {
   );
 }
 
-export function Write({ agent, stand, uses, onSay, isSending }: { agent: string; stand: Stand; uses: Uses | undefined; onSay: (says: Saying) => Promise<boolean>; isSending: boolean }) {
+export function Write({ agent, stand, uses, onSay, isSending }: { agent: string; stand: Reader; uses: Uses | undefined; onSay: (says: Saying) => Promise<boolean>; isSending: boolean }) {
   const [words, type] = useWords(agent, "message");
   const name = nameOf(agent);
   if (isOff(stand))
@@ -177,7 +181,11 @@ export function Write({ agent, stand, uses, onSay, isSending }: { agent: string;
   };
   const says = tokensOf(uses).isSpent
     ? "It has no tokens left today, so it reads this tomorrow."
-    : stand.is === "work"
+    : stand.is === "closed"
+      ? "It reads this when its window opens."
+      : stand.is === "open"
+        ? "It reads this when it looks into its inbox."
+        : stand.is === "work"
       ? "It reads this when its turn is over."
       : stand.is === "away" || stand.is === "never"
         ? "It reads this when its computer is on."

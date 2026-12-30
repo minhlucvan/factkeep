@@ -44,6 +44,11 @@ impl Handbook {
         self.held.as_ref()?.runs.as_ref()
     }
 
+    /// Whether it reads its messages in a window of its own. What runs an agent by itself counts more.
+    pub fn has_a_window(&self) -> bool {
+        self.is_approved() && self.held.as_ref().is_some_and(|seat| seat.window && seat.runs.is_none())
+    }
+
     /// The newest version, if nobody has decided about it.
     pub fn waits(&self) -> Option<Version> {
         self.waits

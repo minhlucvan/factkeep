@@ -41,7 +41,7 @@ Press the name of an agent. Below its name stands how it is, and one button for 
 | Part | What stands there |
 | --- | --- |
 | **Overview** | What it is for, what it asks you, what it does now, what it made lately, and its pages |
-| **Inbox** and **Outbox** | What people wrote to it, and its answers. Only an agent that starts by itself has them |
+| **Inbox** and **Outbox** | What people wrote to it, and its answers. An agent in a window reads them when that opens, or while it waits for work if you use our plugin for Claude Code. A message is talk. For work with a result, press **Give work** |
 | **Tasks** | Its work, open and done |
 | **Journal** | All that it did |
 | **Settings** | When it starts, what it may do, its limits, and who looks after it |

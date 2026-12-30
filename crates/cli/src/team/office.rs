@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Key, Mandate, Page, Question,
-    Record, Review, Seat, Store, TryState, Version,
+    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Heard, Key, Mandate, Page,
+    Question, Record, Review, Saying, Seat, Store, TryState, Version,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
@@ -767,6 +767,21 @@ impl Office {
         }
         found.retain(|agent, _| self.has_no_window(agent));
         Ok((found, board.upto))
+    }
+
+    /// Whether this agent reads its messages in a window of its own. One that a runner starts gets them from that.
+    pub fn hears(&self, agent: &str) -> bool {
+        let seat = self.agent(agent).and_then(|record| self.seat(&record));
+        seat.is_ok_and(|seat| seat.window && seat.runs.is_none())
+    }
+
+    /// The messages to this agent that nobody read yet, each with its version.
+    pub fn unread(&self, agent: &Key) -> Answered<Vec<String>> {
+        let open = self.messages(agent, true)?.messages.into_iter();
+        let unread = open.filter(|one| {
+            matches!((&one.message.says, &one.message.state), (Saying::Words { .. }, Heard::Waits {}))
+        });
+        Ok(unread.map(|one| format!("{}@{}", one.key, one.version.0)).collect())
     }
 
     fn has_no_window(&self, agent: &Key) -> bool {

@@ -209,6 +209,21 @@ fn refused(output: &Output, part: &str) {
     );
 }
 
+/// Scenario: agents-as-pages: A window that was replaced
+#[test]
+fn a_replaced_window_reads_and_answers_no_message() {
+    let (space, someone) = with_a_writer();
+    text(&window(&someone, "old", &["start", "agent", "writer"]));
+    text(&window(&someone, "new", &["start", "agent", "writer", "--back", &word(&space)]));
+    let ask = json!({"agent": "agents/writer", "says": {"words": {"text": "Is it ready?"}}});
+    let key = space.server.post(&space.key, "/v1/do/message.write", &ask).is(200).json()["key"].clone();
+    refused(&window(&someone, "old", &["agent", "hear"]), "people/");
+    refused(&window(&someone, "old", &["agent", "answer", key.as_str().unwrap(), "Yes"]), "people/");
+    let talk = space.server.get_once(&space.key, "/v1/messages?agent=agents/writer").is(200).json();
+    assert!(talk["messages"][0]["state"]["waits"].is_object(), "{talk}");
+    text(&window(&someone, "new", &["agent", "hear"]));
+}
+
 /// Scenario: agent-return: Two windows of a program without names
 #[test]
 fn two_windows_without_names_do_not_share_a_task() {

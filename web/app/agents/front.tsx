@@ -8,7 +8,7 @@ import { Properties } from "../../design/properties.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, PageMenu, Star, Versions } from "../frame/index.tsx";
 import { harnessOf, journalOf, messagesOf, workOf } from "../questions.ts";
-import { isHalted, isOff, notYet, PAGES, placeAddress, standOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type TabId } from "../harness/index.ts";
+import { isHalted, isOff, notYet, PAGES, placeAddress, standOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Reader, type TabId } from "../harness/index.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
 import { lookOf, programOf } from "../looks.ts";
@@ -25,7 +25,7 @@ import { ItsSettings } from "./its-settings.tsx";
 import { ItsSpace } from "./its-space.tsx";
 import { ItsTasks, useTasks } from "./its-tasks.tsx";
 import { madeIn } from "./made.ts";
-import { asksOf, nextFor, openTab, sorted, tabsOf } from "./next.ts";
+import { asksOf, nextFor, openTab, readsHere, sorted, tabsOf } from "./next.ts";
 import { Now, Part, Row } from "./now.tsx";
 import { Handbook, Newer } from "./own-pages.tsx";
 import { ON_TRIAL, Trial, usePlacing, usePlacingItems } from "./placing.tsx";
@@ -52,7 +52,26 @@ type Own = { one: One; line: Line; title: string; tab: TabId; query: URLSearchPa
 
 /** One agent that works in a window, which a person opens. */
 export function InWindow({ hasAdmin, ...own }: Own) {
-  return <Front {...own} state={<Standing one={own.one} hasAdmin={hasAdmin} />} />;
+  const { line } = own;
+  const { agent } = line;
+  const { me } = useSpace();
+  const reads = readsHere(line);
+  const talk = useAnswer<Messages>(reads ? messagesOf(agent) : null);
+  const { isSending, say } = useSaying(agent, []);
+  const stand: Reader = line.heard_at !== undefined && !line.quiet ? { is: "open", words: "Here" } : { is: "closed", words: "Away" };
+  const isIn = line.stands !== "out";
+  return (
+    <Front
+      {...own}
+      state={<Standing one={own.one} hasAdmin={hasAdmin} />}
+      {...(reads && {
+        unread: unreadIn(talk.value?.messages ?? [], agent),
+        inbox: <Inbox agent={agent} stand={stand} talk={talk.value} why={talk.why} mayWrite={isIn} onSay={say} isSending={isSending} />,
+        outbox: <Outbox agent={agent} talk={talk.value} why={talk.why} />,
+        write: isIn && me.role !== "read" && <Write agent={agent} stand={stand} uses={undefined} onSay={say} isSending={isSending} />,
+      })}
+    />
+  );
 }
 
 /** One agent that a plugin runs. It also has a talk, limits, and a button that stops it. */
@@ -157,7 +176,8 @@ function Front({ one, line, title, tab: wanted, query, run, runs, state, halting
   const next = nextFor(line, me.role, run !== undefined);
   // Before the first yes there is only one thing to read, and one to decide.
   const isNew = line.approved === undefined && line.waits !== undefined;
-  const tab = openTab(wanted, run !== undefined);
+  const hasTalk = inbox !== undefined;
+  const tab = openTab(wanted, hasTalk);
   const items: Item[] = [
     ...(isWindow && line.heard_at !== undefined
       ? [
@@ -211,7 +231,7 @@ function Front({ one, line, title, tab: wanted, query, run, runs, state, halting
         ) : (
           <>
             <nav className="deep-tabs" aria-label={`About ${title}`}>
-              {tabsOf(run !== undefined).map(({ id, name }) => {
+              {tabsOf(hasTalk).map(({ id, name }) => {
                 const { href, onOpen } = link(placeAddress(agent, id), "beside");
                 return (
                   <a key={id} href={href} onClick={onOpen} aria-current={id === tab || undefined} ref={id === tab ? intoView : undefined}>

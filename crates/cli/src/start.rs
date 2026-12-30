@@ -277,6 +277,9 @@ fn be(order: &Order, name: &Key, came: Option<&Came>, desktop: &Desktop) -> Resu
         format!(" Set `{}` for each `factkeep` command, or nothing knows that it is you.", set.join(" "))
     };
     how += came.map_or("", |came| &came.words);
+    if office.hears(name.as_str()) {
+        how += &unread(office.unread(name)?.len());
+    }
     let mut text = order.text().replace("{agent}", name.as_str()).replace("{name}", &how);
     for (record, words) in office.approved_below(&Key::parse("handbook").map_err(wrong)?)? {
         text += &handbook("Of this space", &record, words.as_deref());
@@ -285,6 +288,17 @@ fn be(order: &Order, name: &Key, came: Option<&Came>, desktop: &Desktop) -> Resu
     keep_tools(name, office.address(), office.seat(&own)?.tools, author)?;
     text += &handbook("Your own", &own, Some(&office.words(&own)?));
     Ok(text)
+}
+
+/// How many messages wait for an agent. Their words are not in an order, because they are none.
+fn unread(count: usize) -> String {
+    match count {
+        0 => String::new(),
+        1 => "\n\n**1 message waits for you.** Run `factkeep agent hear` first, and answer it.".to_owned(),
+        many => {
+            format!("\n\n**{many} messages wait for you.** Run `factkeep agent hear` first, and answer each.")
+        }
+    }
 }
 
 /// Keeps what an agent that only logged in may do with its tools, for the hook in its window. Without an approved

@@ -18,9 +18,12 @@ export function nextFor(line: Line, role: Role, isRun: boolean): Next {
   return decides && line.seat.place === "writes" ? "work" : "nothing";
 }
 
-/** Nobody can write to an agent in a window, so it has no talk. */
-export const tabsOf = (isRun: boolean): (typeof TABS)[number][] => TABS.filter(({ id }) => isRun || (id !== "inbox" && id !== "outbox"));
-export const openTab = (wanted: TabId, isRun: boolean): TabId => (tabsOf(isRun).some(({ id }) => id === wanted) ? wanted : "overview");
+/** Whether it reads its messages in a window of its own. */
+export const readsHere = ({ approved, seat }: Line): boolean => approved !== undefined && seat.window && !seat.runs;
+
+/** One that nobody reads messages to has no tabs for them. */
+export const tabsOf = (hasTalk: boolean): (typeof TABS)[number][] => TABS.filter(({ id }) => hasTalk || (id !== "inbox" && id !== "outbox"));
+export const openTab = (wanted: TabId, hasTalk: boolean): TabId => (tabsOf(hasTalk).some(({ id }) => id === wanted) ? wanted : "overview");
 
 type Listed = Pick<TaskLine, "key" | "title" | "state" | "thrown_away">;
 /** What it asks a person, the one that waits longest first. */

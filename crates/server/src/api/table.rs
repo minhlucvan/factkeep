@@ -941,7 +941,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read(
             "/v1/messages",
             "messages",
-            "Gives the talk with an agent that a harness runs, and whether it is stopped.",
+            "Gives the talk with an agent, and whether it is stopped.",
             || get(messages::list),
         )
     },
@@ -1587,7 +1587,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action(
             "/v1/do/message.write",
             "message_write",
-            "Says something to an agent that a harness runs, stops it, or lets it go on.",
+            "Writes to an agent. One that a harness runs can also be stopped, and may then go on.",
             || post(actions::messages::write),
         )
     },
@@ -1598,7 +1598,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action(
             "/v1/do/message.hear",
             "message_hear",
-            "Says what became of a message. Only the runner of that agent does this.",
+            "Says what became of a message. Only that agent does this, or its runner.",
             || post(actions::messages::hear),
         )
     },

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Agents, TaskLine } from "../../client/shapes.ts";
-import { asksOf, nextFor, openTab, sorted, tabsOf } from "./next.ts";
+import { asksOf, nextFor, openTab, readsHere, sorted, tabsOf } from "./next.ts";
 
 type Line = Agents["agents"][number];
 const line = (more: Partial<Line> = {}): Line => ({ agent: "agents/keeper", approved: 1, seat: { place: "writes", window: true, tools: {} }, stands: "team", heard_at: "2026-12-30T08:00:00Z", quiet: false, ...more });
@@ -32,7 +32,11 @@ test("nobody is offered what they may not do", () => {
 
 // Scenario: agents-as-pages: An agent that a runner starts
 // Scenario: agents-as-pages: An agent in a window
-test("one in a window has no tab for a talk that nobody can have", () => {
+// Scenario: agents-as-pages: An agent without a window of its own
+test("only one that nobody can write to has no tab for a talk", () => {
+  const { approved: _, ...isNew } = line({ waits: 1 });
+  const seat = { place: "writes" as const, window: false, tools: {} };
+  expect([line(), line({ quiet: true }), isNew, line({ seat }), line({ seat: { ...seat, runs: "plugins/dsh" } })].map(readsHere)).toEqual([true, true, false, false, false]);
   expect(tabsOf(true).map(({ name }) => name)).toEqual(["Overview", "Inbox", "Outbox", "Tasks", "Journal", "Settings"]);
   expect(tabsOf(false).map(({ name }) => name)).toEqual(["Overview", "Tasks", "Journal", "Settings"]);
   expect([openTab("inbox", false), openTab("inbox", true), openTab("tasks", false)]).toEqual(["overview", "inbox", "tasks"]);

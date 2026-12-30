@@ -6,7 +6,7 @@ use std::io::Read;
 use std::time::{Duration, Instant};
 
 use factkeep_app::{Address, Error, visible};
-use factkeep_contract::{Author, Clock, Key, Leave};
+use factkeep_contract::{Author, Clock, Key, Leave, Message};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -117,9 +117,19 @@ fn waits(told: &Told, desktop: Desktop) -> Says {
     };
     let is_still =
         || matches!(Agents::of_session(session), Ok(Some(now)) if now == (address.clone(), agent.clone()));
-    let Some(new) = desktop.wait_for_news(MOST, &waiter.told(), is_still)? else { return Ok(None) };
-    waiter.tell(&new)?;
-    eprintln!("There is work for `{agent}` on Factkeep. Run `factkeep start next`, and do what it prints.");
+    let told = waiter.told();
+    let Some(all) = desktop.wait_for_news(MOST, &told, is_still)? else { return Ok(None) };
+    waiter.tell(&all)?;
+    let new = all.iter().filter(|one| !told.contains(one));
+    let (messages, tasks): (Vec<_>, Vec<_>) = new.partition(|one| one.starts_with(Message::SCOPE));
+    if !messages.is_empty() {
+        eprintln!("Somebody wrote to `{agent}` on Factkeep. Run `factkeep agent hear`, and answer.");
+    }
+    if !tasks.is_empty() {
+        eprintln!(
+            "There is work for `{agent}` on Factkeep. Run `factkeep start next`, and do what it prints."
+        );
+    }
     // Only this code wakes the window. Nothing is open that would have to be closed.
     std::process::exit(2);
 }

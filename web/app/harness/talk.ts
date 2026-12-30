@@ -6,6 +6,8 @@ export type Harnessed = HarnessAgents["agents"][number];
 /** `stopping` and `closing` were told to stop or to be off, and their runner did not say yet that it is done. */
 type Is = "work" | "ready" | "stopping" | "closing" | "stopped" | "itself" | "off" | "away" | "never";
 export type Stand = { is: Is; words: string };
+/** How a window stands that reads the messages itself. `closed` was not heard for long, or never. */
+export type Reader = Stand | { is: "open" | "closed"; words: string };
 
 /** Whether a runner told something of this agent not long ago. A runner that waits does so at least every two minutes. That
  * the login of the agent was used proves nothing: `factkeep runner check` uses it too. */
@@ -35,8 +37,8 @@ export function whyStopped(line: Harnessed, now: number): string | undefined {
 export const notYet = ({ halted, work }: Harnessed, now: number): string | undefined =>
   !halted || halted.arrived ? undefined : isOn(work, now) ? "It is ending all that it started" : "Its computer does not answer, so it may still work";
 /** Whether only somebody at its computer lets it work again. */
-export const isOff = ({ is }: Stand): boolean => is === "off" || is === "closing";
-export const isHalted = ({ is }: Stand): boolean => is === "stopped" || is === "itself" || is === "off";
+export const isOff = ({ is }: Reader): boolean => is === "off" || is === "closing";
+export const isHalted = ({ is }: Reader): boolean => is === "stopped" || is === "itself" || is === "off";
 
 const short = (count: number): string => {
   const [size, sign] = count >= 1e6 ? [1e6, " M"] : count >= 10_000 ? [1000, " k"] : [1, ""];
@@ -76,7 +78,7 @@ export const inboxOf = (all: Messages["messages"], agent: string): Received[] =>
     const { key, by, at, says, state } = one;
     const text = wordsIn(one);
     const stands: How = "waits" in state ? "waits" : "given" in state ? "reads" : "lost" in state ? "lost" : text === undefined ? "did" : "answered";
-    const since = "done" in state ? state.done.at : "lost" in state ? state.lost.at : undefined;
+    const since = "given" in state ? state.given.at : "done" in state ? state.done.at : "lost" in state ? state.lost.at : undefined;
     return { key, by, at, text, order: orderIn(one), isNow: "words" in says && says.words.now === true, stands, since, why: "lost" in state ? state.lost.why : undefined };
   });
 

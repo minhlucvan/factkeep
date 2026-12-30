@@ -44,3 +44,12 @@
 | By hand against the server of 0.3.0, at 390 and wide, light and dark | The front page, its tabs and the handbook to read are as in the drawing. A stand-in gave what only the new server has: the program, the look, and the copies of an agent |
 
 **Not run yet, and not compiled either:** `crates/server/src/inside.rs`, its tests `inside::`, the samples in `shapes::`, and all walks that look for the new page. Nobody has seen the editor in a handbook. By reading the code only: a program that keeps a folder in step passes over the views of a collection (`the_views_of_a_collection_are_no_file`), so format 5 should not stop it.
+
+## Part 5: messages to an agent in a window
+
+| What | Result |
+| --- | --- |
+| `pnpm --dir web exec vitest run` | 1,123 passed |
+| By hand with stand-in messages, at 390 and wide, light and dark | Read, answered and waiting messages, the outbox, and sending one more look as in the drawing. Nothing scrolls sideways |
+
+**Not run yet, and not compiled either:** all of the Rust code and its tests: `messaging`, `hooks::`, `returning::`, `inside::`, and the walk `a_person_writes_to_an_agent_in_a_window`. No test was seen to fail first, because building waits for its turn. The new tests must run against the code of before then.

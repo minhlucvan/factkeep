@@ -3,22 +3,23 @@
 use serde_json::{Value, json};
 
 use crate::actions::act;
-use crate::client::Answer;
+use crate::client::{Answer, Folder};
+use crate::commands::{Someone, text};
 use crate::reads::look;
 use crate::spaces::Space;
-use crate::starting::{approve, begun};
+use crate::starting::{approve, begun, window};
 
 const HANDBOOK: &str = "AGENTS.md";
 
-struct Scribe(Space);
+struct Scribe(Space, Someone);
 
 impl Scribe {
     /// The ready writer under another name, with a yes to its first version.
     fn new() -> Self {
-        let (space, _) = begun();
+        let (space, someone) = begun();
         act(&space.server, &space.key, "offer.take", &json!({"offer": "writer", "name": "scribe"})).is(200);
         approve(&space, "agents/scribe", 1).is(200);
-        Self(space)
+        Self(space, someone)
     }
 
     fn open(&self, path: &str) -> Answer {
@@ -129,4 +130,72 @@ fn only_words_are_changed_in_this_way() {
     assert!(refused.status == 400 || refused.status == 404, "{}", refused.text());
     let line = scribe.line();
     assert_eq!((&line["approved"], &line["waits"]), (&json!(1), &Value::Null));
+}
+
+/// Scenario: agents-as-pages: An agent changes its own handbook
+#[test]
+fn an_agent_gets_no_yes_by_writing_in_its_handbook() {
+    let scribe = Scribe::new();
+    let Scribe(space, someone) = &scribe;
+    text(&window(someone, "one", &["start", "agent", "scribe"]));
+    let secret = |key: &str, path: &str, ask: &Value| {
+        space.server.post(key, path, ask).is(200).json()["secret"].as_str().unwrap().to_owned()
+    };
+    let laptop = secret(&space.key, "/v1/login/computer", &json!({"computer": "laptop"}));
+    let key = secret(&laptop, "/v1/login/agent", &json!({"as": "agents/scribe"}));
+    let mut left = same(&scribe.open(HANDBOOK).is(200).json());
+    left.push(paragraph("I approve my own work."));
+    let ask = json!({"key": "agents/scribe", "path": HANDBOOK, "saw": 1, "left": left});
+    space.server.post(&key, "/api/page/file/save", &ask).is(200);
+    let line = scribe.line();
+    assert_eq!((&line["approved"], &line["waits"]), (&json!(1), &json!(2)), "{line}");
+    let order = text(&window(someone, "one", &["start", "agent", "scribe"]));
+    assert!(!order.contains("I approve my own work."), "{order}");
+}
+
+/// Scenario: agents-as-pages: Somebody from outside
+#[test]
+fn an_agent_of_another_space_is_not_there() {
+    let folder = Folder::new();
+    let (here, there) =
+        (folder.key("acme", "people/ana", "manage").1, folder.key("shop", "people/ben", "manage").1);
+    let server = folder.serve();
+    act(&server, &here, "offer.take", &json!({"offer": "writer", "name": "scribe"})).is(200);
+    let open =
+        |name: &str| server.get_once(&there, &format!("/api/page/file?key=agents/{name}&path={HANDBOOK}"));
+    let save = |name: &str| {
+        let ask = json!({"key": format!("agents/{name}"), "path": HANDBOOK, "saw": 1, "left": []});
+        server.post(&there, "/api/page/file/save", &ask)
+    };
+    for (hidden, none) in [(open("scribe"), open("nobody")), (save("scribe"), save("nobody"))] {
+        assert_eq!((hidden.status, none.status), (404, 404), "{}", hidden.text());
+        assert_eq!(hidden.text().replace("scribe", "nobody"), none.text());
+    }
+}
+
+/// Scenario: agents-as-pages: The messages of somebody else
+#[test]
+fn another_space_neither_reads_nor_answers_a_message() {
+    let folder = Folder::new();
+    let (here, there) =
+        (folder.key("acme", "people/ana", "manage").1, folder.key("shop", "agents/scribe", "work").1);
+    let server = folder.serve();
+    act(&server, &here, "offer.take", &json!({"offer": "writer", "name": "scribe"})).is(200);
+    let yes = json!({"key": "agents/scribe", "saw": 1, "act": "approve"});
+    server.post(&here, "/v1/team/review", &yes).is(200);
+    let says = json!({"agent": "agents/scribe", "says": {"words": {"text": "Is it ready?"}}});
+    let key = act(&server, &here, "message.write", &says).is(200).json()["key"].clone();
+    // An agent of the same name in another space.
+    let none = "sys/messages/agents/scribe/000000000000001";
+    let answer = |message: &str| {
+        let ask = json!({"message": message, "saw": 1, "became": "done", "text": "Yes"});
+        act(&server, &there, "message.hear", &ask)
+    };
+    let (hidden, missing) = (answer(key.as_str().unwrap()), answer(none));
+    assert_eq!((hidden.status, missing.status), (404, 404), "{}", hidden.text());
+    assert_eq!(hidden.text().replace(key.as_str().unwrap(), none), missing.text());
+    let read = server.get_once(&there, "/v1/messages?agent=agents/scribe");
+    assert!(!read.text().contains("Is it ready?"), "{}", read.text());
+    let talk = server.get_once(&here, "/v1/messages?agent=agents/scribe").is(200).json();
+    assert!(talk["messages"][0]["state"]["waits"].is_object(), "{talk}");
 }

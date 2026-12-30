@@ -134,7 +134,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
 
     // It has a yes and was never started.
     tab.go("/agents/planner", &there("planner"));
-    assert_eq!(tab.run(TABS), json!(["Overview", "Tasks", "Journal", "Settings"]));
+    assert_eq!(tab.run(TABS), json!(["Overview", "Inbox", "Outbox", "Tasks", "Journal", "Settings"]));
     tab.tab_to("Start it");
     tab.browser.press(&["Enter"]);
     tab.until("document.querySelector('.paste')");
@@ -384,6 +384,36 @@ fn else_was_faster(tab: &mut Tab, is_first: bool) {
         all["agents"].as_array().unwrap().iter().find(|one| one["agent"] == "agents/writer").unwrap();
     assert_eq!(writer["stands"], trial["stands"]);
     assert_eq!(tab.run("location.pathname.endsWith('/people')"), true);
+}
+
+/// Scenario: agents-as-pages: An agent in a window
+/// Scenario: agents-as-pages: Read and not answered
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_writes_to_an_agent_in_a_window() {
+    let (mut tab, _) = a_team();
+    let login = tab.post("/v1/do/login.agent", &json!({"as": "agents/writer"}));
+    let writer = login["secret"].as_str().unwrap().to_owned();
+    tab.go("/agents/writer?at=inbox", "document.querySelector('#main textarea')");
+    assert_eq!(tab.run(&format!("{TABS}.length")), 6);
+    tab.run("document.querySelector('#main textarea').focus()");
+    tab.browser.write("Is the poster ready?");
+    tab.run("[...document.querySelectorAll('#main button')].find((it) => it.textContent === 'Send').click()");
+    tab.until(&format!("{WORDS}.includes('Not read yet')"));
+    let hears = |tab: &Tab, became: &str, text: &str| {
+        let newest = tab.get("/v1/messages?agent=agents/writer")["messages"][0].clone();
+        let ask = json!({"message": newest["key"], "saw": newest["version"], "became": became, "text": text});
+        tab.post_as(&writer, "/v1/do/message.hear", &ask);
+    };
+    hears(&tab, "given", "");
+    tab.go("/agents/writer?at=inbox", &format!("/Read \\d\\d:\\d\\d/.test({WORDS})"));
+    let words = tab.run(WORDS).as_str().unwrap().to_owned();
+    assert!(!words.contains("Answered"), "it only read it: {words}");
+    for never in ["Stop", "Turn it off"] {
+        assert!(!words.contains(never), "nobody can stop a window from here: {words}");
+    }
+    hears(&tab, "done", "It is on your desk.");
+    tab.go("/agents/writer?at=outbox", &format!("{WORDS}.includes('It is on your desk.')"));
 }
 
 /// Whoever only reads sees all of it and changes nothing. One that is quiet can be brought back.

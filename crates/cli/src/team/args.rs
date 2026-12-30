@@ -914,7 +914,7 @@ Its handbook then waits for a yes, and you can change every word of it.")]
         #[arg(long = "as", value_name = "NAME")]
         name: Option<String>,
     },
-    /// Write to an agent that a harness runs. It answers below: see `agent talk`
+    /// Write to an agent that works in a window or that a harness runs. It answers below: see `agent talk`
     #[command(after_help = "\
 Examples:
   factkeep agent say builder 'Which files do you have?'
@@ -923,13 +923,25 @@ Examples:
         /// Its name: `builder` means agents/builder
         name: String,
         words: String,
-        /// Stop what it does now, and say this at once. It keeps its task
+        /// Stop what it does now, and say this at once. It keeps its task. Not for one in a window
         #[arg(long)]
         now: bool,
     },
     /// Show what was said to an agent, and what it answered
     #[command(after_help = "Example: factkeep agent talk builder")]
     Talk { name: String },
+    /// Read what people wrote to you. Each message then counts as read. For an agent in a window
+    #[command(after_help = "Example: factkeep agent hear")]
+    Hear {},
+    /// Answer one message that people wrote to you
+    #[command(after_help = "\
+Example: factkeep agent answer sys/messages/agents/writer/001798633824775 'The offer is ready.'")]
+    Answer {
+        /// The message, as `agent hear` names it
+        #[arg(value_parser = Key::parse)]
+        message: Key,
+        words: String,
+    },
     /// Show what an agent does right now. This is never stored
     #[command(after_help = "Example: factkeep agent work builder")]
     Work { name: String },

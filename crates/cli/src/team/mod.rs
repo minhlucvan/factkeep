@@ -241,8 +241,9 @@ impl Desktop {
         Ok(Some(found))
     }
 
-    /// Waits for a task that this window was not told of, and gives all that are ready then, each with its version.
-    /// `None` means that it waits no more: it holds one, it is another agent now, or it began `most` today.
+    /// Waits for a task or a message that this window was not told of, and gives all that are there then, each with its
+    /// version. Whoever holds a task waits only for messages. `None` means that it waits no more: it holds
+    /// one and reads no messages here, it is another agent now, or it began `most` today.
     pub fn wait_for_news(
         &self,
         most: u32,
@@ -252,16 +253,23 @@ impl Desktop {
         let office = self.office()?.0;
         let me = office.me()?;
         let is_admin = me.name == ADMIN;
+        let own = locate::agent(&me.name)?;
+        let hears = office.hears(&me.name);
         let look = || -> Answered<Option<Vec<String>>> {
             // First up to where it is known, so that nothing is missed between the two.
             let (beside, upto) =
                 if is_admin { office.beside()? } else { (Beside::new(), office.ready(1)?.upto) };
+            let unread = if hears { office.unread(&own)? } else { Vec::new() };
             let inbox = office.inbox(None)?;
-            if !inbox.holds.is_empty() {
+            let holds = !inbox.holds.is_empty();
+            if holds && !hears {
                 return Ok(None);
             }
             let ready = inbox.ready.into_iter().map(|line| format!("{}@{}", line.key, line.version.0));
-            let ready: Vec<_> = ready.chain(beside.into_values().flatten()).collect();
+            let ready = ready.chain(beside.into_values().flatten());
+            // A task that it was not told of stays news until it holds none.
+            let ready = ready.filter(|task| !holds || told.contains(task));
+            let ready: Vec<_> = ready.chain(unread).collect();
             if ready.iter().all(|task| told.contains(task)) {
                 office.changed(upto)?;
                 return Ok(Some(Vec::new()));
