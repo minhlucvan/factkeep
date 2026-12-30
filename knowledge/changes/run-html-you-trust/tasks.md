@@ -8,5 +8,5 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 - [ ] 1.4 **Stop.** Somebody who did not write it brings twenty pages that try to get out: the login, the app, other addresses, new windows, an endless loop, a false login. In Chrome, Firefox and Safari. A run in Chrome alone is not enough
 - [ ] 1.5 `read` and `on` for views. Needs `make-views`
 - [ ] 1.6 `do`, with the question outside the frame. Needs `build-apps-in-a-space`
-- [ ] 1.7 The guide for agents, with one good example that brings its library along
+- [x] 1.7 The guide for agents, with one good example that brings its library along — `docs/trusted-html.md` on 31 December 2026, with a self-contained HTML view whose library is local; validated with `factkeep artifact put`
 - [ ] 1.8 Everything. Test: `cargo xtask verify`
