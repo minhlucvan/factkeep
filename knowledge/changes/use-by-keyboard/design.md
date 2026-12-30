@@ -34,7 +34,7 @@ The first letter means one thing wherever it works. `Y`, `N`, `B`, `L` and `Z` a
 | `X` | selects: in a list this entry too, on a page [the part where one was](#selecting-parts-of-a-page) | 2 |
 | `G` then `T` `P` `K` `A` `G` `M` `J` | goes to Today, pages, tasks, agents, the graph, members, the journal | 3 |
 | `A` then `P` `T` `F` | adds a page, a task, a property (a field) | 3 |
-| `H` | gives a job to an agent. [What is in front goes along](#giving-a-job-to-an-agent) | 2 |
+| `H` | hands work to the team. [What is in front goes along](#handing-work-to-the-team) | 2 |
 | `M` then a place | moves the page. The box to find a place opens at once | 3 |
 | `S` then `L` `H` `C` | shows the side list, the history, the comments | 3 |
 | `.` | the same again, on the entry where the keyboard is | 4 |
@@ -47,7 +47,7 @@ What works today goes on working: `⌘\`, `⌘,`, all keys in a text, and `Alt` 
 
 ## Areas
 
-There are three: the side list, the list, and the open page. One is in front, and its mark is strong. In the others it is pale.
+There are three: the side list, the list, and the open page. One is in front, and its mark is strong. In the others it is pale. In Today, what waits is gone through on a page of its own since 0.3: its list at the left is the list, and the entry beside it is the open page.
 
 | Key | Does |
 | --- | --- |
@@ -98,38 +98,32 @@ A second tester found five faults in the page that one can play, on 29 December 
 | A button came where another one had been | Where a button was that decides, no other button that decides stands at once. The next entry takes nothing for 0.4 seconds |
 | A lesson went on after a wrong step | A step is done when its command ran, and not when any key was pressed |
 
-**A lesson has examples of its own.** It never works on what really waits, because someone who learns presses `Y` to see what happens. The examples exist only in the app, are marked as examples, and send nothing to the server.
+**A lesson has examples of its own.** It begins only when somebody asks for it, with "learn" or "help" in the box. Nothing on an everyday page offers it. It never works on what really waits, because someone who learns presses `Y` to see what happens. The examples exist only in the app, are marked as examples, and send nothing to the server.
 
-## Giving a job to an agent
+## Handing work to the team
 
-What is said here is for a job to one agent. The change `talk-to-agents-anywhere` makes the same box one for questions, teams and whole conversations. If both are built, there is one box, and its words count.
-
-
-`H` or the button "Give to an agent" opens the window that is there already, `GiveWork` in `tasks/giving.tsx`, with the agents to choose from below the words. `A` `T` opens the same one for a task that is for anybody. There are not two windows.
+On 30 December 2026 the owner said that a person does not pick the agent. Work goes to the team, and the agents take, share and hand over by the handbook. So `H` has no list of agents. Calling agents anywhere, with whole conversations, is the change `talk-to-agents-anywhere` and is not built here.
 
 | Question | Answer |
 | --- | --- |
-| How does one write it? | In one's own words. The first sentence is the title, as today |
-| Who? | The agents that can take tasks (`takeTasks`), with what each is for. Arrows choose, or `@` and a name in the words. Whoever is open or was asked last stands first |
-| How does one send it? | `Enter`, once there are words and an agent. `⇧Enter` begins a new line. Without words nothing is sent |
-| What is made? | A task, over `task_assign`. A message to an agent is talk and no job, and stays where it is |
-| Does the result wait? | Yes. For an agent, `taskOfWords` sets `needs_yes` today, so it comes to Today |
+| What opens? | One line at the lower edge, with room for more lines. `A` `T` makes a page of work, as "New task" does, for whoever wants to write more first |
+| How does one write it? | In one's own words. The first sentence is the title |
+| Who gets it? | The team. Who wants to name somebody writes `@` and a name, as in a comment |
+| How does one send it? | `Enter`, once there are words. `⇧Enter` begins a new line |
+| What is made? | A task, over `task_assign` |
+| Does the result wait? | Yes, so it comes to Today |
 | Who sees it? | From the role to work. Others do not have the key, the button or the command |
 
-**What goes along** is shown in the window, and one can take it out:
+On a page of work that is not handed over yet, `H` does what its button "Hand over" does, and so does `⌘Enter`. There are not two ways to begin the same work.
 
-| In front | The task gets |
-| --- | --- |
-| a page | this page in `inputs`, in the version that is seen, and as the `page` where the task stands |
-| selected parts | the same, and their words in the goal, marked as quoted |
-| an agent | nothing. The agent is chosen already |
+**What goes along** is shown in the line, and one can take it out: the page in front, in the version that is seen, or the selected parts with their words, marked as quoted.
 
-**What the agent may change** does not come from this window. `page` gives no right. A task without a `scope` is not narrowed (`agent-tasks`), so the agent may write where its own rights let it, as with each task that is given today. What it makes waits for a yes, and the approved version holds until then. For who wants it narrower, the window has "Only this page and what is below it", which sets `scope`. It is off at first, because many jobs about a page make something else, such as a list or a letter. The server refuses what this person may not give, as today.
+**What the agent may change** does not come from this line. A page that goes along gives no right. What is made waits for a yes, and the approved version holds until then. For who wants it narrower, the line has "Only this page and what is below it", which sets `scope`. It is off at first, because much work about a page makes something else, such as a list or a letter. The server refuses what this person may not give, as today.
 
-**Afterwards nobody is moved.** Today `GiveWork` goes to the page of the task. With `H` one stays where one was, and the top says "Given to stock", with a button to take it back, which drops the task. It does not say "has begun": an agent begins only when it takes the task, and that can last if its program does not run. Then the top says so, as comments do today.
+**Afterwards nobody is moved.** One stays where one was, and the top says "Handed to the team", with a button to take it back, which drops the task. It does not say that somebody has begun: that is so only when an agent takes it.
 
-- **Working:** at the side list an agent has a mark while it holds a task, with the name of the task for whoever points at it or uses a screen reader. For DeepAgent `useJob` knows it already. For the others it has to come from the tasks that they hold.
-- **Done:** once, when the result waits for a yes, the top says so with "Show it" and the keys `G` `T`. Several at the same time are one line. While someone writes, it waits until they are done.
+- **Working:** at the side list an agent has a mark while it holds a task, with the name of the task for whoever points at it or uses a screen reader.
+- **Done:** once, when the result waits for a yes, the top says so with "Show it". Several at the same time are one line. While someone writes, it waits until they are done.
 
 ## Everything by keys
 
@@ -149,7 +143,7 @@ In a try of the playable page, someone typed "why" where no text was, and the `y
 
 On the screen the entry goes at once, so nobody waits. Only the request to the server waits. The other way, to send it at once and take it back, is worse: an agent or a synced file could follow the yes in between, and the journal would keep a yes and its end that nobody meant. Who leaves the page in this time meant the yes, so it is sent then. If the server refuses it, the entry comes back with the reason, as today. The app says "Approved" only when the server took it. Until then the entry has only left. A no and a "later" go the same way.
 
-The two times are first guesses. Task 4.3 tries them with five people.
+"Later" opens the days to choose from since 0.3. The day that one chooses is then the decision. The two times are first guesses. Task 4.3 tries them with five people.
 
 ## Writing
 
@@ -263,7 +257,7 @@ What has to be added, each with a scenario: a thread on several parts, and putti
 
 ## The film
 
-About a minute, with keys only, in the invented company Fernhill of `docs/film`. For the README of 0.3 it is a story of its own. It is recorded from the real app, and not from the page that one can play. The pointer is not there at all, and each press is shown at the edge, so that one can follow the hands.
+About a minute, with keys only, in the invented company Fernhill of `docs/film`. For the README it is a story of its own. It is recorded from the real app, and not from the page that one can play. The pointer is not there at all, and each press is shown at the edge, so that one can follow the hands.
 
 | | A person | Keys | One sees |
 | --- | --- | --- | --- |
@@ -272,12 +266,12 @@ About a minute, with keys only, in the invented company Fernhill of `docs/film`.
 | 3 | asks about one number | `C`, words, `⌘Enter` | the comment at its place, and the answer of the agent |
 | 4 | says yes | `Y` | the next one comes by itself |
 | 5 | does not remember a key | `A`, and waits | **the hint: `P` page, `T` task, `F` property** |
-| 6 | gives a job to an agent | `Esc`, `H`, words, `Enter` | the agent works, at the side, and the page is still the same |
+| 6 | hands work to the team | `Esc`, `H`, words, `Enter` | an agent takes it, at the side, and the page is still the same |
 | 7 | puts the same property on four pages | a change, then `J` `.` `J` `.` `J` `.` | four rows change in a beat. This is the picture that people remember |
 | 8 | hears that it is done | `G` `T`, `Y` | the result waits, and a yes |
 | 9 | looks at what it all is | `G` `G` | the graph |
 
-The film for 0.3 leaves out step 7, because `.` comes with 0.4. Steps 1 to 6 show the whole promise. `film.mjs` presses real keys already, and needs `⌘`, arrows and Tab. A walk goes the same way and fails if a step needs a pointer, so the film cannot promise more than the app does.
+`film.mjs` presses real keys already, and needs `⌘`, arrows and Tab. A walk goes the same way and fails if a step needs a pointer, so the film cannot promise more than the app does.
 
 ## Weighed and left
 

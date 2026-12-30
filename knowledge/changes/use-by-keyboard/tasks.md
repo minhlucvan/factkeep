@@ -1,6 +1,6 @@
 # Tasks
 
-The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4. What one sees, in parts 2 and 3, waits until the owner has seen its design. `decide-in-today`, `make-the-frame-people-can-use` and `open-in-a-window` touch the same files, so look at them first. Each task begins with a failing test.
+Part 1 is in 0.3. The owner said yes to the page that one can play on 30 December 2026, and parts 2 to 6 are for 0.4. The order is 2.11, then 2.1 to 2.8, then 3, then 2.9, 2.10, 2.12 and 4, then 5 and 6. Each task begins with a failing test.
 
 ## 1. One list
 
@@ -19,10 +19,10 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 - [ ] 2.6 "Writing. Esc when done", and nothing that was typed is lost
 - [ ] 2.7 `Space` to look, held or pressed
 - [ ] 2.8 The panel of keys, instead of the sheet "Keys to know"
-- [ ] 2.9 `H` with the window that gives work: what goes along, narrowing it with `scope`, and nobody is moved
+- [ ] 2.9 `H` hands work to the team: what goes along, narrowing it with `scope`, `@` for whoever wants to name one, and nobody is moved
 - [ ] 2.10 That an agent works, at the side list, and once that it is done
 - [ ] 2.11 A failing test for each of the five faults in "Nothing jumps under the hand", with real clicks, before the panel and `Y` are built
-- [ ] 2.12 A lesson with examples of its own, which sends nothing
+- [ ] 2.12 A lesson with examples of its own, which sends nothing. It begins only when somebody asks for it in the box
 
 ## 3. Chains
 
@@ -33,7 +33,7 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 
 - [ ] 4.1 `aria-keyshortcuts`, `/keys` in Markdown and JSON, `factkeep keys`, and the link in `/llms.txt`
 - [ ] 4.2 A walk through a morning with keys only, in the order of the film, in Chrome and in Safari's engine, in light and dark and at 375 pixels. Vietnamese and Japanese by hand in a real browser, and VoiceOver
-- [ ] 4.3 Five people who never saw the keys do three things without a mouse, and nobody helps. What stops two of them is changed
+- [ ] 4.3 Only the owner can arrange this one. Five people who never saw the keys do three things without a mouse, and nobody helps. What stops two of them is changed
 - [ ] 4.4 `⌘`, arrows and Tab in `docs/film/film.mjs`, and the film
 - [ ] 4.5 The check that all that can be clicked has a way with keys
 
@@ -44,7 +44,7 @@ The owner gave the go for parts 1 to 4 on 29 December 2026. Part 5 waits for 0.4
 
 ## 6. Selecting parts of a page
 
-A step of its own. It waits for the owner's yes to the page that one can play, and for the release in which it comes.
+A step of its own, after the others.
 
 - [ ] 6.1 A choice of whole parts in the editor, with `X`, arrows and `⇧`, the handle, and the bar below it
 - [ ] 6.2 Edit, delete and carry, for several parts too, each as one step of the editor's own history

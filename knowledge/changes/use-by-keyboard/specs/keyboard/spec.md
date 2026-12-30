@@ -54,35 +54,35 @@ A person SHALL be able to do each thing that the page in front can do with the b
 - **WHEN** Mai types its name
 - **THEN** the answer is the same as if there were no such task
 
-### Requirement: A job goes to an agent from anywhere
+### Requirement: Work goes to the team from anywhere
 
-Whoever may give work SHALL be able to give a job to an agent from each place, in their own words. The page, the selected parts or the agent in front SHALL go along, and the person MUST see that and be able to take it out. It SHALL be a task as any other. It MUST NOT give the agent a right that it does not have, and the person SHALL be able to narrow it to the page in front and what is below it. The person MUST stay where they are.
+Whoever may give work SHALL be able to hand it to the team from each place, in their own words, and MUST NOT have to choose an agent. The page or the selected parts in front SHALL go along, and the person MUST see that and be able to take it out. It SHALL be a task as any other. It MUST NOT give an agent a right that it does not have, and the person SHALL be able to narrow it to the page in front and what is below it. The person MUST stay where they are.
 
-#### Scenario: A job about the page in front
+#### Scenario: Work about the page in front
 
 - **GIVEN** a person who may write and reads a page
-- **WHEN** they press `H`, say what they want, choose an agent and press `Enter`
-- **THEN** the agent has a task that names this page in the version that was seen, its result will wait for a yes, and the person still has the same page before them
+- **WHEN** they press `H`, say what they want and press `Enter`
+- **THEN** the team has a task that names this page in the version that was seen, its result will wait for a yes, and the person still has the same page before them
 
 #### Scenario: Only this page
 
-- **GIVEN** a job that a person narrowed to the page in front
-- **WHEN** the agent hands in a change of another page
+- **GIVEN** work that a person narrowed to the page in front
+- **WHEN** an agent hands in a change of another page
 - **THEN** it is refused, as for each task with this scope
 
 #### Scenario: Someone who only reads
 
 - **WHEN** a person with the role to read presses `H`, or looks for it in the box
-- **THEN** no window opens, and the box does not offer it
+- **THEN** nothing opens, and the box does not offer it
 
-#### Scenario: The agent is not there
+#### Scenario: Nobody is there
 
-- **WHEN** a person gives a job to an agent whose program does not run
+- **WHEN** a person hands over work and no agent runs that can take it
 - **THEN** the task is made, and the app says that nobody has begun and what helps
 
 #### Scenario: It is done
 
-- **GIVEN** a person who gave a job and goes on writing in a page
+- **GIVEN** a person who handed over work and goes on writing in a page
 - **WHEN** the result waits for a yes
 - **THEN** their cursor and page stay, and when they stop writing the app says it once, with the way to it
 
@@ -97,7 +97,7 @@ Each thing that can be clicked SHALL be reached with `Tab` or have a command or 
 
 #### Scenario: A morning without a mouse
 
-- **WHEN** a person decides what waits, reads a source, comments, gives a job to an agent, finds a task and says yes to its result, with keys only
+- **WHEN** a person decides what waits, reads a source, comments, hands work to the team, finds a task and says yes to its result, with keys only
 - **THEN** each of these is done, and the pointer was never used
 
 ### Requirement: A panel of keys that stays
