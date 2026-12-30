@@ -634,7 +634,7 @@ pub(crate) async fn call(
                         shown
                     }
                     Do::Ask => {
-                        block_on(space.team.ask(who, &Ask { held, question: text }))?;
+                        block_on(space.team.ask(who, &Ask { held, question: text, questions: Vec::new() }))?;
                         json!({"note": "a person will answer. You no longer hold the task"})
                     }
                     Do::GiveUp => {
@@ -953,7 +953,9 @@ fn claim_shown(
     caller: &Caller,
     now: Timestamp,
     who: &Who,
-    Claimed { held: at, task, new_words, tips, instructions, from_outside, on_trial, trying, comments }: Claimed,
+    Claimed {
+        held: at, task, new_words, tips, instructions, from_outside, on_trial, trying, comments, ..
+    }: Claimed,
     held: Value,
 ) -> ClaimShown {
     let space = &*caller.workspace;
@@ -1376,6 +1378,8 @@ fn push(
         stays,
         next: Vec::new(),
         words,
+        order: None,
+        seen: Vec::new(),
         dry_run: false,
     })
 }

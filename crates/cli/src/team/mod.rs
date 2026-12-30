@@ -479,7 +479,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         }
         TeamCommand::Ask { question, claim } => {
             let (office, grip) = desktop.grip(claim)?;
-            let line = office.ask(&Ask { held: grip.held(), question })?;
+            let line = office.ask(&Ask { held: grip.held(), question, questions: Vec::new() })?;
             Said::new(show::line(&line), json!(line))
         }
         TeamCommand::GiveUp { note, drop, claim } => {
@@ -507,7 +507,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         }
         TeamCommand::Answer { task, text, saw, drop } => {
             let office = desktop.office()?.0;
-            let answer = Answer { task, saw, text, drop };
+            let answer = Answer { task, saw, text, drop, answers: Vec::new() };
             let line = office.answer(&answer).map_err(|refusal| office.not_decided(refusal, &answer.task))?;
             Said::new(show::line(&line), json!(line))
         }
@@ -754,6 +754,8 @@ fn edited(office: &Office, page: EditedPage, held: Option<Held>, dry_run: bool) 
         stays: std::collections::BTreeMap::new(),
         next: vec![],
         words: None,
+        order: None,
+        seen: Vec::new(),
         dry_run,
     })?;
     let done = if dry_run { "would be written" } else { "written" };
@@ -794,6 +796,8 @@ fn only(made: Made) -> Push {
         stays: std::collections::BTreeMap::new(),
         next: vec![],
         words: None,
+        order: None,
+        seen: Vec::new(),
         dry_run: false,
     }
 }

@@ -86,7 +86,8 @@ fn stage<S: Store>(world: &World<S>, task: &Key) -> Stage {
 
 fn answer<S: Store>(world: &World<S>, task: &Key, drop: bool) -> Result<(), Error> {
     let saw = world.get(task.as_str()).unwrap().version;
-    let answer = Answer { task: task.clone(), saw, text: "Because I say so".into(), drop };
+    let answer =
+        Answer { task: task.clone(), saw, text: "Because I say so".into(), drop, answers: Vec::new() };
     block_on(world.team.answer(&ana(), &answer)).map(drop_it)
 }
 
@@ -260,7 +261,7 @@ fn answered_while_late<S: Store>(world: World<S>) {
     let task = world.assign(vec![new("only")]).remove(0);
     let me = agent("writer");
     let first = world.claim(&me).unwrap().held;
-    let ask = Ask { held: first.clone(), question: "Which one?".into() };
+    let ask = Ask { held: first.clone(), question: "Which one?".into(), questions: Vec::new() };
     block_on(world.team.ask(&me, &ask)).unwrap();
     for _ in 0..2 {
         assert!(matches!(world.push(&me, &done(&first)), Err(Error::Lost { .. })));
@@ -854,7 +855,7 @@ fn too_large<S: Store>(world: World<S>) {
         let refused = world.try_assign(&ana(), vec![wrong], None).unwrap_err().to_string();
         assert!(refused.contains(limit), "{refused}");
     }
-    let ask = Ask { held: held.clone(), question: long.clone() };
+    let ask = Ask { held: held.clone(), question: long.clone(), questions: Vec::new() };
     assert!(block_on(world.team.ask(&me, &ask)).unwrap_err().to_string().contains("artifact"));
     let give_up = GiveUp { held: held.clone(), note: long.clone(), drop: false };
     assert!(matches!(block_on(world.team.give_up(&me, &give_up)), Err(Error::Invalid(_))));
@@ -887,7 +888,8 @@ fn a_person_looks<S: Store>(world: World<S>) {
     let me = agent("writer");
     let task = world.assign(vec![new("only")]).remove(0);
     let held = world.claim(&me).unwrap().held;
-    block_on(world.team.ask(&me, &Ask { held, question: "Which one?".into() })).unwrap();
+    block_on(world.team.ask(&me, &Ask { held, question: "Which one?".into(), questions: Vec::new() }))
+        .unwrap();
     let price = json!({"key": "price", "set": {"value": 1, "kind": "observed"}});
     world.push(&me, &Push { facts: vec![price], ..one("report", None, "draft") }).unwrap();
     world.put("known", fact(json!(1), Status::Supported));
@@ -1246,7 +1248,8 @@ fn a_task_keeps_no_endless_notes() {
     let me = agent("writer");
     for _ in 0..5 {
         let held = world.claim(&me).unwrap().held;
-        block_on(world.team.ask(&me, &Ask { held, question: "?".repeat(15_000) })).unwrap();
+        block_on(world.team.ask(&me, &Ask { held, question: "?".repeat(15_000), questions: Vec::new() }))
+            .unwrap();
         answer(&world, &task, false).unwrap();
     }
     let note = Task::read(&world.get(task.as_str()).unwrap().fact).unwrap().note;

@@ -19,9 +19,9 @@ use crate::problem::Problem;
 
 pub fn job(command: JobCommand, desktop: &Desktop) -> Result<Said, Problem> {
     let shown = match command {
-        JobCommand::Begin { text, done_when, below, inputs, plan } => {
-            desktop.office_to_write()?.begin_job(&BeginJob { text, done_when, below, inputs, plan })?
-        }
+        JobCommand::Begin { text, done_when, below, inputs, plan } => desktop
+            .office_to_write()?
+            .begin_job(&BeginJob { text, done_when, below, inputs, plan, ..BeginJob::default() })?,
         JobCommand::Show { task } => desktop.office()?.0.job(&task)?,
     };
     Ok(Said::new(whole(&shown), json!(shown)))

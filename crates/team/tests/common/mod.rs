@@ -181,6 +181,8 @@ pub fn nothing(held: Option<&Held>) -> Push {
         stays: std::collections::BTreeMap::new(),
         next: Vec::new(),
         words: None,
+        order: None,
+        seen: Vec::new(),
         dry_run: false,
     }
 }

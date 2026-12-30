@@ -83,6 +83,22 @@ pub struct Task {
     /// a result does not rest on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applies: Vec<Applied>,
+    /// Whether a person still writes it, so that no program takes it or hears of it. Without this it is handed over, as
+    /// every task from before is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writing: bool,
+    /// The page that is its order, once a person handed it over. Without one its goal is the order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Order>,
+    /// The page that says how such work is done, if a person chose one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<Follows>,
+    /// What an agent saw for each box of the order. It is only the word of the agent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<BoxSeen>,
+    /// What an agent wants to know before it begins, while nobody has answered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<WorkQuestion>,
     /// What it has to do with what agents learned.
     #[serde(default, skip_serializing_if = "Tips::is_empty")]
     pub tips: Tips,
@@ -276,6 +292,66 @@ pub struct PlanAnswer {
     pub by: String,
     /// When.
     pub at: Timestamp,
+}
+
+/// The page that is the order of a task.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Order {
+    /// The page, at the version that counts. A claim sets it to the newest version for which a person stands, and whoever
+    /// claimed the task works by that one.
+    pub page: Dependency,
+    /// The person who handed over that version, or wrote it after they or another one had handed over the one before.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+    /// The answers of people that stand on the page only in a version that nobody handed over, because somebody else wrote
+    /// there too. They are part of the order all the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<PlanAnswer>,
+}
+
+/// The page that a task follows.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Follows {
+    /// The page.
+    pub page: Key,
+    /// The version that whoever claimed the task last works by. A claim sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<Version>,
+    /// Whether a person had approved that version. If not, it is information and no rule.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approved: bool,
+}
+
+/// What an agent saw for one box of its order. It goes by the words of the box, so with other words it says nothing.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoxSeen {
+    /// The words beside the box.
+    #[serde(rename = "box")]
+    pub words: String,
+    /// Whether the agent says that it is true.
+    pub is: bool,
+    /// What it saw, such as "152 words".
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub saw: String,
+    /// The agent.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// Something that an agent asks before it begins.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkQuestion {
+    /// The question, in one line.
+    pub text: String,
+    /// What to choose from, at most four. A person can always write another answer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<String>,
 }
 
 /// What a plan lets one of its tasks do.

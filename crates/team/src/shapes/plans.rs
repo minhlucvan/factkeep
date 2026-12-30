@@ -7,13 +7,21 @@ use serde::{Deserialize, Serialize};
 use super::{Held, Line, PageAt, UnsureStep};
 
 /// Gives a job to the team. It becomes a task and the page of that task. Needs `work`, and a person.
-#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BeginJob {
     /// What the person needs. The words are kept as they are. If they begin with a name such as `@penna`, the job is for
-    /// that one. Else any agent of the space can take it.
+    /// that one. Else any agent of the space can take it. It can be empty if there is a `title`.
+    #[serde(default)]
     pub text: String,
-    /// When it is done, one line each.
+    /// What it is called. Without one, the first words of `text`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Whether the person still writes on its page. Then nobody can take it before it is handed over with `task.give`. The
+    /// text of such a page names nobody, so an `@` in front stays words.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writing: bool,
+    /// When it is done, one line each. Each becomes a box at the end of its page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub done_when: Vec<String>,
     /// The page below which its page comes. Without one it comes at the top.

@@ -19,6 +19,7 @@ mod briefs;
 mod collections;
 mod deciding;
 mod following;
+mod handing;
 mod kinds;
 mod mandates;
 mod messages;
@@ -45,6 +46,10 @@ pub use following::{
     Around, DecideSteps, Follow, Followable, FollowableAsk, Followed, GiveStep, Happened, OfWork, PageSteps,
     PlaceResult, ReadFrom, ReadSteps, ResultOfWork, RunEvent, SendBack, Sign, Signed, StepDone, StepsAt,
     ToSign, UnsureStep, WaitsForMe, WorkAt, WorkIs,
+};
+pub use handing::{
+    AnswerTo, BoxShown, ChangedSince, FollowedPage, GiveTask, Missing, OrderShown, OrderText, PageInside,
+    SawBox, WorkPage,
 };
 pub use kinds::{
     ApproveRule, BeginPage, ChangeKind, ChangedKind, CheckMeanwhile, CheckRests, DoesStand, KindChange,
@@ -282,6 +287,9 @@ pub struct Line {
     /// Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub nobody_took: bool,
+    /// Whether a person still writes it, so that nobody can take it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub writing: bool,
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,
@@ -577,6 +585,12 @@ pub struct Claimed {
     /// Renewing does not give it again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub comments: Vec<Thread>,
+    /// The page that is the order, if a person handed one over. Then the goal of the task is only how it began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<OrderText>,
+    /// The page that says how such work is done, if it follows one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<FollowedPage>,
 }
 
 /// A tip that comes with a task.
@@ -851,6 +865,14 @@ pub struct Push {
     /// words of the claim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub words: Option<Version>,
+    /// The version of the page of the task that the work follows, if a person changed it after the claim. Without it, the
+    /// one of the claim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Version>,
+    /// What you saw for each box of the order. One that is not true, or that you leave out, stops nothing: a person sees it
+    /// first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<SawBox>,
     /// Tasks that follow from this one.
     #[serde(default)]
     pub next: Vec<NewTask>,
@@ -921,8 +943,13 @@ pub struct Assigned {
 pub struct Ask {
     /// The claim.
     pub held: Held,
-    /// What a person must decide.
+    /// What a person must decide. It can be empty if there are `questions`.
+    #[serde(default)]
     pub question: String,
+    /// What you want to know before you begin, all in one go: at most five, each with at most four answers to choose from.
+    /// Only for a task with a page of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub questions: Vec<WorkQuestion>,
 }
 
 /// What a person says about a task.
@@ -933,8 +960,13 @@ pub struct Answer {
     pub task: Key,
     /// The version that the person saw.
     pub saw: Version,
-    /// The answer, or why it is dropped.
+    /// The answer, or why it is dropped. It can be empty for a task with `questions`: then it begins with what is there.
+    #[serde(default)]
     pub text: String,
+    /// The answers to the questions that an agent asked before it began. Each comes onto the page of the task in the name
+    /// of this person, and becomes part of the order. What is left out stays open, and the agent hears so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<AnswerTo>,
     /// Drops the task, whatever its state, unless it is finished. Otherwise it is open again.
     #[serde(default)]
     pub drop: bool,

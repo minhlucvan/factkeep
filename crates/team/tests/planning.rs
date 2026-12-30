@@ -102,9 +102,8 @@ fn asks<S: Store>(world: &World<S>, text: &str, plan: bool) -> JobShown {
     let ask = BeginJob {
         text: text.into(),
         done_when: vec!["A new colleague finds the number of days".into()],
-        below: None,
-        inputs: Vec::new(),
         plan,
+        ..BeginJob::default()
     };
     block_on(world.team.begin_job(&ana(), &ask)).unwrap()
 }
@@ -401,7 +400,7 @@ fn ana_looks_at_noon<S: Store>(world: World<S>) {
     writes(&world, "writer", &task(0), "people/page-1");
     writes(&world, "checker", &task(1), "people/page-2");
     let held = world.claim_named(&agent("writer"), &task(2)).unwrap().held;
-    let ask = factkeep_team::shapes::Ask { held, question: "Which year?".into() };
+    let ask = factkeep_team::shapes::Ask { held, question: "Which year?".into(), questions: Vec::new() };
     block_on(world.team.ask(&agent("writer"), &ask)).unwrap();
     world.claim_named(&agent("checker"), &task(3)).unwrap();
 
@@ -449,7 +448,13 @@ fn a_line_that_points_nowhere<S: Store>(world: World<S>) {
         assert_eq!(plan.stops, [], "Ana reads it, and decides");
         let shown = start(&world, &ana(), &yes_to(&waits)).unwrap();
         assert_eq!(shown.tasks[0].line.is, Some(TaskIs::ToDo), "it waits for nothing that is not there");
-        let drop = Answer { task: shown.task.clone(), saw: shown.version, text: "Next.".into(), drop: true };
+        let drop = Answer {
+            task: shown.task.clone(),
+            saw: shown.version,
+            text: "Next.".into(),
+            drop: true,
+            answers: Vec::new(),
+        };
         block_on(world.team.answer(&ana(), &drop)).unwrap();
     }
     let twice = PLAN.replace("sick days.**", "holidays.**") + "   - After: Write the page about holidays\n";
@@ -628,13 +633,7 @@ fn ana_names_one<S: Store>(world: World<S>) {
     assert_eq!(asked.want, "@writer Make one page of them.", "her words are as she wrote them");
     assert!(world.claim(&agent("checker")).is_none());
     assert_eq!(world.claim(&agent("writer")).unwrap().held.task, asked.task);
-    let nobody = BeginJob {
-        text: "@nobody Make one page.".into(),
-        done_when: Vec::new(),
-        below: None,
-        inputs: Vec::new(),
-        plan: false,
-    };
+    let nobody = BeginJob { text: "@nobody Make one page.".into(), ..BeginJob::default() };
     refused(&world, || block_on(world.team.begin_job(&ana(), &nobody)));
 }
 
@@ -712,7 +711,12 @@ fn nobody_takes_it<S: Store>(world: World<S>) {
     let held = world.claim(&agent("writer")).unwrap().held;
     assert_eq!(held.task, asked.task, "it can still be taken");
     assert_eq!(lines(), []);
-    block_on(world.team.ask(&agent("writer"), &Ask { held, question: "Which year?".into() })).unwrap();
+    block_on(
+        world
+            .team
+            .ask(&agent("writer"), &Ask { held, question: "Which year?".into(), questions: Vec::new() }),
+    )
+    .unwrap();
     assert_eq!(lines().iter().map(|one| one.nobody_took).collect::<Vec<_>>(), [false]);
 }
 
@@ -748,7 +752,13 @@ fn an_ordinary_yes_is_refused<S: Store>(world: World<S>) {
 fn the_job_is_dropped<S: Store>(world: World<S>) {
     let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
     writes(&world, "writer", &shown.tasks[0].line.key, "people/holidays");
-    let drop = Answer { task: shown.task.clone(), saw: shown.version, text: "Not now.".into(), drop: true };
+    let drop = Answer {
+        task: shown.task.clone(),
+        saw: shown.version,
+        text: "Not now.".into(),
+        drop: true,
+        answers: Vec::new(),
+    };
     block_on(world.team.answer(&ana(), &drop)).unwrap();
     assert_eq!(world.state(&shown.tasks[0].line.key), State::Done, "what is done stays");
     assert!(matches!(world.state(&shown.tasks[1].line.key), State::Dropped(_)));

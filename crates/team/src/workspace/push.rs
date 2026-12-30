@@ -610,6 +610,8 @@ impl Workspace {
             stays: if done { look.stays.clone() } else { BTreeMap::new() },
             next: look.next.iter().map(|one| one.1.clone()).collect(),
             words: self.words,
+            order: None,
+            seen: Vec::new(),
             dry_run: false,
         };
         Ok((push, Sending { entries, told, done }))

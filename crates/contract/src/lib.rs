@@ -87,8 +87,9 @@ pub use store::{
 };
 pub use suggestion::{SaidOfTry, Suggestion, Tried, TryAct, TryState, Wrote};
 pub use task::{
-    Applied, Brief, BriefPage, Chosen, Claim, Closed, Drafted, Handed, Holder, Input, Lock, PageAnswer,
-    PageQuestion, Plan, PlanAnswer, PlanYes, Planned, State, Task, Tips, Wanted,
+    Applied, BoxSeen, Brief, BriefPage, Chosen, Claim, Closed, Drafted, Follows, Handed, Holder, Input, Lock,
+    Order, PageAnswer, PageQuestion, Plan, PlanAnswer, PlanYes, Planned, State, Task, Tips, Wanted,
+    WorkQuestion,
 };
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;

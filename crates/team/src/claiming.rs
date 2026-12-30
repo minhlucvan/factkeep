@@ -225,6 +225,8 @@ impl<S: Store> Team<S> {
                     on_trial: self.is_on_trial(who),
                     trying: self.trying(who).filter(|_| !runner),
                     comments,
+                    order: None,
+                    follows: None,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -328,6 +330,8 @@ impl<S: Store> Team<S> {
             new_words: None,
             trying: self.trying(who).filter(|_| !runner),
             comments,
+            order: None,
+            follows: None,
         }))
     }
 
@@ -400,6 +404,8 @@ impl<S: Store> Team<S> {
                     new_words,
                     trying: None,
                     comments: Vec::new(),
+                    order: None,
+                    follows: None,
                 });
             }
         }

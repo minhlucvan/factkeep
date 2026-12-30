@@ -649,7 +649,7 @@ impl<S: Store> Team<S> {
         let State::Claimed(claim) = &task.state else { return None };
         claim.words?;
         let by = task.changed.as_ref()?.by.clone();
-        Some(NewWords { version: now, by, title: task.title.clone(), goal: task.goal.clone() })
+        Some(NewWords { version: now, by, title: task.title.clone(), goal: task.goal.clone(), order: None })
     }
 
     /// Says by which words the work goes on, if its holder names some.
