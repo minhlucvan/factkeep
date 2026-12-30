@@ -383,9 +383,9 @@ export type LookedChange = "new" | "changed" | "follows" | "gone";
 export type LookedCell = { at: string; row: number; column: number; shows?: string; is_value?: boolean; formula?: string; change?: LookedChange; was?: string; was_formula?: string; cut?: boolean };
 export type LookedParagraph = { at: string; area: "body" | "header" | "footer" | "footnotes" | "endnotes" | "slide" | "slide_notes"; slide?: number; level?: number; table?: { number: number; row: number; column: number }; shows?: string; change?: LookedChange; was?: string; cut?: boolean };
 export type NotShown = { what: "comment" | "tracked_change" | "chart" | "picture" | "drawing" | "pivot" | "file_inside" | "macro" | "no_result" | "link_outside" | "other"; count?: number; parts?: string[] };
-export type UnopenedWhy = "too_large" | "locked" | "old" | "damaged";
 /** Something that changed without a mark on a cell or a paragraph. `count` only for charts, pictures and files inside. */
 export type UnseenChange = { what: "formatting" | "hidden" | "comment" | "tracked_change" | "chart" | "picture" | "drawing" | "pivot" | "file_inside" | "macro" | "link_outside" | "other"; change: "new" | "changed" | "gone"; count?: number };
+export type UnopenedWhy = "too_large" | "locked" | "old" | "damaged";
 /** A part of a file for Excel, Word or PowerPoint, in words. `next` is where the rest begins. */
 export type FileLook = {
   name: string;
@@ -404,7 +404,7 @@ export type FileLook = {
   signed?: boolean;
   search: "all" | "beginning" | "nothing";
   not_compared?: "new" | "other_kind" | "old_unopened";
-  /** Without it nobody compared what is not shown. Empty, all that changed has a mark. */
+  /** Empty if nothing else changed, and missing if nothing was compared. */
   unseen_changes?: UnseenChange[];
 };
 /** `GET /v1/page/look` */
