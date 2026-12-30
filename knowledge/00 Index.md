@@ -134,6 +134,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/let-a-kind-act/proposal|let-a-kind-act]]
+- [[changes/let-admin-prepare-and-move/proposal|let-admin-prepare-and-move]]
 - [[changes/look-at-files-in-the-app/proposal|look-at-files-in-the-app]]
 - [[changes/make-kinds-of-pages/proposal|make-kinds-of-pages]]
 - [[changes/make-pages-people-can-use/proposal|make-pages-people-can-use]]

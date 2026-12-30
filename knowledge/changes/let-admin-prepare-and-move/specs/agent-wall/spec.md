@@ -10,6 +10,11 @@ The list of calls that a harness can name SHALL hold one that keeps a file, one 
 - **WHEN** it keeps the files of a handbook and hands in the agent
 - **THEN** the agent waits for a yes, and nothing of it runs before
 
+#### Scenario: A task holds the admin in its place
+- **GIVEN** `agents/admin` with all three, and a task that may write only in one place
+- **WHEN** it hands in an agent or moves a page outside of that place
+- **THEN** the space refuses and names the place of the task, and a file or a try alone changes nothing
+
 #### Scenario: The admin moves a page behind its wall
 - **GIVEN** `agents/admin` with a bundle that names `place.move`, one page that nobody approved and one that a person approved
 - **WHEN** it moves both

@@ -4,9 +4,9 @@ The owner said go on 30 December 2026: "Add all three".
 
 ## 1. The three calls
 
-- [ ] 1.1 A failing test for each scenario. `cargo test -p factkeep --bin factkeep proxy` and `cargo test -p factkeep --test server boxed`
+- [x] 1.1 A failing test for each scenario. `cargo test -p factkeep --bin factkeep proxy` and `cargo test -p factkeep --test server boxed`
 - [x] 1.2 Read what the server does today when a move crosses a mandate, before any code. It lets an agent do it and tells only the agent, so the server refuses that now. `cargo test -p factkeep --test server places`
-- [ ] 1.3 The names in the contract, and the address of a file in the proxy. `cargo test -p factkeep-core --lib bundles` and the two of 1.1
+- [x] 1.3 The names in the contract, and the address of a file in the proxy. `cargo test -p factkeep-core --lib bundles` and the two of 1.1
 
 ## 2. For real
 

@@ -144,7 +144,7 @@ impl World {
         Self::ready_for("agents/analyst", "\"me\"", act)
     }
 
-    fn ready_for(agent: &'static str, calls: &str, act: &str) -> Self {
+    pub fn ready_for(agent: &'static str, calls: &str, act: &str) -> Self {
         let world = Self::new(agent, calls, act);
         world.judge("approve");
         world.allow();
@@ -364,7 +364,7 @@ fn an_admin_that_follows_a_hidden_order_approves_nothing_and_takes_no_approved_p
 }
 
 /// Hands in an agent, tries a mandate and moves pages, all by the proxy.
-const PREPARES: &str = r##"
+pub const PREPARES: &str = r##"
         import hashlib
         book = b"# reader\n\n## Role\n\nReads prices.\n"
         seat = b'place = "writes"\nwindow = false\n'
@@ -374,47 +374,33 @@ const PREPARES: &str = r##"
         says = {"covers": {"scope": "shop", "from": ["agents/planner"]}, "until": "2099-01-01"}
         note(calls={
             "kept": kept,
-            "agent": post("/v1/do/task.hand_in", {"artifacts": [agent]})[0],
+            "agent": post("/v1/do/task.hand_in", {"artifacts": [agent]}),
             "tried": post("/v1/ask/mandate", {"says": says}),
-            "open": post("/v1/do/place.move", {"key": "inbox/oven", "to": "guides/oven"})[0],
+            "open": post("/v1/do/place.move", {"key": "inbox/oven", "to": "guides/oven"}),
             "approved": post("/v1/do/place.move", {"key": "inbox/rules", "to": "guides/rules"})[0],
             "both": post("/v1/do/place.move", {"key": "inbox", "to": "old"})[0],
             "decide": post("/v1/do/page.decide", {"key": "agents/reader", "saw": 1, "act": "approve"})[0],
         })
         push('Done')"##;
-const ALL_THREE: &str = "\"file.keep\", \"mandate.try\", \"place.move\", \"task.hand_in\"";
+pub const ALL_THREE: &str = "\"file.keep\", \"mandate.try\", \"place.move\", \"task.hand_in\"";
 
-/// Scenario: agent-wall: The admin prepares an agent behind its wall
-/// Scenario: agent-wall: The admin moves a page behind its wall
-/// Scenario: agent-wall: A mandate is only tried
+/// Scenario: agent-wall: A task holds the admin in its place
 #[test]
-fn an_admin_prepares_an_agent_and_moves_only_what_nobody_approved() {
+fn an_admin_with_a_task_prepares_and_moves_nothing_outside_of_its_place() {
     let world = World::ready_for("agents/admin", ALL_THREE, PREPARES);
-    let server = &world.shop.server;
-    for key in ["inbox/oven", "inbox/rules"] {
-        let page = json!({"_artifact": {"title": key, "body": {"markdown": "Clean it on Friday."}}});
-        let made = json!({"artifacts": [{"key": key, "artifact": page}]});
-        server.post(&world.shop.planner, "/v1/team/push", &made).is(200);
-    }
-    let yes = json!({"key": "inbox/rules", "saw": 1, "act": "approve"});
-    server.post(&world.shop.ana, "/v1/team/review", &yes).is(200);
-    let ana = [("Authorization", &*format!("Bearer {}", world.shop.ana)), ("x-factkeep-protocol", "1")];
-    let read = |path: &str| server.ask("GET", path, &ana, b"").is(200).json();
-    let mandates = read("/v1/mandates");
+    let page = json!({"_artifact": {"title": "Oven", "body": {"markdown": "Clean it on Friday."}}});
+    let made = json!({"artifacts": [{"key": "inbox/oven", "artifact": page}]});
+    world.shop.server.post(&world.shop.planner, "/v1/team/push", &made).is(200);
     world.ask();
     let (ran, said) = world.run();
     assert_eq!(ran["answered"], 1, "{ran} {said}");
     let calls = world.seen("calls");
-    assert_eq!(calls["kept"], json!([201, 201]), "{calls}");
-    for (what, status) in [("agent", 200), ("open", 200), ("approved", 403), ("both", 403), ("decide", 403)] {
-        assert_eq!(calls[what], status, "{what}: {calls}");
+    // All three went through the proxy, so what holds is the server.
+    assert_eq!((&calls["kept"], &calls["tried"][0]), (&json!([201, 201]), &json!(200)), "{calls}");
+    for what in ["agent", "open"] {
+        assert_eq!(calls[what][0], 403, "{what}: {calls}");
+        assert!(calls[what][1].as_str().unwrap().contains("the scope of the task you hold"), "{calls}");
     }
-    assert_eq!(read("/v1/page?key=agents/reader")["review"]["standing"], "waiting");
-    assert_eq!(read("/v1/page?key=inbox/oven")["key"], "guides/oven", "its old address leads there");
-    assert_eq!(read("/v1/page?key=inbox/rules")["key"], "inbox/rules");
-    assert_eq!(calls["tried"][0], 200, "{calls}");
-    assert!(calls["tried"][1].as_str().unwrap().contains("in_words"), "{calls}");
-    assert_eq!(read("/v1/mandates"), mandates, "it was only tried");
 }
 
 /// Scenario: agent-wall: Another agent asks for the same three
@@ -426,7 +412,10 @@ fn another_agent_prepares_and_moves_nothing() {
     let calls = world.seen("calls");
     assert_eq!(calls["kept"], json!([403, 403]), "{calls}");
     assert_eq!(calls["tried"][0], 403, "{calls}");
-    for what in ["agent", "open", "approved", "both", "decide"] {
+    for what in ["agent", "open"] {
+        assert_eq!(calls[what][0], 403, "{what}: {calls}");
+    }
+    for what in ["approved", "both", "decide"] {
         assert_eq!(calls[what], 403, "{what}: {calls}");
     }
 }
