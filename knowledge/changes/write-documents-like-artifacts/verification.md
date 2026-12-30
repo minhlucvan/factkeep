@@ -393,3 +393,9 @@ A press on a file in the first second did not open it, because the page did not 
 - If the server names `largest_file`, a file that is too large is told before a byte is sent. No server did so on that day, so in Chrome the answer of `/v1/me` was changed on its way.
 - **Red** before the code: 4 tests. **Green**: 1,033 web tests.
 - The walk `a_person_drops_a_pdf_on_a_page_and_on_work` is written and **was not compiled or run**, because that needs the slot. The same steps were done by a script in Chrome, with a newer server that knows pages of work: the file stood there and opened, on a page and on work, and an agent read the same bytes after the work was handed over.
+
+The page of a piece of work is drawn as work, also with files in it: no Journal and no other part of a space. Red before the code: 1 test.
+
+## 2.5: the largest file
+
+On 30 December 2026, on 7e8a1722. `/v1/me` gives `largest_file`, the same number that `PUT /v1/files/{sha}` and the address for one file refuse by. **Written, never compiled, and no test ran, red or green.** `docs/openapi.json` does not have the field yet: it is written where the branches are joined, and until then `it_is_the_stored_one` and `described::` fail. The app reads the number since e3eb08e0.

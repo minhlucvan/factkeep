@@ -249,8 +249,12 @@ Over MCP, a new document without a task SHALL say what it rests on, or that it r
 - **AND** if the task gave it, another page stands there now and no version is named, the push is refused and asks which one is meant
 
 ### Requirement: A person can put a file in
-A person who may write there SHALL be able to put a file in with the browser.
+A person who may write there SHALL be able to put a file in with the browser. The server SHALL name the largest file that it takes, and it MUST be the size at which it refuses.
 
 #### Scenario: Dropped on a page
 - **WHEN** a person drops a PDF on a page
 - **THEN** it stands below this page with its name and in history under theirs, and the page links to it
+
+#### Scenario: Larger than the server takes
+- **WHEN** a program asks who it is, and the server takes files of 1 MB at most
+- **THEN** the answer names that size in bytes, and a file with one byte more is refused
