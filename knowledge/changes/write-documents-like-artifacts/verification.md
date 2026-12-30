@@ -387,4 +387,9 @@ On 30 December 2026, on 19a8bb7f. Web tests, types and the built app only, and n
 
 A press on a file in the first second did not open it, because the page did not know yet where its links lead. It opens at once now.
 
-**Not tried:** the page of a piece of work with a server that knows it. It is drawn by the same code. No walk was written, because that needs the slot.
+**After it, on 7e8a1722.** Again web tests, types and the built app only.
+
+- What lies below a page is not listed there if each of it has a line of its own in the text. With one page more, all of them are listed as before. The menu of the page still opens the table.
+- If the server names `largest_file`, a file that is too large is told before a byte is sent. No server did so on that day, so in Chrome the answer of `/v1/me` was changed on its way.
+- **Red** before the code: 4 tests. **Green**: 1,033 web tests.
+- The walk `a_person_drops_a_pdf_on_a_page_and_on_work` is written and **was not compiled or run**, because that needs the slot. The same steps were done by a script in Chrome, with a newer server that knows pages of work: the file stood there and opened, on a page and on work, and an agent read the same bytes after the work was handed over.

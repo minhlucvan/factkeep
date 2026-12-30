@@ -11,3 +11,18 @@ export function isFileLine({ type, content }: Doc): boolean {
   const written = one.type === "mention" ? String(one.attrs?.["text"]) : (one.text ?? "");
   return FILE.test(LINK.exec(written)?.[1] ?? "");
 }
+
+const WHOLE = /^\[\[[^[\]\n]+\]\]$/;
+const LISTS = ["bulletList", "orderedList", "listItem"];
+
+/** The links that have a line of the text for themselves, as they are written. A line of a list is one too. */
+export const linkLines = (parts: readonly Doc[]): string[] => parts.flatMap(linksOf);
+
+function linksOf({ type, content = [] }: Doc): string[] {
+  if (LISTS.includes(type)) return linkLines(content);
+  const [one, ...more] = content;
+  if (type !== "paragraph" || !one || more.length) return [];
+  if (one.type === "mention") return [String(one.attrs?.["text"])];
+  const href = one.marks?.find((mark) => mark.type === "link")?.attrs?.["href"];
+  return href !== undefined ? [String(href)] : WHOLE.test(one.text ?? "") ? [one.text!] : [];
+}

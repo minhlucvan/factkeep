@@ -5,6 +5,8 @@ import { letters, nameFrom, whyOf } from "../words.ts";
 
 /** So many files of one name get a number. Screenshots all have the same one, and later ones get letters. */
 const NUMBERED = 9;
+/** As the server counts it. */
+const MB = 1024 * 1024;
 /** What the server answers if a page is there already, or was there. */
 const TAKEN = ["conflict", "exists", "place_taken"];
 
@@ -24,9 +26,12 @@ class NotPut extends Error {}
 
 /** Keeps a file of this computer as a page below another one. It stands there wholly or not at all: its bytes come first,
  * and no page has a word of it before. The server looks into it for keys, as for every document. */
-export async function putFile(space: Pick<Space, "act" | "keepFile" | "isThere">, file: File, below: string, stop: AbortSignal): Promise<{ key: string; title: string }> {
+export async function putFile(space: Pick<Space, "act" | "keepFile" | "isThere" | "me">, file: File, below: string, stop: AbortSignal): Promise<{ key: string; title: string }> {
   // Only a page with a safe address may do this.
   if (!globalThis.crypto?.subtle) throw new NotPut("This browser takes files only at an address that begins with https. Open Factkeep there.");
+  const most = space.me.largest_file;
+  // The size of one that is a little too large is not rounded down to what is allowed.
+  if (most !== undefined && file.size > most) throw new NotPut(`It is too large: ${Math.ceil((file.size / MB) * 10) / 10} MB, at most ${Math.floor((most / MB) * 10) / 10} MB. Make it smaller, or split it.`);
   const bytes = await file.arrayBuffer().catch(() => {
     throw new NotPut("It could not be read from your computer. See whether it is still there.");
   });
@@ -66,7 +71,7 @@ export const saysWhy =
     });
 
 /** Puts files below this page, if it can hold any. */
-export const putsBelow = (space: Pick<Space, "act" | "keepFile" | "isThere">, key: string): Put | undefined => (mayHoldFiles(key) ? saysWhy((file, stop) => putFile(space, file, key, stop)) : undefined);
+export const putsBelow = (space: Pick<Space, "act" | "keepFile" | "isThere" | "me">, key: string): Put | undefined => (mayHoldFiles(key) ? saysWhy((file, stop) => putFile(space, file, key, stop)) : undefined);
 
 /** Why a file did not come, and what to do. `isForAll` says that the next one would not come either. */
 export function whyNotPut(why: unknown): { says: string; isForAll: boolean } {

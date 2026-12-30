@@ -32,12 +32,13 @@ export function isListOf(below: Asked<Rows>, steps: Asked<Pick<PageSteps, "is_li
 /** Where all pages of a space stand in one table, with filters and views. */
 export const tableAddress = (key: string, { view }: Rows): string => folderAddress(key, [["view", view.id || view.name]]);
 
-/** What a space has below its own words: how its work runs, its pages and what was done in it. */
-export function InsideSpace({ place }: { place: string }) {
+/** What a space has below its own words: how its work runs, its pages and what was done in it. With `isNamed` its words
+ * have a line for each page already. */
+export function InsideSpace({ place, isNamed }: { place: string; isNamed: boolean }) {
   return (
     <>
       <HowTheWorkRuns within={place} />
-      <Pages place={place} />
+      {!isNamed && <Pages place={place} />}
       <Done place={place} />
     </>
   );

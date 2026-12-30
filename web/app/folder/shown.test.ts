@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 
 import type { Column, Doc, LeadsTo } from "../../client/shapes.ts";
-import { leadsTo, partIn, showsPages, viewsHere, wantsView } from "./shown.ts";
+import { linkLines } from "../file-line.ts";
+import type { Rows } from "./asked.ts";
+import { leadsTo, namesAll, partIn, showsPages, viewsHere, wantsView } from "./shown.ts";
 
 const node = (more: Record<string, unknown> = {}): Doc => ({ type: "part", attrs: { show: "table", to: "/varieties", title: "All varieties", kind: "variety", view: "Board", whole: false, ...more } });
 const here = (to: string | null): LeadsTo => ({ to, title: "Varieties", opens: true }) as LeadsTo;
@@ -47,4 +49,31 @@ test("a place without views of its own can be looked at in three ways", () => {
 test("a part opens in the view that it names", () => {
   expect(String(wantsView(partIn(node())!))).toBe("view=Board");
   expect(String(wantsView(partIn(node({ view: null }))!))).toBe("");
+});
+
+const mention = (text: string): Doc => ({ type: "mention", attrs: { text } });
+const line = (...content: Doc[]): Doc => ({ type: "paragraph", content });
+
+test("a link has a line of its own only if nothing else stands in the line", () => {
+  const list: Doc = { type: "bulletList", content: [{ type: "listItem", content: [line(mention("[[a/two]]")), { type: "bulletList", content: [{ type: "listItem", content: [line(mention("[[a/three]]"))] }] }] }] };
+  const linked: Doc = { type: "text", text: "Four", marks: [{ type: "link", attrs: { href: "/a/four" } }] };
+  expect(linkLines([line(mention("[[a/one|one.pdf]]")), list, line(linked), line({ type: "text", text: "[[a/five|five.pdf]]" })])).toEqual(["[[a/one|one.pdf]]", "[[a/two]]", "[[a/three]]", "/a/four", "[[a/five|five.pdf]]"]);
+  // In a sentence, or closed in a box, nobody sees it as the page that lies here.
+  expect(linkLines([line({ type: "text", text: "See " }, mention("[[a/one]]")), { type: "toggle", content: [line(mention("[[a/one]]"))] }, line(), line({ type: "text", text: "[[a]] and [[b]]" })])).toEqual([]);
+});
+
+test("the table does not come by itself if the text has a line for each page that lies here", () => {
+  const rows = (keys: string[], more: object = {}) => ({ all: keys.length, groups: [{ name: null, count: keys.length, rows: keys.map((key) => ({ key })) }], ...more }) as unknown as Rows;
+  const links = { "[[a/one|one.pdf]]": here("a/one"), "[[Two]]": here("a/two"), "[[Gone]]": here(null) };
+  const lines = Object.keys(links);
+  const none = () => undefined;
+  expect(namesAll(lines, links, rows(["a/one", "a/two"]), none)).toBe(true);
+  // One page more, and all of them stand there as before.
+  expect(namesAll(lines, links, rows(["a/one", "a/two", "a/three"]), none)).toBe(false);
+  // Put in a moment ago, so the server did not say yet where its link leads.
+  expect(namesAll([...lines, "[[a/three|3]]"], links, rows(["a/one", "a/two", "a/three"]), (link) => (link === "[[a/three|3]]" ? "a/three" : undefined))).toBe(true);
+  // Nobody can say it of pages that did not come.
+  expect(namesAll(lines, links, rows(["a/one"], { all: 2 }), none)).toBe(false);
+  expect(namesAll(lines, links, rows(["a/one"], { unreadable: [{ key: "a/two", problem: "x" }] }), none)).toBe(false);
+  expect(namesAll([], links, rows([]), none)).toBe(false);
 });

@@ -8,14 +8,14 @@ const NONE = new AbortController().signal;
 const tea = (name = "May sales.xlsx") => new File(["tea"], name, { type: "application/x-tea" });
 
 /** A server where these places are taken. */
-function server(taken: readonly string[] = [], code = "conflict") {
+function server(taken: readonly string[] = [], code = "conflict", me: object = {}) {
   const did: string[] = [];
   const keepFile = vi.fn(async (sha256: string) => void did.push(`bytes ${sha256.length}`));
   const act = vi.fn(async (_: string, { artifacts: [one] }: { artifacts: { key: string; artifact: object }[] }, __: readonly string[]) => {
     did.push(one!.key);
     if (taken.includes(one!.key)) throw new Refusal(409, { code, message: code });
   });
-  return { did, act, keepFile, space: { act, keepFile, isThere: async () => true } as unknown as Space };
+  return { did, act, keepFile, space: { act, keepFile, me, isThere: async () => true } as unknown as Space };
 }
 
 /// Scenario: agent-documents: Dropped on a page
@@ -89,4 +89,21 @@ test("a file opens from the moment it stands there, before the server says where
   await putsBelow(server().space, "b")!(tea(), NONE);
   expect(putAt(link)).toBe("b/may-sales-xlsx");
   expect(["[[b/other|May sales.xlsx]]", "https://x.test/b/may-sales-xlsx", "[[constructor]]"].map(putAt)).toEqual([undefined, undefined, undefined]);
+});
+
+test("a file that is too large is told before it is sent, with the numbers of the server", async () => {
+  const MB = 1024 * 1024;
+  const sized = (size: number) => Object.defineProperty(tea("film.mov"), "size", { value: size });
+  const says = async (size: number, me: object) => {
+    const { did, space } = server([], "conflict", me);
+    const why = await putFile(space, sized(size), "a", NONE).then(() => undefined, whyNotPut);
+    return [why, did.length] as const;
+  };
+  const most = { largest_file: 64 * MB };
+  expect(await says(110 * MB, most)).toEqual([{ says: "It is too large: 110 MB, at most 64 MB. Make it smaller, or split it.", isForAll: false }, 0]);
+  // One byte too many never reads as "64 MB, at most 64 MB".
+  expect((await says(64 * MB + 1, most))[0]?.says).toContain("64.1 MB, at most 64 MB");
+  expect(await says(64 * MB, most)).toEqual([undefined, 2]);
+  // An older server does not name it.
+  expect(await says(110 * MB, {})).toEqual([undefined, 2]);
 });

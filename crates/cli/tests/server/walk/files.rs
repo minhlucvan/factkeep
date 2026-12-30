@@ -82,3 +82,89 @@ fn a_pdf_stands_in_a_closed_frame() {
     assert_eq!(tab.run(&format!("{FRAME}.contentDocument")), Value::Null);
     tab.ends_clean();
 }
+
+/// Drops a file of this computer on the first line of the text, as a person does.
+#[track_caller]
+fn drops(tab: &mut Tab, path: &str) {
+    let line = "document.querySelector('#doc [contenteditable=true] > p')";
+    tab.until(line);
+    let at = tab.run(&format!("(({{ left, top }}) => [left + 20, top + 9])({line}.getBoundingClientRect())"));
+    let data = json!({"items": [], "files": [path], "dragOperationsMask": 1});
+    for kind in ["dragEnter", "dragOver", "drop"] {
+        let event = json!({"type": kind, "x": at[0], "y": at[1], "data": data});
+        tab.browser.call("Input.dispatchDragEvent", &event);
+    }
+}
+
+/// The line of the text that is this file, and what it leads to.
+const FILE: &str = "document.querySelector('#doc .file-line .men')";
+
+/// Presses the file with the mouse, and its page shows it in the closed frame.
+#[track_caller]
+fn opens(tab: &mut Tab) {
+    let at = tab.run(&format!(
+        "(({{ left, top, height }}) => [left + 5, top + height / 2])({FILE}.getBoundingClientRect())"
+    ));
+    for kind in ["mousePressed", "mouseReleased"] {
+        let event = json!({"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1});
+        tab.browser.call("Input.dispatchMouseEvent", &event);
+    }
+    tab.until(&format!("{FRAME}.offsetHeight > 3 * {FRAME}.offsetWidth"));
+}
+
+/// Scenario: agent-documents: Dropped on a page
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_drops_a_pdf_on_a_page_and_on_work() {
+    let (mut tab, address) = Tab::in_a_new_space("Tea shop");
+    let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
+    let folder = tempfile::tempdir().unwrap();
+    let note = folder.path().join("note.pdf");
+    std::fs::write(&note, PDF).unwrap();
+    let note = note.to_str().unwrap();
+
+    tab.page("shop", "Shop", "cup");
+    tab.page("shop/letter", "Letter", "leaf");
+    tab.go("/pages/shop/letter", &says("Words about Letter."));
+    drops(&mut tab, note);
+    tab.until(&format!("{FILE}.innerText === 'note.pdf'"));
+    tab.until("document.querySelector('#saved').textContent === 'Saved'");
+    // It stands in the text already, so no table of the pages in here comes for it.
+    tab.go("/pages/shop/letter", FILE);
+    assert_eq!(tab.run(&says("Filter")), false);
+    let file = tab.get("/api/artifact?key=shop/letter/note-pdf");
+    assert_eq!((&file["title"], &file["version"]), (&json!("note.pdf"), &json!(1)), "{file}");
+    assert_eq!(file["by"], "people/ana", "{file}");
+    opens(&mut tab);
+
+    // The same on work that nobody has yet.
+    let begin = json!({"title": "Read the note", "text": "Say what is in it.", "writing": true});
+    let job = tab.post("/v1/do/job.begin", &begin);
+    let page = job["page"]["key"].as_str().unwrap().to_owned();
+    tab.go(&format!("/pages/{page}"), &says("Say what is in it."));
+    drops(&mut tab, note);
+    tab.until(&format!("{FILE}.innerText === 'note.pdf'"));
+    tab.until("document.querySelector('#saved').textContent === 'Saved'");
+    assert_eq!(tab.post_as(&writer, "/v1/team/claim", &json!({})), Value::Null, "it is not handed over");
+    let hand_over =
+        "[...document.querySelectorAll('#main button')].find((it) => it.innerText.trim() === 'Hand over')";
+    tab.run(&format!("{hand_over}.click()"));
+    tab.until("document.querySelector('[aria-label=Work]').innerText.includes('To do')");
+
+    // The agent hears of the file in its order, and reads the very bytes.
+    let (claimed, read) = {
+        let server = tab.door.server();
+        let server = server.as_ref().unwrap();
+        let claimed = server.tool(&writer, "claim", &json!({"task": job["task"]})).unwrap();
+        let read = server.tool(&writer, "read", &json!({"key": format!("{page}/note-pdf")})).unwrap();
+        (claimed, read)
+    };
+    let link = format!("[[{page}/note-pdf|note.pdf]]");
+    assert!(claimed["goal"].as_str().unwrap().contains(&link), "{claimed}");
+    let text = std::str::from_utf8(PDF).unwrap();
+    assert_eq!((&read["files"][0]["file"], &read["files"][0]["text"]), (&json!("note.pdf"), &json!(text)));
+
+    tab.go(&format!("/pages/{page}"), FILE);
+    opens(&mut tab);
+    tab.ends_clean();
+}

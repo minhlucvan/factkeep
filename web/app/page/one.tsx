@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { planOf } from "../../client/jobs.ts";
 import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
-import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
+import { Below, besideIn, hasWords, namesAll, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { Leaving } from "../keyboard.tsx";
 import { lookOf } from "../looks.ts";
+import { linkLines } from "../file-line.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
 import { stepsIn } from "../plans.ts";
@@ -148,7 +149,6 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   // Whoever chose a view, or a part of one, in the address sees the table.
   const isPlace = !isKindOfPages && !isNew && !trashed && !isOld && !isList && below !== undefined && isSpace(key, below);
   const isTable = isPlace && query.size > 0;
-  const isWide = frame.wide || isList || isTable || (!trashed && !isOld && below !== undefined && standsInTable(key, below));
   const mayWrite = page.writes && !isOld && !trashed && page.doc !== undefined;
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
@@ -203,12 +203,16 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const comments = useComments({ page, parts, blocks: judged.review?.blocks, isOff: isOld || isNew });
   /** What the text has at this moment, while someone writes in it. */
   const [live, setLive] = useState<TabsNow>();
-  const [liveParts, setLiveParts] = useState<readonly Doc[]>();
+  const [liveParts, setLiveParts] = useState<{ parts: readonly Doc[]; lines: readonly string[] }>();
   const [isNaming, setNaming] = useState(false);
   const acts = writing && editor ? live : undefined;
   const tabs = acts?.names ?? tabsOf(parts);
   const isFirstTab = Math.min(tab, tabs.length) === 0;
-  const inText = acts ? (liveParts ?? []) : parts.filter(({ type }) => type === "part");
+  const inText = acts ? (liveParts?.parts ?? []) : parts.filter(({ type }) => type === "part");
+  const lines = useMemo(() => (acts ? (liveParts?.lines ?? []) : linkLines(parts)), [acts, liveParts, parts]);
+  /** Each page that lies here has its line in the text, so neither a table nor a list says it again. Whoever wants the table gets it by its address. */
+  const isAllNamed = !isList && !query.size && lines.length > 0 && (below ? namesAll(lines, page.links, below, putAt) : whyNotBelow === undefined);
+  const isWide = frame.wide || isList || isTable || (!trashed && !isOld && !isAllNamed && below !== undefined && standsInTable(key, below));
   const drawPart = (part: PartOf, acts?: PartActs) => <PartOfPage part={part} page={key} links={page.links} acts={acts} />;
   /** Whether there is a place for a text. A list without one has none, until somebody wants to write above it. */
   const [text, setText] = useState<"wanted" | "there" | undefined>(isNew ? "there" : undefined);
@@ -223,7 +227,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     ...(mayWrite && !isNew ? [{ id: "copy", name: "Duplicate", sign: "doc" as const }] : []),
     ...(page.work ? [{ id: "happened", name: "All that happened", sign: "clock" as const }] : []),
     ...judged.menu,
-    ...(isPlace ? [isTable ? { id: "space", name: "Show how the work runs", says: "And the pages of this place", sign: "list" as const } : { id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : []),
+    ...(isPlace ? [isTable ? { id: "space", name: "Show how the work runs", says: "And the pages of this place", sign: "list" as const } : { id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : isAllNamed && below ? [{ id: "table", name: "Show all pages in a table", says: "With filters and views", sign: "table" as const }] : []),
     ...(hides && writes ? [{ id: "text", name: "Write above the list", says: "What these pages are about", sign: "text" as const, isLeading: true as const }] : []),
     { id: "stored", name: "How it is stored", sign: "clock" as const },
     forPrograms(key),
@@ -347,7 +351,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
             setLive(now);
             if (now.now !== tab) go(withTab(place, now.now), "instead");
           }}
-          onParts={setLiveParts}
+          onParts={(parts, lines) => setLiveParts({ parts, lines })}
           drawPart={({ part, acts }) => drawPart(part, acts)}
           beyond={{
             onPage: newPage && !isNew ? () => newPage(key) : undefined,
@@ -376,7 +380,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       )}
       {isFirstTab && !isOld && !trashed && <PagesThatLead all={page.led_here ?? []} />}
       {isKindOfPages && !trashed && !isOld && <Kind place={key} />}
-      {!isKindOfPages && !trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} /> : !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
+      {!isKindOfPages && !trashed && !isOld && isFirstTab && (isPlace && !isTable ? !inText.length && <InsideSpace place={key} isNamed={isAllNamed} /> : !isAllNamed && !showsPages(inText, key, page.links) && <Below place={key} title={title} query={query} />)}
       {!isOld && !isNew && <><CommentWindow comments={comments} /><CommentOnChosen comments={comments} /></>}
     </Page>
   );

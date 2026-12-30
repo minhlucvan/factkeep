@@ -68,6 +68,8 @@ export type Me = {
   instance: string | null;
   version: string;
   protocol: number;
+  /** The most bytes that one file may have. A server of before does not say it. */
+  largest_file?: number;
 };
 
 /** One part of a text, as the editor holds it, a document of ProseMirror. */

@@ -1,6 +1,7 @@
 import { Editor, type NodeViewRenderer } from "@tiptap/core";
 import { undo } from "@tiptap/pm/history";
 import { keymap } from "@tiptap/pm/keymap";
+import type { Node as Part } from "@tiptap/pm/model";
 import type { Command } from "@tiptap/pm/state";
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -8,6 +9,7 @@ import { createPortal } from "react-dom";
 import type { SeenNotes } from "../../handed.ts";
 import type { Doc } from "../../../client/shapes.ts";
 import { HiddenNotes } from "../../../design/notes.tsx";
+import { linkLines } from "../../file-line.ts";
 import { toStep } from "../../plans.ts";
 import { BEGIN, REVEAL } from "../aim.ts";
 import { Asking, type Make } from "./asking.tsx";
@@ -59,12 +61,20 @@ export function Left({ writing }: { writing: Writing }) {
   );
 }
 
+/** A part of the text stays the same until somebody writes in it. */
+const read = new WeakMap<Part, string[]>();
+const linesOf = (part: Part): string[] => {
+  const lines = read.get(part) ?? linkLines([part.toJSON() as Doc]);
+  read.set(part, lines);
+  return lines;
+};
+
 /** The text of a page, to read and to write in. The elements and classes are those of the approved design, so that its
  * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. `onComment` begins a comment on the
  * chosen words. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, onFile, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; onFile?: PutFile | undefined; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, onFile, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; onFile?: PutFile | undefined; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[], lines: readonly string[]) => void }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
@@ -212,10 +222,11 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
       const { doc } = made.state;
       const parts = doc.content.content.filter(({ type }) => type.name === "part").map((one) => one.toJSON() as Doc);
       const [names, now] = [tabsIn(doc).map(({ name }) => name), nowIn(made.state)];
-      const next = JSON.stringify([names, now, parts]);
+      const lines = doc.content.content.flatMap(linesOf);
+      const next = JSON.stringify([names, now, parts, lines]);
       if (next === told) return;
       told = next;
-      tells.current.onParts(parts);
+      tells.current.onParts(parts, lines);
       tells.current.onTabs({ names, now, add: (name) => { run(addTab(name)); made.view.focus(); }, rename: (at, name) => void run(nameTab(at, name)), move: (at, by) => run(moveTab(at, by)), takeAway: (at) => void run(takeTabAway(at)), undo: () => void run(undo) });
     };
     made.on("transaction", tell);
