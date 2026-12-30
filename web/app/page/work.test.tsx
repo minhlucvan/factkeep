@@ -4,6 +4,8 @@ import { expect, test } from "vitest";
 import type { WorkPage } from "../../client/handed.ts";
 import type { Page, TaskLine } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
+import { jobOf } from "../../client/jobs.ts";
+import { taskOf } from "../questions.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
 import { WorkLine, WorkQuestions, WorkRows } from "./work.tsx";
 
@@ -15,8 +17,8 @@ const work = (more: Partial<WorkPage> = {}, own: Partial<TaskLine> = {}): WorkPa
 };
 const writing = { writing: true };
 const page = { key: "letter", version: 4, title: "Letter", doc: { type: "doc", content: [{ type: "bulletList", content: [{ type: "listItem", attrs: { done: false }, content: [{ type: "paragraph", content: [{ type: "text", text: "No price in it" }] }] }] }] } } as unknown as Page;
-const drawn = (what: React.ReactNode, role = "approve") => {
-  const space = { me: { name: ME, role }, answers: { read: () => ({}), watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined } } as unknown as Space;
+const drawn = (what: React.ReactNode, role = "approve", known: Record<string, unknown> = {}) => {
+  const space = { me: { name: ME, role }, answers: { read: (question: string) => (question in known ? { answer: { value: known[question] }, state: "fresh" } : {}), watch: () => () => undefined }, words: { at: () => "", watch: () => () => undefined } } as unknown as Space;
   const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
   return renderToStaticMarkup(
     <SpaceContext value={space}>
@@ -37,6 +39,29 @@ const order = { version: 3, by: ME, at };
 test("while it is written the line is one press, and asks for no name", () => {
   expect(plain(line(work({ may_give: true }, writing)))).toBe("|Hand over|");
   expect(line(work({ order }))).toBe("");
+});
+
+test("without a title and a text there is nothing to press", () => {
+  const empty = (title: string, text?: string) => ({ ...page, title, doc: { type: "doc", content: [{ type: "paragraph", ...(text && { content: [{ type: "text", text }] }) }] } }) as unknown as Page;
+  const pressed = (page: Page) => plain(drawn(<WorkLine page={page} work={work({ may_give: true }, writing)} hasRead news={undefined} isSending={false} onSeen={nothing} onGive={nothing} touched={[]} />));
+  expect(pressed(empty("Untitled"))).toBe("");
+  expect(pressed(empty("Letter"))).toBe("|Hand over|");
+  expect(pressed(empty("Untitled", "Write to them."))).toBe("|Hand over|");
+});
+
+test("work whose plan waits leads to the plan", () => {
+  const job = { task: "sys/tasks/letter", is: "plan_waits", plan: { page: { key: "letter/plan", version: 1 } }, tasks: [] };
+  const html = drawn(<WorkLine page={page} work={work({ order }, { is: "waits", state: { waiting: "its plan waits for a yes" } })} hasRead news={undefined} isSending={false} onSeen={nothing} onGive={nothing} touched={[]} />, "approve", { [jobOf("sys/tasks/letter")]: job });
+  expect(html).toContain('href="/pages/letter/plan"');
+  expect(plain(html)).toContain("|Its plan| waits for your yes.|");
+});
+
+test("who took it stays there while it asks and after it finished, and goes when nobody has it", () => {
+  const who = (one: WorkPage) => /Who\|([^|]*)\|/.exec(plain(drawn(<WorkRows page={page} work={one} touched={[]} />, "approve", { [taskOf("sys/tasks/letter")]: { task: { held_by: [{ by: "agents/ruta", instance: "a", at }, { by: "agents/penna", instance: "b", at }] } } })))?.[1];
+  expect(who(work({ order }, { is: "waits", state: { waiting: "Which peas?" } }))).toBe("penna");
+  expect(who(work({ order }, { is: "done", state: "done" }))).toBe("penna");
+  expect(who(work({ order }, { is: "in_work", state: { claimed: { by: "agents/checker", instance: "c", until: at } } }))).toBe("checker");
+  expect(who(work({ order }))).toBe("Until");
 });
 
 // Scenario: work-pages: The page changed meanwhile

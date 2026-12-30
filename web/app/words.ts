@@ -167,6 +167,8 @@ export const pageRead = (steps: string): string | undefined => (steps.startsWith
 const PLAN_WAITS = "its plan waits for a yes";
 /** What an agent asks a person, as long as its task waits for that. */
 export const askedIn = ({ state }: Pick<TaskLine, "state">): string | undefined => (typeof state === "object" && "waiting" in state && state.waiting !== PLAN_WAITS ? state.waiting : undefined);
+/** Whether it waits only because its plan has no yes yet. */
+export const waitsWithPlan = ({ state }: Pick<TaskLine, "state">): boolean => typeof state === "object" && "waiting" in state && state.waiting === PLAN_WAITS;
 /** The same for one line of a list, where several questions are only a number. */
 export const asksIn = (line: Pick<TaskLine, "state" | "asks">): string | undefined => {
   const words = askedIn(line);

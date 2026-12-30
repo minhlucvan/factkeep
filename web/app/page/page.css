@@ -1238,3 +1238,15 @@ main:has(> #pan) > :is(#bar, #news) {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* The design has the colour of a line for it, and in dark nobody can read that. */
+textarea#title::placeholder {
+  color: var(--soft);
+}
+/* What an agent found not true stands below the line that asks for the yes. */
+.untrue p {
+  margin: 0;
+}
+.untrue b {
+  font-weight: 600;
+}

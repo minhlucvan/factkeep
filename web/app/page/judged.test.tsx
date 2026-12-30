@@ -94,7 +94,8 @@ test("whoever says yes to a result sees there what is not true", () => {
   const own = { ...review, evidence: [{ source: "sys/tasks/2026-12-30-1f0c/job" }] };
   const more = { [reviewOf(key, 4)]: own, [taskOf("sys/tasks/2026-12-30-1f0c/job")]: { line: task }, [pageOf("letter")]: page({ work: work({ boxes, task: { ...task, state: "done" } }) }) };
   const { words } = drawn(page({ key, waits: true, standing: "waiting" }), { more });
-  expect(words.indexOf("Not true: It names 4 euros")).toBeGreaterThan(-1);
+  expect(words.indexOf("it, and it waits for your yes"), "first what this is").toBeGreaterThan(-1);
+  expect(words.indexOf("Not true: It names 4 euros")).toBeGreaterThan(words.indexOf("it, and it waits for your yes"));
   expect(words.indexOf("Not true: It names 4 euros")).toBeLessThan(words.indexOf("Yes, take it"));
   expect(words, "that it came out of its own task is no news").not.toContain("What it was made from");
 });

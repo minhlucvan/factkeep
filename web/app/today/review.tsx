@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
-import type { Alike, BriefShown, DecidedPage, Mentioned, WaitingOne } from "../../client/shapes.ts";
+import type { Alike, BriefShown, DecidedPage, Mentioned, Reviewed, WaitingOne } from "../../client/shapes.ts";
 import { Button, SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
@@ -10,15 +10,15 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { useCommands } from "../keys.ts";
 import { LOOKS } from "../looks.ts";
-import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY, touchedBy } from "../questions.ts";
+import { ALIKE, minutesAhead, oneWaiting, reviewOf, taskOf, TODAY, touchedBy } from "../questions.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { useNewPage } from "../new-page.tsx";
 import { threadsOf, useTalk } from "../page/index.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { UnsearchedIn } from "../unsearched.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
-import { calledAs, daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
-import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
+import { calledAs, daysAgo, parents, sentence, whyOf, wholeTime } from "../words.ts";
+import { allIsNew, countOf, DID, fromElse, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
@@ -495,7 +495,6 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <dd>No other page rests on these.</dd>
         </dl>
         {chosen.map((one) => <UnsearchedIn key={one.key} one={one} />)}
-        <p className="soft small">Yes means that people and agents can rely on each of these as it stands here.</p>
       </div>
       {isBack ? (
         <Answers>
@@ -607,12 +606,13 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           </p>
         )}
         <Whole key={value.version} one={value} onRead={(may, moved) => setMayBe(may ? { version: value.version, ...(moved && { moved }) } : undefined)}>
+          {/* What changed can be long, and that all of it is new is one line. */}
+          {value.before === undefined && <Changes one={value} />}
           {value.kind === "result" && talk && <talk.UntrueOf draft={value.key} />}
-          <Changes one={value} />
+          {value.before !== undefined && <Changes one={value} />}
         </Whole>
         <Why one={value} />
         <UnsearchedIn one={value} />
-        {!value.trashed && !value.asks && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
         <p>{open}</p>
       </div>
       {isBack ? (
@@ -691,10 +691,13 @@ function Changes({ one }: { one: WaitingOne }) {
   );
 }
 
-function Why({ one: { reason, reaches = [], reaches_total, why, place, from = [], holds_up = [] } }: { one: WaitingOne }) {
+function Why({ one: { key, version, before, reason, reaches = [], reaches_total, why, place, from = [], holds_up = [] } }: { one: WaitingOne }) {
   const says = reasonOnce(reason, why);
+  const way = place ? [...parents(place), place] : [];
   const { link } = useGoing();
-  const called = useNames([...reaches.map(({ key }) => key), ...(place ? [place] : [])]);
+  const called = useNames([...reaches.map(({ key }) => key), ...way]);
+  // The text above asked for it already.
+  const { value: review } = useAnswer<Reviewed>(reviewOf(key, version, before));
   return (
     <dl className="why">
       {says && (
@@ -709,11 +712,11 @@ function Why({ one: { reason, reaches = [], reaches_total, why, place, from = []
         <>
           <dt>Goes to</dt>
           <dd>
-            <bdi>{called(place)}</bdi>
+            <bdi>{way.map(called).join(" / ")}</bdi>
           </dd>
         </>
       )}
-      <From all={from} />
+      <From all={fromElse(from, review)} />
       <dt>Touches</dt>
       <dd>
         {reaches_total === 0

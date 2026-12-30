@@ -1,6 +1,6 @@
 import type { WorkPage } from "../client/handed.ts";
 import type { Doc, Me, Page } from "../client/shapes.ts";
-import { askedIn, nameOf } from "./words.ts";
+import { askedIn, nameOf, waitsWithPlan } from "./words.ts";
 
 /** What stands beside a box, and whether it is not as it should be. */
 export type SeenNote = { words: string; isBad: boolean };
@@ -33,6 +33,9 @@ export const taskOfDraft = (key: string): string | undefined => {
   return task && `sys/tasks/${task}`;
 };
 
+/** Whether this is a page of work that nobody has put into another page, or the plan below one. It is found under Tasks. */
+export const standsAtTasks = ({ key, work, job }: Pick<Page, "key" | "work" | "job">): boolean => (!!work && !key.includes("/")) || (job?.part === "plan" && key.split("/").length === 2);
+
 /** Whether there is a plan for this work, which stands with its task. An agent that works without one plans nothing. */
 export const hasPlan = ({ is, approved }: Partial<Pick<NonNullable<Page["job"]>, "is" | "approved">>): boolean => approved != null || is === "plan_waits";
 
@@ -47,13 +50,15 @@ export function asked({ questions = [], task }: Pick<WorkPage, "questions" | "ta
   return words === undefined ? [] : [{ text: words }];
 }
 
-export type Wants = "give" | "again" | "mine" | "result";
-/** What is to be done now, for the one line above the text. Mostly it is nothing, and then there is no line. */
-export function wants(work: WorkPage, me: Pick<Me, "name" | "role">): Wants | undefined {
+export type Wants = "give" | "again" | "mine" | "plan" | "result";
+/** What is to be done now, for the one line above the text. Mostly it is nothing, and then there is no line. With `isBlank`,
+ * nobody has written a word yet. */
+export function wants(work: WorkPage, me: Pick<Me, "name" | "role">, isBlank = false): Wants | undefined {
   const { task, is, writing, may_give, changed } = work;
-  if (is === "done" || is === "dropped" || task.state === "done") return task.state === "done" && (task.decide?.length || untrue(work).length) ? "result" : undefined;
+  if (is === "done" || is === "dropped" || task.state === "done") return task.state === "done" && task.decide?.length ? "result" : undefined;
+  if (waitsWithPlan(task)) return "plan";
   if (me.role === "read") return undefined;
   if (task.for === me.name) return "mine";
   if (!may_give) return undefined;
-  return writing ? "give" : changed ? "again" : undefined;
+  return writing ? (isBlank ? undefined : "give") : changed ? "again" : undefined;
 }

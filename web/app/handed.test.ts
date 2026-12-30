@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
 import { give, type BoxShown, type WorkPage } from "../client/handed.ts";
-import type { TaskLine } from "../client/shapes.ts";
-import { asked, hasPlan, noteOn, seenIn, taskOfDraft, untrue, wants } from "./handed.ts";
+import type { Page, TaskLine } from "../client/shapes.ts";
+import { asked, hasPlan, noteOn, seenIn, standsAtTasks, taskOfDraft, untrue, wants } from "./handed.ts";
 import { askedIn, asksIn } from "./words.ts";
 
 const ME = { name: "people/ana", role: "approve" } as const;
@@ -23,6 +23,7 @@ const done = { is: "waits", state: "done", decide: [{ key: "a", version: 1 }] } 
 // Scenario: work-pages: Handed over
 test("there is a line only while something is to be done", () => {
   expect(wants(work(writing), ME)).toBe("give");
+  expect(wants(work(writing), ME, true), "without a word there is nothing to hand over").toBeUndefined();
   expect(wants(work({ order }), ME)).toBeUndefined();
   expect(wants(work({ writing: true }), ME), "who may not hand it over").toBeUndefined();
   expect(wants(work({ order }, { ...done, decide: [...done.decide] }), ME)).toBe("result");
@@ -57,7 +58,9 @@ test("what an agent saw stands beside its box, and nothing stands there before i
 test("the box that is not true comes before the one that nobody spoke of, and one that a person ticked is over", () => {
   expect(untrue(work({ boxes })).map(({ box }) => box)).toEqual(["No price in it", "It has a date"]);
   expect(untrue(work({ boxes: boxes.map((one) => ({ ...one, ticked: true })) }))).toEqual([]);
-  expect(wants(work({ boxes, order }, { is: "done", state: "done" }), ME), "also if nobody has to say yes").toBe("result");
+  // After the yes it is decided, and what an agent saw stands beside the boxes.
+  expect(wants(work({ boxes, order }, { is: "done", state: "done" }), ME)).toBeUndefined();
+  expect(noteOn("No price in it", seenIn(work({ boxes, order }, { is: "done", state: "done" })))?.isBad).toBe(true);
 });
 
 // Scenario: work-pages: Four questions
@@ -95,4 +98,13 @@ test("several questions are a number in a list, and one stands there in its word
   expect(asksIn({ state, asks: 2 })).toBe("2 questions");
   expect(asksIn({ state: { waiting: "How many?" }, asks: 1 })).toBe("How many?");
   expect(asksIn({ state: "open" })).toBeUndefined();
+});
+
+test("a page of work belongs to Tasks until somebody puts it into another page", () => {
+  expect(standsAtTasks({ key: "untitled", work: work(writing) })).toBe(true);
+  expect(standsAtTasks({ key: "fairs/untitled", work: work(writing) })).toBe(false);
+  expect(standsAtTasks({ key: "fairs" })).toBe(false);
+  const job = { task: "sys/tasks/letter", title: "Letter", part: "plan", is: "plan_waits" } as unknown as NonNullable<Page["job"]>;
+  expect(standsAtTasks({ key: "letter/plan", job })).toBe(true);
+  expect(standsAtTasks({ key: "fairs/letter/plan", job })).toBe(false);
 });

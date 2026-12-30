@@ -730,7 +730,7 @@ export type Task = {
   plan?: { page?: string } | null;
   given?: unknown;
   gives?: unknown;
-  held_by?: unknown;
+  held_by?: { by: string; instance: string; at: string }[];
   number?: unknown;
   tips?: unknown;
   earlier?: unknown;

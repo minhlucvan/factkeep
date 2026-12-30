@@ -81,6 +81,12 @@ const isNewPage = ({ key, version }: PageAt): boolean => version === 1 || isDraf
 export const allIsNew = (one: PageAt): string =>
   isNewPage(one) ? "All of it is new. Nothing stood there before." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
 
+/** What it came from and what its yes does not name yet. `review` says what it rests on, and that stands there with its version. */
+export const fromElse = (from: readonly PageAt[], review: Pick<Reviewed, "sources"> | undefined): PageAt[] => {
+  const rests = new Set(Object.values(review?.sources ?? {}).map(({ key }) => key));
+  return from.filter(({ key }) => !rests.has(key));
+};
+
 /** A value with each link told by the name of its page, and not as the file has it. A yes covers where a link leads, so other
  * words of its own do not hide that. */
 export const linksRead = (value: string | undefined): string | undefined => (value === undefined ? undefined : withTitles(value, {}));

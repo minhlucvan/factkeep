@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from "react";
 
 import { answerAll, answerWords, type WorkPage } from "../../client/handed.ts";
-import type { Column, Held, Page, Reviewed } from "../../client/shapes.ts";
+import { jobOf, type JobShown } from "../../client/jobs.ts";
+import type { Column, Held, Page, Reviewed, TaskStory } from "../../client/shapes.ts";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { Compared, forReaders } from "../comparing/index.tsx";
 import { OneValue } from "../folder/index.tsx";
 import { asked, wants } from "../handed.ts";
-import { folderAddress, reviewOf, versionAddress } from "../questions.ts";
+import { folderAddress, reviewOf, taskOf, versionAddress } from "../questions.ts";
 import { doerName, doerOf, dayName, isHeld, mayMove, PageOfMenu, STANDS, StateMenu, standsOf, useNames, useTaskActs, WhoMenu } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { askedIn, many, nameOf } from "../words.ts";
 import { Press } from "./above.tsx";
 import { Answering } from "./answering.tsx";
+import { isBlank } from "./left-empty.ts";
 import { To } from "./parts.tsx";
 import { Untrue } from "./untrue.tsx";
 
@@ -26,8 +28,9 @@ export function WorkLine({ page, work, hasRead, news, isSending, onSeen, onGive,
   const { value: since } = useAnswer<Reviewed>(isShown && order ? reviewOf(page.key, page.version, order.version) : null);
   const results = task.decide ?? [];
   const called = useNames(results.map(({ key }) => key));
-  const what = wants(work, me);
+  const what = wants(work, me, isBlank(page));
   if (!what) return null;
+  const whose = me.role === "approve" || me.role === "manage" ? "your yes" : "the yes of a person";
   if (what === "mine")
     return (
       <Line label="Your work">
@@ -38,14 +41,14 @@ export function WorkLine({ page, work, hasRead, news, isSending, onSeen, onGive,
         </div>
       </Line>
     );
+  if (what === "plan") return <ItsPlan task={task.key} whose={whose} />;
   if (what === "result") {
-    const decides = me.role === "approve" || me.role === "manage";
     return (
       <Line label="What came out of it">
         <Untrue work={work} />
         {results.length > 0 && (
           <p>
-            {`It waits for ${decides ? "your yes" : "the yes of a person"}: `}
+            {`It waits for ${whose}: `}
             {results.map(({ key }, at) => (
               <span key={key}>
                 {at > 0 && ", "}
@@ -90,6 +93,19 @@ export function WorkLine({ page, work, hasRead, news, isSending, onSeen, onGive,
   );
 }
 
+/** The plan is read and started on its own page. */
+function ItsPlan({ task, whose }: { task: string; whose: string }) {
+  const { value: job } = useAnswer<JobShown>(jobOf(task));
+  const key = job?.plan?.page.key;
+  return key ? (
+    <Line label="Its plan">
+      <p>
+        <To to={folderAddress(key)}>Its plan</To> {`waits for ${whose}.`}
+      </p>
+    </Line>
+  ) : null;
+}
+
 const Line = ({ label, children }: { label: string; children: ReactNode }) => (
   <section className="asks" role="note" aria-label={label}>
     {children}
@@ -123,8 +139,11 @@ export function WorkRows({ page, work, touched }: { page: Page; work: WorkPage; 
   const made = (line.made ?? []).filter(({ key }) => !line.decide?.some((one) => one.key === key));
   const called = useNames([...(line.page ? [line.page] : []), ...made.map(({ key }) => key)]);
   const may = mayMove(line, me);
-  const who = doerOf(line);
-  const { words, tone } = STANDS[standsOf(line)];
+  const stage = standsOf(line);
+  // The line of a task names whoever works on it now, and the task itself also who did.
+  const { value: story } = useAnswer<TaskStory>(stage === "waits" || stage === "done" ? taskOf(line.key) : null);
+  const who = (stage === "waits" || stage === "done" ? story?.task.held_by?.at(-1)?.by : undefined) ?? doerOf(line);
+  const { words, tone } = STANDS[stage];
   // Work that asks something waits for no yes.
   const stands = { tone, words: line.is === "waits" && asked(work).length > 0 ? "Waits for an answer" : words };
   const button = (name: string, words: string) => (

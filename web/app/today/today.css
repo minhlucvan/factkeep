@@ -279,6 +279,9 @@
 .review-text > :is(.answering, .asks) {
   margin-top: 22px;
 }
+.review-whole + .yes-covers {
+  margin-top: 16px;
+}
 .change {
   display: grid;
   grid-template-columns: 1fr 1fr;

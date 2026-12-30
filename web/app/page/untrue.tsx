@@ -30,8 +30,8 @@ export function UntrueOf({ draft }: { draft: string }) {
   const work = useWorkOf(draft);
   if (!work || !untrue(work).length) return null;
   return (
-    <section className="asks" role="note" aria-label="What is not as it should be">
+    <div className="untrue" role="note" aria-label="What is not as it should be">
       <Untrue work={work} />
-    </section>
+    </div>
   );
 }

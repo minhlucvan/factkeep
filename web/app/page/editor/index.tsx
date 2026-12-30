@@ -62,11 +62,12 @@ export function Left({ writing }: { writing: Writing }) {
  * styles fit. `writingOf` makes the `writing`, which saves by itself, and says with `useTold` how far it is. `say` gets a line
  * for the person, such as after pasting. `onMake` makes a page below this one, and `onOpen` opens the page that a link such
  * as `[[Name]]` means. `onComment` begins a comment on the
- * chosen words. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
-export function PageText({ writing, writes, say, onMake, onOpen, onComment, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
+ * chosen words. `onGive` hands the page over, and then Control or Command and Enter does nothing else. With `opensAll` no part is closed at first, such as while someone is asked for a yes. */
+export function PageText({ writing, writes, say, onMake, onOpen, onComment, onGive, opensAll = false, isPlan = false, beside = NO_NOTES, seen = NONE_SEEN, known, onGo, tab, onTabs, beyond, drawPart, onParts }: { writing: Writing; writes: boolean; say: (words: string) => void; onMake: Make; onOpen: (link: string) => void; onComment?: (() => void) | undefined; onGive?: (() => void) | undefined; opensAll?: boolean; isPlan?: boolean; beside?: Beside | undefined; seen?: SeenNotes | undefined; known: Known; onGo: (page: { key: string; opens: boolean }) => void; tab: number; onTabs: (tabs: TabsNow) => void; beyond: Beyond; drawPart: (here: PartHere) => ReactNode; onParts: (parts: readonly Doc[]) => void }) {
   const { clash, titles, trouble } = useTold(writing);
   const speak = useRef(say);
   const opener = useRef(onOpen);
+  const gives = useRef(onGive);
   const isAll = useRef(opensAll);
   const plans = useRef({ isPlan, beside, seen });
   const knows = useRef(known);
@@ -74,6 +75,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
   useEffect(() => {
     speak.current = say;
     opener.current = onOpen;
+    gives.current = onGive;
     isAll.current = opensAll;
     plans.current = { isPlan, beside, seen };
     knows.current = known;
@@ -132,6 +134,11 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
           return follow({ from: here.from, cite: here.cite });
         },
         handleKeyDown(view, event) {
+          if (gives.current && event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) {
+            // A held key counts once.
+            if (!event.repeat) gives.current();
+            return true;
+          }
           if (event.key !== "Enter" || !event.altKey) return false;
           if (goes(view.domAtPos(view.state.selection.from).node) || follow(hereIn(view.state))) return true;
           setOpens(view.state.selection.$from.index(0));
@@ -228,7 +235,7 @@ export function PageText({ writing, writes, say, onMake, onOpen, onComment, open
       {editor && writes && <Adding editor={editor} beyond={beyond} />}
       {writes && (
         <p id={help} className="unseen">
-          Escape and then Tab leaves the text. Alt and Enter opens the menu of a part, or the value or the link where you are. Control or Command and Enter ticks a to-do, and opens or closes a part in whose title you are.
+          Escape and then Tab leaves the text. Alt and Enter opens the menu of a part, or the value or the link where you are. {onGive ? "Control or Command and Enter hands the page over." : "Control or Command and Enter ticks a to-do, and opens or closes a part in whose title you are."}
         </p>
       )}
       {/* Beside the page and not in it: else the page counts as touched while the mouse is on a menu. */}

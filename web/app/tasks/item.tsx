@@ -9,7 +9,7 @@ import { useGoing, useSpace } from "../using.tsx";
 import { asksIn, isAgent, nameOf, plainTitle } from "../words.ts";
 import { StateMenu } from "./choosing.tsx";
 import { ticked, type TaskActs } from "./moving.ts";
-import { dayName, doerName, doerOf, isHeld, mayMove, movesOf, STANDS, standsOf, underOf, whereIs } from "./people.ts";
+import { dayName, doerName, doerOf, isHeld, isUnnamed, mayMove, movesOf, STANDS, standsOf, underOf, whereIs } from "./people.ts";
 import { Written } from "./words.tsx";
 
 type Own = {
@@ -103,10 +103,12 @@ export function TaskItem({ line, called, acts, here, more }: Own) {
         {more}
         <Results line={line} called={called} />
         {line.until && <span className="soft">{dayName(line.until)}</span>}
-        <span title={doerName(who, me.name)}>
-          <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
-          <span className="unseen">{doerName(who, me.name)}</span>
-        </span>
+        {!isUnnamed(line) && (
+          <span title={doerName(who, me.name)}>
+            <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
+            <span className="unseen">{doerName(who, me.name)}</span>
+          </span>
+        )}
         <StateMenu
           line={line}
           onChoose={(to) => void acts.move(line, to)}
@@ -135,8 +137,12 @@ export function TaskCard({ line, called, acts, onHold }: Own & { onHold: () => v
         </a>
       </b>
       <div className="ln">
-        <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
-        <bdi className="soft">{doerName(who, me.name)}</bdi>
+        {!isUnnamed(line) && (
+          <>
+            <Avatar name={who === null ? "?" : nameOf(who)} isAgent={who !== null && isAgent(who)} />
+            <bdi className="soft">{doerName(who, me.name)}</bdi>
+          </>
+        )}
         <Results line={line} called={called} />
         {line.until && <span className="soft">{dayName(line.until)}</span>}
       </div>
