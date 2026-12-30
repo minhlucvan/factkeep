@@ -31,7 +31,7 @@ pub(super) fn parent_app_dom() -> String {
   r.parentCookie = t(() => String(parent.document.cookie));
   r.frameElement = String(window.frameElement);
   r.opener = String(window.opener);
-  r.ancestors = [parent !== window, top !== window, window.top === window];
+  r.ancestors = [parent !== window, top !== window, window.parent === window.top];
   r.referrer = document.referrer;
   r.href = location.href;
   try { parent.postMessage({type: 'trust.set', key: 'pages/hello', version: 1, for: 'everybody', trusted: true}, '*'); r.posted = true; } catch (e) { r.posted = e.name; }
