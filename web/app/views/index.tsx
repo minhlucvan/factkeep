@@ -15,7 +15,7 @@ import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { nameOf, sentence, viewName, whyOf } from "../words.ts";
 import { useShown } from "./last.ts";
 import { OneLook } from "./looks.tsx";
-import { comingIn, saysOf } from "./making.ts";
+import { comingIn, onlyForMe, saysOf } from "./making.ts";
 import { AddView } from "./new-view.tsx";
 import { View, type Turned } from "./view.tsx";
 
@@ -99,6 +99,7 @@ function Own({ line }: { line: ViewLine }) {
   const { go } = useGoing();
   const { say, tell } = useTelling();
   const decides = space.me.role === "approve" || space.me.role === "manage";
+  const mayWrite = space.me.role !== "read";
   // Before the first yes there is nothing but the draft.
   const isNew = approved === undefined;
   const [forAll, setForAll] = useState(false);
@@ -111,6 +112,9 @@ function Own({ line }: { line: ViewLine }) {
   const question = viewOf(asked);
   const { value, why } = useShown(isOff && !isDraft && !line.yours ? null : question);
   const { value: rest } = useShown(isWhole ? viewOf({ ...asked, whole: true }) : null);
+  // The file of the version that is shown, so that whoever may write can keep it only for themselves.
+  const shownFileQuestion = viewOf({ ...asked, file: true });
+  const { value: shownFile } = useShown(mayWrite && !line.yours ? shownFileQuestion : null);
   // The notice for a view of one's own asks for both files only when the view for all changed.
   const note = value?.all_changed;
   const { value: allFile } = useShown(note ? viewOf({ view: key, for_all: true, file: true }) : null);
@@ -118,7 +122,7 @@ function Own({ line }: { line: ViewLine }) {
   const act = async (path: string, body: object): Promise<boolean> => {
     try {
       // A file that the notice takes or keeps is asked for with its own questions, so they are old too.
-      await space.act(path, { view: key, ...body }, [VIEWS, TODAY, question, viewOf({ view: key, set: turned, file: true }), viewOf({ view: key, for_all: true, file: true })]);
+      await space.act(path, { view: key, ...body }, [VIEWS, TODAY, question, shownFileQuestion, viewOf({ view: key, set: turned, file: true }), viewOf({ view: key, for_all: true, file: true })]);
       return true;
     } catch (error) {
       tell(whyOf(error));
@@ -143,6 +147,13 @@ function Own({ line }: { line: ViewLine }) {
     if (file === undefined || saw === undefined) return;
     await act("/v1/do/view.save", { saw, file, only_for_me: true });
   };
+  const keepMine = async (file: string | undefined) => {
+    if (file === undefined) return;
+    const { path, body } = onlyForMe(key, file);
+    if (!(await act(path, body))) return;
+    setWants(false);
+    setTurned({});
+  };
   const groups: MenuGroup[] = [
     { items: [{ id: "file", name: "See the file", sign: "doc" }, ...(decides && !isNew ? [{ id: "turn", name: isOff ? "Switch it on" : "Switch it off", sign: isOff ? ("start" as const) : ("stop" as const) }] : [])] },
   ];
@@ -154,6 +165,8 @@ function Own({ line }: { line: ViewLine }) {
   );
   const isMine = !forAll && Boolean(value?.yours ?? line.yours);
   const title = value?.title ?? line.title;
+  // The box that says it waits has its own "Only for me", so the header offers it only where that box does not.
+  const waitKeeps = isDraft && next !== undefined && yesses !== undefined && mayWrite && !line.yours;
   const heading = isMine ? (
     <h1 id="title">
       <bdi>{title}</bdi> <small className="v-yours soft">Yours</small>
@@ -170,6 +183,7 @@ function Own({ line }: { line: ViewLine }) {
         >
           <Yesses.Acts>
             {isDraft && decides && <Yesses.Press kind="solid" disabled={seen !== next.version || (value?.problems?.length ?? 0) > 0} onClick={() => void yes()}>Approve</Yesses.Press>}
+            {isDraft && mayWrite && !line.yours && <Yesses.Press disabled={shownFile?.file === undefined} onClick={() => void keepMine(shownFile?.file)}>Only for me</Yesses.Press>}
             {!isNew && <Yesses.Press aria-expanded={isDraft} onClick={() => setWants(!isDraft)}>{isDraft ? "Show the approved one" : "Look at it"}</Yesses.Press>}
           </Yesses.Acts>
         </Yesses.Box>
@@ -186,6 +200,7 @@ function Own({ line }: { line: ViewLine }) {
           hidesYours={Boolean(value.yours)}
           onAll={line.yours && !forAll && (approved !== undefined || waits !== undefined) ? () => setForAll(true) : undefined}
           onMine={value.has_mine && !value.yours ? () => setForAll(false) : undefined}
+          onOnly={mayWrite && !line.yours && !waitKeeps && shownFile?.file !== undefined ? () => void keepMine(shownFile?.file) : undefined}
           onTake={value.all_changed ? () => void take(allFile?.file) : undefined}
           onKeep={value.all_changed ? () => void take(mineFile?.file) : undefined}
         />

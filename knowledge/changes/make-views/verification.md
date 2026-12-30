@@ -505,6 +505,13 @@ not kept separately. What was built:
   are `view.save` with `only_for_me` and the personal `saw`, so one shows the new one and the other keeps theirs and
   records the newer base. A personal-only view is not put on top of a kind or offered in "add a view", because that
   would name it to others.
+- **A person says "Only for me" where the view or its draft stands.** Whoever may write sees "Only for me": in the
+  box that says a draft waits, or beside the view's title when the approved version stands there. It keeps the file of
+  the version on screen — a waiting draft or the approved one — with `view.save` and `only_for_me`, and no `saw`,
+  because their copy is new. A read-only person is not offered it, and somebody who already has their own copy sees
+  "Yours" and "Look at the one for all" instead. It is offered wherever the view stands — its own page, a draft that
+  waits, or a block on a page. The web test checks the request and the control for a waiting draft, an approved view,
+  a block on a page, a read-only person and an owner.
 - **\"Mine is off when the view for all is off.\"** The switch is read from the for-all view; the owner's answer is off
   with their own title. A personal copy created when no for-all view existed gets no `all_changed` when one appears.
 
@@ -524,7 +531,10 @@ $ cargo test -p factkeep --test server views::
 test result: ok. 28 passed; 0 failed; 1 ignored (the walk)
 
 $ pnpm --dir web test views
-Test Files 7 passed (7), Tests 45 passed (45)
+Test Files 7 passed (7), Tests 47 passed (47)
+
+$ pnpm --dir web types
+tsc --noEmit (no output)
 
 $ cargo test -p factkeep --test server walk::views -- --ignored --test-threads=1
 test walk::views::a_person_asks_an_agent_makes_and_another_sees_it ... ok

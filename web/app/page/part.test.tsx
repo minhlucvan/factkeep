@@ -32,7 +32,8 @@ function drawn(what: React.ReactNode, told: { value?: ShownView; why?: unknown }
 // Scenario: views: Two pages, two limits
 test("a view is asked with the page on which it stands and what that page sets, and has the words of the page", () => {
   const { asked, words, html } = drawn(<ViewOnPage view="views/low" on="notes/may" title="What to look at" set={{ below: "600" }} />, { value: low });
-  expect(asked).toEqual(['/v1/ask/view {"view":"views/low","on":"notes/may","set":{"below":"600"}}']);
+  // Whoever may write is also told the file, so that they can keep it only for themselves.
+  expect(asked).toEqual(['/v1/ask/view {"view":"views/low","on":"notes/may","set":{"below":"600"}}', '/v1/ask/view {"view":"views/low","on":"notes/may","set":{"below":"600"},"file":true}']);
   expect(words).toBe("What to look at All is well");
   expect(html).toContain('href="/pages/views/low"');
 });
