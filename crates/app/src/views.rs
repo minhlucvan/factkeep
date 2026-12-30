@@ -1,6 +1,6 @@
 //! What a view reads, with the rights of whoever looks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use factkeep_contract::{
@@ -25,6 +25,8 @@ pub struct ViewGround {
     pages: Vec<ViewThing>,
     kinds: Vec<Known>,
     places: Vec<Known>,
+    /// The facts that say what the pages of a kind or a place have, of those that this reader may read.
+    beside: BTreeSet<Key>,
     /// The addresses that these pages left.
     left: BTreeMap<Key, Key>,
     /// The pages in the trash that this reader may read. Only a read with `over` asks for them.
@@ -98,9 +100,11 @@ impl<S: Store> Facts<S> {
         let mut known = KnownPages::default();
         let mut pages: Vec<(&Seen, String, Arc<KnownPage>)> = Vec::new();
         let mut places = Vec::new();
+        let mut beside = BTreeSet::new();
         for seen in loaded.facts.values().filter(|seen| may_read(&seen.record)) {
             let record = &seen.record;
             if let Some(place) = is_views(&record.key).then(|| place_of_views(&record.key)) {
+                beside.insert(record.key.clone());
                 if let Some(Ok(says)) = Collection::read(&record.fact) {
                     known.put_beside(record.key.clone(), Some(Arc::new(says)));
                     places.extend(place.filter(|_| !record.trashed));
@@ -172,6 +176,7 @@ impl<S: Store> Facts<S> {
             today: day(now, minutes_ahead)?,
             kinds,
             places,
+            beside,
             left: left.into_iter().map(|(key, (_, now))| (key, now)).collect(),
             pages: things,
             gone,
@@ -211,11 +216,17 @@ impl<S: Store> Facts<S> {
                 return Ok(Err(vec![says]));
             }
             // Two reads of one view share what they may read.
-            let Some(records) = self.histories(&follow.facts(), left).await? else {
+            let mut facts = follow.facts();
+            // How often a kind changed that this reader may not read is not theirs to know, so it does not count.
+            let hidden = follow.described().filter(|one| !ground.beside.contains(one));
+            let hidden: BTreeSet<Key> = hidden.into_iter().filter(|one| facts.remove(one)).collect();
+            let Some(mut records) = self.histories(&facts, left).await? else {
                 return Ok(Err(vec![too_many_versions()]));
             };
-            left -= records.len();
-            histories.insert(name.clone(), records);
+            let own: usize = facts.iter().filter_map(|fact| records.get(fact)).map(Vec::len).sum();
+            left = left.saturating_sub(own);
+            records.extend(self.histories(&hidden, usize::MAX).await?.unwrap_or_default());
+            histories.insert(name.clone(), records.into_values().flatten().collect::<Vec<_>>());
         }
         let went = |name: &String, land: &ViewLand<'_>| {
             let history = ViewHistory {

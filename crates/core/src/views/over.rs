@@ -41,8 +41,13 @@ impl ViewFollow {
     #[must_use]
     pub fn facts(&self) -> BTreeSet<Key> {
         let of_page = |page: &Key| [page.clone(), Review::decision_key(page), Ruling::key(page)];
-        let described = self.described_at.iter().map(|place| views_of(Some(place)));
-        self.pages.iter().flat_map(of_page).chain(described).collect()
+        self.pages.iter().flat_map(of_page).chain(self.described()).collect()
+    }
+
+    /// The fact whose versions say in which unit a value was. A reader who sees the pages can still not see this one.
+    #[must_use]
+    pub fn described(&self) -> Option<Key> {
+        self.described_at.as_ref().map(|place| views_of(Some(place)))
     }
 }
 
@@ -244,7 +249,7 @@ pub fn view_went(
         let all = last.versions(names.get(key));
         all.iter().filter(|one| went.may_open(key, one.version)).count()
     };
-    let units = follow.described_at.as_ref().map(|place| views_of(Some(place)));
+    let units = follow.described();
 
     let now: BTreeMap<&Key, &ViewThing> =
         land.pages.iter().chain(land.gone).map(|page| (&page.key, page)).collect();

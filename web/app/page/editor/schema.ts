@@ -72,11 +72,11 @@ export const PARTS: AnyExtension[] = [
   // Its first line is always seen, and the others only while it is open. See `opened.ts`.
   block("toggle", "div", "boxTitle block*", { defining: true, addAttributes: attrs(BOXED), renderHTML: ({ node }: Own) => ["div", ofToggle(node), ["div", 0]] }),
   Node.create({ name: "boxTitle", content: "inline*", defining: true, renderHTML: () => ["summary", 0] }),
-  // A table, tasks or pages of a place. It stands by itself in the page, so it is no `block`. See `../../folder/part.tsx`.
+  // A table, tasks or pages of a place, or a view. It stands by itself in the page, so it is no `block`. See `../../folder/part.tsx`.
   Node.create({
     name: "part",
     atom: true,
-    addAttributes: attrs({ show: "table", to: "#", title: "", kind: null, view: null, whole: false }),
+    addAttributes: attrs({ show: "table", to: "#", title: "", kind: null, view: null, whole: false, set: null }),
     renderText: ({ node }) => String(node.attrs["title"]),
     renderHTML: ({ node }: Own) => ["div", { "data-part": String(node.attrs["show"]) }, plain(String(node.attrs["title"]))],
   }),

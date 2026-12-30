@@ -1,25 +1,29 @@
 import { useState } from "react";
 
 import type { ShownView } from "../../client/views.ts";
+import { Refusal } from "../../client/wire.ts";
 import { Waiting } from "../frame/index.tsx";
 import { pageAddress } from "../journal/index.tsx";
 import { viewOf } from "../questions.ts";
 import { useAnswer, useGoing } from "../using.tsx";
-import { View, type Turned } from "./view.tsx";
+import { GONE } from "../words.ts";
+import { View, type Turned, type ViewActs } from "./view.tsx";
 
 type Own = {
   /** The key of the view. */
   view: string;
   /** The page on which it stands. */
   on: string;
+  /** The words of its link on that page. Without any, the view has its own name. */
+  title?: string | undefined;
   /** What that page sets. */
   set?: Turned | undefined;
-  /** Takes it off the page, for whoever may write there. */
-  onOff?: (() => void) | undefined;
+  /** What whoever may write there can do with it. */
+  acts?: Omit<ViewActs, "open"> | undefined;
 };
 
 /** A view that stands on a page. What somebody turns counts for them, and until they leave. */
-export function ViewOnPage({ view, on, set = {}, onOff }: Own) {
+export function ViewOnPage({ view, on, title, set = {}, acts }: Own) {
   const { go } = useGoing();
   const [turned, setTurned] = useState<Turned>({});
   const [isWhole, setWhole] = useState(false);
@@ -30,6 +34,7 @@ export function ViewOnPage({ view, on, set = {}, onOff }: Own) {
   const [last, setLast] = useState<ShownView>();
   if (value && value !== last) setLast(value);
   const it = value ?? (why === undefined ? last : undefined);
+  if (why instanceof Refusal && why.status === 404) return <p className="soft">{GONE}</p>;
   if (!it) return <Waiting why={why} />;
-  return <View it={it} rest={rest} onTurn={(now) => setTurned({ ...turned, ...now })} onMore={() => setWhole(true)} acts={{ open: () => go(pageAddress(view)), off: onOff }} />;
+  return <View it={{ ...it, title: title || it.title }} rest={rest} onTurn={(now) => setTurned({ ...turned, ...now })} onMore={() => setWhole(true)} acts={{ ...acts, open: () => go(pageAddress(view)) }} />;
 }

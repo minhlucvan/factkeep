@@ -254,6 +254,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 ## Views
 
 - **Everybody in the space can open a draft of a view.** A page shows the draft only to whoever asked for it and to whoever may approve. But it is a stored page, as every draft is.
+- **A chart over time can say that its pages changed too often to somebody who may open only a few of their versions.** So it can tell them that a page they may read has versions which are hidden from them. It says nothing of pages, sources and kinds that they may not read.
 
 ## The graph
 

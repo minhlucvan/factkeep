@@ -46,14 +46,14 @@ export const listsOf = (kinds: KindList["kinds"] = []): readonly Offer[] => [
   ...kinds.map(({ key, name }): Offer => ({ id: `put table ${key.split("/").at(-1)}`, sign: "table", name: manyOf(name) })),
 ];
 
-const NAMES: Record<Shows, string> = { table: "All pages", tasks: "Tasks", pages: "Pages" };
+const NAMES: Record<Exclude<Shows, "view">, string> = { table: "All pages", tasks: "Tasks", pages: "Pages" };
 
 /** Does what a person chose from these. `asked` are the words that stood there for it, such as `/tasks`. */
 export function add(editor: Editor, one: Offer, asked: { from: number; to: number }, { onPage, onProperty, onFile, onTab, onAdded }: Beyond): void {
   const { state, view } = editor;
   const [act, show, kind = null] = one.id.split(" ");
   if (act === "put") {
-    const part: PartOf = { show: show as Shows, to: "#", title: kind === null ? NAMES[show as Shows] : one.name, kind, view: null, whole: false };
+    const part: PartOf = { show: show as Shows, to: "#", title: kind === null ? NAMES[show as keyof typeof NAMES] : one.name, kind, view: null, whole: false };
     const before = new Set(partsIn(editor));
     putPart(part, asked)(state, view.dispatch);
     const mine = partsIn(editor).find((node) => !before.has(node));

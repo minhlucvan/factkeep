@@ -47,10 +47,11 @@ const isOfKind = (kind: KindOfPage): kind is `types/${string}` => kind.startsWit
 const TASKS: PartOf = { show: "tasks", to: "#", title: "Tasks", kind: null, view: null, whole: false };
 
 const LOOKS = { table: { icon: "sheet", color: "blue" }, tasks: { icon: "list", color: "pink" }, pages: { icon: "doc", color: "blue" } };
-/** Makes a page of its own for a part of a text. It shows the same place, and the part goes on doing so too. */
+/** Makes a page of its own for a part of a text. It shows the same place, and the part goes on doing so too. A
+ * view is a page already. */
 export async function ownPage(space: Pick<Space, "act">, part: PartOf, place: string): Promise<{ key: string; version: number }> {
   const node: Doc = { type: "part", attrs: { ...part, to: `/${place}`, whole: true } };
-  return make(space, part.title, `${place}/${nameFrom(part.title)}`, [front(LOOKS[part.show]), node].map((node) => ({ node })), [placesIn(place)]);
+  return make(space, part.title, `${place}/${nameFrom(part.title)}`, [front(LOOKS[part.show as keyof typeof LOOKS]), node].map((node) => ({ node })), [placesIn(place)]);
 }
 
 /** The page that was made here a moment ago. Whoever comes to it writes its title first. */

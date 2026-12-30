@@ -59,6 +59,8 @@ On a page it is a link, so every other Markdown program shows something useful:
 [What to order](/views/what-to-order "part: view; below: 600")
 ```
 
+What stands behind `view` are names and values of settings, whatever they are called: `kind`, `view` and `whole` mean nothing special here. A title that cannot be read so is a plain link, and a page is no view of itself. The page asks for a view only by its address, and the answer says whether the reader may see it. Where two versions of a page stand beside each other, what each of them sets stands there too.
+
 On the page of a kind, `{this}` is the page that is open:
 
 ```toml
@@ -469,7 +471,7 @@ A version holds the whole text of its page, so 10,000 pages with 50 versions are
 | Pages | 500 |
 | Versions of all these pages and of what describes them, **that the reader may open** | 5,000. In a past view none after its day |
 | "Public by" | The same with 1,000 versions, and only those that were public by its day, because the rule runs once for each point |
-| Records read, with those of the yeses and in "public by" of the sources | Four times as many. It is only there so that a reading ends |
+| Records read of these pages, with those of their yeses | Four times as many. **Sources never count, and neither does a kind that the reader may not read,** or the limit would tell that they are there |
 | Time | 2 seconds for all, then the last answer with its time, as elsewhere |
 
 **Beyond a limit there is no line at all,** also none for the part that was read. The view says "These pages changed too often, and a view follows no more over time", and how to choose fewer. It has no number, and is the same for both limits: else a reader who can open 3 versions would learn that there are thousands If `only` is asked at each point it saves no reading, so the message then names a read of its own that chooses first.

@@ -11,9 +11,10 @@ import { numberWords, wordOf } from "./values.ts";
 import "./views.css";
 
 export type Turned = Readonly<Record<string, string | number | boolean>>;
-export type ViewActs = { say?: (() => void) | undefined; open?: (() => void) | undefined; off?: (() => void) | undefined };
+export type ViewActs = { say?: (() => void) | undefined; open?: (() => void) | undefined; up?: (() => void) | undefined; down?: (() => void) | undefined; off?: (() => void) | undefined };
 const ACTS = [
   [{ id: "say", name: "Say what to change", sign: "pen" }, { id: "open", name: "Open the view", sign: "open" }],
+  [{ id: "up", name: "Move up", sign: "move" }, { id: "down", name: "Move down", sign: "move" }],
   [{ id: "off", name: "Take it off this page", sign: "close" }],
 ] as const;
 type Own = {

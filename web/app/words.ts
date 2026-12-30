@@ -39,6 +39,9 @@ export const parents = (key: string): string[] =>
     .map((_, at, parts) => parts.slice(0, at + 1).join("/"));
 
 /** A place without a page: as its folder is called outside, or else in the words of its name. */
+/** What stands in place of a part of a page that leads to nothing. It does not say which of the two it is. */
+export const GONE = "What stood here is gone, or you may not see it.";
+
 export function placeName(key: string, written?: string | null): string {
   if (!written) return part(lastPart(key));
   const [first = ""] = written.split(/\s/);

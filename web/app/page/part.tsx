@@ -12,7 +12,7 @@ import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
 import { folderAddress, placesIn } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
-import { namesIn, parents, placeName, whyOf } from "../words.ts";
+import { GONE, namesIn, parents, placeName, whyOf } from "../words.ts";
 import { coming } from "../on-need.ts";
 import { beginPage, ownPage } from "./making.ts";
 
@@ -26,15 +26,39 @@ export type PartActs = {
 type Own = { part: PartOf; page: string; links: Links; acts?: PartActs | undefined };
 
 const useTasks = coming(() => import("../tasks/index.tsx"));
+const useViews = coming(() => import("../views/on-page.tsx"));
 
-/** A table, tasks or pages that stand in the text of a page. It shows what belongs to a place, and keeps nothing itself. */
-export function PartOfPage({ part, page, links, acts }: Own) {
+/** A table, tasks, pages or a view that stand in the text of a page. It shows what belongs to a place, and keeps nothing
+ * itself. */
+export function PartOfPage(own: Own) {
+  return own.part.show === "view" ? <ViewPart {...own} /> : <PlacePart {...own} />;
+}
+
+/** A view has its own name, settings and menu, and only its answer knows whether this person may see it. */
+function ViewPart({ part, page, links, acts }: Own) {
+  const { say, tell } = useTelling();
+  const view = leadsTo(part, page, links);
+  const { part: views, why } = useViews(view !== null);
+  if (view === null) return <p className="soft">{GONE}</p>;
+  if (!views) return why === undefined ? <Waiting why={undefined} /> : <p role="alert">The view did not come. Load the page again.</p>;
+  const move = (by: -1 | 1) => void (acts?.move(by) || tell(AT_END));
+  const off = () => {
+    const undo = acts?.off();
+    if (undo) say({ says: "Taken off this page. The view stays.", undo });
+  };
+  const own = acts && { up: () => move(-1), down: () => move(1), off };
+  return <views.ViewOnPage key={view} view={view} on={page} title={part.title} set={part.set} acts={own} />;
+}
+
+const AT_END = "It stands there already.";
+
+function PlacePart({ part, page, links, acts }: Own) {
   const place = leadsTo(part, page, links);
   const { one, isKnown, why } = usePlace(place === page ? null : place);
   const isGone = place === null || (place !== page && isKnown && one === undefined);
   const name = place === page || place === null ? undefined : (one?.page?.title ?? placeName(place, one?.written));
   const inside = isGone ? (
-    <p className="soft">What stood here is gone, or you may not see it.</p>
+    <p className="soft">{GONE}</p>
   ) : place !== page && !isKnown ? (
     <Waiting why={why} />
   ) : (
@@ -142,7 +166,7 @@ function PartMenu({ part, page, place, name, own, acts, onOwn }: { part: PartOf;
     if (id === "belongs") return setStep(id);
     if (id === "open" && own !== undefined) return go(folderAddress(own));
     if (id === "own") return onOwn?.();
-    if (id === "up" || id === "down") return void (acts.move(id === "up" ? -1 : 1) || tell("It stands there already."));
+    if (id === "up" || id === "down") return void (acts.move(id === "up" ? -1 : 1) || tell(AT_END));
     if (id.startsWith("at ")) return void acts.change({ to: id.slice(3) });
     const undo = acts.off();
     if (undo) say({ says: "Taken off this page. What is in it stays.", undo });

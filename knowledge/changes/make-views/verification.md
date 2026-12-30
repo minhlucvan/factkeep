@@ -251,11 +251,22 @@ Green: 22 tests in `views::over`, 18 in `crates/app/tests/views.rs`, and `cargo 
 - Nothing passes in a real history yet: the doors of 3.5 have to give `ViewSight::may_open` the function that `editor::history` asks, and `was_trashed` the answer of the tree. The tests give both by hand.
 - No time was measured. The limit of 2 seconds is not built, because it belongs to the doors.
 - **The doors of 3.5 are a draft that was never compiled:** the shapes with their examples, and the tests in `crates/cli/tests/server/views.rs`. None was seen red. `cargo fmt` ran.
-- **The first look of 4.1 draws answers that were written by hand.** `tsc` passed, and so did the 10 tests of `web/app/views`. The whole web run failed 3 of 1,102 tests the first time, none of them of views, while the computer had other work. Alone, one of the three ran past its 5 seconds. The next whole run passed all 1,102. It was looked at wide and on a phone, light and dark. Later cards, the calendar and a view in a view were looked at too, in light. The block that asks the server is `web/app/views/on-page.tsx`, tried with answers written by hand: nothing in the app shows it yet, because the text of a page does not know `part: view`.
+- **The first look of 4.1 draws answers that were written by hand.** `tsc` passed, and so did the 10 tests of `web/app/views`. The whole web run failed 3 of 1,102 tests the first time, none of them of views, while the computer had other work. Alone, one of the three ran past its 5 seconds. The next whole run passed all 1,102. It was looked at wide and on a phone, light and dark. Later cards, the calendar and a view in a view were looked at too, in light. The block that asks the server is `web/app/views/on-page.tsx`, tried with answers written by hand. Since then the text of a page shows it: "A view on a page" below.
 - **The limit of versions was mended and never compiled.** It counted versions before anybody asked who may open them, so "more than 5,000 versions" told of hidden ones. Now it counts only what this reader may open, and in a past view nothing after its day. The new tests, in `over_tests.rs` and in `crates/app/tests/views.rs`, were not run, so none was seen red.
-- **What is left of it:** if four times as many records are read as the limit allows, the view stops for everybody, also for a reader who may open few of them. It says the same words then. With "public by" that lets the rule run over 4,000 records in place of 1,000. The time of that is not measured.
+- **What is left of it:** if the pages that a reader may read have four times as many records as the limit allows, the view stops also for whoever may open few of them, with the same words. The lead accepted that, and `docs/limits.md` says so. Hidden sources and a hidden kind do not count there.
+- **So nothing limits how many sources a "public by" view reads.** They are read before anybody knows which of them are hidden, and the rule runs over all of them once for each point. The time is not measured. The 2 seconds of the doors must end it, and that alone can still tell by its time.
 - **`crates/team/tests/views.rs` is a draft too.** It asks that a page which now stands in a closed place is in no past view. Only in `crates/team` can a test close a place.
 - 3.4 is not done, and nothing after 3.6 is finished.
+
+### A view on a page, a part of 4.2
+
+Written while no build was free, on top of the views on `release/0.4.0`.
+
+- **Web, red first:** 5 of the new or changed tests in `shown.test.ts`, `part.test.tsx` and `adding.test.ts` failed before the code, each for what was missing. A sixth failed only because the test made its refusal wrongly, and was mended. The test in `text.test.tsx` came with its code and was not seen red. Then `tsc` found nothing and all 1,113 tests passed.
+- **Size:** the first load was 192,316 bytes and is 192,449 of 200,000. What draws a view comes only with a page that has one.
+- **Rust, not compiled and not run:** `shown.rs` in `core`, `editor.rs` in `review` with their tests, and the new count of versions in `core` and `app` with `over_time_no_number_of_hidden_versions_changes_anything`. Only `cargo fmt` read them. Nobody has seen these tests red.
+- **Not looked at in the real app,** because the doors are not there.
+- **Not there yet:** the layout of a kind, views under Company, and a way to put a view on a page from the menu of the editor.
 
 ### Task 2.2b
 

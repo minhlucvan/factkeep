@@ -420,8 +420,8 @@ impl ViewFile {
     pub const MOST_VERSIONS: usize = 5_000;
     /// The same in a view of what was public.
     pub const MOST_PUBLIC_VERSIONS: usize = 1_000;
-    /// So many times as many records are read at most, with all that was decided about these pages and all that they rest
-    /// on. It is only there so that a reading ends.
+    /// So many times as many records are read at most of the pages that this reader may read, with all that was decided
+    /// about them. What they rest on does not count, and neither does a kind that is hidden from this reader.
     pub const READ_PER_VERSION: usize = 4;
 
     /// The kind of the page on which it stands, if it says one.
