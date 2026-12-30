@@ -1201,7 +1201,9 @@ async function away(step) {
     type(await until("the box", () => one("textarea")), "kept words");
     named("Drop the task").click();
     await until("said at once", () => news().includes("does not answer"));
-    is("with the words of the person", JSON.stringify(await as("agents/writer", "/v1/team/claim", { task: question })).includes("Yes"));
+    const { line } = await as("people/cy", "/v1/team/task", { task: south });
+    await as("people/cy", "/v1/team/answer", { task: south, saw: line.version, text: "Not needed", drop: true });
+    await until("said without an act", () => news().includes("tries again by itself"), 70000);
   });
   await step("it goes on by itself and shows what changed", async () => {
     await set({ away: false });

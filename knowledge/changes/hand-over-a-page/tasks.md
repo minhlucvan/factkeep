@@ -4,12 +4,12 @@ The owner read this plan and said on 30 December 2026: "Build it for 0.3". The c
 
 ## 1. The server
 
-- [ ] 1.1 The shapes: being written, the page that is the order, what it follows, what was seen, questions with answers. A space from 0.2 reads as before. Files: `crates/contract/src/task.rs`. `cargo test -p factkeep-contract`
-- [ ] 1.2 Handing over and taking back. A failing test first for each scenario of "Nobody begins before it is handed over". Files: `crates/team/src/by_hand.rs`, `claiming.rs`. `cargo test -p factkeep-team`
-- [ ] 1.3 The order. A failing test first for each scenario of "The page that was handed over is the order", with orders by a stranger in the page, in a page inside and in an answer. Files: `crates/team/src/workspace/words.rs`, `pull.rs`
-- [ ] 1.4 What it follows, and its boxes. Files: `crates/team`, with the reading of boxes in `crates/core`
-- [ ] 1.5 Several questions, and their answers on the page. Files: `crates/team/src/claiming.rs`
-- [ ] 1.6 The doors: the page, the command line, and MCP without going over the limit for its descriptions. With a reader, an agent and a key of another space. `cargo test -p factkeep --test server`
+- [x] 1.1 The shapes: being written, the page that is the order, what it follows, what was seen, questions with answers. A space from 0.2 reads as before. Files: `crates/contract/src/task.rs`. `cargo test -p factkeep-contract`
+- [x] 1.2 Handing over and taking back. A failing test first for each scenario of "Nobody begins before it is handed over". Files: `crates/team/src/by_hand.rs`, `claiming.rs`. `cargo test -p factkeep-team`
+- [x] 1.3 The order. A failing test first for each scenario of "The page that was handed over is the order", with orders by a stranger in the page, in a page inside and in an answer. Files: `crates/team/src/workspace/words.rs`, `pull.rs`
+- [x] 1.4 What it follows, and its boxes. Files: `crates/team`, with the reading of boxes in `crates/core`
+- [x] 1.5 Several questions, and their answers on the page. Files: `crates/team/src/claiming.rs`
+- [x] 1.6 The doors: the page, the command line, and MCP without going over the limit for its descriptions. With a reader, an agent and a key of another space. `cargo test -p factkeep --test server`
 
 ## 2. The app
 
