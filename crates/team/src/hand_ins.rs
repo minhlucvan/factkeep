@@ -5,10 +5,12 @@
 
 use factkeep_app::{
     Difference, HandedProblem, HandedShown, KindDiffers, SpaceNow, SpaceProblem, ToWrite, names_in,
+    taken_address,
 };
 use factkeep_contract::{
     Act, Artifact, At, Collection, Dependency, Expected, Fact, HandIn, HandInEnd, HandInEnded, HandedPart,
-    Key, Kind, Record, Review, Status, Store, StoreError, Unreadable, Version, Write, place_of_views,
+    Key, Kind, Record, Review, Status, Store, StoreError, Unreadable, Version, Write, beginning_of,
+    place_of_views, views_of,
 };
 use factkeep_core::{Approval, CLOSED, OnlyPeople, approval, artifacts, looks_like_a_key};
 use serde_json::json;
@@ -66,6 +68,11 @@ impl<S: Store> Team<S> {
         for _ in 0..ROUNDS {
             self.refresh().await?;
             let space = SpaceNow::read(self.store(), |key| !self.knows_of(who, key, &may_see)).await?;
+            // Before all else, so that no other answer says how the address is taken.
+            let new = space.new_kinds(&ask.got, &ask.here);
+            let beside = |kind: Key| [views_of(Some(&kind)), kind].into_iter();
+            let begins: Vec<Key> = new.iter().filter_map(beginning_of).collect();
+            self.are_free(new.into_iter().flat_map(beside).chain(begins)).await?;
             let word =
                 json!([who.name, who.instance, self.now().as_millis(), self.next_request(), ask.title]);
             let word = Hash::of(word.to_string().as_bytes()).to_string()[..LETTERS].to_owned();
@@ -82,7 +89,7 @@ impl<S: Store> Team<S> {
             if let Some(problem) = one.problem() {
                 return Err(Error::Invalid(problem));
             }
-            self.are_free(&one.parts).await?;
+            self.are_free(new_in(&one.parts)).await?;
             let key = below(HandIn::SCOPE, &word);
             let expected = vec![Expected { key: key.clone(), version: None }];
             if let Some(done) = self.commit(who, vec![Write::new(key.clone(), one.fact())], expected).await? {
@@ -191,7 +198,7 @@ impl<S: Store> Team<S> {
             if ask.shown != Some(self.as_read(who, &space, &found, &may_see).shown()) {
                 return Err(Error::OutOfDate(CHANGED.into()));
             }
-            self.are_free(&found.one.parts).await?;
+            self.are_free(new_in(&found.one.parts)).await?;
             let beside = vec![found.ends(self.end_by(who, HandInEnd::Yes, text.clone()))];
             if self.write_kinds(who, &found, all, beside).await? {
                 return Ok(after);
@@ -258,18 +265,14 @@ impl<S: Store> Team<S> {
     }
 
     /// Refuses if something stands, or stood, where this makes something new. An old link would lead to the wrong one, and
-    /// what is in the trash comes back only by a person.
-    async fn are_free(&self, parts: &[HandedPart]) -> Result<(), Error> {
-        let new: Vec<Key> =
-            parts.iter().filter(|part| part.saw.is_none()).map(|part| part.key.clone()).collect();
+    /// what is in the trash comes back only by a person. It never says which of these it is.
+    async fn are_free(&self, new: impl Iterator<Item = Key>) -> Result<(), Error> {
+        let new: Vec<Key> = new.collect();
         let there = self.store().get_many(&new, At::Latest).await?;
         let Some((key, _)) = new.iter().zip(&there).find(|(_, record)| record.is_some()) else {
             return Ok(());
         };
-        Err(Error::Invalid(format!(
-            "something else stands or stood at `{key}`: give the kind another name, or ask a person to bring back what is \
-             in the trash"
-        )))
+        Err(wrong_files(&[taken_address(key)]))
     }
 
     /// Whether this caller may know what stands at an address.
@@ -365,6 +368,11 @@ const BROKEN: &str = "it cannot be read: hand in the space again";
 
 fn next(version: Version) -> Version {
     Version(version.0 + 1)
+}
+
+/// Where these parts make something new.
+fn new_in(parts: &[HandedPart]) -> impl Iterator<Item = Key> {
+    parts.iter().filter(|part| part.saw.is_none()).map(|part| part.key.clone())
 }
 
 fn will_differ(one: Difference) -> WillDiffer {

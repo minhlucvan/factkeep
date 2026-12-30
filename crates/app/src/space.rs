@@ -362,6 +362,13 @@ impl SpaceNow {
         SpaceCheck { joined, wrong, differs: Vec::new() }
     }
 
+    /// The kinds that this folder makes, as far as the reader knows. Something that is closed to them can stand there.
+    #[must_use]
+    pub fn new_kinds(&self, got: &SpaceText, here: &SpaceText) -> Vec<Key> {
+        let (_, kinds, _) = self.looked_at(got, here);
+        kinds.into_iter().filter(|key| !self.kinds.contains_key(key)).collect()
+    }
+
     /// Both sides together, the kinds whose files say something else than the space, and what is wrong with any file.
     fn looked_at(
         &self,
@@ -845,6 +852,13 @@ struct Asked {
     seen: BTreeMap<Key, Collection>,
     /// With what is closed to them, and not asked yet.
     whole: BTreeMap<Key, Collection>,
+}
+
+/// What to say if something stands or stood at the address of a new kind, or beside it. It is the same for all of it.
+#[must_use]
+pub fn taken(key: &Key) -> SpaceProblem {
+    let kind = Place::of(key).map_or_else(|| key.clone(), |place| place.kind);
+    told(factkeep_core::FileProblem::taken(kind))
 }
 
 fn told(problem: factkeep_core::FileProblem) -> SpaceProblem {

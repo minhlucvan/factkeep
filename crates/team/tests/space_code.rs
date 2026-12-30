@@ -32,6 +32,7 @@ over_both! {
     the_news_say_nothing_of_it
     nobody_writes_one_as_a_fact
     an_address_that_is_taken
+    a_taken_address_tells_nothing_more
     a_text_that_was_approved_stays_approved
     one_that_nobody_can_read
 }
@@ -416,6 +417,40 @@ fn an_address_that_is_taken<S: Store>(world: World<S>) {
     let before = last(&world);
     assert_eq!(code(decide(&world, &ana(), &good)), "out_of_date");
     assert_eq!((limit(&world), last(&world)), (json!(100), before));
+}
+
+/// What stands there, what is in the trash and what only stood there sound the same to somebody who may not read them.
+///
+/// Scenario: space-code: An address that is taken
+fn a_taken_address_tells_nothing_more<S: Store>(world: World<S>) {
+    nursery(&world);
+    for name in ["stands", "trashed", "left"] {
+        world.put(&format!("types/{name}"), fact("Closed", &json!({"markdown": ""})));
+    }
+    let mut trashed = fact("Closed", &json!({"markdown": ""}));
+    trashed.value["_artifact"]["trashed"] = json!(true);
+    world.put("types/trashed", trashed);
+    world.move_page("types/left", "types/elsewhere");
+    let is_closed = |key: &Key| {
+        ["stands", "trashed", "left", "elsewhere"].iter().any(|name| key.as_str() == format!("types/{name}"))
+    };
+    let files = got(&world, is_closed);
+    let before = last(&world);
+    // The second one has a mistake of its own, and no answer comes sooner for one of them.
+    for text in
+        [ORDER, "title = \"Order\"\n[[property]]\nname = \"Variety\"\ntype = \"page\"\nto = \"types/none\"\n"]
+    {
+        let said = ["stands", "trashed", "left"].map(|name| {
+            let mut here = files.clone();
+            here.insert(format!("types/{name}/kind.toml"), text.into());
+            let ask = HandInSpace { title: "Orders".into(), got: files.clone(), here };
+            let refused = block_on(world.team.hand_in(&agent("writer"), &ask, |key| !is_closed(key)));
+            refused.unwrap_err().to_string().replace(name, "NAME")
+        });
+        assert!(said[0].contains("types/NAME/kind.toml: no new kind can stand at this address"), "{said:?}");
+        assert_eq!((&said[1], &said[2]), (&said[0], &said[0]));
+    }
+    assert_eq!(last(&world), before);
 }
 
 /// Scenario: space-code: A text with a yes of its own
