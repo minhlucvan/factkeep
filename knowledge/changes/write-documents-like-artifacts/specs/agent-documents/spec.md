@@ -174,10 +174,10 @@ An address for bytes MUST take one file of the named size for the named document
 - **THEN** it is refused and nothing is stored
 
 ### Requirement: A document says what it rests on
-A new document without a task SHALL say what it rests on, or that it rests on nothing.
+Over MCP, a new document without a task SHALL say what it rests on, or that it rests on nothing. The command line and HTTP do not ask for it.
 
 #### Scenario: Nothing is said
-- **WHEN** an agent puts in a report and names no source
+- **WHEN** an agent puts in a new report over MCP without a task and names no source
 - **THEN** it is refused, and the answer says how to name one or none
 
 #### Scenario: A source that moved

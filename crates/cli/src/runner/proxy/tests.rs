@@ -117,6 +117,7 @@ fn world_to(
         facts: Forward::new(&facts_at, |_| true, vec![("authorization", LOGIN.into())]).unwrap(),
         port,
         model_name: "small".into(),
+        calls: vec!["page".into(), "page.trash".into()],
         limit,
         most_written: 100,
         used: place.path().join("used.json"),
@@ -220,6 +221,40 @@ fn a_wrong_key_is_not_repeated() {
         world(1000, &said(401, "application/json", r#"{"error": "key invented-model-key is wrong"}"#));
     let answer = world.ask();
     assert!(answer.starts_with("HTTP/1.1 401") && !answer.contains(KEY), "{answer}");
+}
+
+/// Scenario: agent-wall: The admin asks for what its harness names
+#[test]
+fn only_the_calls_that_it_has_go_on() {
+    let world = world(1000, NOTHING);
+    for line in ["GET /v1/page?key=notes/one", "GET /v1/page", "POST /v1/do/page.trash"] {
+        let headers =
+            "authorization: Bearer mine\r\nx-factkeep-protocol: 1\r\nx-factkeep-instance: other\r\n";
+        assert!(world.call(line, headers, "{}").ends_with("facts"), "{line}");
+        let got = next(&world.facts);
+        assert!(got.starts_with(&format!("{line} HTTP/1.1")) && got.contains(LOGIN), "{got}");
+        assert!(got.contains("x-factkeep-protocol: 1"), "{got}");
+        assert!(!got.contains("mine") && !got.contains("other"), "{got}");
+    }
+    for line in [
+        // The contract knows these, and this agent does not have them.
+        "GET /v1/tasks",
+        "POST /v1/do/page.restore",
+        "POST /v1/page",
+        "GET /v1/do/page.trash",
+        "POST /v1/do/page.trash/",
+        "POST /v1/do/page.trash/../page.decide",
+        "POST /v1/do/page%2etrash",
+        "GET /v1/page/../me",
+        "GET /v1/page;a",
+        "POST /v1/do/page.decide",
+        "POST /v1/do/place.move",
+        "POST /v1/store/commit",
+    ] {
+        let answer = world.call(line, NOTHING, NOTHING);
+        assert!(answer.starts_with("HTTP/1.1 403"), "{line}: {answer}");
+    }
+    assert!(world.facts.try_recv().is_err());
 }
 
 #[test]

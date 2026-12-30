@@ -3,10 +3,10 @@
 ## ADDED Requirements
 
 ### Requirement: A document says what it rests on
-A new document that belongs to no task SHALL name what it rests on, or say that it rests on nothing. With a task, what it names SHALL be added to the inputs. A source that is not there MUST be refused.
+Over MCP, a new document that belongs to no task SHALL name what it rests on, or say that it rests on nothing. With a task, what it names SHALL be added to the inputs. A source that is not there MUST be refused.
 
 #### Scenario: The sources are forgotten
-- **WHEN** an agent pushes a new document without a task and does not say what it rests on
+- **WHEN** an agent pushes a new document over MCP without a task and does not say what it rests on
 - **THEN** nothing is written, and the refusal shows how to say it, also for a document that rests on nothing
 
 #### Scenario: A document is changed

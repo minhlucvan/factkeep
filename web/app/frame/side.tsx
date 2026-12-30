@@ -55,7 +55,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
         <div ref={all}>
           <button type="button" className="nav" aria-keyshortcuts="Meta+K Control+K" onClick={onFind}>
             <Sign name="find" />
-            Find
+            Search
             <kbd aria-hidden="true">⌘K</kbd>
           </button>
           {adds}

@@ -10554,6 +10554,13 @@
             "description": "What it is, in one line.",
             "type": "string"
           },
+          "calls": {
+            "description": "What it asks of its space beside the tools for agents, by the names in [`Harness::CALLS`]. Only `agents/admin` gets\nthem, whatever another agent with this harness asks for.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "env": {
             "additionalProperties": {
               "type": "string"

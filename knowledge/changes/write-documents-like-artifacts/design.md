@@ -27,6 +27,12 @@ put   shop/terms   terms.docx  rests on policies/shipping@4
 - **What nobody can look into** (macros, a PDF, a file with a password): put in by a person, it is kept and carries a clear mark. Put in by an agent, it is kept too, waits for a yes as always, and the mark says why to look twice. Kept in step from a folder, it stays in the folder.
 - **Office files are read on a thread that may wait,** and "busy" is an answer to try again in some seconds.
 
+## Who is asked what a document rests on
+
+Only MCP asks it, for a new document without a task. The command line and HTTP do not, so whoever puts a file in by hand goes on as today. The owner decided on 30 December 2026 that the command line need not ask.
+
+**The cost:** an agent that uses the command line or HTTP can leave the sources out too, and nobody is told that they are missing. Such a document is not found when one of its sources changes.
+
 ## Office files in a folder that is kept in step
 
 Until now such a folder held them back, and the person who approved its rule was told so. A file must never leave a computer under a yes that said it stays. So the rule says it: `Folder` has `office`, and a person approves that rule. Decided by the lead on 29 December 2026.

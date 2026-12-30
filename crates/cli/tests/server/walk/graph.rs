@@ -58,7 +58,7 @@ fn a_person_goes_through_the_graph_with_keys_only() {
     assert_eq!(tab.run(loaded), true);
 
     tab.browser.press(&["/"]);
-    assert_eq!(tab.here(), "Find in the graph");
+    assert_eq!(tab.here(), "Search in the graph");
     tab.browser.write("pla");
     tab.until("document.querySelectorAll('.graph-hits button').length === 1");
     tab.browser.press(&["Enter"]);
