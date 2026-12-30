@@ -3,7 +3,7 @@ import { useState } from "react";
 import { answer, isPlanned, jobOf, type JobIs, type PageJob, type PlanQuestion, type PlanShown } from "../../client/jobs.ts";
 import type { PageAt, Reviewed } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { Compared } from "../comparing/index.tsx";
+import { Compared, forReaders } from "../comparing/index.tsx";
 import { planSays, whyNotStart } from "../plans.ts";
 import { reviewOf, taskOf, TODAY } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
@@ -29,7 +29,7 @@ export function PlanLine({ says, notes, told, is, version, approved, plan, isCur
             <p>Someone else changed this plan while you had it open. Read what is new before you say yes.</p>
             {news && <Press onClick={onSeen}>I read it</Press>}
           </div>
-          <div className="diff">{news ? <Compared told={news} /> : <p>The comparison is not here yet.</p>}</div>
+          <div className="diff">{news ? <Compared told={forReaders(news)} /> : <p>The comparison is not here yet.</p>}</div>
         </>
       )}
       {isElse && (

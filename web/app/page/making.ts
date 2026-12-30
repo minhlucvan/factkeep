@@ -62,6 +62,9 @@ export function wasBegun(key: string): boolean {
   return true;
 }
 
+/** The pages of new work that were begun in this window, each with its task as it was then. */
+export const workBegun = new Map<string, PageAt>();
+
 /** Makes a page of this kind at once. It has no title yet, so nothing in its address says one. `why` is what did not work
  * although the page is there. What the person types until then is kept for it. */
 export async function beginPage(...asked: Parameters<typeof begin>): ReturnType<typeof begin> {

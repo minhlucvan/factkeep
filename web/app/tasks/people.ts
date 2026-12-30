@@ -29,6 +29,8 @@ export const standsOf = (line: TaskLine): Standing => (line.writing && whereIs(l
 
 /** Who does it, or `null` as long as nobody does. */
 export const doerOf = ({ state, for: who }: TaskLine): string | null => (typeof state === "object" && "claimed" in state ? state.claimed.by : (who ?? null));
+/** Whether an agent took it and its line does not say which one. Then it is not true that nobody has it. */
+export const isUnnamed = (line: TaskLine): boolean => doerOf(line) === null && ["waits", "done"].includes(whereIs(line));
 export const doerName = (who: string | null, me: string): string => (who === null ? "Nobody yet" : who === me ? "You" : nameOf(who));
 
 function grouped<One, Name>(all: readonly One[], of: (one: One) => Name): [Name, One[]][] {

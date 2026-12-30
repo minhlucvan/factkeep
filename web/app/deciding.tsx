@@ -72,7 +72,7 @@ export const isMoved = (why: unknown): boolean => why instanceof Refusal && why.
 
 type Deciding = {
   /** Sends it, says so, and gives whether it worked. */
-  act: (path: string, body: unknown, says: string, onMoved?: () => void) => Promise<boolean>;
+  act: (path: string, body: unknown, says: string, onMoved?: () => void, onDone?: (answer: unknown) => void) => Promise<boolean>;
   /** Yes to the version whose words were shown. */
   approve: () => Promise<boolean>;
   /** Opens the box for what is wrong. */
@@ -90,12 +90,13 @@ export function useDeciding(key: string, review: Reviewed | undefined, again: re
   const space = useSpace();
   const { tell, say } = useTelling();
   const [pen, setPen] = useState<Pen>();
-  const act: Deciding["act"] = async (path, body, says, onMoved) => {
+  const act: Deciding["act"] = async (path, body, says, onMoved, onDone) => {
     try {
       const done = await space.act<{ problem?: string } | null>(path, body, again);
       // It counts all the same, so nobody sends it again.
       if (done?.problem) tell(done.problem);
       else say({ says });
+      onDone?.(done);
       return true;
     } catch (error) {
       tell(whyOf(error));

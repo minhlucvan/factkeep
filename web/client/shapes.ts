@@ -474,7 +474,7 @@ export type Few<One> = { list: One[]; total: number; complete: boolean; next?: s
 export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check" | "plan"; steps?: number | undefined; questions?: number | undefined; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean; asks?: Asks };
 
 /** A task in which an agent asks a person. */
-export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string; nobody_took?: boolean };
+export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string; nobody_took?: boolean; own_page?: string | null; asks?: number };
 
 /** What the page calls a property, and the kind and the unit of its values, if somebody said them. */
 export type NamedByPage = { called?: string; type?: string; unit?: string };
@@ -695,7 +695,7 @@ export type Stage = "ready" | "blocked" | "claimed" | "waiting" | "done" | "drop
 export type TaskIs = "to_do" | "in_work" | "waits" | "done" | "dropped";
 /** What a task says to people: the page where it stands, the page that it was opened as, its last day, and what came out of
  * it. While it is `writing`, a person has not handed it over. A server of before says none of it. */
-export type TaskForPeople = { is?: TaskIs; writing?: boolean; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[] };
+export type TaskForPeople = { is?: TaskIs; writing?: boolean; page?: string | null; own_page?: string | null; until?: string | null; made?: PageAt[]; asks?: number };
 
 /** One task in a list. `decide` is what needs a yes before the work goes on, and `missing` what it should have given. */
 export type TaskLine = PageAt & { title: string; state: TaskState; asked_by: string; for?: string | null; scope?: string | null; changed_at: string; blocked_by?: string[]; decide?: PageAt[]; missing?: string[]; note?: string; not_for?: string[]; question?: unknown; step?: unknown } & TaskForPeople;
@@ -730,7 +730,7 @@ export type Task = {
   plan?: { page?: string } | null;
   given?: unknown;
   gives?: unknown;
-  held_by?: unknown;
+  held_by?: { by: string; instance: string; at: string }[];
   number?: unknown;
   tips?: unknown;
   earlier?: unknown;

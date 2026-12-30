@@ -42,11 +42,14 @@ export function coversOf(review: Review, doc: Doc | undefined, links: Readonly<R
   if (!doc && review.left_out?.length) all.push({ says: `Words in its source that are not shown: ${review.left_out.join(" ")}${review.left_out.length >= MOST_LEFT_OUT ? " and maybe more" : ""}` });
   if (review.title_cut) all.push({ says: "The title is longer than it is shown." });
   if (review.text && !isOnlyFolder) all.push({ says: `What its writer says about it: ${review.text}` });
-  if (evidence.length) all.push({ says: "What it was made from:", names: evidence.map(({ source: from, quote }) => source(from, quote ?? "")) });
+  // What it rests on names it once more, with its version.
+  const rests = Object.values(sources).map(({ key }) => key);
+  const madeFrom = evidence.filter(({ source, quote }) => quote || !rests.includes(source));
+  if (madeFrom.length) all.push({ says: "What it was made from:", names: madeFrom.map(({ source: from, quote }) => source(from, quote ?? "")) });
   if (review.sources_total > 0) {
     const first = Object.values(sources);
     const isAll = first.length >= review.sources_total;
-    const names = first.map(({ key, version, value, missing, problem }) => source(key, [`version ${version}`, missing || problem ? "it cannot be read" : value && start(value)].filter(Boolean).join(", ")));
+    const names = first.map(({ key, version, value, missing, problem }) => source(key, [`version ${version}`, missing || problem ? "it cannot be read" : value && value !== called[key] && start(value)].filter(Boolean).join(", ")));
     all.push({ says: isAll ? "What it rests on:" : `The first ${first.length} of ${review.sources_total} things that it rests on:`, names });
   }
   if (!ORDINARY.includes(terms.status)) all.push({ says: `Its writer marked it as ${terms.status}.` });

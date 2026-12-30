@@ -369,16 +369,26 @@ fn an_agent_asks_and_says_what_it_saw_on_the_page() {
     let job = tab.post("/v1/do/job.begin", &json!({"title": "A letter", "text": text, "writing": true}));
     let give = json!({"task": job["task"], "saw": job["page"]["version"]});
     tab.post("/v1/do/task.give", &give);
-    let asks = json!([{"text": "Who signs it?", "answers": ["Ana", "The shop"]}]);
+    let asks = json!([
+        {"text": "Who signs it?", "answers": ["Ana", "The shop"]},
+        {"text": "How long is it?", "answers": ["Half a page", "One page"]},
+    ]);
     tool(&tab, &writer, |held| json!({"held": held, "do": "ask", "questions": asks}));
 
     let choice = "document.querySelector('.answering input[value=\"The shop\"]')";
     tab.go(&format!("/pages/{}", job["page"]["key"].as_str().unwrap()), choice);
-    tab.run(&format!("{choice}.click()"));
-    tab.run(&format!("{}.click()", press("Send answer")));
+    // With the keys alone: Enter goes on to the next question, and after the last one to the button.
+    tab.run(&format!("{choice}.focus()"));
+    tab.browser.press(&[" ", "Enter"]);
+    tab.until("document.activeElement.closest('[role=group]')?.innerText.includes('How long is it?')");
+    assert!(tab.run(&format!("{choice}.checked")) == true, "going on takes nothing back");
+    tab.browser.press(&["ArrowDown", "Enter"]);
+    tab.until("document.activeElement.textContent.trim() === 'Send answers'");
+    tab.browser.press(&["Enter"]);
     tab.until("!document.querySelector('.answering')");
     let claimed = tab.door.server().as_ref().unwrap().tool(&writer, "claim", &json!({})).unwrap();
-    assert!(claimed["goal"].as_str().unwrap().contains("The shop"), "{claimed}");
+    let goal = claimed["goal"].as_str().unwrap();
+    assert!(goal.contains("The shop") && goal.contains("One page"), "{claimed}");
 
     let letter = json!({"key": "shop/letter", "title": "Letter", "markdown": "Dear customers"});
     let seen = json!([{"box": "It fits on one page", "is": false, "saw": "Two pages"}]);

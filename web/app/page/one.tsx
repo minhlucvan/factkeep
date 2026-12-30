@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { planOf } from "../../client/jobs.ts";
-import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps, TaskStory } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { lookOf } from "../looks.ts";
+import { hasPlan, standsAtTasks, taskOfDraft } from "../handed.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
 import { stepsIn } from "../plans.ts";
-import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
+import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, taskOf, touchedBy } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
@@ -42,6 +43,7 @@ import { copyPage, makePage, wasBegun } from "./making.ts";
 import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
 import { NewOfKind, PartOfPage, type PartActs } from "./part.tsx";
 import { storedAddress, To, When } from "./parts.tsx";
+import { useLeftEmpty } from "./left-empty.ts";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
 import { rowsIn } from "./properties.tsx";
 import { tabIn, TabsRow, tabsOf, TextInTabs, withTab } from "./tabs.tsx";
@@ -83,9 +85,12 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   // The page knows best how it looks, also one of before or in the trash.
   const face = page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null);
   const look = isResult(place) ? lookOfResult(place, face ?? {}) : lookOf(place, face);
-  // A plan lies in its task, and that has a page of its own.
+  // A plan lies in its task, and that has a page of its own. So does what came out of one, until a yes puts it in its place.
   const plan = page && planOf(page);
-  const way = plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
+  const task = ofWork ? undefined : taskOfDraft(place);
+  const { value: story } = useAnswer<TaskStory>(task === undefined ? null : taskOf(task));
+  const from = story?.line;
+  const way = task !== undefined ? [{ name: "Tasks", to: "/tasks" }, ...(from ? [{ name: plainTitle(from.title), to: from.own_page ? folderAddress(from.own_page) : taskAddress(task) }] : [])] : plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : page && standsAtTasks(page) ? [{ name: "Tasks", to: "/tasks" }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
@@ -157,6 +162,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const writes = mayWrite && !frame.locked;
   const { part: editor, why: whyNoEditor } = useEditor(writes);
   const { writing, left, why: whyNoText } = useWriting(space, page, writes, editor);
+  useLeftEmpty(page, writing);
   const touched = [...touchedIn(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
 
   const does = useDoes(touched);
@@ -333,7 +339,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           {page.writes && !trashed && <Press onClick={() => void bringBack()}>Bring this one back</Press>}
         </div>
       )}
-      {page.job?.part === "task" && (!page.work || hasPlan(page.job)) && <Box label="The task" title={<>This page belongs to a task. <To to={taskAddress(page.job.task)}>Open the task</To></>} />}
+      {page.job?.part === "task" && (!page.work || (hasPlan(page.job) && page.job.is !== "plan_waits")) && <Box label="The task" title={<>This page belongs to a task. <To to={taskAddress(page.job.task)}>Open the task</To></>} />}
       {judged.above}
       <TabsRow names={tabs} now={tab} acts={acts} isNaming={isNaming} onNaming={setNaming} onGo={(tab) => go(withTab(place, tab), "beside")} />
       {isFirstTab && page.work && !isOld && !trashed && <WorkRows page={page} work={page.work} touched={touched} />}
@@ -341,7 +347,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       {!plan && talk}
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
-        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} seen={judged.seen} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
+        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} seen={judged.seen} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined} onGive={judged.onGive}
           onMake={(title) => makePage(space, title, key)}
           tab={tab}
           onTabs={(now) => {
@@ -476,9 +482,6 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   }, [page]);
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }
-
-/** Whether agents plan this work, or work by a plan. The plan and its tasks stand with the task. */
-const hasPlan = ({ is, approved }: NonNullable<PageShown["job"]>): boolean => approved != null || is === "plans" || is === "plan_waits";
 
 /** The place that a page lies in, as the way to it names that. */
 const aboveOf = (way: Own["way"], key: string): { key: string; name: string } | undefined => {
