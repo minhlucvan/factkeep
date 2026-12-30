@@ -212,6 +212,21 @@ Green: contract 96 passed, core 482 passed, none failed.
 
 After release/0.3.0 (61258ed5) came in: contract 96 passed, core 486 passed, none failed, and so did the other tests of both crates.
 
+### Rights from the store to the rows, 3.3 in `crates/app`, and values over time, 3.6
+
+Both were written without a build. On release/0.4.0 (59b9fa52) they compiled at the first try. Red at the first run:
+
+```text
+$ cargo test -p factkeep-app --test views
+test result: FAILED. 13 passed; 5 failed
+```
+
+All five were the ones over time, and the mistake was in the tests: their pages were only proposed, and a chart draws none of those. **It showed a real gap, too:** such a page was not even counted among those that wait, so the chart was empty without a word. A test for that was red (`left: ([], 0), right: ([], 1)`), and then the rule was mended.
+
+All other new tests passed at first sight. So **thirty lines were broken on purpose, one at a time,** and each new test was red at least once. One break was noticed by none, because a second filter did the same as the first: it is gone. A test for what a mandate accepted came last, and was red when that rule was taken out.
+
+Green: 22 tests in `views::over`, 18 in `crates/app/tests/views.rs`, and `cargo clippy` for core, contract and app.
+
 ### The ten screens, 1.1
 
 - **All ten of the first design were read as TOML and asked with kinds of an invented shop.** The first time the rule found a mistake of the author: screen 4 read Customer and never used it. After that, none has a fault.
@@ -231,11 +246,9 @@ After release/0.3.0 (61258ed5) came in: contract 96 passed, core 486 passed, non
 
 - `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
-- **The part of 3.3 in `crates/app` is written and was never compiled,** with its tests in `crates/app/tests/views.rs`. So nothing yet shows that the rights of a reader hold from the store to the rows. It reads no tasks, no journal and no facts. The test of two worlds, `nothing_in_an_answer_differs_because_of_a_page_that_is_hidden`, has not run either. **Since a9b487dd it takes the worked-out values of a kind from `KnownPages`,** the way that kinds already have, so no second sum is written. It gives in only pages that `may_read` allows. This and its tests were never compiled either, so none of them was seen red or green.
-- **How a value went over time (3.6) is written and was never compiled.** The rule is `crates/core/src/views/over.rs` with `over_tests.rs`, and the reading is `Facts::view_answer` in `crates/app`. The tests were written beside the code, and none was seen red or green. Not run: `cargo test`, `cargo clippy`, `cargo xtask check` and `cargo xtask verify`, because 0.3 has the only build slot. Only `cargo fmt` and `openspec validate` ran.
+- **A view reads no tasks, no journal and no facts yet,** and says so. So 3.3 stays open.
 - Nothing passes in a real history yet: the doors of 3.5 have to give `ViewSight::may_open` the function that `editor::history` asks, and `was_trashed` the answer of the tree. The tests give both by hand.
-- No test has a page that a mandate accepted, and no time was measured. The limit of 2 seconds is not built, because it belongs to the doors.
-- `cargo clippy` over the rows and the sums of 3.3.
+- No time was measured. The limit of 2 seconds is not built, because it belongs to the doors.
 - 3.4 and all after it are not built.
 
 ### Task 2.2b

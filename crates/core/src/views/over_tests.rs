@@ -310,6 +310,39 @@ fn a_page_that_was_only_ever_proposed_has_no_row_and_is_said_to_wait() {
     assert_eq!(went(&shop, "month", 3, &Eyes { may_open: &hides, ..ALL }).1.waits, 0);
 }
 
+/// The word of a mandate is a yes too, and it counts from its own day.
+#[test]
+fn what_a_mandate_accepted_counts_as_with_a_yes_of_a_person() {
+    let shop = Shop::default();
+    shop.stock("seeds/kale", "02-05", "400");
+    shop.says("seeds/kale", "02-05", Act::Approve, 1);
+    shop.proposed("seeds/kale", "03-05", "300");
+    let of = Key::parse("seeds/kale").unwrap();
+    let rule = |accepted: bool, day: &str| {
+        let ruling = Ruling {
+            mandate: Dependency::new(Key::parse("mandates/stock").unwrap(), Version(1)),
+            around: Vec::new(),
+            given_by: "people/mai".into(),
+            accepted,
+            stopped: None,
+            checks: Vec::new(),
+            sample: false,
+            again: None,
+            also: Vec::new(),
+        };
+        let fact = ruling.fact(Dependency::new(of.clone(), Version(2)));
+        shop.put(Ruling::key(&of).as_str(), day, Record { fact, ..record("x", 1, &[]) });
+    };
+    // One that left it to a person is no yes.
+    rule(false, "03-05");
+    let (rows, told) = went(&shop, "month", 1, &ALL);
+    assert_eq!((rows[0].as_str(), told.waits), ("06-15 kale 400 since 02-05", 1));
+    rule(true, "04-02");
+    let (rows, told) = went(&shop, "month", 4, &ALL);
+    assert_eq!(rows[..2], ["03-31 kale 400 since 02-05", "04-30 kale 300 since 04-02"]);
+    assert_eq!(told.waits, 0);
+}
+
 #[test]
 fn a_yes_that_is_taken_back_and_a_refusal_bring_the_version_before_back() {
     let shop = Shop::default();

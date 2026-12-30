@@ -368,7 +368,7 @@ Rejected: a lock in the server, because two programs can use one store. Rejected
 
 ## How a value went over time
 
-**A plan, agreed with the lead on 29 December 2026.** The first step is written and not compiled yet: see `verification.md`. We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this. It is built after 3.3, and the index comes after 0.3.
+**A plan, agreed with the lead on 29 December 2026.** The first step is built: see `verification.md`. We keep every version with its day, and no screen shows it. Screen 8 fails only for want of this. It is built after 3.3, and the index comes after 0.3.
 
 ### The file
 
@@ -425,7 +425,7 @@ There is one exception, to keep it cheap: **the kind of a page and its place are
 | **When it was true** | `valid` moves nothing. A stock of March that somebody types in May stands in May, and the chart says "as it was recorded" below. If a company brings in old numbers, they all begin on that day |
 | **Only proposed** | Not drawn. At each point the newest version counts that had a yes by then, from a person or a mandate. If nobody had said yes to any version of the page by then, the newest one counts that is not `proposed` |
 | **Refused or taken back** | From that day the version before counts again, or nothing. The points before stay, because that is what stood there |
-| **Something waits now** | Below the chart: "2 pages have a newer value that waits." So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
+| **Something waits now** | Below the chart: "2 pages have a newer value that waits." A page that was only ever proposed counts there too. So the last point can differ from a table, which shows the newest version. **Only the count is told, and no value** |
 | **Hidden now** | Nothing of the page, at no point, also if this reader could read it in March. It is not counted either |
 | **Open now, hidden then** | Its old versions are drawn, **if this reader can open them today in the history of the page.** Whoever takes down a wall is told already that everybody can then read the page "with its older versions" |
 | **A version that the history hides** | The chart hides it too. There is a gap that says "cannot be seen", without a value and without its day. The value before does not go on through it, because it did not stand then |
