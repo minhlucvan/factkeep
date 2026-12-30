@@ -107,6 +107,8 @@ pub struct Workspace {
     list: List,
     /// The version of the task that the work follows, if a person changed it since the claim.
     words: Option<Version>,
+    /// The version of the page of the task that it follows, if a person changed that since the claim.
+    order: Option<Version>,
 }
 
 impl Workspace {
@@ -116,12 +118,12 @@ impl Workspace {
         let list = disk.list()?.ok_or_else(|| {
             Stopped::Folder(format!("`{}` holds no task: go to the folder that `pull` made", root.display()))
         })?;
-        Ok(Self { disk, list, words: None })
+        Ok(Self { disk, list, words: None, order: None })
     }
 
-    /// Says that the work follows this version of the task, which a person changed since the claim.
-    pub fn follow(&mut self, words: Option<Version>) {
-        self.words = words;
+    /// Says that the work follows this version of the task, and of its page, which a person changed since the claim.
+    pub fn follow(&mut self, words: Option<Version>, order: Option<Version>) {
+        (self.words, self.order) = (words, order);
     }
 
     /// The folder of a task that holds this one, if there is one, and where its task came from. It asks for no

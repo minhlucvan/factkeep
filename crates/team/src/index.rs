@@ -47,6 +47,9 @@ pub(crate) use suggestions::TryAt;
 /// How many tasks a chain shows in each direction.
 const MOST_IN_CHAIN: usize = 500;
 const REVIEWS: &str = "sys/reviews/";
+/// Why a task waits whose handbook page is gone.
+pub(crate) const FOLLOWS_NOTHING: &str =
+    "the page that it follows was thrown away: choose another one for it, or none";
 /// For so long do the tasks that an agent asks for count as following from what it worked on.
 const FOLLOWS: u64 = 24 * 3_600_000;
 
@@ -117,6 +120,14 @@ pub(crate) struct Entry {
     pub job: Option<Box<Plan>>,
     /// The step of a plan that it is, or that it is a part of.
     pub planned: Option<Box<Planned>>,
+    /// Whether a person still writes its page.
+    writing: bool,
+    /// The page that is its order, at the version that whoever claimed it last goes by.
+    order: Option<Dependency>,
+    /// The page that it follows.
+    pub follows: Option<Key>,
+    /// How many questions of an agent wait for an answer.
+    asks: usize,
 }
 
 /// Which part of a brief a task is.
@@ -219,6 +230,7 @@ impl Entry {
             .chain(keys)
             .chain(job)
             .chain(planned)
+            .chain(&self.follows)
             .any(|key| left.contains(key))
     }
 }
@@ -671,6 +683,10 @@ impl Index {
             has_led_on: task.asked > 0,
             job: task.plan.map(Box::new),
             planned: task.planned.map(Box::new),
+            writing: task.writing,
+            order: task.order.map(|order| order.page),
+            follows: task.follows.map(|follows| follows.page),
+            asks: if matches!(task.state, State::Waiting(_)) { task.questions.len() } else { 0 },
             by_hand: (by_hand != ByHand::default()).then(|| Box::new(by_hand)),
             was_under,
             made,
@@ -827,6 +843,10 @@ impl Index {
     }
 
     fn turn(&self, key: &Key, entry: &Entry, now: Timestamp) -> Turn {
+        // Nobody takes it and nobody is asked about it, until a person hands it over.
+        if entry.writing && entry.state == State::Open {
+            return Turn::Blocked(Vec::new());
+        }
         // Drafts are read before anyone says yes to them, so whoever reads them waits only until they are written.
         let reads = entry.waits_for_work_only();
         let state = |key| if reads { Some(&self.entry(key)?.state) } else { self.counts_as(key) };
@@ -835,6 +855,9 @@ impl Index {
         match turn(key, &entry.state, entry.tries, before, locks, now) {
             Turn::Ready | Turn::Blocked(_) if let Some(why) = self.broken(entry) => Turn::Person(why),
             Turn::Blocked(_) if let Some(why) = self.stuck(entry) => Turn::Person(why),
+            Turn::Ready if entry.follows.as_ref().is_some_and(|page| self.is_gone(page)) => {
+                Turn::Person(FOLLOWS_NOTHING.into())
+            }
             Turn::Person(why) => Turn::Person(with_noes(why, entry.noes)),
             Turn::Ready
                 if let Some(why) =
@@ -868,8 +891,8 @@ impl Index {
             made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
             of_brief: entry.brief.is_some(),
             nobody_took: false,
-            writing: false,
-            asks: 0,
+            writing: entry.writing && is == TaskIs::ToDo,
+            asks: entry.asks,
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),
@@ -917,6 +940,42 @@ impl Index {
             all.find(|key| self.part_of_brief(key) == Some(part)).cloned()
         };
         [find(BriefPart::Writes), find(BriefPart::Reads)]
+    }
+
+    /// Whether somebody wrote on the page of this task since the version that is its order.
+    pub fn has_newer_page(&self, entry: &Entry) -> bool {
+        let order = entry.order.as_ref();
+        order.is_some_and(|order| self.newest(&order.key).is_some_and(|newest| newest > order.version))
+    }
+
+    /// Whether this page was thrown away, or is not there at all.
+    pub fn is_gone(&self, page: &Key) -> bool {
+        self.pages.get(page).is_none_or(|page| page.trashed)
+    }
+
+    /// Whether this page is one of work that a person still writes, or lies in such a page.
+    pub fn is_still_written(&self, page: &Key) -> bool {
+        let is_written = |page: &Key| {
+            let task = self.opened.get(page).and_then(|task| self.entry(task));
+            task.is_some_and(|task| task.writing)
+        };
+        let mut above = page.as_str();
+        loop {
+            if Key::parse(above).is_ok_and(|page| is_written(&page)) {
+                return true;
+            }
+            let Some((more, _)) = above.rsplit_once('/') else { return false };
+            above = more;
+        }
+    }
+
+    /// The pages that lie in this one and are not in the trash, by their address, with what each is called.
+    pub fn inside(&self, page: &Key) -> Vec<(Key, String)> {
+        let is_inside = |key: &Key| key != page && key.is_within(page) && !is_draft(key) && !is_views(key);
+        let all = self.pages.iter().filter(|(key, one)| !one.trashed && is_inside(key));
+        let mut all: Vec<_> = all.map(|(key, one)| (key.clone(), one.title.clone())).collect();
+        all.sort();
+        all
     }
 
     /// The task that was opened as this page, and what it is called.

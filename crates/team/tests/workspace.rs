@@ -141,7 +141,6 @@ impl Office {
             changed: None,
             by_words: None,
             brief: None,
-            done_when: Vec::new(),
             plan: None,
             planned: None,
             handed: Vec::new(),

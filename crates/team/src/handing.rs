@@ -1,23 +1,650 @@
 //! Work that begins as a page. A person writes it, hands over what is on the screen, and exactly that is the order.
+//!
+//! The order is one version of the page. A later one counts too, as long as each change since came from a person who could
+//! hand it over. Once somebody else wrote there, nothing after that is an order before such a person hands it over again.
+//! So whoever may write a page still cannot give an agent orders in the name of another one.
 
-use factkeep_contract::{Key, Store};
+use factkeep_contract::{
+    Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, Order, Plan, Record,
+    Review, State, Status, Store, Task, Version,
+};
+use factkeep_core::{OnlyPeople, applied, ticks, with_ticks};
 
-use crate::shapes::{Around, GiveTask, Line, Who, WorkPage};
-use crate::{Error, Team};
+use crate::asking::is_agent;
+use crate::by_hand::{keep_the_claim, said, written};
+use crate::claiming::Holding;
+use crate::index::{BriefPart, FOLLOWS_NOTHING, by_a_person};
+use crate::planning::last_holder;
+use crate::shapes::{
+    Around, BoxShown, ChangedSince, FollowedPage, GiveTask, Line, Missing, NewWords, OrderShown, OrderText,
+    PageAt, PageInside, Role, SawBox, TaskIs, Who, WorkPage,
+};
+use crate::team::{ROUNDS, Team, role};
+use crate::{Error, Moved};
+
+/// So many pages inside a page of work come with it at once. The others can be read there.
+const MOST_INSIDE: usize = 20;
+/// So many pages come from the links on it.
+const MOST_LINKS: usize = 20;
+/// So many of the pages in what a task follows are named.
+const MOST_NAMED: usize = 50;
+/// The most characters that say what an agent saw for one box.
+const LONGEST_SAW: usize = 500;
+
+/// What counts as the order of a task now.
+pub(crate) struct OrderNow {
+    pub order: Order,
+    /// Each version that was the order before that, since a person handed one over.
+    before: Vec<Order>,
+    title: String,
+    text: String,
+    /// The first change since then that nobody stands for.
+    pub other: Option<ChangedSince>,
+}
+
+impl OrderNow {
+    /// Reads it from every version of the page. None if the page has no such version in words.
+    fn of(task: &Task, versions: &[Record]) -> Option<Self> {
+        let handed = task.order.clone()?;
+        let from = versions.iter().position(|record| record.version == handed.page.version)?;
+        let mut words = words_of(&versions[from])?;
+        let (mut order, mut before, mut other) = (handed.clone(), Vec::new(), None);
+        for record in &versions[from + 1..] {
+            let new = words_of(record);
+            // Whoever wrote it, it says the same as the order. So does a page that somebody put back as it was.
+            if new.as_ref() == Some(&words) {
+                other = None;
+                continue;
+            }
+            let by = record.by.person.as_deref().filter(|name| by_a_person(record) && may_stand(task, name));
+            match (new, by) {
+                (Some(new), Some(by)) if other.is_none() => {
+                    let next = Order {
+                        page: Dependency::new(handed.page.key.clone(), record.version),
+                        by: by.to_owned(),
+                        at: record.recorded_at,
+                        answers: handed.answers.clone(),
+                    };
+                    before.push(std::mem::replace(&mut order, next));
+                    words = new;
+                }
+                _ if other.is_none() => {
+                    let by = record.by.person.clone().or_else(|| record.by.agent.clone());
+                    other = Some(ChangedSince {
+                        version: record.version,
+                        by: by.unwrap_or_default(),
+                        at: record.recorded_at,
+                    });
+                }
+                _ => {}
+            }
+        }
+        let (title, text) = words;
+        Some(Self { order, before, title, text, other })
+    }
+
+    pub(crate) fn in_words(&self) -> OrderText {
+        shown(&self.order, self.title.clone(), self.text.clone(), self.other.is_some())
+    }
+}
+
+/// Whether what this person writes on the page of a task is its order without another press: they asked for it, it is for
+/// them, or it is for nobody.
+fn may_stand(task: &Task, person: &str) -> bool {
+    task.asked_by == person || task.agent.as_ref().is_none_or(|agent| agent.as_str() == person)
+}
+
+/// The title and the words of a page. None for one that is no Markdown.
+pub(crate) fn words_of(page: &Record) -> Option<(String, String)> {
+    let Artifact { title, body: Body::Markdown(text), .. } = Artifact::read(&page.fact)?.ok()? else {
+        return None;
+    };
+    Some((title, text))
+}
+
+/// The same page with other words. Nobody has approved these.
+pub(crate) fn with_words(page: &Record, title: Option<&str>, text: Option<String>) -> Option<Fact> {
+    let mut artifact = Artifact::read(&page.fact)?.ok()?;
+    if let Some(title) = title {
+        title.clone_into(&mut artifact.title);
+    }
+    if let Some(text) = text {
+        artifact.body = Body::Markdown(text);
+    }
+    let mut fact = page.fact.clone();
+    fact.value = artifact.to_value();
+    fact.status = Status::Proposed;
+    Some(fact)
+}
+
+fn shown(order: &Order, title: String, text: String, other_words: bool) -> OrderText {
+    OrderText {
+        page: order.page.clone(),
+        by: order.by.clone(),
+        at: order.at,
+        title,
+        boxes: ticks(&text).into_iter().map(|one| one.words).collect(),
+        text,
+        answers: order.answers.clone(),
+        other_words,
+    }
+}
+
+/// The page that a task follows, at the version that counts.
+pub(crate) struct FollowedNow {
+    pub applied: Applied,
+    title: String,
+    text: String,
+    /// What must not have moved so that it still counts.
+    unmoved: Vec<Expected>,
+}
+
+impl FollowedNow {
+    /// The text of a page of work with the boxes of this one. None if nothing is left to add, and no box of a page without
+    /// a yes ever is: its words are not those of the person who chose it.
+    pub(crate) fn with_boxes(&self, text: &str) -> Option<String> {
+        if self.applied.approved { with_ticks(text, &self.text) } else { None }
+    }
+
+    /// How many of its boxes are not in this text.
+    fn to_add(&self, text: &str) -> usize {
+        self.with_boxes(text).map_or(0, |new| ticks(&new).len().saturating_sub(ticks(text).len()))
+    }
+}
+
+fn nothing_there(missing: Missing) -> FollowedPage {
+    FollowedPage {
+        page: None,
+        title: String::new(),
+        approved: false,
+        missing: Some(missing),
+        works_by: None,
+        inside: Vec::new(),
+    }
+}
 
 impl<S: Store> Team<S> {
     /// Hands the page of a task over as it is on the screen. `around` says where the links on it lead: those pages come with
     /// the task as information. Needs `work`, and the same person as [`Team::move_task`].
     pub async fn give_task(&self, who: &Who, ask: &GiveTask, around: &Around) -> Result<Line, Error> {
-        // Not written yet: `tests/work_pages.rs` says what it must do.
-        let _ = (who, around);
-        Err(Error::NotFound(ask.task.clone()))
+        self.may_as_a_person(who, OnlyPeople::MoveTask)?;
+        for _ in 0..ROUNDS {
+            let (version, _) = self.read_task(&ask.task).await?;
+            let mut holding = self.by_hand(who, &ask.task, version).await?;
+            let wrong = |why: &str| Err(Error::Invalid(format!("`{}` {why}", ask.task)));
+            let task = &mut holding.task;
+            if task.planned.is_some() {
+                return wrong(
+                    "is a step of a plan that a person approved: change the words there, and say yes to the plan again",
+                );
+            }
+            let Some(own) = task.own_page.clone() else {
+                return wrong("has no page of its own: open it as a page first, and hand that over");
+            };
+            let versions = self.history(std::slice::from_ref(&own)).await?.concat();
+            let newest = versions.last().filter(|page| !Artifact::is_trashed(&page.fact));
+            let now = newest.map(|page| page.version);
+            if now != Some(ask.saw) {
+                return Err(Error::Conflict(vec![Moved { key: own, saw: Some(ask.saw), now }]));
+            }
+            if matches!(task.state, State::Done | State::Dropped(_)) {
+                return wrong("is over: ask for a new task, or move it to `to_do` first");
+            }
+            if task.begun.is_some() {
+                return wrong("is done by hand: move it to `to_do` first, and then hand it over");
+            }
+            let Some((_, text)) = newest.and_then(words_of) else {
+                return wrong("has a page without words that an agent can read: write its text in Markdown");
+            };
+            let is_planned = task.plan.as_ref().is_some_and(|plan| plan.first || plan.page.is_some());
+            let wants_plan = ask.plan && !is_planned;
+            let is_worked_on = matches!(task.state, State::Claimed(_));
+            if wants_plan && is_worked_on {
+                return wrong("is worked on already: take it back first if you want to see a plan");
+            }
+            let stands = OrderNow::of(task, &versions).is_some_and(|now| now.other.is_none());
+            if stands && !task.writing && !wants_plan {
+                return self.line(&ask.task).await;
+            }
+            if task.writing {
+                task.goal.clone_from(&text);
+            }
+            if wants_plan {
+                task.plan.get_or_insert_with(Plan::default).first = true;
+            }
+            task.writing = false;
+            task.order = Some(Order {
+                page: Dependency::new(own.clone(), ask.saw),
+                by: who.name.to_string(),
+                at: self.now(),
+                answers: Vec::new(),
+            });
+            let mut linked = 0;
+            for link in around.links.values() {
+                let Ok(page) = self.a_fact_for(who, link) else { continue };
+                let is_known = page.is_within(&own) || task.inputs.iter().any(|input| input.key == page);
+                if linked < MOST_LINKS && !is_known {
+                    task.inputs.push(Input { key: page, version: None, newest: false });
+                    linked += 1;
+                }
+            }
+            told_of_new_words(task, holding.version);
+            task.changed = Some(said(who, self.now()));
+            let expected = vec![Expected { key: own, version: now }];
+            if self.write_beside(who, Vec::new(), expected, written(&holding)).await?.is_some() {
+                return self.line(&ask.task).await;
+            }
+        }
+        Err(Error::Busy)
     }
 
     /// What a page says about the task that it is. `None` for any other page. Needs `read`.
     pub async fn page_of_work(&self, who: &Who, page: &Key) -> Result<Option<WorkPage>, Error> {
-        // Not written yet: `tests/work_pages.rs` says what it must do.
-        let _ = (who, page);
-        Ok(None)
+        self.may(who, Role::Read, "looking at a page")?;
+        self.refresh().await?;
+        self.look_up_decisions().await?;
+        let found = {
+            let index = self.index();
+            let task = index.opened_as(&index.place_now(page)).map(|(task, _)| task.clone());
+            task.filter(|task| index.entry(task).is_some_and(|entry| self.sees(who, &index, entry)))
+        };
+        let Some(key) = found else { return Ok(None) };
+        let (_, task) = self.read_task(&key).await?;
+        let line = self.line(&key).await?;
+        let Some(own) = &task.own_page else { return Ok(None) };
+        let versions = self.history(std::slice::from_ref(own)).await?.concat();
+        let text = versions.last().and_then(words_of).map(|(_, text)| text).unwrap_or_default();
+        let now = OrderNow::of(&task, &versions).filter(|_| !task.writing);
+        let is_over = matches!(task.state, State::Done | State::Dropped(_));
+        let changed = now.as_ref().and_then(|now| now.other.clone()).filter(|_| !is_over);
+        let part = self.index().part_of_brief(&key);
+        let may_give = !is_agent(who)
+            && role(who) >= Role::Work
+            && is_theirs(who, &task)
+            && task.step.is_none()
+            && task.planned.is_none()
+            && part.is_none_or(|part| part == BriefPart::Reads)
+            && (line.writing || (changed.is_some() && task.begun.is_none()));
+        let order = now.as_ref().map(|now| {
+            let Order { page, by, at, .. } = &now.order;
+            OrderShown { version: page.version, by: by.clone(), at: *at }
+        });
+        let works_by = self.works_by(&key, &task).await?.map(|order| order.page.version);
+        let (follows, boxes_to_add) = match &task.follows {
+            Some(follows) => self.shown_follows(who, &key, &task, follows, &text).await?,
+            None => (None, 0),
+        };
+        let seen = |words: &String| task.seen.iter().find(|one| one.words == *words).cloned();
+        let boxes = ticks(&text).into_iter().map(|one| BoxShown {
+            seen: seen(&one.words),
+            words: one.words,
+            heading: one.heading,
+            ticked: one.ticked,
+        });
+        let asks = matches!(task.state, State::Waiting(_)) && !task.questions.is_empty();
+        Ok(Some(WorkPage {
+            is: line.is.unwrap_or(TaskIs::ToDo),
+            writing: line.writing,
+            task: line,
+            may_give,
+            order,
+            changed,
+            works_by,
+            follows,
+            boxes_to_add,
+            boxes: boxes.collect(),
+            questions_by: last_holder(&task).filter(|_| asks),
+            questions: if asks { task.questions } else { Vec::new() },
+        }))
+    }
+
+    /// The order of a task as it is now. None if its goal is the order.
+    pub(crate) async fn order_now(&self, task: &Task) -> Result<Option<OrderNow>, Error> {
+        let Some(order) = &task.order else { return Ok(None) };
+        let page = &order.page;
+        let versions = self.history(std::slice::from_ref(&page.key)).await?.concat();
+        OrderNow::of(task, &versions).map(Some).ok_or_else(|| {
+            Error::Invalid(format!(
+                "the order of this task is version {} of `{}`, and that is not there: hand its page over again",
+                page.version.0, page.key
+            ))
+        })
+    }
+
+    /// The order that whoever holds a task goes by, or that its result follows. None if nobody claimed it.
+    pub(crate) async fn works_by(&self, key: &Key, task: &Task) -> Result<Option<Order>, Error> {
+        let words = match &task.state {
+            State::Claimed(claim) => claim.words,
+            State::Done if !task.held_by.is_empty() => task.by_words,
+            _ => return Ok(None),
+        };
+        let Some(words) = words else { return Ok(task.order.clone()) };
+        // Someone changed the task since its claim. What it said then is still there.
+        let versions = self.history(std::slice::from_ref(key)).await?.concat();
+        let then = versions.iter().find(|record| record.version == words);
+        let then = then.and_then(|record| self.task_in(record)).and_then(|task| task.order);
+        Ok(then.or_else(|| task.order.clone()))
+    }
+
+    /// The same with all its words, for whoever holds the task.
+    pub(crate) async fn order_of_claim(&self, key: &Key, task: &Task) -> Result<Option<OrderText>, Error> {
+        let Some(order) = self.works_by(key, task).await? else { return Ok(None) };
+        let versions = self.history(std::slice::from_ref(&order.page.key)).await?.concat();
+        let page = versions.iter().find(|record| record.version == order.page.version);
+        let Some((title, text)) = page.and_then(words_of) else { return Ok(None) };
+        let other = OrderNow::of(task, &versions).is_some_and(|now| now.other.is_some());
+        Ok(Some(shown(&order, title, text, other)))
+    }
+
+    /// What a person changed about a task since it was claimed, also on its page.
+    pub(crate) async fn words_since(
+        &self,
+        key: &Key,
+        task: &Task,
+        version: Version,
+    ) -> Result<Option<NewWords>, Error> {
+        let told = Self::new_words(task, version);
+        if !matches!(task.state, State::Claimed(_)) {
+            return Ok(told);
+        }
+        let Some(now) = self.order_now(task).await? else { return Ok(told) };
+        let was = self.works_by(key, task).await?.map(|order| order.page.version);
+        let order = now.order;
+        let is_other = was.is_some_and(|was| was != order.page.version);
+        let by = if is_other { Some(order.by) } else { told.map(|told| told.by) };
+        let order = is_other.then_some(order.page.version);
+        Ok(by.map(|by| NewWords { version, by, title: now.title, goal: now.text, order }))
+    }
+
+    /// Says by which version of its order the work goes on, if its holder names one.
+    pub(crate) async fn follow_order(
+        &self,
+        holding: &mut Holding,
+        order: Option<Version>,
+    ) -> Result<(), Error> {
+        let Some(version) = order else { return Ok(()) };
+        let Some(now) = self.order_now(&holding.task).await? else {
+            return Err(Error::Invalid(format!(
+                "`{}` has no page that is its order: leave out `order`",
+                holding.key
+            )));
+        };
+        let was = self.works_by(&holding.key, &holding.task).await?;
+        if was.is_some_and(|was| was.page.version == version) {
+            return Ok(());
+        }
+        let Some(order) = now.before.iter().chain([&now.order]).find(|one| one.page.version == version)
+        else {
+            let Dependency { key, version: right, .. } = &now.order.page;
+            return Err(Error::Invalid(format!(
+                "`order` is {}, and no person handed over such a version of `{key}`: name {}, or leave it out if you \
+                 followed the words of your claim",
+                version.0, right.0
+            )));
+        };
+        holding.task.order = Some(order.clone());
+        if let State::Claimed(claim) = &mut holding.task.state {
+            claim.words = None;
+        }
+        Ok(())
+    }
+
+    /// Notes what an agent says about the boxes of its order.
+    pub(crate) async fn note_seen(
+        &self,
+        who: &Who,
+        holding: &mut Holding,
+        seen: &[SawBox],
+    ) -> Result<(), Error> {
+        if seen.is_empty() {
+            return Ok(());
+        }
+        let order = self.order_of_claim(&holding.key, &holding.task).await?;
+        let boxes = order.map(|order| order.boxes).unwrap_or_default();
+        let now = self.now();
+        let mut known = Vec::new();
+        for SawBox { words, is, saw } in seen {
+            let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !boxes.contains(&words) {
+                let there: Vec<String> = boxes.iter().map(|one| format!("“{one}”")).collect();
+                let there = if there.is_empty() { "it has none".into() } else { there.join(", ") };
+                return Err(Error::Invalid(format!(
+                    "the order has no box “{words}”: name a box by its words. These are there: {there}"
+                )));
+            }
+            if known.contains(&words) {
+                return Err(Error::Invalid(format!("`seen` names the box “{words}” twice: keep one")));
+            }
+            if saw.chars().count() > LONGEST_SAW {
+                return Err(Error::Invalid(format!(
+                    "what you saw for the box “{words}” has more than {LONGEST_SAW} characters: say it shorter"
+                )));
+            }
+            let all = &mut holding.task.seen;
+            all.retain(|one| one.words != words);
+            all.push(BoxSeen {
+                words: words.clone(),
+                is: *is,
+                saw: saw.trim().to_owned(),
+                by: who.name.to_string(),
+                at: now,
+            });
+            known.push(words);
+        }
+        Ok(())
+    }
+
+    /// Whether this caller may read the page that stands here.
+    fn may_read(&self, who: &Who, page: &Key) -> bool {
+        let index = self.index();
+        self.sees_place(who, &index, page)
+    }
+
+    /// The page that a task follows, at the version that counts: the approved one, or else the newest. None if it is gone.
+    pub(crate) async fn followed(&self, page: &Key) -> Result<Option<FollowedNow>, Error> {
+        let keys = [Review::decision_key(page), page.clone()];
+        let histories = self.history(&keys).await?;
+        let [decisions, versions] = histories.as_slice() else { return Ok(None) };
+        if versions.last().is_none_or(|newest| Artifact::is_trashed(&newest.fact)) {
+            return Ok(None);
+        }
+        let Some(applied) = applied(versions, decisions, by_a_person) else { return Ok(None) };
+        let record = versions.iter().find(|record| record.version == applied.version);
+        let artifact = record.and_then(|record| Artifact::read(&record.fact)?.ok());
+        let Some(Artifact { title, body, .. }) = artifact else { return Ok(None) };
+        let text = if let Body::Markdown(text) = body { text } else { String::new() };
+        let newest = histories.iter().map(|versions| versions.last().map(|record| record.version));
+        let unmoved = keys.into_iter().zip(newest).map(|(key, version)| Expected { key, version }).collect();
+        Ok(Some(FollowedNow { applied, title, text, unmoved }))
+    }
+
+    /// What a task follows, for its page, and how many boxes one press would add there.
+    async fn shown_follows(
+        &self,
+        who: &Who,
+        key: &Key,
+        task: &Task,
+        follows: &Follows,
+        text: &str,
+    ) -> Result<(Option<FollowedPage>, usize), Error> {
+        let then = self.follows_then(key, task).await?;
+        let works_by = then.filter(|then| then.page == follows.page).and_then(|then| then.version);
+        if !self.may_read(who, &follows.page) {
+            return Ok((Some(nothing_there(Missing::Closed)), 0));
+        }
+        let Some(found) = self.followed(&follows.page).await? else {
+            return Ok((Some(FollowedPage { works_by, ..nothing_there(Missing::Gone) }), 0));
+        };
+        let to_add = found.to_add(text);
+        Ok((Some(FollowedPage { works_by, ..self.followed_page(found) }), to_add))
+    }
+
+    fn followed_page(&self, found: FollowedNow) -> FollowedPage {
+        let Applied { key, version, approved } = found.applied;
+        FollowedPage {
+            page: Some(PageAt { id: self.index().id(&key).cloned(), key, version }),
+            title: found.title,
+            approved,
+            missing: None,
+            works_by: None,
+            inside: Vec::new(),
+        }
+    }
+
+    /// Fixes the version of what a task follows for whoever claims it now. An approved one is among the pages that apply,
+    /// and any other one is only an input. Gives what must not have moved.
+    pub(crate) async fn take_follows(
+        &self,
+        who: &Who,
+        task: &mut Task,
+    ) -> Result<(Option<FollowedPage>, Vec<Expected>), Error> {
+        let Some(follows) = &mut task.follows else { return Ok((None, Vec::new())) };
+        let page = follows.page.clone();
+        (follows.version, follows.approved) = (None, false);
+        if self.index().is_gone(&page) {
+            return Err(Error::Invalid(FOLLOWS_NOTHING.into()));
+        }
+        // From a claim before this one, perhaps by somebody who could read it.
+        task.inputs.retain(|input| input.key != page);
+        if !self.may_read(who, &page) {
+            return Ok((Some(nothing_there(Missing::Closed)), Vec::new()));
+        }
+        let Some(found) = self.followed(&page).await? else {
+            return Err(Error::Invalid(FOLLOWS_NOTHING.into()));
+        };
+        (follows.version, follows.approved) = (Some(found.applied.version), found.applied.approved);
+        if !found.applied.approved {
+            task.inputs.push(Input { key: page, version: Some(found.applied.version), newest: false });
+        } else if !task.applies.iter().any(|one| one.key == page) {
+            task.applies.push(found.applied.clone());
+        }
+        let unmoved = found.unmoved.clone();
+        Ok((Some(self.with_inside(who, self.followed_page(found))), unmoved))
+    }
+
+    /// What the task followed when it was last claimed. A person can choose another page since, and whoever works on it
+    /// goes on by the first one.
+    async fn follows_then(&self, key: &Key, task: &Task) -> Result<Option<Follows>, Error> {
+        if task.held_by.is_empty() {
+            return Ok(task.follows.clone());
+        }
+        // Pushes, more time and other words each made a version of the same claim. The first of them says it.
+        let versions = self.history(std::slice::from_ref(key)).await?.concat();
+        let (mut whose, mut then) = (None, None);
+        for task in versions.iter().rev().filter_map(|record| self.task_in(record)) {
+            let holder = match &task.state {
+                State::Claimed(claim) => Some((claim.by.clone(), claim.instance.clone(), task.tries)),
+                _ => None,
+            };
+            if whose.is_some() && holder != whose {
+                break;
+            }
+            if holder.is_some() {
+                (whose, then) = (holder, Some(task.follows));
+            }
+        }
+        Ok(then.unwrap_or_else(|| task.follows.clone()))
+    }
+
+    /// The same as the claim said it, for whoever holds the task and asks again.
+    pub(crate) async fn follows_of_claim(
+        &self,
+        who: &Who,
+        key: &Key,
+        task: &Task,
+    ) -> Result<Option<FollowedPage>, Error> {
+        let Some(follows) = self.follows_then(key, task).await? else { return Ok(None) };
+        let Some(version) = follows.version else { return Ok(Some(nothing_there(Missing::Closed))) };
+        if !self.may_read(who, &follows.page) {
+            return Ok(Some(nothing_there(Missing::Closed)));
+        }
+        let versions = self.history(std::slice::from_ref(&follows.page)).await?.concat();
+        let then = versions.iter().find(|record| record.version == version);
+        let title = then.and_then(|record| Artifact::read(&record.fact)?.ok()).map(|page| page.title);
+        let page = PageAt { id: self.index().id(&follows.page).cloned(), key: follows.page.clone(), version };
+        Ok(Some(self.with_inside(
+            who,
+            FollowedPage {
+                page: Some(page),
+                title: title.unwrap_or_default(),
+                approved: follows.approved,
+                missing: None,
+                works_by: None,
+                inside: Vec::new(),
+            },
+        )))
+    }
+
+    /// Says which pages lie in it. Whoever needs one reads it.
+    fn with_inside(&self, who: &Who, mut shown: FollowedPage) -> FollowedPage {
+        let Some(page) = &shown.page else { return shown };
+        let index = self.index();
+        let all = index.inside(&page.key).into_iter().filter(|(key, _)| self.sees_place(who, &index, key));
+        shown.inside = all.take(MOST_NAMED).map(|(key, title)| PageInside { key, title }).collect();
+        shown
+    }
+
+    /// Lets the pages that lie in the page of a task come with it as information. Whoever claims it may read each.
+    pub(crate) fn takes_pages_inside(&self, who: &Who, task: &mut Task) {
+        let Some(own) = task.own_page.clone().filter(|_| task.order.is_some()) else { return };
+        let index = self.index();
+        // One from a claim before this one may be gone since, or closed for this caller.
+        task.inputs.retain(|input| {
+            input.key == own
+                || !input.key.is_within(&own)
+                || (!index.is_gone(&input.key) && self.sees_place(who, &index, &input.key))
+        });
+        let known = |key: &Key| task.inputs.iter().any(|input| input.key == *key);
+        let all = index.inside(&own).into_iter().map(|(key, _)| key);
+        let new = all.filter(|key| !known(key) && self.sees_place(who, &index, key));
+        let new: Vec<Key> = new.take(MOST_INSIDE).collect();
+        task.inputs.extend(new.into_iter().map(|key| Input { key, version: None, newest: false }));
+    }
+
+    /// Keeps the order where it is before it changes who may stand for what is written on the page.
+    pub(crate) async fn fix_order(&self, task: &mut Task) -> Result<(), Error> {
+        if let Some(now) = self.order_now(task).await? {
+            task.order = Some(now.order);
+        }
+        Ok(())
+    }
+
+    /// Lets the version that this person writes now be the order, if the one before was. Without this, somebody who may
+    /// only approve would have to press once more after they changed a title here.
+    pub(crate) async fn stands_for_own(
+        &self,
+        who: &Who,
+        holding: &mut Holding,
+        page: &Key,
+        was: Version,
+    ) -> Result<(), Error> {
+        if may_stand(&holding.task, who.name.as_str()) {
+            return Ok(());
+        }
+        let Some(now) = self.order_now(&holding.task).await?.filter(|now| now.other.is_none()) else {
+            return Ok(());
+        };
+        holding.task.order = Some(Order {
+            page: Dependency::new(page.clone(), Version(was.0 + 1)),
+            by: who.name.to_string(),
+            at: self.now(),
+            answers: now.order.answers,
+        });
+        told_of_new_words(&mut holding.task, holding.version);
+        Ok(())
+    }
+}
+
+/// Whether this person may move, change and hand over a task: it is for them or for nobody, they asked for it, or they may
+/// approve.
+pub(crate) fn is_theirs(who: &Who, task: &Task) -> bool {
+    may_stand(task, who.name.as_str()) || role(who) >= Role::Approve
+}
+
+/// Whoever holds the task goes on by the words that it had in this version, and hears that there are others.
+fn told_of_new_words(task: &mut Task, version: Version) {
+    keep_the_claim(task, version);
+    if let State::Claimed(claim) = &mut task.state {
+        claim.words = claim.words.or(Some(version));
     }
 }

@@ -588,7 +588,8 @@ pub struct Claimed {
     /// Renewing does not give it again.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub comments: Vec<Thread>,
-    /// The page that is the order, if a person handed one over. Then the goal of the task is only how it began.
+    /// The page that is the order, if a person handed one over. Then the goal of the task says the same, for a
+    /// program that knows no order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<OrderText>,
     /// The page that says how such work is done, if it follows one.

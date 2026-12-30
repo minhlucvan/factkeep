@@ -5,21 +5,22 @@
 use std::cmp::Reverse;
 
 use factkeep_contract::{
-    Artifact, At, Body, Closed, Dependency, Expected, Fact, Input, Key, Kind, Lock, Review, State, Status,
-    Store, Task, Timestamp, Version, Write, is_today, views_of,
+    Artifact, At, Body, Closed, Dependency, Expected, Fact, Follows, Input, Key, Kind, Lock, Order, Record,
+    Review, State, Status, Store, Task, Timestamp, Version, Write, is_today, views_of,
 };
-use factkeep_core::{OnlyPeople, day_of, holds};
+use factkeep_core::{OnlyPeople, day_of, holds, ticks};
 
 use crate::asking::{a_day, a_title, for_someone, is_agent, too_long};
 use crate::claiming::{Holding, holder, needed};
 use crate::day::day_there;
 use crate::error::{Error, Moved};
+use crate::handing::{is_theirs, with_words, words_of};
 use crate::index::{BriefPart, Entry, Index};
 use crate::shapes::{
     AddResult, ChangeTask, ChangedTask, Line, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
     OpenedTask, Role, SeenBy, TakeForDay, TaskIs, WasTakenForDay, Who,
 };
-use crate::team::{ROUNDS, Team, role};
+use crate::team::{ROUNDS, Team};
 
 /// So many tasks stand in each part of what is for one person.
 const SHOWN: usize = 50;
@@ -42,6 +43,11 @@ impl<S: Store> Team<S> {
                 "`for_nobody` goes only with `to_do`: someone has begun it else".into(),
             ));
         }
+        if ask.writing && ask.to != TaskIs::ToDo {
+            return Err(Error::Invalid(
+                "`writing` goes only with `to_do`: a page that is still written is not begun".into(),
+            ));
+        }
         for _ in 0..ROUNDS {
             let mut holding = self.by_hand(who, &ask.task, ask.saw).await?;
             let line = self.line(&ask.task).await?;
@@ -51,9 +57,10 @@ impl<S: Store> Team<S> {
             if let State::Claimed(claim) = &task.state
                 && holds(claim.until, now)
                 && !drops
+                && !ask.writing
             {
                 return Err(Error::Invalid(format!(
-                    "{} works on `{}`, and moves it when it is done: change its words, or drop it",
+                    "{} works on `{}`, and moves it when it is done: change its words, take it back, or drop it",
                     holder(claim),
                     ask.task
                 )));
@@ -66,7 +73,7 @@ impl<S: Store> Team<S> {
                         ask.task
                     )));
                 }
-                (_, TaskIs::Waits) if !drops => {
+                (_, TaskIs::Waits) if !drops && !ask.writing => {
                     return Err(Error::Invalid(format!(
                         "`{}` waits for a person: answer it, or drop it",
                         ask.task
@@ -74,7 +81,19 @@ impl<S: Store> Team<S> {
                 }
                 _ => {}
             }
-            if is == ask.to && !ask.for_nobody {
+            if ask.writing && task.own_page.is_none() {
+                return Err(Error::Invalid(format!(
+                    "`{}` has no page of its own to write on: open it as a page first",
+                    ask.task
+                )));
+            }
+            if ask.writing && task.planned.is_some() {
+                return Err(Error::Invalid(format!(
+                    "`{}` is a step of a plan that a person approved: change the plan, and say yes to it again",
+                    ask.task
+                )));
+            }
+            if is == ask.to && !ask.for_nobody && (!ask.writing || task.writing) {
                 return Ok(MovedTask { line, undo: None });
             }
             // What waited cannot wait again, and a claim that was ended is over.
@@ -84,6 +103,14 @@ impl<S: Store> Team<S> {
             }
             if matches!(&task.state, State::Claimed(claim) if holds(claim.until, now)) {
                 undo = Some(MoveTask::to(&ask.task, ask.saw, TaskIs::ToDo));
+            }
+            if ask.writing {
+                // Only a look at the page hands it over again, so no other press does.
+                undo = None;
+                (task.writing, task.order) = (true, None);
+                task.questions.clear();
+            } else if ask.for_nobody || ask.to == TaskIs::InWork {
+                self.fix_order(task).await?;
             }
             match ask.to {
                 TaskIs::ToDo | TaskIs::Waits => {
@@ -153,7 +180,10 @@ impl<S: Store> Team<S> {
             for_someone(to)?;
             self.can_do_tasks(std::iter::once(to)).await?;
         }
-        if (&title, &goal, &ask.agent, &ask.page, &ask.until) == (&None, &None, &None, &None, &None) {
+        let nothing_else = ask.follows.is_none() && !ask.add_boxes;
+        if (&title, &goal, &ask.agent, &ask.page, &ask.until) == (&None, &None, &None, &None, &None)
+            && nothing_else
+        {
             return Err(Error::Invalid("there is nothing to change: name what shall be different".into()));
         }
         for _ in 0..ROUNDS {
@@ -163,6 +193,12 @@ impl<S: Store> Team<S> {
             if task.planned.is_some() && (title.is_some() || goal.is_some()) {
                 return Err(Error::Invalid(format!(
                     "`{}` is a step of a plan that a person approved: change the words there, and say yes to the plan again",
+                    ask.task
+                )));
+            }
+            if goal.is_some() && task.own_page.is_some() && (task.writing || task.order.is_some()) {
+                return Err(Error::Invalid(format!(
+                    "the words of `{}` stand on its page: change them there",
                     ask.task
                 )));
             }
@@ -181,6 +217,8 @@ impl<S: Store> Team<S> {
                         ask.task
                     )));
                 }
+                // What others wrote so far stays the order if it was one, and nothing that they write from now on.
+                self.fix_order(task).await?;
                 undo.agent = Some(std::mem::replace(&mut task.agent, to.clone()));
                 task.begun = None;
             }
@@ -219,6 +257,25 @@ impl<S: Store> Team<S> {
             }
             let (mut writes, mut expected) = (Vec::new(), Vec::new());
             let own = task.own_page.clone().filter(|own| self.index().newest(own).is_some());
+            if let Some(to) = &ask.follows {
+                let page = to.as_ref().map(|to| self.a_page_for(who, to)).transpose()?;
+                if let Some(page) = page.as_ref().filter(|page| {
+                    own.as_ref().is_some_and(|own| page.is_within(own))
+                        || task.own_page.as_ref() == Some(*page)
+                }) {
+                    return Err(Error::Invalid(format!(
+                        "`{page}` is a page of this task itself: choose one that says how such work is done"
+                    )));
+                }
+                let new = page.map(|page| Follows { page, version: None, approved: false });
+                undo.follows = Some(std::mem::replace(&mut task.follows, new).map(|old| old.page));
+            }
+            let there = match &own {
+                Some(own) => self.newest([own.clone()].into()).await?.remove(own),
+                None => None,
+            };
+            let new_text = self.with_boxes(who, ask, task, there.as_ref()).await?;
+            let mut rewritten = None;
             if let Some(own) = own {
                 let above = own.as_str().rsplit_once('/').map(|(above, _)| above);
                 let place = stands_on(task).cloned();
@@ -231,12 +288,11 @@ impl<S: Store> Team<S> {
                         .for_each(|input| input.key = now.clone());
                     task.own_page = Some(now);
                 }
-                if let (Some(title), true) = (&title, undo.title.is_some()) {
-                    let Some(now) = self.newest([own.clone()].into()).await?.remove(&own) else { continue };
-                    if let Some(Ok(page)) = Artifact::read(&now.fact) {
-                        let mut fact = now.fact.clone();
-                        fact.value = Artifact { title: title.clone(), ..page }.to_value();
-                        fact.status = Status::Proposed;
+                let title = title.as_deref().filter(|_| undo.title.is_some());
+                if title.is_some() || new_text.is_some() {
+                    let Some(now) = there else { continue };
+                    if let Some(fact) = with_words(&now, title, new_text) {
+                        rewritten = task.own_page.clone().map(|page| (page, now.version));
                         // It can move in the same commit.
                         match writes.iter_mut().find(|write| write.from.as_ref() == Some(&own)) {
                             Some(write) => write.fact = fact,
@@ -248,6 +304,9 @@ impl<S: Store> Team<S> {
                     }
                 }
             }
+            if let Some((page, was)) = rewritten {
+                self.stands_for_own(who, &mut holding, &page, was).await?;
+            }
             let place = writes.len();
             if let Some(done) = self.write_beside(who, writes, expected, written(&holding)).await? {
                 undo.saw = done.versions[place];
@@ -257,6 +316,43 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// The text of the page of a task with the boxes of what it follows, if they come into it now.
+    async fn with_boxes(
+        &self,
+        who: &Who,
+        ask: &ChangeTask,
+        task: &Task,
+        there: Option<&Record>,
+    ) -> Result<Option<String>, Error> {
+        let chooses = matches!(ask.follows, Some(Some(_)));
+        if !chooses && !ask.add_boxes {
+            return Ok(None);
+        }
+        let wrong = |why: &str| Err(Error::Invalid(format!("`{}` {why}", ask.task)));
+        let Some(page) = task.follows.as_ref().map(|follows| &follows.page) else {
+            return wrong("follows no page, so there are no boxes to add: choose one first");
+        };
+        let page = self.a_page_for(who, page)?;
+        let found = self.followed(&page).await?;
+        let text = there.and_then(words_of).map(|(_, text)| text);
+        let (Some(found), Some(text)) = (found, text) else {
+            return if ask.add_boxes { wrong("has no page with words to add boxes to") } else { Ok(None) };
+        };
+        if !ask.add_boxes {
+            // Whoever wrote boxes there has said already what must be true.
+            return Ok(if ticks(&text).is_empty() { found.with_boxes(&text) } else { None });
+        }
+        if !found.applied.approved {
+            return Err(Error::Invalid(format!(
+                "nobody approved `{page}`, so its boxes are only a proposal: approve it first, or write your own"
+            )));
+        }
+        match found.with_boxes(&text) {
+            Some(text) => Ok(Some(text)),
+            None => wrong("has each of these boxes already"),
+        }
     }
 
     /// Makes a page of a task, or gives the one that it has. The page begins with the words of the task, and whoever does
@@ -288,6 +384,15 @@ impl<S: Store> Team<S> {
             let fact = Fact::new(page.to_value(), Kind::Asserted, Status::Proposed);
             task.own_page = Some(own.clone());
             task.inputs.push(Input { key: own.clone(), version: None, newest: true });
+            // Whoever opens it reads these words, and stands for them. Those of a step stand in its plan.
+            if task.planned.is_none() && !task.writing {
+                task.order = Some(Order {
+                    page: Dependency::new(own.clone(), Version(1)),
+                    by: who.name.to_string(),
+                    at: self.now(),
+                    answers: Vec::new(),
+                });
+            }
             keep_the_claim(task, holding.version);
             let writes = vec![Write::new(own.clone(), fact)];
             let expected = vec![Expected { key: own.clone(), version: None }];
@@ -551,7 +656,7 @@ impl<S: Store> Team<S> {
     }
 
     /// The task as this person read it, if they may move and change it.
-    async fn by_hand(&self, who: &Who, key: &Key, saw: Version) -> Result<Holding, Error> {
+    pub(crate) async fn by_hand(&self, who: &Who, key: &Key, saw: Version) -> Result<Holding, Error> {
         let (version, task) = self.read_task(key).await?;
         {
             let index = self.index();
@@ -575,10 +680,7 @@ impl<S: Store> Team<S> {
                 "`{key}` is a question, and ends with its answer: close it there, or ask another one"
             )));
         }
-        let is_theirs = task.agent.as_ref().is_none_or(|agent| *agent == who.name)
-            || task.asked_by == who.name.as_str()
-            || role(who) >= Role::Approve;
-        if !is_theirs {
+        if !is_theirs(who, &task) {
             return Err(Error::Invalid(format!(
                 "`{key}` is moved and changed by whoever it is for, whoever asked for it, or one who may approve: \
                  ask `{}`",
@@ -685,7 +787,7 @@ pub(crate) fn keep_the_claim(task: &mut Task, version: Version) {
 }
 
 /// The task alone. Its locks stay as they are.
-fn written(holding: &Holding) -> (Write, Expected) {
+pub(crate) fn written(holding: &Holding) -> (Write, Expected) {
     let expected = Expected { key: holding.key.clone(), version: Some(holding.version) };
     (Write::new(holding.key.clone(), holding.task.fact()), expected)
 }
@@ -714,7 +816,7 @@ fn stands_on(task: &Task) -> Option<&Key> {
     task.page.as_ref().or(task.scope.as_ref().filter(|_| !task.on_no_page))
 }
 
-fn said(who: &Who, at: Timestamp) -> Closed {
+pub(crate) fn said(who: &Who, at: Timestamp) -> Closed {
     Closed { by: who.name.to_string(), at }
 }
 

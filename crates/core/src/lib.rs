@@ -140,7 +140,7 @@ pub use tasks::{
     turn,
 };
 pub use text_parts::{Lines as TextLines, NoSuchPart, Section, lines_of, sections, text_part};
-pub use ticks::{Tick, ticks, with_ticks};
+pub use ticks::{Tick, as_words, put_below, ticks, with_ticks};
 pub use ties::{
     Disagreement, Followed, Other, Shown, Tie, TieThere, Untaken, differing, disagreements, taken, ties,
     ties_there, with_tied_field,

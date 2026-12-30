@@ -11,12 +11,12 @@ use super::disk::Disk;
 use super::list::{Entry, Is, OnDisk, Sending};
 use super::pull::{fetch, is_in, lay_out};
 use super::single::mandate_title;
-use super::words::{LEARNED, STAYS};
+use super::words::{LEARNED, SEEN, STAYS};
 use super::{Aside, Desk, LARGEST, Stopped, Workspace};
 use crate::artifact::{can_be_readable, ending, heading, media, readable};
 use crate::files::Hash;
 use crate::names;
-use crate::shapes::{Held, LockedPage, Made, NewTask, NewWords, Push, Unseen};
+use crate::shapes::{Held, LockedPage, Made, NewTask, NewWords, Push, SawBox, Unseen};
 
 /// The folder for what an agent keeps for itself. A push never looks into it.
 pub(super) const SCRATCH: &str = "scratch";
@@ -122,6 +122,8 @@ struct Look {
     learned: Vec<(Hash, Learned)>,
     /// What needs no change. Only the end of the task says it.
     stays: BTreeMap<Key, String>,
+    /// What the agent saw for each box. Only the end of the task says it.
+    seen: Vec<SawBox>,
 }
 
 impl Look {
@@ -330,6 +332,7 @@ impl Workspace {
             next: Vec::new(),
             learned: Vec::new(),
             stays: BTreeMap::new(),
+            seen: Vec::new(),
         };
         let mut outputs = Vec::new();
         self.outputs("outputs", &mut outputs, &mut look.not_sent)?;
@@ -386,6 +389,13 @@ impl Workspace {
                 ))
             })?;
         }
+        if let Some(text) = self.disk.read(SEEN)? {
+            look.seen = serde_json::from_slice(&text).map_err(|error| {
+                Stopped::Folder(format!(
+                    "`{SEEN}` cannot be read: {error}. `TASK.md` shows what it looks like"
+                ))
+            })?;
+        }
         look.not_sent.sort();
         Ok(look)
     }
@@ -398,6 +408,7 @@ impl Workspace {
             "next.json",
             LEARNED,
             STAYS,
+            SEEN,
             "inputs",
             "outputs",
             "agent",
@@ -610,8 +621,8 @@ impl Workspace {
             stays: if done { look.stays.clone() } else { BTreeMap::new() },
             next: look.next.iter().map(|one| one.1.clone()).collect(),
             words: self.words,
-            order: None,
-            seen: Vec::new(),
+            order: self.order,
+            seen: if done { look.seen.clone() } else { Vec::new() },
             dry_run: false,
         };
         Ok((push, Sending { entries, told, done }))

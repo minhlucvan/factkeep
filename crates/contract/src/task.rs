@@ -67,9 +67,6 @@ pub struct Task {
     /// What a person wants written, and the pages for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief: Option<Brief>,
-    /// When it is done, as whoever asked said it, one line each.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub done_when: Vec<String>,
     /// The plan for it. Each job that a person gave in a message has one, also before anybody wrote a word of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<Plan>,

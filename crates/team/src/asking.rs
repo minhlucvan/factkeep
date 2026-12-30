@@ -292,7 +292,6 @@ impl<S: Store> Team<S> {
                 changed: None,
                 by_words: None,
                 brief: None,
-                done_when: Vec::new(),
                 plan: None,
                 needs_yes: task.needs_yes || planned.as_ref().is_some_and(|part| !part.places.is_empty()),
                 planned,
