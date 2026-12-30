@@ -83,7 +83,7 @@ fn the_tasks_say_what_each_thing_is() {
         "heading \"Tasks\" level=1",
         "status \"\" live=\"polite\"",
         "button \"Filter\" hasPopup=\"menu\" expanded=false",
-        "button \"New task\" hasPopup=\"dialog\"",
+        "button \"New task\"",
         "link \"By person\"",
         "link \"By page\"",
         "link \"Board\"",
@@ -255,61 +255,49 @@ fn a_task_tells_its_story() {
 }
 
 /// Scenario: web-pages: A person gives work from the tasks
-/// What someone wants, in their own words. Who does it is a short choice below, and keys alone are enough.
+/// Scenario: work-pages: New work
+/// Scenario: work-pages: Handed over
+/// What someone wants is a page of its own. An agent hears of it when it is handed over, and keys alone are enough.
 #[test]
 #[ignore = "it needs a browser"]
 fn work_is_given_in_ones_own_words() {
-    let words = "document.activeElement.ariaLabel === 'What you want'";
     let (mut tab, address) = a_shop();
     let _ = some_work(&tab, &address);
+    let key = tab.door.folder().key(&address, "agents/reporter", "work").1;
     tab.handbook("agents/reporter", "Writes the report of each week.", "", true);
     tab.go("/tasks", &format!("{ROWS} > 9"));
-    let opens = |tab: &mut Tab| {
+    let from_the_top = |tab: &mut Tab, to: &str| {
         tab.run("document.querySelector('#scroll').focus()");
-        tab.tab_to("New task");
+        tab.tab_to(to);
         tab.browser.press(&["Enter"]);
-        tab.until("document.activeElement.ariaLabel === 'What do you need?'");
-        tab.tab_to("A small task, without a plan");
-        tab.browser.press(&["Enter"]);
-        tab.until(words);
     };
-    opens(&mut tab);
-    let heard = tab.browser.heard();
-    has(&heard, "dialog \"New task\"");
-    has(&heard, "button \"Whoever fits\" hasPopup=\"menu\" expanded=false");
-    has(&heard, "button \"Give it\"");
-
-    // Without words it is no task, and what is typed stays when the window closes.
-    tab.browser.press(&["Mod+Enter"]);
-    tab.until(
-        "document.querySelector('[role=dialog] [role=alert]')?.textContent === 'Say first what you want.'",
-    );
+    from_the_top(&mut tab, "New task");
+    // One types at once: first the title, then the text.
     tab.browser.write("Report of week 48");
-    tab.browser.press(&["Escape"]);
-    tab.until("!document.querySelector('[role=dialog]')");
-    assert_eq!(tab.here(), "New task");
-    opens(&mut tab);
-    assert_eq!(tab.run("document.activeElement.value"), "Report of week 48");
-    tab.tab_to("Whoever fits");
     tab.browser.press(&["Enter"]);
+    tab.browser.write("Say what we sold.");
+    tab.until("document.querySelector('#title')?.value === 'Report of week 48'");
+    tab.until("document.querySelector('#doc').innerText.includes('Say what we sold.')");
+    tab.until("document.querySelector('#saved').textContent === 'Saved'");
+    assert_eq!(tab.run("document.querySelector('.dialog')"), Value::Null, "no window opens");
+
+    from_the_top(&mut tab, "Who: empty");
     tab.until("[...document.querySelectorAll('[role=menuitem]')].some((it) => it.textContent.startsWith('reporter'))");
     tab.browser.write("repo");
     tab.until("document.activeElement.textContent.startsWith('reporter')");
     tab.browser.press(&["Enter"]);
-    tab.until(
-        "!document.querySelector('[role=menuitem]') && document.activeElement.textContent === 'reporter'",
-    );
-    tab.tab_to("Give it");
-    tab.browser.press(&["Enter"]);
-    tab.until("location.pathname.includes('/t/') && document.querySelector('#main h1')?.textContent === 'Report of week 48'");
-    assert_eq!(tab.run("document.activeElement.id"), "scroll");
-    let says = tab.run(SAYS);
-    let says = says.as_str().unwrap();
-    for wanted in ["Report of week 48", "It waits until reporter takes it.", "You started it just now"] {
-        assert!(says.contains(wanted), "{wanted} is not in {says}");
-    }
+    tab.until("!document.querySelector('[role=menuitem]') && document.querySelector('[aria-label=\"Who: reporter\"]')");
+    let asks_for_work = |tab: &Tab| tab.post_as(&key, "/v1/team/claim", &json!({}));
+    assert_eq!(asks_for_work(&tab), Value::Null, "nobody begins before it is handed over");
 
-    // The words went with the task, and an address of before still leads to where work is given.
+    from_the_top(&mut tab, "Hand over");
+    tab.until("!document.querySelector('[aria-label=\"Hand over\"]') && document.querySelector('[aria-label=Work]').innerText.includes('To do')");
+    let claimed = asks_for_work(&tab);
+    assert_eq!(claimed["order"]["title"], "Report of week 48", "{claimed}");
+    assert!(claimed["order"]["text"].as_str().unwrap().contains("Say what we sold."), "{claimed}");
+    tab.until("document.querySelector('[aria-label=Work]').innerText.includes('In work')");
+
+    // An address of before still leads to where work is given.
     tab.go("/new?for=agents%2Freporter", &format!("{ROWS} > 9"));
     assert_eq!(tab.run("document.querySelector('h1').textContent"), "Tasks");
     tab.ends_clean();
