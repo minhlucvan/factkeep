@@ -160,3 +160,5 @@ const THINGS = "/w/";
 const OWN_TASKS = `${THINGS}sys/tasks/`;
 /** One version of a page. */
 export const versionAddress = (place: string, version: number): string => folderAddress(place, [["v", String(version)]]);
+/** What a view shows on this page. `whole` asks for all its rows. */
+export const viewOf = (asked: { view: string; on?: string; set?: Readonly<Record<string, string | number | boolean>>; whole?: boolean }): string => `/v1/ask/view ${JSON.stringify(asked)}`;

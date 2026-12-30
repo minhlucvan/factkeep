@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ShownView, ViewSetting } from "../../client/views.ts";
 import { Button, SignButton } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
+import { pageAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
 import { nameOf, sentence, withUnit } from "../words.ts";
 import { OneLook } from "./looks.tsx";
@@ -10,52 +11,56 @@ import { numberWords, wordOf } from "./values.ts";
 import "./views.css";
 
 export type Turned = Readonly<Record<string, string | number | boolean>>;
+export type ViewActs = { say?: (() => void) | undefined; open?: (() => void) | undefined; off?: (() => void) | undefined };
+const ACTS = [
+  [{ id: "say", name: "Say what to change", sign: "pen" }, { id: "open", name: "Open the view", sign: "open" }],
+  [{ id: "off", name: "Take it off this page", sign: "close" }],
+] as const;
 type Own = {
   it: ShownView;
   /** Somebody turned something. Without it nothing here can be turned. */
   onTurn?: ((now: Turned) => void) | undefined;
-  /** What one can do with the block. */
-  onChoose?: ((what: "say" | "open" | "off") => void) | undefined;
+  /** What one can do with the block. Only what is here stands in the menu. */
+  acts?: ViewActs | undefined;
   /** Whoever may say yes looks at the version that waits. */
   onLook?: (() => void) | undefined;
+  /** Asks for the same view with all its rows, which then comes as `rest`. */
+  onMore?: (() => void) | undefined;
+  rest?: ShownView | undefined;
 };
 
 /** A view where it stands on a page. Its name leads to its own page, and all else is what the page wants to show. */
-export function View({ it, onTurn, onChoose, onLook }: Own) {
-  const name = it.view ? <To to={`/${it.view.key}`}>{it.title}</To> : it.title;
+export function View({ it, onTurn, acts = {}, onLook, onMore, rest }: Own) {
+  const name = it.view ? <To to={pageAddress(it.view.key)}>{it.title}</To> : it.title;
+  const menu = ACTS.map((group) => ({ items: group.filter(({ id }) => acts[id]) })).filter(({ items }) => items.length);
   if (it.is_off) return <p className="v-off">{name}</p>;
   return (
     <section className="view" aria-label={it.title}>
       <header>
         <h3>{name}</h3>
         {it.can_set?.map((one) => <Turn key={one.name} one={one} onTurn={onTurn && ((now) => onTurn({ [one.name]: now }))} />)}
-        {onChoose && (
-          <Menu
-            trigger={<SignButton sign="more" name={`What to do with ${it.title}`} />}
-            groups={[{ items: [{ id: "say", name: "Say what to change", sign: "pen" }, { id: "open", name: "Open the view", sign: "open" }] }, { items: [{ id: "off", name: "Take it off this page", sign: "close" }] }]}
-            onChoose={(id) => (id === "say" || id === "open" || id === "off") && onChoose(id)}
-          />
-        )}
+        {menu.length > 0 && <Menu trigger={<SignButton sign="more" name={`What to do with ${it.title}`} />} groups={menu} onChoose={(id) => acts[id as keyof ViewActs]?.()} />}
       </header>
-      <Inside it={it} />
       {it.waits && (
         <p className="v-waits">
           <span>{`${nameOf(it.waits.by)} changed it, and that waits for a yes.`}</span>
           {onLook && <Button kind="quiet" onClick={onLook}>Look at it</Button>}
         </p>
       )}
+      <Inside it={it} rest={rest} onMore={onMore} />
     </section>
   );
 }
 
-function Inside({ it: { problems = [], show = [] } }: { it: ShownView }) {
+function Inside({ it: { problems = [], show = [] }, rest, onMore }: Pick<Own, "it" | "rest" | "onMore">) {
   if (problems.length) return problems.map((why) => <p key={why} className="soft">{sentence(why)}</p>);
-  return show.map((one, at) => <OneLook key={at} it={one} />);
+  return show.map((one, at) => <OneLook key={at} it={one} rest={rest?.show?.[at]} onMore={onMore} />);
 }
 
-/** A view within another one: its name and what it shows, with nothing to turn. */
-export function InView({ it }: { it: ShownView }) {
-  return <View it={{ ...it, can_set: [] }} />;
+/** A view within another one: its name and what it shows, with nothing to turn. That a version of it waits stands
+ * on its own page. */
+export function InView({ it, rest, onMore }: Pick<Own, "it" | "rest" | "onMore">) {
+  return <View it={{ ...it, can_set: [], waits: undefined }} rest={rest} onMore={onMore} />;
 }
 
 const nowOf = ({ type, unit, now }: ViewSetting): string => (now === undefined ? "any" : withUnit(type === "number" ? numberWords(String(now)) : wordOf(String(now), type), unit));

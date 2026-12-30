@@ -467,11 +467,12 @@ A version holds the whole text of its page, so 10,000 pages with 50 versions are
 | Points | 60 |
 | Reads with `over` | 2 in one view, with all views in it |
 | Pages | 500 |
-| Versions of all these pages, with those of their yeses | 5,000, read 100 pages at a time. It stops at the first one more |
-| "Public by" | The same with 1,000 versions, because the rule runs once for each point and reads the sources too |
+| Versions of all these pages and of what describes them, **that the reader may open** | 5,000. In a past view none after its day |
+| "Public by" | The same with 1,000 versions, and only those that were public by its day, because the rule runs once for each point |
+| Records read, with those of the yeses and in "public by" of the sources | Four times as many. It is only there so that a reading ends |
 | Time | 2 seconds for all, then the last answer with its time, as elsewhere |
 
-**Beyond a limit there is no line at all,** also none for the part that was read. The view says "These pages have more than 5,000 versions: ask for fewer with `only`, `below` or `last`." If `only` is asked at each point it saves no reading, so the message then names a read of its own that chooses first.
+**Beyond a limit there is no line at all,** also none for the part that was read. The view says "These pages changed too often, and a view follows no more over time", and how to choose fewer. It has no number, and is the same for both limits: else a reader who can open 3 versions would learn that there are thousands If `only` is asked at each point it saves no reading, so the message then names a read of its own that chooses first.
 
 **Then, from the index, for 10,000 pages:** a table with one row for each value that began: page, word of the field, commit, value. Most versions change one or two fields, so I expect one or two rows for each. It is made from the versions and can always be made again. Three things about it are open, and none is measured:
 
@@ -536,7 +537,7 @@ It belongs after 3.5, because it needs the doors and the desk. It is no part of 
 | An agent | The same, as a draft |
 | Whoever may approve there | Let others see it, put it on top of a kind, switch it off |
 
-- **A draft is seen by who asked for it and by who may approve.** For others the block shows the last approved version, or nothing.
+- **On a page, a draft is shown to who asked for it and to who may approve.** For others the block shows the last approved version, or nothing. It is a stored page as every draft is, so everybody in the space can open it there: `docs/limits.md` says so.
 - **A yes is for exactly one version,** and reads: "It reads Stock and Supplier of all Varieties. It changes nothing."
 - **A mandate may cover it:** "Agents may change how views look, as long as they read nothing more."
 
@@ -568,6 +569,9 @@ The shapes stand in `crates/team/src/shapes/views.rs`, and what each door must d
 - **`view.approve` is the yes that every page has,** at one address of its own. A yes from Today counts the same.
 - **Off is no version.** A new version does not switch a view on, and neither does the yes to it.
 - **A yes looks for a circle again,** because two changes that are right alone can make one together.
+- **Rights are asked by the id of a page and by where it stands now,** also in a past view. There a page has the address of that day, and a page that now stands in a closed place would come through by its old one.
+- **`whole` gives each look all its rows,** for whoever presses "and 2 more".
+- **A note can name the one page that it is about,** if this reader may open it. Then it leads there.
 - **The text of the file is asked with `file`,** and has the names of now. Handing in the same text is no change.
 
 ## For a person

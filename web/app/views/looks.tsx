@@ -7,6 +7,7 @@ import { Table as Pages } from "../../design/table.tsx";
 import { Cover } from "../../design/tile.tsx";
 import { Board as Columns } from "../../design/views.tsx";
 import { isChoice, KIND, monthOf } from "../folder/asked.ts";
+import { pageAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
 import { lookOf, toneOf } from "../looks.ts";
 import { useGoing } from "../using.tsx";
@@ -24,7 +25,7 @@ function Value({ value, column, isCell = false }: { value: ShownValue | undefine
     return words.map((word, at) => (
       <bdi key={at}>
         {at > 0 && ", "}
-        {leads[at] ? <To to={`/${leads[at]}`}>{word}</To> : word}
+        {leads[at] ? <To to={pageAddress(leads[at])}>{word}</To> : word}
       </bdi>
     ));
   }
@@ -56,7 +57,7 @@ function Table({ it: { label, columns = [], rows = [] } }: Own) {
   const all = others.map((column, at) => ({ id: String(at + 1), name: column.name, sign: KIND[column.type].sign, isNumber: column.type === "number", unit: column.unit }));
   const cellsOf = (row: ShownRow) => Object.fromEntries(others.map((column, at) => [String(at + 1), <span key={at} className="told"><Value value={row.cells[at + 1]} column={column} isCell /></span>]));
   if (rows.every(({ page }) => page)) {
-    return <Pages name={label ?? first.name} first={first.name} columns={all} rows={rows.map((row, at) => ({ id: String(at), look: lookIn(row), name: <bdi>{nameIn(row, columns)}</bdi>, href: link(`/${row.page}`).href, cells: cellsOf(row) }))} onOpen={(id, event) => link(`/${rows[Number(id)]?.page}`).onOpen(event)} />;
+    return <Pages name={label ?? first.name} first={first.name} columns={all} rows={rows.map((row, at) => ({ id: String(at), look: lookIn(row), name: <bdi>{nameIn(row, columns)}</bdi>, href: link(pageAddress(row.page ?? "")).href, cells: cellsOf(row) }))} onOpen={(id, event) => link(pageAddress(rows[Number(id)]?.page ?? "")).onOpen(event)} />;
   }
   return <Groups name={label ?? first.name} columns={columns} rows={rows} />;
 }
@@ -81,7 +82,7 @@ function Groups({ name, columns, rows, isUnseen = false }: { name: string; colum
 
 function Board({ it: { label, columns = [], rows = [], groups = [] } }: Own) {
   const { link } = useGoing();
-  const cards = (group: number) => rows.flatMap((row, at) => (row.group === group ? [{ id: String(at), look: lookIn(row), name: nameIn(row, columns), says: besideOf(row, columns), ...link(`/${row.page}`) }] : []));
+  const cards = (group: number) => rows.flatMap((row, at) => (row.group === group ? [{ id: String(at), look: lookIn(row), name: nameIn(row, columns), says: besideOf(row, columns), ...link(pageAddress(row.page ?? "")) }] : []));
   return <Columns name={label ?? "Board"} columns={groups.map((name, at) => { const inIt = cards(at); return { name, tone: toneOf(name), count: inIt.length, cards: inIt }; })} />;
 }
 
@@ -92,7 +93,7 @@ function Cards({ it: { label, columns = [], rows = [] } }: Own) {
         <li key={at} className="card">
           <Cover look={lookIn(row)} />
           <section>
-            <b>{row.page ? <To to={`/${row.page}`}>{nameIn(row, columns)}</To> : nameIn(row, columns)}</b>
+            <b>{row.page ? <To to={pageAddress(row.page)}>{nameIn(row, columns)}</To> : nameIn(row, columns)}</b>
             <div>{besideOf(row, columns)}</div>
           </section>
         </li>
@@ -105,7 +106,7 @@ function List({ it: { label, columns = [], rows = [] } }: Own) {
   const { link } = useGoing();
   return (
     <Lines label={label ?? "List"}>
-      {rows.map((row, at) => <OneLine key={at} look={lookIn(row)} name={<bdi>{nameIn(row, columns)}</bdi>} beside={<span className="e soft">{besideOf(row, columns)}</span>} {...link(`/${row.page}`)} />)}
+      {rows.map((row, at) => <OneLine key={at} look={lookIn(row)} name={<bdi>{nameIn(row, columns)}</bdi>} beside={<span className="e soft">{besideOf(row, columns)}</span>} {...link(pageAddress(row.page ?? ""))} />)}
     </Lines>
   );
 }
@@ -128,7 +129,7 @@ function Calendar({ it: { columns = [], rows = [], by = 1 } }: Own) {
           <div key={day} role="listitem">
             <span className="unseen">{week} </span>
             {number}
-            {rows.filter((row) => dayIn(row).startsWith(day)).map((row, at) => <To key={at} to={`/${row.page}`}>{nameIn(row, columns)}</To>)}
+            {rows.filter((row) => dayIn(row).startsWith(day)).map((row, at) => <To key={at} to={pageAddress(row.page ?? "")}>{nameIn(row, columns)}</To>)}
           </div>
         ))}
       </div>
@@ -150,7 +151,7 @@ function Bars({ it: { label, columns = [], rows = [], mark } }: Own) {
         const says = `${nameIn(row, columns)}: ${amount === undefined ? (row.cells[at]?.why ?? "nothing") : lineOf(row.cells[at] ?? {}, columns[at])}`;
         return (
           <li key={place} title={says}>
-            <span className="n">{row.page ? <To to={`/${row.page}`}>{nameIn(row, columns)}</To> : <Value value={row.cells[0]} column={columns[0]} />}</span>
+            <span className="n">{row.page ? <To to={pageAddress(row.page)}>{nameIn(row, columns)}</To> : <Value value={row.cells[0]} column={columns[0]} />}</span>
             <span className="b" aria-hidden="true">
               {amount !== undefined && <i className={amount < 0 ? "less" : undefined} style={{ insetInlineStart: `${Math.min(zero, end)}%`, width: `${Math.abs(end - zero)}%` }} />}
               {limit !== undefined && <u style={{ insetInlineStart: `${scale(limit)}%` }} />}
@@ -222,19 +223,30 @@ const LOOKS: Record<Exclude<ViewLook, "view" | "columns" | "stack" | "text">, (o
 const HAS_LABEL: readonly ViewLook[] = ["number", "progress"];
 const HAS_ROWS: readonly ViewLook[] = ["table", "cards", "list", "bars"];
 
-/** One thing of a view. */
-export function OneLook({ it }: Own) {
-  if (it.look === "columns") return <div className="v-columns">{it.in?.map((one, at) => <OneLook key={at} it={one} />)}</div>;
-  if (it.look === "stack") return <div className="v-stack">{it.in?.map((one, at) => <OneLook key={at} it={one} />)}</div>;
-  if (it.look === "view") return it.view ? <InView it={it.view} /> : null;
+type Drawing = Own & { rest?: Shown | undefined; onMore?: (() => void) | undefined };
+
+/** One thing of a view. `rest` is the same with all its rows, and stands here only after somebody pressed for it. */
+export function OneLook({ it, rest, onMore }: Drawing) {
+  const [isWhole, setWhole] = useState(false);
+  const inside = () => it.in?.map((one, at) => <OneLook key={at} it={one} rest={rest?.in?.[at]} onMore={onMore} />);
+  if (it.look === "columns") return <div className="v-columns">{inside()}</div>;
+  if (it.look === "stack") return <div className="v-stack">{inside()}</div>;
+  if (it.look === "view") return it.view ? <InView it={it.view} rest={rest?.view} onMore={onMore} /> : null;
   const Drawn = it.look === "text" ? undefined : LOOKS[it.look];
-  const isEmpty = HAS_ROWS.includes(it.look) && !it.rows?.length;
+  // The view can have changed since. Then what came is of something else.
+  const now = isWhole && rest?.look === it.look ? rest : it;
+  const isEmpty = HAS_ROWS.includes(now.look) && !now.rows?.length;
+  const more = now.more ? `and ${now.more.toLocaleString("en-GB")} more` : undefined;
   return (
     <div className="v-one">
-      {it.label && !HAS_LABEL.includes(it.look) && <h4>{it.label}</h4>}
-      {isEmpty ? <p className="soft">Nothing here</p> : Drawn ? <Drawn it={it} /> : <p>{it.text}</p>}
-      {!!it.more && <p className="soft">{`and ${it.more.toLocaleString("en-GB")} more`}</p>}
-      {it.notes?.map((note) => <p key={note} className="soft">{note}</p>)}
+      {now.label && !HAS_LABEL.includes(now.look) && <h4>{now.label}</h4>}
+      {isEmpty ? <p className="soft">Nothing here</p> : Drawn ? <Drawn it={now} /> : <p>{now.text}</p>}
+      {(more || !!now.notes?.length) && (
+        <div className="v-foot">
+          {more && (onMore && !isWhole ? <button type="button" onClick={() => { setWhole(true); onMore(); }}>{more}</button> : <span>{more}</span>)}
+          {now.notes?.map(({ words, page }) => <span key={words}>{page ? <To to={pageAddress(page)}>{words}</To> : words}</span>)}
+        </div>
+      )}
     </div>
   );
 }

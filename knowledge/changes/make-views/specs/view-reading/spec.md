@@ -123,6 +123,12 @@ A view SHALL be able to read the values of a property at the end of each day, we
 - **WHEN** the pages have more versions than a view may read
 - **THEN** it shows no line, also none of a part, and says how to ask for less
 
+#### Scenario: Versions that do not count for the limit
+- **GIVEN** pages with more versions than a view follows, of which Ben may open fewer than that
+- **WHEN** Ben opens the view
+- **THEN** the limit counts only what Ben may open, and in a past view nothing that came, or was public, after its day
+- **AND** if so much had to be read that the view stops all the same, it says the same words to everybody
+
 ### Requirement: A view shows no more than the history of a page
 A view MUST NOT show a value of a version that its reader cannot open now in the history of the page.
 

@@ -53,6 +53,7 @@ button.v-turn:hover {
   color: var(--ink);
 }
 .v-one {
+  container-type: inline-size;
   margin: 8px 0 14px;
 }
 .v-one h4 {
@@ -63,6 +64,23 @@ button.v-turn:hover {
 .v-one > p.soft {
   margin-top: 6px;
   font-size: 0.875rem;
+}
+/* What is left out, and what must be known, stand together in one line. */
+.v-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.v-foot :is(a, button) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.v-foot :is(a, button):hover {
+  color: var(--ink);
 }
 .v-columns {
   display: grid;
@@ -142,6 +160,22 @@ button.v-turn:hover {
   font-size: 0.8125rem;
   font-style: normal;
   white-space: nowrap;
+}
+/* Too narrow for a name beside its bar, so the name stands above it and is whole. */
+@container (max-width: 460px) {
+  .v-bars {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .v-bars li {
+    padding-block: 3px;
+  }
+  .v-bars .n {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+  .v-bars .b u {
+    inset-block: -3px;
+  }
 }
 .v-line {
   margin: 0;
@@ -229,6 +263,7 @@ button.v-turn:hover {
 }
 .v-waits {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   color: var(--soft);

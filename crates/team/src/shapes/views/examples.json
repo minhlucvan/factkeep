@@ -218,7 +218,10 @@
             ],
             "more": 12,
             "notes": [
-              "1 page has no Stock."
+              {
+                "words": "1 page has no Stock.",
+                "page": "varieties/bean"
+              }
             ]
           }
         ]
@@ -271,6 +274,14 @@
         "below": 600
       },
       "draft": true
+    },
+    {
+      "view": "views/what-to-order",
+      "whole": true
+    },
+    {
+      "view": "views/what-to-order",
+      "as_of": "2026-11-30T23:59:59.999Z"
     }
   ],
   "answer of view.answer": [
@@ -452,7 +463,10 @@
           ],
           "more": 12,
           "notes": [
-            "1 page has no Stock."
+            {
+              "words": "1 page has no Stock.",
+              "page": "varieties/bean"
+            }
           ]
         }
       ]
@@ -520,7 +534,9 @@
             }
           ],
           "notes": [
-            "2 pages have a newer value that waits."
+            {
+              "words": "2 pages have a newer value that waits."
+            }
           ]
         }
       ]

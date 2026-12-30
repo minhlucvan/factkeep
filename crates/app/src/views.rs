@@ -9,8 +9,9 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult,
-    ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, follow_problem,
-    standard, view_faults, view_follows, view_results, view_rows, view_went, with_view_names,
+    ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, standard,
+    too_many_followed, too_many_versions, view_faults, view_follows, view_results, view_rows, view_went,
+    with_view_names,
 };
 use toml::de::{DeTable, DeValue};
 
@@ -202,17 +203,18 @@ impl<S: Store> Facts<S> {
         };
         let is_public = matches!(self.view, View::PublicBy(_));
         let most = if is_public { ViewFile::MOST_PUBLIC_VERSIONS } else { ViewFile::MOST_VERSIONS };
+        // Here nobody knows yet what the reader may open, so this only ends a reading that would take too long.
+        let mut left = most * ViewFile::READ_PER_VERSION;
         let mut histories = BTreeMap::new();
-        let mut read = 0;
         for (name, follow) in &follows {
-            if let Some(says) = follow_problem(follow.pages.len(), 0, is_public) {
+            if let Some(says) = too_many_followed(follow.pages.len()) {
                 return Ok(Err(vec![says]));
             }
             // Two reads of one view share what they may read.
-            let Some(records) = self.histories(&follow.facts(), most - read).await? else {
-                return Ok(Err(follow_problem(0, most + 1, is_public).into_iter().collect()));
+            let Some(records) = self.histories(&follow.facts(), left).await? else {
+                return Ok(Err(vec![too_many_versions()]));
             };
-            read += records.len();
+            left -= records.len();
             histories.insert(name.clone(), records);
         }
         let went = |name: &String, land: &ViewLand<'_>| {
@@ -233,6 +235,9 @@ impl<S: Store> Facts<S> {
                 .collect::<Result<BTreeMap<_, _>, String>>()
         });
         Ok(match over {
+            Ok(over) if over.values().map(|went| went.open).sum::<usize>() > most => {
+                Err(vec![too_many_versions()])
+            }
             Ok(over) => ground.read_with(view, names, opened, &over),
             Err(says) => Err(vec![says]),
         })

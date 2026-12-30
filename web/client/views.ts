@@ -7,6 +7,8 @@ export type ShownValue = { words?: string[]; unit?: string; leads?: (string | nu
 export type ShownColumn = { name: string; type: Kind; unit?: string };
 /** A page, or a group. `group` is its place in the groups of a board. */
 export type ShownRow = { page?: string; icon?: string; color?: string; cells: ShownValue[]; group?: number };
+/** What must be known to read it right. `page` is there if it is about one page that this reader may open. */
+export type ShownNote = { words: string; page?: string };
 export type ViewLook = "number" | "table" | "board" | "cards" | "list" | "calendar" | "bars" | "line" | "progress" | "text" | "columns" | "stack" | "view";
 export type Shown = {
   look: ViewLook;
@@ -22,8 +24,8 @@ export type Shown = {
   text?: string;
   view?: ShownView;
   in?: Shown[];
-  notes?: string[];
+  notes?: ShownNote[];
 };
 export type ViewSetting = { name: string; label: string; type: Kind; unit?: string; choices?: string[]; now?: string | number | boolean };
 export type ViewWaits = { version: number; by: string; at: string; reads: string; reads_more?: string[] };
-export type ShownView = { view?: { key: string; version: number }; title: string; at: string; is_off?: true; waits?: ViewWaits; can_set?: ViewSetting[]; show?: Shown[]; problems?: string[] };
+export type ShownView = { view?: { key: string; version: number }; title: string; at: string; is_off?: true; waits?: ViewWaits | undefined; can_set?: ViewSetting[]; show?: Shown[]; problems?: string[] };

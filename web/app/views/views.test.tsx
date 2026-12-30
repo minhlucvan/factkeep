@@ -40,9 +40,21 @@ test("a bar begins at nought, also beside amounts below it", () => {
   expect(scaleOf([0, 0])(0)).toBe(0);
 });
 
+test("each bar is drawn from nought, whatever the amounts are", () => {
+  const bars = (amounts: string[], mark?: string) => {
+    const html = drawn(view({ look: "bars", columns: [{ name: "Name", type: "words" }, NUMBER], rows: amounts.map((one) => ({ cells: [{ words: [one] }, { words: [one] }] })), ...(mark && { mark: { words: [mark] } }) }));
+    return [...html.matchAll(/<i[^>]*style="inset-inline-start:([\d.]+)%;width:([\d.]+)%"/g)].map(([, from, width]) => [Number(from), Number(width)]);
+  };
+  // Amounts that lie close together look so: 98 is almost as long as 100, and not a stump beside it.
+  expect(bars(["100", "98"])).toEqual([[0, 100], [0, 98]]);
+  expect(bars(["50"], "200")).toEqual([[0, 25]]);
+  // What is below nought ends where the others begin.
+  expect(bars(["150", "-50"])).toEqual([[25, 75], [0, 25]]);
+});
+
 test("a line has a gap where nobody knows a value", () => {
   const row = (day: string, stock?: string) => ({ cells: [{ words: [day] }, stock === undefined ? { why: "nothing known" } : { words: [stock] }] });
-  const line = (...rows: ReturnType<typeof row>[]) => drawn(view({ look: "line", by: 0, columns: [{ name: "Day", type: "date" }, NUMBER], rows, notes: ["2 pages have a newer value that waits."] }));
+  const line = (...rows: ReturnType<typeof row>[]) => drawn(view({ look: "line", by: 0, columns: [{ name: "Day", type: "date" }, NUMBER], rows, notes: [{ words: "2 pages have a newer value that waits." }] }));
   const html = line(row("2026-10-31", "9"), row("2026-11-30", "8"), row("2026-12-10"), row("2026-12-20", "4"), row("2026-12-30", "5"));
   expect(/class="way" d="([^"]*)"/.exec(html)?.[1]?.match(/M/g)).toHaveLength(2);
   expect(words(html)).toContain("30 Dec 2026: 5 g");
@@ -55,7 +67,7 @@ test("a line has a gap where nobody knows a value", () => {
 test("nothing of a view that is off is drawn, and its name leads to it", () => {
   const html = drawn({ ...view({ look: "text", text: "Hidden" }), is_off: true });
   expect(words(html)).toBe("One");
-  expect(html).toContain('href="/views/one"');
+  expect(html).toContain('href="/pages/views/one"');
 });
 
 test("a view that misses something says so in its own place", () => {
@@ -78,4 +90,33 @@ test("what can be turned stands as words, and is a button only where somebody ma
   expect(words(drawn(it))).toBe("One Below 1,000 g");
   expect(drawn(it)).not.toContain("<button");
   expect(drawn(it, { onTurn: () => {} })).toContain("<button");
+});
+
+const FEW: Shown = { look: "list", columns: [{ name: "Name", type: "words" }], rows: [{ page: "a", cells: [{ words: ["Kale"] }] }], more: 2, notes: [{ words: "1 page has no Stock.", page: "varieties/bean" }, { words: "Some have two." }] };
+
+test("what is left out can be pressed, and a note about one page leads to it", () => {
+  const html = drawn(view(FEW), { onMore: () => {} });
+  expect(html).toMatch(/<button[^>]*>and 2 more<\/button>/);
+  expect(html).toMatch(/<a href="\/pages\/varieties\/bean"[^>]*>1 page has no Stock\.<\/a>/);
+  expect(html).toContain("<span>Some have two.</span>");
+  // Where nobody can fetch the rest, it does not look like a button.
+  expect(drawn(view(FEW))).not.toContain("<button");
+});
+
+test("that a version waits stands below the title, and before what is shown", () => {
+  const html = words(drawn({ ...view({ look: "text", text: "Inside" }), waits: { version: 2, by: "agents/buyer", at, reads: "" } }));
+  expect(html).toBe("One buyer changed it, and that waits for a yes. Inside");
+});
+
+test("each page that a view names opens at the address of a page", () => {
+  const rows = [{ page: "varieties/kale", group: 0, cells: [{ words: ["Kale"] }, { words: ["2026-12-30"] }, { words: ["5"] }] }];
+  const columns = [{ name: "Name", type: "words" }, { name: "Day", type: "date" }, NUMBER] as const;
+  for (const look of ["table", "board", "cards", "list", "bars"] as const) {
+    expect(drawn(view({ look, columns: [...columns], rows, groups: ["New"] })), look).toContain('href="/pages/varieties/kale"');
+  }
+});
+
+test("a view in a view has nothing to turn, and does not say that a version waits", () => {
+  const inner: ShownView = { ...view({ look: "text", text: "Inside" }), title: "Two", can_set: [{ name: "below", label: "Below", type: "number", now: 5 }], waits: { version: 2, by: "agents/buyer", at, reads: "" } };
+  expect(words(drawn(view({ look: "view", view: inner }), { onTurn: () => {} }))).toBe("One Two Inside");
 });

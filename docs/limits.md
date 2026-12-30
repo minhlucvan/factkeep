@@ -251,6 +251,10 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **On a vault without a [server](server.md), everybody who can write its files can take an approved check away.** Only a server asks who may approve.
 - **A list or a table does not show a cover that is a picture of your own.** Only the page itself does.
 
+## Views
+
+- **Everybody in the space can open a draft of a view.** A page shows the draft only to whoever asked for it and to whoever may approve. But it is a stored page, as every draft is.
+
 ## The graph
 
 - **`GET /v1/graph` gives at most 2,000 things.** If a space has more, the answer has their number and no things, because a part would show things as not connected that are. Ask for one place then, with `in`. If a place fits but is tied to too much elsewhere, only what stands in the place is there, and `complete` is false.

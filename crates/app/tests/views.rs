@@ -565,5 +565,10 @@ fn over_time_one_version_too_many_gives_a_sentence_and_no_part() {
     let last = factkeep_contract::ViewFile::MOST_VERSIONS as u64 - there as u64 + 1;
     stock_of(&world, "seeds/kale", "Kale", "02-05", last, 1);
     let says = went(&world.facts, ben, &|_, _| true).unwrap_err();
-    assert!(says.len() == 1 && says[0].contains("5,000 versions"), "{says:?}");
+    assert!(says.len() == 1 && says[0].contains("changed too often"), "{says:?}");
+    // One of them is hidden from this reader, so for them there is not one too many, and nothing tells of it.
+    let hides = |page: &Key, one: &Record| *page != key("seeds/kale") || one.version.0 != 2;
+    assert!(went(&world.facts, ben, &hides).is_ok());
+    // More than anybody reads, whatever they may open: the same words.
+    assert_eq!(went(&world.public_by("04-01"), ben, &|_, _| false).unwrap_err(), says);
 }

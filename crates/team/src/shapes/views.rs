@@ -133,6 +133,15 @@ pub struct AskView {
     /// The version that waits, in place of the approved one. For whoever may not see it, it is not there.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub draft: bool,
+    /// What it showed at this moment, by when things were recorded. Never together with `public_by`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub as_of: Option<Timestamp>,
+    /// What it could show of what was public by this moment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_by: Option<Timestamp>,
+    /// Whether each look has all its rows, as many as one read gives, and not only its first ones.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole: bool,
     /// Whether the answer has the text of the file too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub file: bool,
@@ -275,9 +284,19 @@ pub struct Shown {
     /// What stands in it.
     #[serde(default, rename = "in", skip_serializing_if = "Vec::is_empty")]
     pub inner: Vec<Shown>,
-    /// What must be known to read it right, each in one short sentence, such as `2 pages have a newer value that waits.`
+    /// What must be known to read it right.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub notes: Vec<String>,
+    pub notes: Vec<ShownNote>,
+}
+
+/// One thing that must be known to read a look right.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct ShownNote {
+    /// One short sentence, such as `2 pages have a newer value that waits.`
+    pub words: String,
+    /// The page that it is about, if it is about exactly one and this reader may open that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Key>,
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]

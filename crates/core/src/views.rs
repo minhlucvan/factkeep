@@ -20,7 +20,8 @@ pub use check::{setting_problem, view_faults};
 pub use looks::nesting_problem;
 pub use names::{view_names, with_view_names};
 pub use over::{
-    ViewFollow, ViewHistory, ViewOtherUnit, ViewThen, ViewTold, ViewWent, follow_problem, view_went,
+    ViewFollow, ViewHistory, ViewOtherUnit, ViewThen, ViewTold, ViewWent, too_many_followed,
+    too_many_versions, view_went,
 };
 pub use results::{ViewAdded, ViewGives, ViewGroup, ViewResult, view_results};
 pub use rows::{
