@@ -28,8 +28,19 @@ cargo test -p factkeep --bin factkeep proxy                    39 passed
 cargo test -p factkeep --test server -- places:: boxed         61 passed
 ```
 
+## Behind the real wall
+
+30 December 2026: the admin of the owner as a plugin, in a real space with a real runner, proxy and wall, and a program built from the tree that has this change and the marketplace. The model was a stand-in with fixed answers, so this says nothing about how well a model uses the calls.
+
+| What | How it went |
+| --- | --- |
+| It prepares an agent, and a mandate that it tried before | both wait for a yes |
+| It moves an open page | moved |
+| It moves an approved page | refused, the page stays |
+| It moves a page under another mandate | refused, with the name of that mandate |
+
 ## Not run
 
 - `cargo xtask verify`: it comes when the branches are joined.
-- 2.1 and 2.2: the admin of the owner with these three calls. Its bundle can name them only when a runner knows them.
+- 2.2: the same with a real model. The owner names the limit of the cost.
 - No test closes a page, because no page can be closed today.
