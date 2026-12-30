@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { PluginLine } from "../../client/shapes.ts";
-import { agentLine, howEnded, loginLine, pluginCard, whenAsks } from "./lines.ts";
+import { whenAsks } from "../when-asks.ts";
+import { agentLine, howEnded, loginLine, pluginCard } from "./lines.ts";
 
 /// Scenario: web-frame: Invite in one window
 test("the lines to copy name the space, because a computer logs in to one of them", () => {

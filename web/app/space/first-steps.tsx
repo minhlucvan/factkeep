@@ -9,6 +9,7 @@ import { Standing, useEveryone, type One } from "../people/index.tsx";
 import { AGENTS, AT_WORK, BEGINNING, setupOf } from "../questions.ts";
 import { Handing } from "../handing.tsx";
 import { toPage } from "../heights.ts";
+import { To } from "../link.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { lastPart, many, nameOf, setupAddress } from "../words.ts";
 
@@ -117,7 +118,7 @@ function Asked({ isHidden, onHide }: { isHidden: boolean; onHide: () => void }) 
       name: "Meet your agents",
       says: agents.length
         ? `There is a handbook for ${agents.length === 1 ? "one agent" : `each of ${agents.length} agents`}. ${["None needs", "One needs", "Two need", "Three need"][own] ?? `${own} need`} a window of ${own > 1 ? "their" : "its"} own.`
-        : "A researcher, a writer and a builder wait here too. Take one under Invite.",
+        : <>A researcher, a writer and a builder wait in the <To to="/marketplace">marketplace</To>.</>,
       children: agents.length > 0 && <Mates agents={agents} />,
     },
   ].map((step, at) => ({ ...step, state: state(at), children: state(at) === "later" ? null : step.children }));

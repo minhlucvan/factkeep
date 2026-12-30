@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_app::{from_toml, with_settings, without_setting};
-use factkeep_contract::{Act, Artifact, At, Body, FileRef, Key, Record, Review, Seat, Version};
+use factkeep_contract::{Act, Artifact, At, Body, FileRef, Key, Record, Review, Seat, Sees, Version};
 use factkeep_review::OnlyPeople;
 use factkeep_team::files::Hash;
 use factkeep_team::shapes::{Judge, Made, Push, Query, Uses};
@@ -288,10 +288,44 @@ fn own_key(key: &str) -> Result<Key, Refused> {
     Key::parse(key).map_err(|error| Refused::invalid(error.to_string()))
 }
 
-/// The agents that come with the program.
+/// A plugin that comes with the program and that a person can take by itself.
+struct PluginOffer {
+    brought: Brought,
+    title: &'static str,
+    about: &'static str,
+}
+
+const PLUGINS: [PluginOffer; 2] = [
+    PluginOffer {
+        brought: DSH,
+        title: "DeepSeek Harness",
+        about: "Runs agents that work by themselves, behind a wall on a Mac of yours",
+    },
+    PluginOffer {
+        brought: CARE,
+        title: "Morning round",
+        about: "Asks admin each morning what needs care in this space",
+    },
+];
+
+/// The agents and the plugins that come with the program.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct OfferList {
     offers: Vec<OfferShown>,
+    plugins: Vec<PluginShown>,
+}
+
+/// A plugin that a person can take.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct PluginShown {
+    /// Where it stands once it was taken, such as `plugins/care`.
+    key: &'static str,
+    /// What people call it.
+    title: &'static str,
+    /// What it does, in one line.
+    about: &'static str,
+    /// The names of its files.
+    files: Vec<&'static str>,
 }
 
 /// An agent that a person can take.
@@ -301,28 +335,38 @@ pub(crate) struct OfferShown {
     /// What it does, in one line.
     about: &'static str,
     handbook: &'static str,
+    /// Whether it may write. Without it, it only reads and answers.
+    writes: bool,
 }
 
 /// What comes with the program, each with its handbook.
 pub(crate) fn look() -> OfferList {
     let all = OFFERS.iter().map(|offer| {
         let handbook = offer.text(HANDBOOK).unwrap_or_default();
-        OfferShown { name: offer.name, about: offer.about, handbook }
+        let seat = offer.text(Seat::FILE).and_then(|text| from_toml::<Seat>(text).ok()).unwrap_or_default();
+        OfferShown { name: offer.name, about: offer.about, handbook, writes: seat.place == Sees::Writes }
     });
-    OfferList { offers: all.collect() }
+    let plugins = PLUGINS.iter().map(|one| PluginShown {
+        key: one.brought.0,
+        title: one.title,
+        about: one.about,
+        files: one.brought.1.iter().map(|(name, _)| *name).collect(),
+    });
+    OfferList { offers: all.collect(), plugins: plugins.collect() }
 }
 
 /// Which one to take, and what it is called here.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TakeOffer {
-    /// Its name in the list of offers.
+    /// Its name in the list of offers, or the key of a plugin there.
     offer: String,
-    /// Such as `scout`, which means `agents/scout`.
-    name: String,
+    /// Such as `scout`, which means `agents/scout`. Without it, the name of the offer. A plugin keeps its key.
+    #[serde(default)]
+    name: Option<String>,
 }
 
-/// The new agent, which waits for a yes.
+/// The new agent or plugin, which waits for a yes.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct TookOffer {
     key: Key,
@@ -335,8 +379,11 @@ pub(crate) fn take(
     TakeOffer { offer: wanted, name }: &TakeOffer,
 ) -> Result<TookOffer, Refused> {
     may_write(&caller.who)?;
+    if let Some(plugin) = PLUGINS.iter().find(|one| one.brought.0 == wanted) {
+        return take_plugin(caller, plugin.brought, name.as_deref());
+    }
     let offer = offer(wanted).map_err(Refused::invalid)?;
-    let name = name.trim().trim_start_matches("agents/");
+    let name = name.as_deref().unwrap_or(offer.name).trim().trim_start_matches("agents/");
     let key = own_key(&format!("agents/{name}"))?;
     caller.must_see(&key)?;
     if !Stored::read(caller, &key)?.versions.is_empty() {
@@ -346,6 +393,23 @@ pub(crate) fn take(
         return Err(Refused::new(StatusCode::CONFLICT, "exists", help));
     }
     let files = offer.named(name).into_iter().map(|(file, text)| Ok((file.to_owned(), keep(caller, &text)?)));
+    let version = write(caller, &key, None, files.collect::<Result<_, Refused>>()?)?;
+    Ok(TookOffer { key, version })
+}
+
+/// Writes the files of a plugin. Nobody said yes to them by that.
+fn take_plugin(caller: &Caller, (key, texts): Brought, name: Option<&str>) -> Result<TookOffer, Refused> {
+    if name.is_some() {
+        return Err(Refused::invalid(format!("`{key}` keeps its key, so leave `name` out")));
+    }
+    let key = own_key(key)?;
+    caller.must_see(&key)?;
+    if !Stored::read(caller, &key)?.versions.is_empty() {
+        let help =
+            format!("`{key}` is in this space already, and stays as it is: open it to see its versions");
+        return Err(Refused::new(StatusCode::CONFLICT, "exists", help));
+    }
+    let files = texts.iter().map(|(file, text)| Ok(((*file).to_owned(), keep(caller, text)?)));
     let version = write(caller, &key, None, files.collect::<Result<_, Refused>>()?)?;
     Ok(TookOffer { key, version })
 }

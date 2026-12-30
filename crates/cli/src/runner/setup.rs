@@ -463,17 +463,24 @@ impl Programs {
             std::fs::write(new.join(file), text_of(DSH.1, file)).map_err(lost)?;
         }
         let mut npm = Command::new(&self.npm);
-        npm.args(["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"])
-            .arg(format!("--registry=https://{FROM}/"))
-            .arg(format!("--cache={}", beside.join("cache").display()))
-            .arg(format!("--userconfig={}", beside.join("user").display()))
-            .arg(format!("--globalconfig={}", beside.join("global").display()))
-            .current_dir(&new)
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-            .env("HOME", &beside)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null());
+        npm.args([
+            "ci",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund",
+            "--no-update-notifier",
+            "--loglevel=error",
+        ])
+        .arg(format!("--registry=https://{FROM}/"))
+        .arg(format!("--cache={}", beside.join("cache").display()))
+        .arg(format!("--userconfig={}", beside.join("user").display()))
+        .arg(format!("--globalconfig={}", beside.join("global").display()))
+        .current_dir(&new)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("HOME", &beside)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null());
         let done = npm.status().map_err(|error| failed(format!("`npm` cannot be started: {error}")))?;
         if !done.success() {
             return Err(failed("the download failed, and nothing of it was kept: run this again"));

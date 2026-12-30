@@ -12,6 +12,7 @@ Press **Invite** on Members, and choose:
 
 - **A person: "Make a key".** Type the name. The key is shown once. Give it to that person in a private way, not in a chat that others read. They sign in with it.
 - **An agent: "Describe it".** Say what it should take care of. The agent admin writes a handbook for it, and the handbook waits for your yes. Before that, the agent does nothing.
+- **A ready agent: "Open the marketplace".** A researcher, a writer or a builder. [DeepAgent](deepagent.md#another-agent) says how to go on.
 - **An agent you already have: "Copy the line".** Paste the line into Claude Code or another agent program. It shows you a code. Type the code here, below [Your computers](settings.md#your-computers).
 
 ## What each may do

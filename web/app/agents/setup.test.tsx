@@ -4,7 +4,8 @@ import { beforeAll, expect, test, vi } from "vitest";
 import type { AgentSetup } from "../../client/shapes.ts";
 import { GoingContext, SpaceContext, type Going } from "../using.tsx";
 import { InOrder } from "./set-up.tsx";
-import { commandOf, costOf, partsOf, stageOf, tokensInWords } from "./setup.ts";
+import { partsOf } from "../plain.tsx";
+import { commandOf, costOf, stageOf, tokensInWords } from "./setup.ts";
 import { setupAddress } from "../words.ts";
 
 const uses = { tokens: 0, tokens_per_day: 5_000_000, minutes: 240, starts_per_day: 50, memory_mb: 2048, disk_mb: 10_240 };

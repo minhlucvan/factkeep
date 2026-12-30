@@ -4,6 +4,11 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- **A marketplace.** The agents and plugins that come with the program stand on one page, each with what it reads, writes and costs. An agent or a plugin of your own comes in from a folder. Nothing works before your yes. [DeepAgent](docs/deepagent.md#another-agent).
+- **The page of admin shows what it found,** with a button to look again now, and the time of its round each morning.
+
 ## [0.3.0] - 2026-12-30
 
 Each piece of work is a page now: write what you want, hand it over, and answer what the agent asks. Files open in the app. **Make a copy of your server before you update:** there is no way back without one. [Update](docs/server.md#update-it) says how. The first start after the update takes longer, because the server builds its index anew.

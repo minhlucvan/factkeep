@@ -11,9 +11,10 @@ import { To } from "../link.tsx";
 import { LOOKS } from "../looks.ts";
 import { AGENTS, AT_WORK, BEGINNING, BROUGHT, PLUGINS, setupOf, startOf, TODAY } from "../questions.ts";
 import { LetIn, type Stage } from "../let-in.tsx";
+import { Plain } from "../plain.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { many, nameOf, setupAddress, whyOf } from "../words.ts";
-import { commandOf, costOf, partsOf, PRICES_OF, stageOf, tokensInWords, type SetupStage } from "./setup.ts";
+import { commandOf, costOf, PRICES_OF, stageOf, tokensInWords, type SetupStage } from "./setup.ts";
 import "./set-up.css";
 
 /** What its computer tells is no change of a page, so nobody tells it. */
@@ -207,21 +208,7 @@ function Read({ agent, setup }: { agent: string; setup: AgentSetup }) {
   return (
     <>
       <p className="soft">{stageOf(setup, false) === "works" ? "You said yes to it." : "Waits for your yes."} You can change every word, now and later.</p>
-      <div className="words">
-        {partsOf(setup.handbook ?? "").map(({ shape, lines }, at) =>
-          shape === "heading" ? (
-            <h2 key={at}>{lines[0]}</h2>
-          ) : shape === "list" ? (
-            <ul key={at}>
-              {lines.map((line, at) => (
-                <li key={at}>{line}</li>
-              ))}
-            </ul>
-          ) : (
-            <p key={at}>{lines.join(" ")}</p>
-          ),
-        )}
-      </div>
+      <Plain text={setup.handbook ?? ""} />
       {stageOf(setup, false) === "yes" && <Beside agent={agent} setup={setup} />}
       <div className="acts">
         {stageOf(setup, false) === "yes" && <Start agent={agent} setup={setup} />}
