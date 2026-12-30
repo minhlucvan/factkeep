@@ -1,6 +1,6 @@
 //! Looking for keys and passwords before a document is kept. A refusal says where one is, and never what stands there.
 
-use factkeep_core::{Held as HeldBack, KeyLines, added_key, held_name, looks_like_a_key};
+use factkeep_core::{KeyLines, added_key, is_key_file, looks_like_a_key};
 
 use super::{
     Artifact, Body, Bring, DocumentError, DocumentNote, Held, Refusal, cut, name_of, office, open, quoted,
@@ -40,7 +40,7 @@ pub fn look_for_new_keys(
         if name.is_some_and(looks_like_a_key) {
             return Err(DocumentError::Key("the name of a file".into()));
         }
-        if let Some(name) = name.filter(|name| held_name(name) == Some(HeldBack::KeyFile)) {
+        if let Some(name) = name.filter(|name| is_key_file(name)) {
             return Err(DocumentError::KeyFile(cut(name)));
         }
         let mut note = |says| unseen.push(DocumentNote { file: file.map(str::to_owned), says });

@@ -3,8 +3,8 @@
 use factkeep_contract::{Folder, Key, LeftOut, Part, Version, is_views};
 use factkeep_core::{
     Counting, Held, KeyLines, LeftIn, Step, added_key, folder_problem, gives_orders, goes_back, held_content,
-    held_name, imports, is_page_of, joined_lines, looks_like_a_key, loose, page_key, page_path, part_of,
-    step, takes_its_file_along, too_many_gone, twins,
+    held_name, imports, is_key_file, is_page_of, joined_lines, looks_like_a_key, loose, page_key, page_path,
+    part_of, step, takes_its_file_along, too_many_gone, twins,
 };
 
 fn key(text: &str) -> Key {
@@ -133,6 +133,14 @@ fn files_for_keys_and_hidden_ones_never_leave() {
         "id_rsa/notes.md",
     ] {
         assert_eq!(held_name(path), Some(Held::KeyFile), "{path}");
+    }
+    // Whoever refuses only files for keys must not miss one that is also hidden or has a bad name.
+    for path in [".env", "a/.env.local", ".ssh/id_rsa", ".vault.kdbx", "vault:.kdbx", "vault.kdbx ", ".netrc"]
+    {
+        assert!(is_key_file(path) && held_name(path).is_some(), "{path}");
+    }
+    for path in [".gitignore", ".obsidian/app.json", "a:b.md", ".environment.md", "env", "env/a.md"] {
+        assert!(!is_key_file(path), "{path}");
     }
     for path in ["a:b.md", "a/con.md", "a\u{202e}b.md", "a /b.md"] {
         assert!(matches!(held_name(path), Some(Held::BadName(_))), "{path}");

@@ -43,8 +43,8 @@ Over MCP, `push` takes one document with `file`, its name and size, in place of 
 
 1. It is taken out under one lock, so one of two wins. It is used up from here, also if the line breaks.
 2. The key is asked for again, with its role of now and whether the agent is out. The same once more after the last byte.
-3. The bytes go into the folder for unfinished files. It ends at the first byte too many, after 20 seconds without a byte, and when the ten minutes are over.
-4. A claim is followed to its number of now, because each push of its holder counts it up. Whoever gave it back and claimed it again holds a new one, and the file is refused.
+3. The bytes go into the folder for unfinished files. It ends at the first byte too many, after 20 seconds without a byte, and when the ten minutes are over. They are over as soon as one of two clocks says so: the steady one can stand still while the computer sleeps, and the one on the wall can be set.
+4. An address without a task ends if its agent holds one now, because the page would be lost for that task. A claim is followed to its number of now, because each push of its holder counts it up. Whoever gave it back and claimed it again holds a new one, and the file is refused.
 5. The whole push is tried while the file has no name yet. If it is refused, the unfinished file goes.
 6. The file gets its name, and the same push as at every other door writes it. The look for keys was in step 5, at the same bytes. A small text becomes a page, as with `artifact put`, and then no file is kept.
 
@@ -55,6 +55,7 @@ Over MCP, `push` takes one document with `file`, its name and size, in place of 
 - **The command has the fixed word `FILE`,** and the name of the file stands apart. It reads the header from its input, `curl -T FILE -H @-`, so the secret is not in the list of programs. A name with a path or with signs that nobody sees is refused.
 - **A refusal here says the reason and quotes nothing,** not the page, a task, a lock or what looked like a password. Whoever has the address has no right to read.
 - **Used, too late and never there** get the same answer.
+- **The log names the space and the holder** of an address that was used or refused, never the secret or its hash. It names nobody if the address was gone, or if the sender left before the answer.
 
 **The limits:**
 

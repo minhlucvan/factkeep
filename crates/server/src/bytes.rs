@@ -11,7 +11,9 @@ use std::time::{Duration, Instant};
 use axum::body::{Body, Bytes, HttpBody as _};
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
-use factkeep_contract::{Dependency, Drafted, Key, Version};
+use axum::http::request::Parts;
+use axum::response::{IntoResponse as _, Response};
+use factkeep_contract::{Clock, Dependency, Drafted, Key, Timestamp, Version};
 use factkeep_team::NotTaken;
 use factkeep_team::files::{Files, Unnamed};
 use factkeep_team::shapes::{Push, Unseen, Who};
@@ -20,6 +22,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::api::table::Refusal;
+use crate::caller::LogName;
 use crate::door::Guest;
 use crate::keys::{KeyLine, hash, random};
 use crate::refused::Refused;
@@ -46,6 +49,36 @@ const SHARE: usize = 2;
 /// The most that is kept of what somebody asked, in bytes of JSON.
 const MOST_ASKED: usize = 64 * 1024;
 
+/// A moment by two clocks. The steady one can stand still while the computer sleeps, and the one of the wall can be set.
+/// So a time is over as soon as one of them says so.
+#[derive(Clone, Copy)]
+pub(crate) struct Moment {
+    steady: Instant,
+    wall: Timestamp,
+}
+
+impl Moment {
+    /// Now, with what the clock of the wall says.
+    pub(crate) fn at(wall: Timestamp) -> Self {
+        Self { steady: Instant::now(), wall }
+    }
+
+    pub(crate) fn after(self, time: Duration) -> Self {
+        let millis = i64::try_from(time.as_millis()).unwrap_or(i64::MAX);
+        let wall = Timestamp::from_millis(self.wall.as_millis().saturating_add(millis));
+        // After the last moment that a clock can say, nothing stays open longer.
+        Self { steady: self.steady + time, wall: wall.unwrap_or(self.wall) }
+    }
+
+    pub(crate) fn wall(self) -> Timestamp {
+        self.wall
+    }
+
+    fn is_before(self, end: Self) -> bool {
+        self.steady < end.steady && self.wall < end.wall
+    }
+}
+
 /// What it refuses besides what is common to all.
 pub(crate) const REFUSES: &[Refusal] = &[
     (400, "looks_like_a_key"),
@@ -61,6 +94,7 @@ pub(crate) const REFUSES: &[Refusal] = &[
     (409, "lost"),
     (409, "moved"),
     (409, "name_taken"),
+    (409, "names_no_task"),
     (409, "place_taken"),
     (503, "busy"),
 ];
@@ -78,6 +112,8 @@ pub(crate) struct Asked {
     document: Key,
     push: Push,
     size: u64,
+    /// Whom the log names.
+    log: LogName,
 }
 
 impl Asked {
@@ -99,6 +135,7 @@ impl Asked {
             document,
             push,
             size,
+            log: LogName::of(key),
         })
     }
 
@@ -111,7 +148,7 @@ impl Asked {
 
 struct Address {
     asked: Asked,
-    ends: Instant,
+    ends: Moment,
     /// Whether its bytes come just now.
     in_use: bool,
 }
@@ -129,10 +166,10 @@ impl Addresses {
     }
 
     /// Opens one, and gives its secret. The same program that asks for the same document again ends its older one.
-    pub(crate) fn open(&self, asked: Asked, now: Instant) -> Result<String, Refused> {
+    pub(crate) fn open(&self, asked: Asked, now: Moment) -> Result<String, Refused> {
         let secret = format!("{MARK}{}", random()?);
         let mut all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
-        all.retain(|_, one| one.in_use || now < one.ends);
+        all.retain(|_, one| one.in_use || now.is_before(one.ends));
         let is_again = |one: &Address| {
             let old = &one.asked;
             let is_same =
@@ -158,17 +195,23 @@ impl Addresses {
             }
         }
         all.retain(|_, one| !is_again(one));
-        all.insert(hash(secret.as_bytes()), Address { asked, ends: now + LIVES, in_use: false });
+        all.insert(hash(secret.as_bytes()), Address { asked, ends: now.after(LIVES), in_use: false });
         Ok(secret)
+    }
+
+    /// Whom the log names, if there is such an address. It says nothing to whoever sent the secret.
+    fn whose(&self, secret: &str) -> Option<LogName> {
+        let all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
+        all.get(&hash(secret.as_bytes())).map(|one| one.asked.log.clone())
     }
 
     /// Takes it for the bytes that come now. From here it is used up, whatever becomes of them. Only if there is
     /// no room, on the server or in the share of the sender, it stays open.
-    fn take(self: &Arc<Self>, secret: &str, space: Option<&str>, now: Instant) -> Result<Taken, Refused> {
+    fn take(self: &Arc<Self>, secret: &str, space: Option<&str>, now: Moment) -> Result<Taken, Refused> {
         let hash = hash(secret.as_bytes());
         let mut all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
         let is_open = |one: &&Address| {
-            !one.in_use && now < one.ends && space.is_none_or(|space| space == one.asked.space)
+            !one.in_use && now.is_before(one.ends) && space.is_none_or(|space| space == one.asked.space)
         };
         let asked = &all.get(&hash).filter(is_open).ok_or_else(not_open)?.asked;
         let coming = || all.values().filter(|one| one.in_use).map(|one| &one.asked);
@@ -201,7 +244,7 @@ fn taken_by<'a>(coming: impl Iterator<Item = &'a Asked>) -> (usize, u64) {
 /// An address whose bytes come. When this goes, the address is gone.
 struct Taken {
     asked: Asked,
-    ends: Instant,
+    ends: Moment,
     hash: String,
     addresses: Arc<Addresses>,
 }
@@ -235,18 +278,24 @@ pub(crate) struct Came {
     claim: Option<Version>,
 }
 
-pub(crate) async fn take_in(
-    State(server): State<Arc<Server>>,
-    request: Request,
-) -> Result<Json<Came>, Refused> {
+pub(crate) async fn take_in(State(server): State<Arc<Server>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
+    let Some(secret) = caller::secret_in(&parts.headers) else { return not_open().into_response() };
+    let whose = server.addresses.whose(&secret);
+    let mut response = with(&server, &secret, &parts, body).await.map(Json).into_response();
+    if let Some(name) = whose {
+        response.extensions_mut().insert(name);
+    }
+    response
+}
+
+async fn with(server: &Arc<Server>, secret: &str, parts: &Parts, body: Body) -> Result<Came, Refused> {
     let space = parts.extensions.get::<Named>().map(|named| named.0.as_str());
-    let secret = caller::secret_in(&parts.headers).ok_or_else(not_open)?;
-    let taken = server.addresses.take(&secret, space, Instant::now())?;
+    let taken = server.addresses.take(secret, space, Moment::at((server.clock())()))?;
     if let Some(guest) = parts.extensions.get::<Guest>() {
         guest.is_known();
     }
-    write(&server, taken, body).await.map(Json).map_err(plainly)
+    write(server, taken, body).await.map_err(plainly)
 }
 
 async fn write(server: &Arc<Server>, taken: Taken, body: Body) -> Result<Came, Refused> {
@@ -257,7 +306,7 @@ async fn write(server: &Arc<Server>, taken: Taken, body: Body) -> Result<Came, R
         Arc::clone(&asks.workspace.files)
         // The turn ends here, so that a slow file keeps nobody from working.
     };
-    let pieces = Pieces::new(body, *size, taken.ends)?;
+    let pieces = Pieces::new(body, *size, taken.ends, server.clock().clone())?;
     let file = receive(server, files, pieces).await?;
     // It may have taken long, and the key may do less now.
     let asks = caller::again(server, key, who).await?;
@@ -266,6 +315,7 @@ async fn write(server: &Arc<Server>, taken: Taken, body: Body) -> Result<Came, R
         let pushed = block_on(space.team.push_unnamed(&asks.who, &taken.asked.push, file, &space.files));
         let pushed = pushed.map_err(|refused| match refused {
             NotTaken::Looked(_) => Refused::invalid_as("looks_like_a_key", ""),
+            NotTaken::NamesNoTask => Refused::new(StatusCode::CONFLICT, "names_no_task", ""),
             NotTaken::Refused(error) => error.into(),
         })?;
         Ok(Came {
@@ -298,22 +348,27 @@ struct Pieces {
     coming: body::Coming,
     size: u64,
     so_far: u64,
-    ends: Instant,
+    ends: Moment,
+    clock: Clock,
 }
 
 impl Pieces {
-    fn new(body: Body, size: u64, ends: Instant) -> Result<Self, Refused> {
+    fn new(body: Body, size: u64, ends: Moment, clock: Clock) -> Result<Self, Refused> {
         // Refused at once, if the sender says how many come.
         if body.size_hint().exact().is_some_and(|says| says != size) {
             return Err(wrong_size(size));
         }
         let coming = body::Coming::new(body, size).map_err(|refused| sized(refused, size))?;
-        Ok(Self { coming, size, so_far: 0, ends })
+        Ok(Self { coming, size, so_far: 0, ends, clock })
     }
 
     async fn next(&mut self) -> Result<Option<Bytes>, Refused> {
-        let next = tokio::time::timeout_at(self.ends.into(), self.coming.next()).await;
-        let next = next.map_err(|_| Refused::new(StatusCode::REQUEST_TIMEOUT, "slow", ""))?;
+        let slow = || Refused::new(StatusCode::REQUEST_TIMEOUT, "slow", "");
+        let next = tokio::time::timeout_at(self.ends.steady.into(), self.coming.next()).await;
+        let next = next.map_err(|_| slow())?;
+        if !Moment::at((self.clock)()).is_before(self.ends) {
+            return Err(slow());
+        }
         let piece = next.map_err(|refused| sized(refused, self.size))?;
         self.so_far += piece.as_ref().map_or(0, |piece| piece.len() as u64);
         if piece.is_none() && self.so_far != self.size {
@@ -352,6 +407,10 @@ fn plainly(refused: Refused) -> Refused {
         "out" => "a person took the agent that asked for this address out of the team",
         "outside_scope" => "the document is outside the task of whoever asked for this address",
         "lost" => "the task of this file is not held any more. Claim it again",
+        "names_no_task" => {
+            "whoever asked for this address holds a task now, and the file would be lost for it. Send the `held` of that \
+             task with `push`"
+        }
         "locked" => "another task has locked the document. Wait until it is finished",
         "conflict" | "exists" | "moved" | "name_taken" | "place_taken" => {
             "something else stands there since this address was made. Read the newest version, and put your changes on it"
@@ -373,7 +432,6 @@ mod tests {
 
     use axum::body::HttpBody;
     use axum::http::Error;
-    use factkeep_contract::Timestamp;
     use factkeep_team::shapes::{Made, Role};
     use hyper::body::Frame;
     use serde_json::json;
@@ -381,6 +439,10 @@ mod tests {
     use super::*;
 
     const LARGE: u64 = 1_000;
+
+    fn now() -> Moment {
+        Moment::at(Timestamp::from_millis(1_000_000).unwrap())
+    }
 
     fn asked(document: &str, size: u64) -> Asked {
         asked_by("k1", "agents/writer", None, document, size)
@@ -414,15 +476,31 @@ mod tests {
     #[test]
     fn it_ends_after_ten_minutes() {
         let all = Arc::new(Addresses::new(LARGE));
-        let now = Instant::now();
+        let now = now();
         let secrets = ["a", "b"].map(|name| all.open(asked(name, 1), now).unwrap());
-        assert!(all.take(&secrets[0], None, now + LIVES - Duration::from_millis(1)).is_ok());
-        assert_eq!(refused(all.take(&secrets[1], None, now + LIVES)), "not_open");
+        assert!(all.take(&secrets[0], None, now.after(LIVES - Duration::from_millis(1))).is_ok());
+        assert_eq!(refused(all.take(&secrets[1], None, now.after(LIVES))), "not_open");
         // Those that are over hold no place.
         for at in 0..OF_A_KEY {
-            all.open(asked(&format!("c{at}"), 1), now + LIVES).unwrap();
+            all.open(asked(&format!("c{at}"), 1), now.after(LIVES)).unwrap();
         }
         assert_eq!(all.all.lock().unwrap().len(), OF_A_KEY);
+    }
+
+    /// Scenario: agent-documents: Used again
+    #[test]
+    fn it_also_ends_by_the_clock_of_the_wall() {
+        // The other clock can stand still while the computer sleeps.
+        let all = Arc::new(Addresses::new(LARGE));
+        let now = now();
+        let secrets = ["a", "b"].map(|name| all.open(asked(name, 1), now).unwrap());
+        let woken = |later: Duration| Moment { wall: now.after(later).wall, ..now };
+        assert!(all.take(&secrets[0], None, woken(LIVES - Duration::from_millis(1))).is_ok());
+        assert_eq!(refused(all.take(&secrets[1], None, woken(LIVES))), "not_open");
+        // A clock that is set back gives no more time.
+        let secret = all.open(asked("c", 1), now).unwrap();
+        let back = Moment { wall: Timestamp::from_millis(0).unwrap(), ..now.after(LIVES) };
+        assert_eq!(refused(all.take(&secret, None, back)), "not_open");
     }
 
     /// One that never says anything.
@@ -443,16 +521,21 @@ mod tests {
     /// Scenario: agent-documents: Used again
     #[tokio::test]
     async fn the_time_also_ends_in_the_middle_of_a_file() {
-        let started = Instant::now();
-        let mut pieces = Pieces::new(Body::new(Silent), 9, started + Duration::from_millis(50)).unwrap();
+        let started = now();
+        let clock = move |later: Duration| -> Clock { Arc::new(move || started.after(later).wall) };
+        let ends = started.after(Duration::from_millis(50));
+        let mut pieces = Pieces::new(Body::new(Silent), 9, ends, clock(Duration::ZERO)).unwrap();
         assert_eq!(refused(pieces.next().await), "slow");
-        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(started.steady.elapsed() < Duration::from_secs(5));
+        // The computer slept while the file came. The bytes are there, and too late.
+        let mut pieces = Pieces::new(Body::from("123456789"), 9, started.after(LIVES), clock(LIVES)).unwrap();
+        assert_eq!(refused(pieces.next().await), "slow");
     }
 
     #[test]
     fn the_secret_is_kept_nowhere_and_one_wins() {
         let all = Arc::new(Addresses::new(LARGE));
-        let now = Instant::now();
+        let now = now();
         let secret = all.open(asked("a", 1), now).unwrap();
         assert!(all.all.lock().unwrap().keys().all(|known| !known.contains(&secret[MARK.len()..])));
         assert_eq!(refused(all.take(&secret, Some("other"), now)), "not_open");
@@ -467,7 +550,7 @@ mod tests {
     #[test]
     fn a_full_server_leaves_an_address_open() {
         let all = Arc::new(Addresses::new(LARGE));
-        let now = Instant::now();
+        let now = now();
         // Two of each, because nobody gets more than half.
         let open = |at: usize| {
             let name = format!("agents/a{}", at / 2);
@@ -489,7 +572,7 @@ mod tests {
         // Many small ones are held by their number, and few large ones by their bytes.
         for (size, most) in [(1, 8), (LARGE, 2)] {
             let all = Arc::new(Addresses::new(LARGE));
-            let now = Instant::now();
+            let now = now();
             // The own key, that of a computer and that of an agent: all of them count for the same person.
             let mine = [
                 ("k1", "people/bo", None),

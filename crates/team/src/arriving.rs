@@ -19,6 +19,9 @@ pub enum NotTaken {
     /// The look for keys and passwords refused it.
     #[error("{0}")]
     Looked(Error),
+    /// It was announced without a task, and its agent holds one now. The page would be lost for that task.
+    #[error("you hold a task now: announce the file again with the `held` of that task")]
+    NamesNoTask,
     /// Everything else for which a push is refused.
     #[error(transparent)]
     Refused(#[from] Error),
@@ -79,6 +82,8 @@ impl<S: Store> Team<S> {
         let mut push = push.clone();
         if let Some(held) = &mut push.held {
             self.follow_claim(who, held).await?;
+        } else if !self.has_to_name(who).await?.is_empty() {
+            return Err(NotTaken::NamesNoTask);
         }
         for made in &mut push.artifacts {
             made.artifact = with_bytes(made, &file)?;

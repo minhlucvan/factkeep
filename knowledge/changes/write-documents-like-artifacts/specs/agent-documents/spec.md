@@ -193,6 +193,14 @@ An address for bytes MUST take one file of the named size for the named document
 - **WHEN** an address was made for a task, and the task was given back or somebody else took it
 - **THEN** nothing is stored
 
+#### Scenario: A task that came later
+- **WHEN** an agent asks for an address without a task, claims a task, and then sends the file
+- **THEN** nothing is stored, and the refusal says to ask again with that task
+
+#### Scenario: A file for keys
+- **WHEN** a file has the name of one for keys or logins, and that name is also hidden or not allowed on some computers
+- **THEN** it is refused at every door
+
 #### Scenario: The page changed meanwhile
 - **WHEN** the page has a newer version, left its address, is locked, or a page stands now where none was
 - **THEN** nothing is written over it, and the refusal says why and quotes nothing

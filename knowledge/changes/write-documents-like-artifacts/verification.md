@@ -288,9 +288,18 @@ test result: FAILED. 1 passed; 17 failed; 0 ignored; 0 measured; 990 filtered ou
 
 **With the real `curl`,** by hand: the command from the answer sent a file of 90 MB from a path with a space and a `$` in 9 seconds, in a build without optimisation, and the same bytes came back. With one byte more than announced it got `wrong_size`.
 
-**Not tried:** a full disk, an agent behind our wall, a proxy in front of the server, and Windows. The walks in a browser and the tests of the web app did not run. Nobody else has tried to misuse it yet.
+**Not tried:** a full disk, an agent behind our wall, a proxy in front of the server, and Windows. The walks in a browser and the tests of the web app did not run.
 
 **The share of one person** came after all of this, with the tests `nobody_takes_more_than_half` and `a_slow_sender_leaves_room_for_others`. The two tests of a full server now send from several names, because one alone gets no more than half. **None of it was compiled or run,** and there is no red run yet: another session had the build slot.
+
+**The review of `56258ad4`** by somebody who did not write it, by reading only, found no way into another space, over a stored version, to a second use or to a yes. It found four smaller things, and each was looked up in the code and is right:
+
+- A task that its agent claimed after asking did not count. Test: `an_address_without_a_task_ends_when_its_agent_claims_one`.
+- `vault:.kdbx` and `.vault.kdbx` came in at every door, because another reason was found first. `.env` too, which the review did not name. Test: `a_key_file_is_refused_whatever_else_is_wrong_with_its_name`, and one in `crates/core/tests/folder.rs`.
+- Only one clock counted the ten minutes. That it stands still in sleep was not shown here. Test: `it_also_ends_by_the_clock_of_the_wall`.
+- The log named nobody. Test: `the_log_says_whose_address_it_was`.
+
+**These too were never compiled or run,** and have no red run yet.
 
 ## Everything, together with release/0.3.0
 

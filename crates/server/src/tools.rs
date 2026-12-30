@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::sync::Arc;
-use std::time::Instant;
 
 use factkeep_app::{Decision, Place, Source, UnderMandate, is_office};
 use factkeep_contract::{
@@ -27,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::Server;
-use crate::bytes::{self, Addresses, Asked};
+use crate::bytes::{self, Addresses, Asked, Moment};
 use crate::caller::Caller;
 use crate::files::{Part, parts};
 use crate::keys::random;
@@ -765,8 +764,8 @@ fn announce(
     // The name that came with a claim is as good as one in the header.
     let named = caller.named || held.is_some();
     let push = block_on(caller.workspace.team.announce(&who, &push(given, held, Writes::Proposals)?))?;
-    let secret = addresses.open(Asked::new(&caller.key, who, named, push, size)?, Instant::now())?;
-    let lives = i64::try_from(bytes::LIVES.as_millis()).unwrap_or_default();
+    let now = Moment::at(now);
+    let secret = addresses.open(Asked::new(&caller.key, who, named, push, size)?, now)?;
     let path = bytes::PATH;
     Ok(json!({
         "send": {
@@ -774,7 +773,7 @@ fn announce(
             "header": format!("Authorization: Bearer {secret}"),
             "file": name,
             "size": size,
-            "ends": Timestamp::from_millis(now.as_millis() + lives).ok(),
+            "ends": now.after(bytes::LIVES).wall(),
             "command": format!("curl -T FILE -H @- SERVER{path}"),
         },
         "note": "nothing is written yet. Send the file from your shell: in `command`, FILE is its path in quotes and SERVER the \

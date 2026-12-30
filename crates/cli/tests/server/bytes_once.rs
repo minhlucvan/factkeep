@@ -339,6 +339,64 @@ fn a_task_that_went_back_takes_no_file() {
     }
 }
 
+/// Scenario: agent-documents: A task that came later
+#[test]
+fn an_address_without_a_task_ends_when_its_agent_claims_one() {
+    let office = Office::new();
+    let secret = office.open(&office.writer, "offers/may", None, PDF);
+    let of_ana = office.open(&office.ana, "offers/ana", None, PDF);
+    let task = json!({"tasks": [{"name": "may", "title": "May", "goal": "Do it", "scope": "offers"}]});
+    office.server.tool(&office.ana, "assign", &task).unwrap();
+    let claim = office.server.tool_as(&office.writer, Some("run-1"), "claim", &json!({})).unwrap();
+    assert!(!claim.is_null());
+    let said = office.refused(&secret, "offers/may", PDF);
+    assert!(said.contains("names_no_task") && said.contains("`held`"), "{said}");
+    // The task of somebody else is in nobody's way.
+    office.send(&of_ana, PDF).is(200);
+}
+
+/// Scenario: agent-documents: A file for keys
+#[test]
+fn a_key_file_is_refused_whatever_else_is_wrong_with_its_name() {
+    let office = Office::new();
+    for name in ["vault.kdbx", ".vault.kdbx", "vault:.kdbx", ".env", ".env.local"] {
+        let refused = office.push(&office.writer, &file("offers/may", None, name, PDF.len())).unwrap_err();
+        assert!(refused["message"].as_str().unwrap().contains("keys or logins"), "{name}: {refused}");
+        // The same at the older door.
+        let body =
+            json!({"file": {"name": name, "media": "application/octet-stream", "bytes": {"base64": "AAAA"}}});
+        let page = json!({"_artifact": {"title": "It", "body": body}});
+        let push = json!({"artifacts": [{"key": "offers/may", "saw": null, "artifact": page}]});
+        let refused = office.server.post(&office.writer, "/v1/team/push", &push);
+        assert!(
+            refused.status == 400 && refused.text().contains("keys or logins"),
+            "{name}: {}",
+            refused.text()
+        );
+    }
+    assert_eq!(office.version("offers/may"), json!(null));
+}
+
+/// Scenario: agent-documents: The secret goes nowhere else
+#[test]
+fn the_log_says_whose_address_it_was() {
+    let office = Office::new();
+    let used = office.open(&office.writer, "offers/may", None, PDF);
+    let refused = office.open(&office.ana, "offers/ana", None, PDF);
+    office.send(&used, PDF).is(200);
+    office.send(&refused, &PDF[1..]).refused(400, "wrong_size");
+    // Of one that is gone nobody knows any more whose it was.
+    is_not_open(&office.send(&used, PDF));
+    thread::sleep(Duration::from_millis(200));
+    let log = office.server.log.lock().unwrap().clone();
+    let lines: Vec<_> = log.iter().filter(|line| line.contains(BYTES)).collect();
+    let ends = [("200", "ms acme agents/writer"), ("400", "ms acme people/ana"), ("404", "ms -")];
+    assert_eq!(lines.len(), ends.len(), "{lines:?}");
+    for (line, (status, end)) in lines.iter().zip(ends) {
+        assert!(line.contains(&format!(" PUT {BYTES} {status} ")) && line.ends_with(end), "{line}");
+    }
+}
+
 /// An upload ends no task, and with a claim it is part of the work of that task.
 #[test]
 fn a_file_is_part_of_a_task() {

@@ -69,9 +69,7 @@ impl Caller {
     }
 
     pub(crate) fn log_name(&self) -> LogName {
-        let KeyLine { workspace, name, owner, .. } = &self.key;
-        let owner = owner.as_ref().filter(|_| self.key.is_agent()).map(|owner| format!(" of {owner}"));
-        LogName(format!("{workspace} {name}{}", owner.unwrap_or_default()))
+        LogName::of(&self.key)
     }
 
     /// The store, which checks what this caller may write and names them as the author.
@@ -228,6 +226,14 @@ pub(crate) async fn enter(State(server): State<Arc<Server>>, request: Request, n
 /// For the log, which is written after the caller is gone.
 #[derive(Clone)]
 pub(crate) struct LogName(pub String);
+
+impl LogName {
+    pub(crate) fn of(key: &KeyLine) -> Self {
+        let KeyLine { workspace, name, owner, .. } = key;
+        let owner = owner.as_ref().filter(|_| key.is_agent()).map(|owner| format!(" of {owner}"));
+        Self(format!("{workspace} {name}{}", owner.unwrap_or_default()))
+    }
+}
 
 /// What stands behind `Authorization: Bearer`.
 pub(crate) fn secret_in(headers: &HeaderMap) -> Option<String> {
