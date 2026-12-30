@@ -227,6 +227,8 @@ All other new tests passed at first sight. So **thirty lines were broken on purp
 
 Green: 22 tests in `views::over`, 18 in `crates/app/tests/views.rs`, and `cargo clippy` for core, contract and app.
 
+`cargo xtask verify` did not run through in one piece. Format, lint, the checks and the app passed in it, and so did the tests of the package `factkeep` (858 passed). Then the disk was below its limit, so the run was stopped and the other crates were tested one after the other, with `cargo test -p`: none failed. `openspec validate --all --strict` ran by itself and passed. In the first run `boxed::an_agent_that_uses_too_much_is_stopped` never ended, while another build ran beside it. Alone and in the second run it passed.
+
 ### The ten screens, 1.1
 
 - **All ten of the first design were read as TOML and asked with kinds of an invented shop.** The first time the rule found a mistake of the author: screen 4 read Customer and never used it. After that, none has a fault.
@@ -244,7 +246,6 @@ Green: 22 tests in `views::over`, 18 in `crates/app/tests/views.rs`, and `cargo 
 
 ### Views
 
-- `cargo xtask verify`, `cargo xtask check` and `cargo clippy`. Another session had the machine for builds.
 - **"What it needs is gone" has no mark,** although the words for it are tested. That the page opens and somebody is told comes with 3.5 and 4.2.
 - **A view reads no tasks, no journal and no facts yet,** and says so. So 3.3 stays open.
 - Nothing passes in a real history yet: the doors of 3.5 have to give `ViewSight::may_open` the function that `editor::history` asks, and `was_trashed` the answer of the tree. The tests give both by hand.
