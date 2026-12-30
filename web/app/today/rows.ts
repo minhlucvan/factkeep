@@ -116,7 +116,14 @@ export function acceptedRow({ key, version, title, at, looks: known, ...what }: 
   return { id: `${key}@${version}`, look: looks(key, known), name: called(key, title), to: addressOf(key), says: whatMoved(what), by: null, at };
 }
 
-function why({ kind, key, version, folder, trashed, why: reason, by, checks = [] }: NeedsYes, who: string): string {
+/** How much is in a plan, as far as the server counts it. */
+const inPlan = ({ steps, questions: asks }: NeedsYes): string => {
+  const parts = [steps ? many(steps, "step") : "", asks ? (asks === 1 ? "one question" : many(asks, "question")) : ""].filter(Boolean);
+  return parts.length ? `, ${parts.join(" and ")}` : "";
+};
+
+function why(one: NeedsYes, who: string): string {
+  const { kind, key, version, folder, trashed, why: reason, by, checks = [] } = one;
   if (kind === "check") {
     const all = checks.map((words) => `“${words}”`).join(", ");
     const [one, many] = by ? [`${who} wrote a check`, `${who} wrote ${checks.length} checks`] : ["A check waits", `${checks.length} checks wait`];
@@ -136,6 +143,8 @@ function why({ kind, key, version, folder, trashed, why: reason, by, checks = []
       return isNew ? `${who} wrote this playbook` : `${who} changed this playbook`;
     case "rule":
       return isNew ? `${who} wrote this for all agents. Is it right?` : `${who} changed this for all agents. Is it right?`;
+    case "plan":
+      return `${who} ${isNew ? "wrote" : "changed"} it${inPlan(one)}`;
     case "steps":
       return "New steps were read from the text. Are they right?";
     case "mandate":
@@ -143,6 +152,12 @@ function why({ kind, key, version, folder, trashed, why: reason, by, checks = []
     case "page":
       return folder ? `It changed in ${folderName(folder)}, after a yes` : `${who} changed it after a yes`;
   }
+}
+
+/** Why it stands among what waits. What nobody took is no question, and there is nothing to answer. */
+export function saysOfAsk({ for: agent, nobody_took: isLeft }: AgentAsks): string {
+  if (isLeft) return agent ? `${nameOf(agent)} has not taken it for an hour` : "Nobody took it for an hour. It can still be taken";
+  return `${agent ? nameOf(agent) : "An agent"} asks you something`;
 }
 
 /** What an agent asks, in its own words. */

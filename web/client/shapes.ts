@@ -1,3 +1,5 @@
+import type { PageJob } from "./jobs.ts";
+
 /** Names a page for as long as it lives. Its address can change, and this cannot. */
 export type Id = string;
 
@@ -122,6 +124,8 @@ export type Page = {
   frame: Frame;
   locked?: LockedPage;
   properties: { list: OneProperty[]; beside: string[] };
+  /** The job that this page belongs to, if it is the plan or the page of one. */
+  job?: PageJob | null;
   /** Its kind, if it has one. `kind_unknown`: nobody can say it at this moment. */
   kind?: OfKind;
   kind_unknown?: boolean;
@@ -459,10 +463,10 @@ type Named = { called?: Record<string, string>; looks?: Record<string, Look> };
 export type Few<One> = { list: One[]; total: number; complete: boolean; next?: string | null };
 
 /** Something that needs the yes of a person. For `steps` the key is not that of their page. `place` is where that puts a draft. `why` is the reason why a mandate left it. */
-export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check"; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
+export type NeedsYes = PageAt & Named & { kind: "result" | "agent" | "folder" | "playbook" | "page" | "rule" | "steps" | "mandate" | "stopped" | "check" | "plan"; steps?: number | undefined; questions?: number | undefined; why?: string; checks?: string[]; title: string; by?: string | null; at: string; task?: string | null; place?: string | null; folder?: string | null; trashed?: boolean };
 
 /** A task in which an agent asks a person. */
-export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string };
+export type AgentAsks = { key: string; version: number; title: string; is: TaskIs; state: string | { waiting: string }; asked_by: string; for?: string | null; changed_at: string; nobody_took?: boolean };
 
 /** What the page calls a property, and the kind and the unit of its values, if somebody said them. */
 export type NamedByPage = { called?: string; type?: string; unit?: string };
@@ -714,6 +718,8 @@ export type Task = {
   asked: number;
   depth: number;
   after?: string[];
+  /** The plan that somebody wants for it. `/v1/job` has it as a whole. */
+  plan?: { page?: string } | null;
   given?: unknown;
   gives?: unknown;
   held_by?: unknown;
@@ -990,7 +996,8 @@ export type BriefShown = {
   is: "asked" | "thinks" | "suggested" | "writes" | "written" | "dropped";
   text: string;
   place: string;
-  for: string;
+  /** Nobody as long as the team has not decided who does it. */
+  for?: string | null;
   heard_at?: string;
   quiet: boolean;
   pages: BriefPage[];

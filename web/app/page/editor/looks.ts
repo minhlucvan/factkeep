@@ -4,6 +4,8 @@ import { Plugin, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { hiddenIn } from "../../../client/plain.ts";
+import type { Doc } from "../../../client/shapes.ts";
+import { isReadLine, stepItems, stepsIn, stepsNamed } from "../../plans.ts";
 import { around } from "./acts.ts";
 import type { Spot } from "./menu.tsx";
 import { flip } from "./opened.ts";
@@ -18,15 +20,46 @@ const emptyIn = ($at: ResolvedPos): string | undefined => {
   return { heading: "Heading", paragraph: EMPTY }[parent.type.name];
 };
 
+/** What there is to know about each step of a plan. It is drawn beside the text, and nobody can write in it. */
+export type Beside = readonly (readonly string[])[];
+const NOTHING: Doc = { type: "" };
+function noteBeside(notes: readonly string[]): HTMLElement {
+  const note = document.createElement("p");
+  note.className = "beside-step";
+  note.contentEditable = "false";
+  note.textContent = notes.join(" ");
+  return note;
+}
+
 /** What the page draws beside its own parts, as the design does: which lists are to-dos, and what an empty part says. */
-export function looks(state: EditorState, writes: boolean, moved: ReadonlySet<number> = new Set()): Decoration[] {
+export function looks(state: EditorState, writes: boolean, moved: ReadonlySet<number> = new Set(), isPlan = false, beside: Beside = []): Decoration[] {
   const {
     doc,
     selection: { $from },
   } = state;
   const all: Decoration[] = [];
+  const parts = isPlan ? ((doc.toJSON() as Doc).content ?? []) : [];
+  const steps = isPlan ? stepsIn(parts) : undefined;
+  if (beside.some((notes) => notes.length)) {
+    const items = stepItems(parts);
+    // While someone adds or takes away a step, a note could stand at a wrong one.
+    if (items.length === beside.length)
+      doc.forEach((list, at, index) => {
+        list.forEach((_, within, nth) => {
+          const notes = beside[items.indexOf(parts[index]?.content?.[nth] ?? NOTHING)] ?? [];
+          if (notes.length) all.push(Decoration.widget(at + 1 + within + list.child(nth).nodeSize - 1, () => noteBeside(notes), { side: 1, ignoreSelection: true, key: notes.join(" ") }));
+        });
+      });
+  }
   doc.descendants((node, at) => {
     if (node.type.name === "bulletList" && node.firstChild?.attrs["done"] !== null) all.push(Decoration.node(at, at + node.nodeSize, { "data-type": "taskList" }));
+    if (steps && node.type.name === "paragraph") {
+      const line = node.textBetween(0, node.content.size, " ", " ");
+      if (isReadLine(line)) {
+        all.push(Decoration.node(at, at + node.nodeSize, { class: "read-line" }));
+        for (const { from, to, step } of stepsNamed(line, steps)) all.push(Decoration.inline(at + 1 + from, at + 1 + to, { nodeName: "a", class: "to-step", "data-step": steps[step]! }));
+      }
+    }
     if (node.isText) {
       if (node.marks.some(({ type, attrs }) => type.name === "value" && moved.has(Number(attrs["cite"])))) all.push(Decoration.inline(at, at + node.nodeSize, { class: "new" }));
       // Nobody sees these, and some turn what stands behind them around. In an element of its own each turns only itself.
@@ -52,7 +85,7 @@ export function placeOfSlash(view: EditorView, from: number): Spot {
   return element && element !== view.dom && element.tagName === "SPAN" ? element.getBoundingClientRect() : view.coordsAtPos(from);
 }
 
-export const drawn = (writes: () => boolean, moved: () => ReadonlySet<number>): Plugin => new Plugin({ props: { decorations: (state) => DecorationSet.create(state.doc, looks(state, writes(), moved())) } });
+export const drawn = (writes: () => boolean, moved: () => ReadonlySet<number>, isPlan: () => boolean, beside: () => Beside): Plugin => new Plugin({ props: { decorations: (state) => DecorationSet.create(state.doc, looks(state, writes(), moved(), isPlan(), beside())) } });
 
 /** An item of a list. A to-do has a box, which is no text: only a press ticks it, or the key for it. */
 export const itemView: NodeViewRenderer = ({ node, editor, getPos }) => {
