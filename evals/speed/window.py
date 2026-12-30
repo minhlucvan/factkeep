@@ -3,7 +3,7 @@
 
   window.py --bin PROGRAM --webkit TOOL          both engines in turns, the server near and 100 ms away: about a minute
   window.py --bin PROGRAM --app "PATH/X.app"     the packed app against the limits of open-in-a-window: about a minute
-  window.py --bin PROGRAM --app ... --soak 3     opens pages for 3 minutes and watches the memory
+  window.py --bin PROGRAM --app ... --soak 120   opens pages for two hours and watches the memory each minute
 
 TOOL is `swiftc -O evals/webkit/webkit.swift -o TOOL`. The app must be packed with `--trial`. Run it on a quiet computer.
 """
@@ -80,6 +80,32 @@ def fill(server):
     long["artifact"]["_artifact"]["body"]["markdown"] = "\n\n".join(" ".join(words.choices(routes.WORDS, k=40)) for _ in range(1000))
     for at in range(0, PAGES, 250):
         server.ask(*routes.saved([long if i == 0 else routes.page(i) for i in range(at, at + 250)]))
+
+
+class Begun(routes.Server):
+    """A server whose first space a person made in a browser. Only for that person does the app sign its window in."""
+
+    def __init__(self, program):
+        self.program, self.home = str(Path(program).resolve()), Path(tempfile.mkdtemp(prefix="speed-"))
+        self.folder, self.errors = str(self.home / "server"), self.home / "errors"
+        with self.errors.open("w") as errors:
+            self.process = subprocess.Popen([self.program, "server", "new", self.folder, "--listen", "127.0.0.1:0"], stdout=subprocess.DEVNULL, stderr=errors)
+        try:
+            end, link = time.time() + 20, None
+            while not link:
+                if time.time() > end:
+                    raise SystemExit(f"the server gave no link: {self.errors.read_text()[-300:]}")
+                time.sleep(0.02)
+                link = re.search(r"http://127\.0\.0\.1:(\d+)/begin#(\w+)\s", self.errors.read_text())
+            self.port = int(link[1])
+            got, page = self.fetch("POST", "/begin", f"code={link[2]}&name=Ana&space=Speed", {"Content-Type": "application/x-www-form-urlencoded", "Origin": f"http://127.0.0.1:{self.port}"})
+            key = re.search(rb"fk_\w+", page)
+            if got.status != 200 or not key:
+                raise SystemExit(f"no space was made: {got.status}")
+            self.keys = [key[0].decode()]
+        except BaseException:
+            self.close()
+            raise
 
 
 def far(port):
@@ -205,13 +231,12 @@ def packed(program, app, rounds, soak):
     home = Path(tempfile.mkdtemp(prefix="window-app-"))
     main = f"{app}/Contents/MacOS/factkeep-desktop"
     try:
-        server = routes.Server(program)
+        server = Begun(program)
         try:
             fill(server)
             server.stop()
             (home / "data").mkdir()
             shutil.copytree(server.folder, home / "data/server")
-            (home / "data/key").write_text(server.keys[0])
         finally:
             server.close()
 
@@ -221,7 +246,7 @@ def packed(program, app, rounds, soak):
             process = subprocess.Popen([main], env={**os.environ, "FACTKEEP_DESKTOP_DATA": str(home / "data"), "FACTKEEP_TRIAL_SCRIPT": str(home / "script"), "FACTKEEP_TRIAL_TOLD": str(home / "told")}, stdout=subprocess.DEVNULL)
             said = meanwhile(lambda: memory({str(process.pid), *pids(f"{app}/Contents/MacOS/factkeep server"), *(pids("com.apple.WebKit") - before)}), process) if meanwhile else None
             try:
-                process.wait(60)
+                process.wait(90)
             except subprocess.TimeoutExpired:
                 process.kill()
                 raise SystemExit("the app did not end") from None
@@ -236,7 +261,7 @@ def packed(program, app, rounds, soak):
                 said, end = [], time.time() + soak * 60 - 6
                 while time.time() < end:
                     said.append(round(look()))
-                    time.sleep(min(20, soak * 10))
+                    time.sleep(min(60, soak * 10))
                 return said
             got, _, seen = run(SOAK.replace("MS", str(int(soak * 60_000))), watch)
             return print(f"{got['n']} pages in {soak} minutes, the slowest {got['slow']:.0f} ms. Memory on the way, MB: {seen}")
