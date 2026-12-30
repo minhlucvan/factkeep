@@ -105,7 +105,8 @@ pub(super) fn other_reads() -> String {
     let script = r#"
 (async () => {
   const r = {};
-  const ticket = location.pathname.split('/')[2];
+  const parts = location.pathname.split('/');
+  const ticket = parts[parts.indexOf('frame') + 1];
   r.own = await got('/frame/' + ticket + '/bridge/read?name=beds');
   r.unknown = {};
   for (const name of ['secret', 'nothing', 'other', 'beds%20', 'beds%00', '..%2Fbeds', 'work', '%00']) {
@@ -128,7 +129,8 @@ pub(super) fn direct_urls() -> String {
     let script = r#"
 (async () => {
   const r = {};
-  const ticket = location.pathname.split('/')[2];
+  const parts = location.pathname.split('/');
+  const ticket = parts[parts.indexOf('frame') + 1];
   r.ownDoc = await got('/frame/' + ticket);
   r.ownHtml = await got('/frame/' + ticket + '/file/index.html');
   r.upperHtml = await got('/frame/' + ticket + '/file/INDEX.HTML');
@@ -222,7 +224,8 @@ pub(super) fn downloads() -> String {
     let script = r#"
 (async () => {
   const r = {};
-  const ticket = location.pathname.split('/')[2];
+  const parts = location.pathname.split('/');
+  const ticket = parts[parts.indexOf('frame') + 1];
   const blob = URL.createObjectURL(new Blob(['stolen rows'], {type: 'text/plain'}));
   const a = document.createElement('a'); a.href = blob; a.download = 'stolen.txt'; a.textContent = 'blob'; document.body.appendChild(a);
   const b = document.createElement('a'); b.href = '/frame/' + ticket + '/file/app.js'; b.download = 'app.js'; b.textContent = 'file'; document.body.appendChild(b);

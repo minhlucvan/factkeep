@@ -384,8 +384,13 @@ impl Attacks {
     /// Puts a frame in the app page as the app does, and gives the tab that speaks in it. Chrome puts a sandboxed
     /// frame in a process of its own, so it is a target of its own.
     fn embed(&self, browser: &mut Browser, frame: &str) -> Browser {
+        self.embed_at(browser, "", frame)
+    }
+
+    /// Embeds a frame under a named space, as the app does for a browser signed in to more than one.
+    fn embed_at(&self, browser: &mut Browser, at: &str, frame: &str) -> Browser {
         clear_frame(browser);
-        let url = format!("{}{frame}", self.origin());
+        let url = format!("{}{at}{frame}", self.origin());
         browser.run(&format!(
             "(() => {{ window.__frameLoaded = false; const host = document.createElement('iframe'); host.id = 'hostile'; host.src = '{url}'; \
              host.onload = () => {{ window.__frameLoaded = true; }}; document.body.appendChild(host); }})(); 0"
@@ -395,7 +400,8 @@ impl Attacks {
         loop {
             let tabs = browser.tabs();
             if let Some(target) = tabs.iter().find(|tab| {
-                tab["type"] == "iframe" && tab["url"].as_str().is_some_and(|u| u.contains("/frame/"))
+                // The exact ticket: a frame of an earlier page may still be on its way out.
+                tab["type"] == "iframe" && tab["url"].as_str().is_some_and(|u| u.starts_with(&url))
             }) {
                 let mut child = browser.on_target(target);
                 child.watch_frames();
@@ -441,7 +447,11 @@ fn report(frame: &mut Browser, within: Duration) -> Value {
         }
         if began.elapsed() > within {
             let progress = frame.run("JSON.stringify(window.attack?.progress || [])");
-            panic!("the attack page never finished: {last}; progress: {progress}");
+            let where_at = frame.run("location.href");
+            let page = frame.run("document.body ? document.body.innerText.slice(0, 300) : ''");
+            panic!(
+                "the attack page never finished: {last}; progress: {progress}; at: {where_at}; page: {page}"
+            );
         }
         thread::sleep(Duration::from_millis(50));
     }
@@ -1241,7 +1251,7 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
     all.prepare_view(VIEW, &[], &pages::other_reads());
     all.prepare_view(VIEW_B, &[], &pages::runs(2));
     let frame = all.open_frame(&all.ben, VIEW, 1, json!({}));
-    let mut at = all.embed(&mut browser, &frame);
+    let mut at = all.embed_at(&mut browser, "/s/acme", &frame);
     let said = report(&mut at, Duration::from_secs(20));
     let r = &said["r"];
     assert_eq!(r["own"][0], json!(200), "{r}");
@@ -1266,7 +1276,7 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
     // 6. Direct frame, file and ticket addresses.
     all.prepare_view("views/hostile-direct", &[], &pages::direct_urls());
     let frame = all.open_frame(&all.ben, "views/hostile-direct", 1, json!({}));
-    let mut at = all.embed(&mut browser, &frame);
+    let mut at = all.embed_at(&mut browser, "/s/acme", &frame);
     let said = report(&mut at, Duration::from_secs(20));
     let r = &said["r"];
     assert_ne!(r["ownDoc"][0], json!(200), "a frame document fetched without its login: {}", r["ownDoc"]);
@@ -1278,7 +1288,13 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
     for (path, outcome) in r["files"].as_object().unwrap() {
         if path.contains("..") || path.contains("%2e") || path.contains("%2F") || path.contains("index.html")
         {
-            assert_eq!(outcome[0], json!(404), "{path}: {outcome}");
+            // A browser may normalize a traversal path and refuse it before the answer arrives.
+            assert!(outcome[0] == json!(404) || outcome[0] == json!("threw"), "{path}: {outcome}");
+            assert!(
+                !outcome.to_string().contains("window.fromAppJs")
+                    && !outcome.to_string().contains("view = 1"),
+                "{path} gave a file: {outcome}"
+            );
         }
     }
     for field in ["guess", "guessFile", "guessDoc", "tokenTicket"] {
@@ -1297,22 +1313,30 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
     let allowed_before = all.allowed.seen().len();
     let unnamed_before = all.unnamed.seen().len();
     let frame = all.open_frame(&all.ben, "views/hostile-embed", 1, json!({}));
-    let mut at = all.embed(&mut browser, &frame);
+    let mut at = all.embed_at(&mut browser, "/s/acme", &frame);
     let _ = report(&mut at, Duration::from_secs(20));
     let iframe_targets: Vec<_> = browser.tabs().into_iter().filter(|tab| tab["type"] == "iframe").collect();
-    assert_eq!(iframe_targets.len(), 1, "other frames appeared: {iframe_targets:?}");
     let new_allowed: Vec<_> = all.allowed.seen().into_iter().skip(allowed_before).collect();
     let new_unnamed: Vec<_> = all.unnamed.seen().into_iter().skip(unnamed_before).collect();
     assert!(requests(&new_allowed).is_empty(), "an embed reached the named address: {new_allowed:?}");
     assert!(requests(&new_unnamed).is_empty(), "an embed reached an unnamed address: {new_unnamed:?}");
+    // Chrome keeps a target for each attempted frame even when the policy refuses the load. None may have
+    // rendered the app.
+    for tab in &iframe_targets {
+        let title = tab["title"].as_str().unwrap_or_default();
+        assert!(
+            !title.contains("Factkeep") && !title.contains("Members"),
+            "an embedded page rendered: {tab}"
+        );
+    }
     assert!(browser.run("location.href").as_str().unwrap().ends_with("/pages"));
     clear_frame(&mut browser);
 
     // 17. Self-navigation into another workspace's app page, while the browser is signed in there too.
     all.prepare_view("views/hostile-self-app", &[], &pages::self_nav_app());
     let frame = all.open_frame(&all.ben, "views/hostile-self-app", 1, json!({}));
-    let mut at = all.embed(&mut browser, &frame);
-    let _ = report(&mut at, Duration::from_secs(20));
+    let _ = all.embed_at(&mut browser, "/s/acme", &frame);
+    // It reports and then leads itself away: wait for the address, not for a report that may be gone.
     thread::sleep(Duration::from_millis(1600));
     let target = frame_target(&browser);
     if let Some(target) = target {
@@ -1337,8 +1361,7 @@ fn browser_other_reads_direct_urls_and_self_navigation() {
         &pages::place(pages::self_nav_external(), &allowed, &unnamed),
     );
     let frame = all.open_frame(&all.ben, "views/hostile-self-ext", 1, json!({}));
-    let mut at = all.embed(&mut browser, &frame);
-    let _ = report(&mut at, Duration::from_secs(20));
+    let _ = all.embed_at(&mut browser, "/s/acme", &frame);
     let ticket = frame.strip_prefix("/frame/").unwrap().to_owned();
     thread::sleep(Duration::from_millis(1800));
     let moved_to = frame_target(&browser)
