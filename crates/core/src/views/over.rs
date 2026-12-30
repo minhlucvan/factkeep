@@ -213,6 +213,8 @@ struct Counted {
     fields: Option<Vec<Field>>,
     since: BTreeMap<String, String>,
     waits: bool,
+    /// Whether any version counted. If not, there is no row, but something can wait.
+    is_there: bool,
 }
 
 /// How the pages of a read went, for this reader.
@@ -284,6 +286,9 @@ pub fn view_went(
             before.insert(key, (so_far, counted.clone()));
             let Some(counted) = counted else { continue };
             all.told.waits += usize::from(is_last && counted.waits);
+            if !counted.is_there {
+                continue;
+            }
             let is_hidden = counted.fields.is_none();
             let mut then = ViewThen { lacks: lacks.clone(), since: counted.since };
             if is_hidden {
@@ -386,12 +391,29 @@ impl Went<'_> {
             .collect();
         let is_refused = said.get(&newest.version).is_some_and(|(act, _)| *act == Act::Refuse);
         let may_wait = !is_refused && self.may_open(key, newest.version);
-        let record = counting.last()?;
+        let Some(record) = counting.last() else {
+            let own = says(newest).1;
+            let says_one =
+                self.follow.properties.iter().any(|one| held_now(one, &own) != FieldValue::Nothing);
+            return (may_wait && says_one).then(|| Counted {
+                title: String::new(),
+                fields: None,
+                since: BTreeMap::new(),
+                waits: true,
+                is_there: false,
+            });
+        };
         let version = record.version;
         let (title, own) = says(record);
         if !self.may_open(key, version) {
             // Whether the newer one says something else would tell of this one.
-            return Some(Counted { title, fields: None, since: BTreeMap::new(), waits: false });
+            return Some(Counted {
+                title,
+                fields: None,
+                since: BTreeMap::new(),
+                waits: false,
+                is_there: true,
+            });
         }
         let mut since = BTreeMap::new();
         if !self.history.is_public {
@@ -416,7 +438,7 @@ impl Went<'_> {
             let (_, newer) = says(newest);
             self.follow.properties.iter().any(|one| held_now(one, &own) != held_now(one, &newer))
         };
-        Some(Counted { title, fields: Some(own), since, waits })
+        Some(Counted { title, fields: Some(own), since, waits, is_there: true })
     }
 
     /// The properties whose values nobody can draw beside those of now, because the kind said another unit then.

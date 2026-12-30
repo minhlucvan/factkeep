@@ -300,10 +300,14 @@ fn what_only_waits_is_counted_and_never_told() {
 }
 
 #[test]
-fn a_page_that_was_only_ever_proposed_has_no_row() {
+fn a_page_that_was_only_ever_proposed_has_no_row_and_is_said_to_wait() {
     let shop = Shop::default();
     shop.proposed("seeds/kale", "03-05", "400");
-    assert_eq!(went(&shop, "month", 3, &ALL).0, [""; 0]);
+    // An empty chart without a word would look as if there were nothing.
+    let (rows, told) = went(&shop, "month", 3, &ALL);
+    assert_eq!((rows, told.waits), (vec![], 1));
+    let hides = |_: &Key, _: &Record| false;
+    assert_eq!(went(&shop, "month", 3, &Eyes { may_open: &hides, ..ALL }).1.waits, 0);
 }
 
 #[test]

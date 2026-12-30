@@ -36,7 +36,7 @@ rows = "low"
 
 fn page(title: &str, front: &str) -> Value {
     let text = format!("---\n{front}\n---\n");
-    json!({"value": {"_artifact": {"title": title, "body": {"markdown": text}}}, "kind": "derived"})
+    json!({"value": {"_artifact": {"title": title, "body": {"markdown": text}}}, "kind": "derived", "status": "supported"})
 }
 
 fn beside(collection: &Value) -> Value {
@@ -535,7 +535,7 @@ fn over_time_a_page_that_moved_or_went_to_the_trash_keeps_its_points() {
     let world = hidden_world(false);
     world.on("02-05").go("seeds/kale", "store/kale");
     let trashed = json!({"value": {"_artifact": {"title": "Leek", "trashed": true,
-        "body": {"markdown": "---\ntype: variety\nstock: 60\n---\n"}}}, "kind": "derived"});
+        "body": {"markdown": "---\ntype: variety\nstock: 60\n---\n"}}}, "kind": "derived", "status": "supported"});
     world.on("03-05").set("seeds/leek", 1, trashed);
     world.on("04-10");
     let points = points(&went(&world.facts, ben, &|_, _| true).unwrap());
