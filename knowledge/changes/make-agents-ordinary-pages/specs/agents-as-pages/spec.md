@@ -81,7 +81,7 @@ The page of an agent SHALL have the same parts, however the agent runs: how it s
 - **THEN** its overview shows the question first, with the way to answer it
 
 ### Requirement: The handbook is a page of the agent
-The handbook of an agent SHALL be the first of its own pages, with each skill and what it learned as pages below it. The names of the files MUST NOT be needed to find them. What the agent learned MUST NOT wait for a yes, and a change of the handbook or a skill MUST wait for one.
+The handbook of an agent SHALL be the first of its own pages, with each skill and what it learned as pages below it. The names of the files MUST NOT be needed to find them. What the agent learned MUST NOT wait for a yes, and a change of the handbook or a skill MUST wait for one. People SHALL write in the handbook and in a skill with the same editor as in each page.
 
 #### Scenario: A person looks for a skill
 - **WHEN** a person opens the handbook of an agent
@@ -90,3 +90,16 @@ The handbook of an agent SHALL be the first of its own pages, with each skill an
 #### Scenario: An address of before
 - **WHEN** a person opens an address of the page as it was in 0.3.0, such as that of its rights or its space
 - **THEN** they come to the part where that stands now
+
+#### Scenario: A person changes the handbook
+- **GIVEN** an agent whose handbook is approved
+- **WHEN** a person writes in its handbook
+- **THEN** a new version waits for a yes, the agent goes on with the approved one, and no other file of it changed
+
+#### Scenario: Two people write in one skill
+- **WHEN** two people change different parts of a skill at once
+- **THEN** both changes stand there, and if both changed the same part, nothing is saved until the slower one chooses
+
+#### Scenario: What an agent may do
+- **WHEN** somebody tries to change the file with the rights of an agent in this way
+- **THEN** it is refused, and nothing is written

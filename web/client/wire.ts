@@ -1,5 +1,5 @@
 import type { Reply } from "./acts.ts";
-import type { Answer, Commit, FieldRefused, FieldSet, Head, Held, Me, NewsEvent, NewsTold, Page, Refused, Version } from "./shapes.ts";
+import type { Answer, Commit, FieldRefused, FieldSet, FileOpened, Head, Held, Me, NewsEvent, NewsTold, Page, Refused, Version } from "./shapes.ts";
 
 /** The server said no. */
 export class Refusal extends Error {
@@ -114,6 +114,11 @@ export class Wire {
     const at = this.#known;
     const value = await this.#get<Page>(`/api/page?${new URLSearchParams({ key, ...(version && { version: String(version) }) })}`);
     return { id: key, version: value.version, at, value };
+  }
+
+  /** One file of a page that is a folder, for the editor. */
+  opened(key: string, path: string): Promise<FileOpened> {
+    return this.#get<FileOpened>(`/api/page/file?${new URLSearchParams({ key, path })}`);
   }
 
   /** A question that is written as its address, and behind a space what is sent with it, if something is. */

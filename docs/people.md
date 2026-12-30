@@ -17,9 +17,9 @@ The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a n
 
 An empty page also offers the ready ones, such as a researcher and a writer. [DeepAgent](deepagent.md#another-agent) says how to go on. **One that I already have** gives you a line to paste into the agent program that you use. It shows you a code, and you type the code on the same page.
 
-### The page of an agent
+### Its icon and cover
 
-It is a page like each other one: press its icon for another icon or colour, and **Add a cover** above its name. None of that asks for a new yes. **Its space** has the pages that belong to it, such as notes. **New page** makes one there. While you are at an agent, its pages also stand below its name at the side. Everybody in the space can read them.
+The page of an agent is a page like each other one: press its icon for another icon or colour, and **Add a cover** above its name. None of that asks for a new yes.
 
 ## What each may do
 
@@ -36,12 +36,25 @@ An agent never says yes, whatever its handbook says. **Everybody in a space can 
 
 ## The page of an agent
 
-Press the name of an agent. There you find:
+Press the name of an agent. Below its name stands how it is, and one button for what comes next: **Start it**, **Give work** or **Bring it back**. Then:
 
-- **its handbook:** what it does, what it asks first, what it never does. Change the text, and it waits for a yes. Until then the old one counts
-- **what it works on,** what it made, and its journal
-- **its folder:** its skills, what it learned, and which tools it may use
-- **Start it on a computer:** the text to paste into your agent program
+| Part | What stands there |
+| --- | --- |
+| **Overview** | What it is for, what it asks you, what it does now, what it made lately, and its pages |
+| **Inbox** and **Outbox** | What people wrote to it, and its answers. Only an agent that starts by itself has them |
+| **Tasks** | Its work, open and done |
+| **Journal** | All that it did |
+| **Settings** | When it starts, what it may do, its limits, and who looks after it |
+
+### Its pages
+
+They stand on its overview, and below its name at the side while you are there. Everybody in the space can read them.
+
+- **Handbook:** what it does, what it asks first, what it never does. Write in it as in each page. What you change waits for a yes, and until then the agent works by the old words. Below it is a page for each of its **skills**, which work the same way.
+- **What I learned:** what it found out while it worked. It counts at once and waits for nobody.
+- **Pages of its own,** such as notes. **New page** makes one.
+
+What an agent may do is not changed there. It stands in its folder, under **All files of its folder** in the handbook.
 
 The menu with three dots has:
 

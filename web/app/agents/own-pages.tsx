@@ -9,6 +9,7 @@ import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { PAGES, placeAddress, skillAddress, skillsIn, useFolder, versionOf, type PageId } from "../harness/index.ts";
 import { To } from "../link.tsx";
+import { useFileText } from "../page/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { useAll } from "../parts.ts";
 import { fileOf, tipsOf } from "../questions.ts";
@@ -47,12 +48,23 @@ export function ItsPage({ line, title, at, query }: { line: Line; title: string;
   );
 }
 
+/** Whoever may write does so right here, in the newest version. The others read the one that counts. */
 function File({ line, path, title }: { line: Line; path: string; title: string }) {
+  const { me } = useSpace();
+  const newest = line.waits ?? line.approved;
+  const isMine = me.role !== "read" && line.stands !== "out" && newest !== undefined;
+  const { part, why } = useFileText(isMine);
+  // Without the editor the text can still be read.
+  if (!isMine || why !== undefined) return <ToRead line={line} path={path} title={title} />;
+  return part ? <part.FileText key={path} of={line.agent} path={path} version={newest} without={title} /> : <Waiting why={undefined} />;
+}
+
+function ToRead({ line, path, title }: { line: Line; path: string; title: string }) {
   const { value, why } = useAnswer<TextFile>(fileOf(line.agent, versionOf(line) ?? 0, path));
   return value ? <Reading file={value} without={title} /> : <Waiting why={why} />;
 }
 
-/** What it is for. What counts is read here, and what waits is read where a person decides on it. */
+/** What it is for. */
 export function Handbook({ line, title }: { line: Line; title: string }) {
   return (
     <section aria-label="Handbook">

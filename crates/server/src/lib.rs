@@ -24,6 +24,7 @@ mod heard;
 mod holds;
 mod in_step;
 mod index;
+mod inside;
 mod join;
 mod kept;
 mod keys;

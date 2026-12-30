@@ -34,3 +34,13 @@
 
 - A page below `agents/admin` is an ordinary page: it opens in the editor, and a list has it.
 - The width was changed on `agents/admin`. The approved version stayed 2, and nothing waited.
+
+## Part 4: the front page, the handbook and the skills
+
+| What | Result |
+| --- | --- |
+| Red: `vitest run app/harness/places app/agents/next` with the places of before | 3 failed, 4 passed |
+| `pnpm --dir web exec vitest run` | 1,122 passed |
+| By hand against the server of 0.3.0, at 390 and wide, light and dark | The front page, its tabs and the handbook to read are as in the drawing. A stand-in gave what only the new server has: the program, the look, and the copies of an agent |
+
+**Not run yet, and not compiled either:** `crates/server/src/inside.rs`, its tests `inside::`, the samples in `shapes::`, and all walks that look for the new page. Nobody has seen the editor in a handbook. By reading the code only: a program that keeps a folder in step passes over the views of a collection (`the_views_of_a_collection_are_no_file`), so format 5 should not stop it.

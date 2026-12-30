@@ -82,11 +82,15 @@ fn one_good_result(tab: &Tab, writer: &str) {
     approve(tab, &key, 1);
 }
 
+/// The front page of an agent is there, with all that it asks for.
 fn there(title: &str) -> String {
     format!(
-        "document.querySelector('h1').textContent === '{title}' && document.querySelector('#main .handbook')"
+        "document.querySelector('h1')?.textContent === '{title}' && document.querySelector('#main .one-agent') && !document.querySelector('#main [aria-busy=true]')"
     )
 }
+
+/// The names of its tabs, in their order.
+const TABS: &str = "[...document.querySelectorAll('#main .deep-tabs a')].map((it) => it.innerText.trim())";
 
 /// Scenario: web-pages: A new agent and one that has worked
 /// Whoever never started it does that first. Later a person comes to see what it is for and what it did.
@@ -94,12 +98,16 @@ fn there(title: &str) -> String {
 #[ignore = "it needs a browser"]
 fn the_page_of_an_agent_begins_with_what_comes_next() {
     let (mut tab, address) = a_team();
-    // Nobody read its handbook yet, so all of it is open.
-    tab.go("/agents/builder", &there("builder"));
-    assert_eq!(
-        tab.run(PARTS),
-        json!(["Handbook", "Where builder works", "Its space", "Its folder", "Working journal"])
+    // Nobody read its handbook yet, so that is all that stands there.
+    tab.go(
+        "/agents/builder",
+        &format!(
+            "{} && document.querySelector('#main .handbook [role=textbox], #main .handbook h2')",
+            there("builder")
+        ),
     );
+    assert_eq!(tab.run(PARTS), json!(["Handbook"]));
+    assert_eq!(tab.run(TABS), json!([]));
     let heard = tab.browser.heard();
     for wanted in [
         "note \"\"",
@@ -107,7 +115,6 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
         "link \"Members\"",
         "heading \"builder\" level=1",
         "region \"Handbook\"",
-        "heading \"Role\" level=2",
     ] {
         has(&heard, wanted);
     }
@@ -116,7 +123,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
         assert!(words.contains(wanted), "{wanted} is not in {words}");
     }
     assert!(
-        !words.contains("Give it work") && tab.run("!document.querySelector('[aria-label=More]')") == true,
+        !words.contains("Give work") && tab.run("!document.querySelector('[aria-label=More]')") == true,
         "{words}"
     );
     assert_eq!(tab.run("document.title"), "builder · Factkeep");
@@ -126,11 +133,11 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     );
 
     // It has a yes and was never started.
-    tab.go("/agents/planner", &format!("{} && document.querySelector('.paste')", there("planner")));
-    assert_eq!(
-        tab.run(PARTS),
-        json!(["Start it", "Handbook", "Where planner works", "Its space", "Its folder", "Working journal"])
-    );
+    tab.go("/agents/planner", &there("planner"));
+    assert_eq!(tab.run(TABS), json!(["Overview", "Tasks", "Journal", "Settings"]));
+    tab.tab_to("Start it");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.querySelector('.paste')");
     let text = tab.run("document.querySelector('.paste').textContent").as_str().unwrap().to_owned();
     assert!(text.contains("factkeep start agent planner") && !text.contains("fk_"), "{text}");
     has(&tab.browser.heard(), "button \"Copy the text\"");
@@ -143,40 +150,25 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     // It was at work.
     tab.go(
         "/agents/writer",
-        &format!("{} && document.querySelector('[aria-label=\"Working journal\"] a')", there("writer")),
+        &format!("{} && document.querySelector('[aria-label=Lately] a')", there("writer")),
     );
-    let parts = [
-        "Handbook",
-        "Works on now",
-        "Where writer works",
-        "Its space",
-        "What it made",
-        "Its folder",
-        "Give it work, or start it",
-        "Working journal",
-    ];
-    assert_eq!(tab.run(PARTS), json!(parts));
+    assert_eq!(tab.run(PARTS), json!(["Now", "Lately", "Its pages"]));
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     for wanted in [
-        "works now",
-        "Works on now\nText for the spring offer",
+        "Now\nText for the spring offer",
         "Writes short texts for the window and the website.",
-        "Promise a price",
-        "Looked after by\nAna",
-        "mail: asks first, shell: no",
-        "Wrote Poster",
+        "Poster",
+        "Handbook",
     ] {
         assert!(words.contains(wanted), "{wanted} is not in {words}");
     }
     assert!(!words.contains("agents/writer"), "a name for programs is not for people: {words}");
-    assert_eq!(tab.run("document.querySelector('#main details').open"), false);
-    tab.run("[...document.querySelectorAll('[aria-label=\"Its folder\"] button')].find((it) => it.textContent.startsWith('Tools')).focus()");
-    tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('#main .tools')");
-    has(&tab.browser.heard(), "button \"Tools 2\" focused=true expanded=true");
-    assert!(tab.run(WORDS).as_str().unwrap().contains("an instruction and no lock"));
-    assert!(!words.contains("Show all in the journal"), "all of it stands here: {words}");
-    // Work for it is one line, from the menu of its page and from the part that says so.
+    tab.go("/agents/writer?at=settings", &format!("{WORDS}.includes('Looked after by')"));
+    let words = tab.run(WORDS).as_str().unwrap().to_owned();
+    for wanted in ["Ana", "mail: asks first", "shell: no"] {
+        assert!(words.contains(wanted), "{wanted} is not in {words}");
+    }
+    // Work for it is one line, from the menu of its page and from the button beside its name.
     tab.run("document.querySelector('[aria-label=More]').focus()");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.matches('[role=menuitem]')");
@@ -185,10 +177,10 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     let begun = "document.querySelector('[aria-label=Work] [aria-label=\"Who: writer\"]')";
     tab.until(begun);
     tab.go("/agents/writer", &there("writer"));
-    tab.tab_to("Give it work");
+    tab.tab_to("Give work");
     tab.browser.press(&["Enter"]);
     tab.until(begun);
-    tab.go("/agents/writer", &there("writer"));
+    tab.go("/agents/writer?at=journal", &there("writer"));
 
     // Its page has its last acts, and all of them are in the journal.
     let writer = tab.door.folder().key(&address, "agents/writer", "work").1;
@@ -207,21 +199,18 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     tab.ends_clean();
 }
 
-/// All of the handbook is the text of the page, and whatever is in it stays words.
+/// All of the handbook is the text of its page, and whatever is in it stays words.
 #[test]
 #[ignore = "it needs a browser"]
 fn a_handbook_is_the_text_of_its_page() {
-    let (mut tab, _) = a_team();
-    tab.go("/agents/writer", &there("writer"));
+    let (mut tab, address) = a_team();
+    // A better version waits, and the one with a yes goes on to count for whoever only reads.
+    write(&tab, "agents/writer", &json!(2), "# Role\n\nWrites everything.\n", SEAT);
+    let guest = tab.door.folder().key(&address, "people/guest", "read").1;
+    tab.door.sign_in_with(&guest);
+    tab.go("/agents/writer?at=handbook", "document.querySelector('#main .handbook table')");
     let heard = tab.browser.heard();
-    for wanted in [
-        "region \"Handbook\"",
-        "heading \"Role\" level=2",
-        "heading \"How it works\" level=3",
-        "link \"the shop\"",
-        "table \"\"",
-        "columnheader \"Instead\"",
-    ] {
+    for wanted in ["region \"Handbook\"", "link \"the shop\"", "table \"\"", "columnheader \"Instead\""] {
         has(&heard, wanted);
     }
     let text = "document.querySelector('.handbook')";
@@ -234,19 +223,34 @@ fn a_handbook_is_the_text_of_its_page() {
         "(() => {{ const it = {text}.querySelector('a[target]'); return [it.href, it.rel]; }})()"
     ));
     assert_eq!(link, json!(["https://shop.example/", "noopener noreferrer"]));
-    let files = "[...document.querySelectorAll('#main a')].some((it) => it.textContent === 'All files of its folder')";
-    assert_eq!(tab.run(files), false);
-    tab.run("[...document.querySelectorAll('[aria-label=\"Its folder\"] button')].find((it) => it.textContent.startsWith('Handbook')).click()");
-    tab.until(files);
-    // A better version waits, and the one with a yes goes on to count.
-    write(&tab, "agents/writer", &json!(2), "# Role\n\nWrites everything.\n", SEAT);
-    tab.until("document.querySelector('#main .yellow[role=note]')");
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
-    assert!(
-        words.contains("A new version of its handbook waits for a yes. Until then the old one counts."),
-        "{words}"
-    );
+    assert!(words.contains("Until then the old one counts."), "{words}");
     assert!(words.contains("Writes short texts") && !words.contains("Writes everything"), "{words}");
+    tab.ends_clean();
+}
+
+/// Scenario: agents-as-pages: A person changes the handbook
+/// Scenario: agents-as-pages: A person looks for a skill
+#[test]
+#[ignore = "it needs a browser"]
+fn a_person_writes_in_a_handbook_as_in_each_page() {
+    let (mut tab, _) = a_team();
+    tab.go("/agents/writer?at=handbook", "document.querySelector('#main .handbook [role=textbox]')");
+    tab.run("{ const it = document.querySelector('#main .handbook [role=textbox]'); it.focus(); getSelection().selectAllChildren(it); getSelection().collapseToEnd(); }");
+    tab.browser.write(" Milk comes first.");
+    let line = |tab: &Tab| {
+        let all = tab.post("/v1/team/agents", &json!({}));
+        let all = all["agents"].as_array().unwrap().clone();
+        all.into_iter().find(|one| one["agent"] == "agents/writer").unwrap()
+    };
+    // It is saved by itself, and waits.
+    tab.until(&format!("{WORDS}.includes('waits for a yes')"));
+    assert_eq!((&line(&tab)["approved"], &line(&tab)["waits"]), (&json!(2), &json!(3)));
+    assert!(tab.run(WORDS).as_str().unwrap().contains("Milk comes first."));
+    assert_eq!(
+        tab.run("[...document.querySelectorAll('#main .its-space a')].at(-1).innerText.trim()"),
+        "What I learned"
+    );
     tab.ends_clean();
 }
 
@@ -262,7 +266,7 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
         let all = all["agents"].as_array().unwrap().clone();
         all.into_iter().find(|one| one["agent"] == "agents/writer").unwrap()["stands"].clone()
     };
-    tab.go("/agents/writer", &there("writer"));
+    tab.go("/agents/writer?at=settings", &there("writer"));
     from_the_menu(&mut tab, "Put it on trial");
     tab.until("document.querySelector('#try')?.innerText.includes('0 of 5 good')");
     assert_eq!(stands(&tab), json!({"trial": {"results": 5}}));
@@ -338,12 +342,12 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.until("location.pathname.endsWith('/people') && document.querySelector('.toast button')");
     tab.go("/agents/writer", &there("writer"));
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
-    assert!(!words.contains("Give it work") && !words.contains("Start it"), "{words}");
-    assert!(words.contains("Still holds") && !words.contains("Works on now"), "{words}");
+    assert!(!words.contains("Give work") && !words.contains("Start it"), "{words}");
+    assert!(words.contains("Still holds") && words.contains("Take it back"), "{words}");
     // Whoever only opens the page did not decide just now.
     assert_eq!(tab.run("document.querySelector('.toast button')"), Value::Null);
     from_the_menu(&mut tab, "Take it back");
-    tab.until(&format!("{WORDS}.includes('Give it work')"));
+    tab.until(&format!("{WORDS}.includes('Give work')"));
     assert_eq!(stands(&tab), json!("team"));
     tab.ends_clean();
 }
@@ -388,18 +392,17 @@ fn else_was_faster(tab: &mut Tab, is_first: bool) {
 fn who_only_reads_and_an_agent_that_is_quiet() {
     let (mut tab, address) = a_team();
     tab.browser.call("Page.addScriptToEvaluateOnNewDocument", &json!({"source": QUIET}));
-    tab.go("/agents/writer", &format!("{} && document.querySelector('#main .code')", there("writer")));
-    tab.until("document.querySelector('.away button')");
+    tab.go("/agents/writer", &there("writer"));
+    let back = "[...document.querySelectorAll('#main .deep-head button')].find((it) => it.textContent === 'Bring it back')";
+    tab.until(back);
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(
         words.contains("Last heard") && words.contains("in the middle of") && !words.contains("works now"),
         "nobody has heard from it: {words}"
     );
     has(&tab.browser.heard(), "button \"Bring it back\"");
-    let parts = tab.run(PARTS);
-    assert!(!parts.to_string().contains("Start it\""), "{parts}");
-    assert_eq!(parts[0], "Handbook", "how to start it comes first only while nobody ever did: {parts}");
-    tab.run("document.querySelector('.away button').click()");
+    assert!(!words.contains("Start it") && !words.contains("Give work"), "one thing comes next: {words}");
+    tab.run(&format!("{back}.click()"));
     tab.until("document.querySelector('.back .paste')");
     let line = tab.run("document.querySelector('.back').innerText").as_str().unwrap().to_owned();
     for wanted in
@@ -411,7 +414,7 @@ fn who_only_reads_and_an_agent_that_is_quiet() {
     tab.run(
         "[...document.querySelectorAll('.back button')].find((it) => it.textContent === 'Not now').click()",
     );
-    tab.until("!document.querySelector('.back') && document.querySelector('.away')");
+    tab.until(&format!("!document.querySelector('.back') && {back}"));
 
     let guest = tab.door.folder().key(&address, "people/guest", "read").1;
     tab.door.sign_in_with(&guest);
@@ -422,7 +425,7 @@ fn who_only_reads_and_an_agent_that_is_quiet() {
     assert_eq!(tab.run("document.querySelectorAll('#page button.line, #page button.main').length"), 0);
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert_eq!(tab.run("Boolean(document.querySelector('[aria-label=More]'))"), false);
-    for hidden in ["Give it work", "Start it", "Let it go", "Put it on trial"] {
+    for hidden in ["Give work", "Start it", "Let it go", "Put it on trial"] {
         assert!(!words.contains(hidden), "{hidden} is in {words}");
     }
     tab.go("/agents/nobody", "document.querySelector('#main [role=alert]')");
@@ -594,17 +597,17 @@ fn pictures_of_an_agent() {
         shot(&mut tab, &folder, "people-new-key", look, "", "", made_up);
     }
     taken(&mut tab, "agent-new", "builder", "true", "0");
-    taken(&mut tab, "agent-start", "planner", "document.querySelector('.paste')", "0");
+    taken(&mut tab, "agent-start", "planner?start", "document.querySelector('.paste')", "0");
     write(&tab, "agents/writer", &json!(3), "# Role\n\nWrites everything.\n", SEAT);
     taken(&mut tab, "agent-waits", "writer", "true", "0");
     place(&tab, json!({"trial": {"results": 1}}));
     let open = "document.querySelector('#try details').open = true";
-    taken(&mut tab, "agent-trial", "writer", "true", open);
+    taken(&mut tab, "agent-trial", "writer?at=settings", "document.querySelector('#try')", open);
     one_good_result(&tab, &writer);
     taken(&mut tab, "agent-decide", "writer", "document.querySelector('#try details')?.open", "0");
     place(&tab, json!("out"));
     taken(&mut tab, "agent-out", "writer", "true", "0");
     place(&tab, json!("team"));
     tab.browser.call("Page.addScriptToEvaluateOnNewDocument", &json!({"source": QUIET}));
-    taken(&mut tab, "agent-quiet", "writer", "document.querySelector('#main .code')", "0");
+    taken(&mut tab, "agent-quiet", "writer", "true", "0");
 }

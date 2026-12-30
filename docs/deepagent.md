@@ -52,12 +52,12 @@ The marketplace also takes a folder from your computer. Press **Choose a folder*
 
 ## Write to it
 
-Open the agent below **DeepAgent**, and write in the field below **Inbox**.
+Open the agent below **DeepAgent**, and write in the field at the end of its **Overview**, or below **Inbox**.
 
 - **Send:** it reads your words when it is done with what it does now. If it does nothing, it starts and answers.
 - **Interrupt it:** this button is there only while the agent works. It stops what it does, reads your words now, and keeps its task.
 
-**Overview** shows what admin found in its last round. **Look again now** asks for another one, which costs tokens like each round. **When it starts** says at what time it looks by itself.
+**Overview** shows what admin found in its last round. **Look again now** asks for another one, which costs tokens like each round. **Settings** says at what time it looks by itself.
 
 **Inbox** has what people wrote to it, and what became of each message. **Outbox** has its answers.
 

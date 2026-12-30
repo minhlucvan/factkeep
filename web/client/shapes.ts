@@ -258,6 +258,12 @@ export type Reviewed = Comparison & {
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
 export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean; /** Values that do not fit the kind of the page. The page has what stood there before. */ not_taken?: { name: string; fits: string }[] };
 
+/** `GET /api/page/file`: one file with words in a page that is a folder, as the editor holds it. `version` is that of the folder. */
+export type FileOpened = Pick<Page, "key" | "version" | "newest" | "writes" | "links" | "links_unknown"> & { path: string; doc: Doc };
+
+/** `POST /api/page/file/save` */
+export type FileSaved = FileOpened & { written: boolean; joined: boolean };
+
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
 

@@ -36,6 +36,7 @@ mod graph;
 mod holds;
 mod hooks;
 mod index;
+mod inside;
 mod joining;
 mod kept;
 mod keys;

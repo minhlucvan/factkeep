@@ -162,7 +162,7 @@ fn each_agent_says_how_it_is() {
     tells(&tab, &logins[1], false, 900);
 
     // A message that a person writes stands in Inbox and nowhere among the tasks.
-    tab.go("/agents/clerk", "document.querySelector('#main textarea')");
+    tab.go("/agents/clerk?at=inbox", "document.querySelector('#main textarea')");
     tab.run("document.querySelector('#main textarea').focus()");
     tab.browser.write("How many are left?");
     tab.run("[...document.querySelectorAll('#main button')].find((it) => it.textContent === 'Send').click()");
@@ -186,7 +186,7 @@ fn each_agent_says_how_it_is() {
     for (width, height) in [(1130, 900), (375, 812)] {
         sized(&mut tab.browser, width, height);
         for path in
-            [PAGE, "/agents/baker", "/agents/baker?at=rights", "/agents/scale", "/agents/baker?at=space"]
+            [PAGE, "/agents/baker", "/agents/baker?at=settings", "/agents/scale", "/agents/baker?at=handbook"]
         {
             tab.go(path, "document.querySelector('#main .of-agent') && !document.querySelector('#main [aria-busy=true]')");
             assert_eq!(tab.run(READ)["wrong"], json!([]), "{path}, {width} wide");
@@ -212,15 +212,15 @@ fn the_space_of_an_agent_is_its_folder() {
         ("skills/count/SKILL.md", "---\nname: count\ndescription: Guesses.\n---\n\n# Count\n\nGuess.\n"),
     ];
     put(&tab, "agents/baker", &json!(1), &newer);
+    // An address of before leads to the handbook, and the newest words stand there to be changed.
     tab.go(
         "/agents/baker?at=space",
-        &format!("{WORDS}.includes('Looks after the shelf.') && {WORDS}.includes('1 next')"),
+        &format!(
+            "{WORDS}.includes('Looks after the shelf.') && {WORDS}.includes('Until then the old one counts.')"
+        ),
     );
-    let words = tab.run(WORDS).as_str().unwrap().to_owned();
-    assert!(words.contains("wait for a yes. Until then the old ones count."), "{words}");
-    tab.go("/agents/baker?at=skills", &format!("{WORDS}.includes('Counts what is on the shelf.')"));
-    assert!(!tab.run(WORDS).as_str().unwrap().contains("Guesses"));
-    tab.go("/agents/baker?at=skills&skill=count", &format!("{WORDS}.includes('Count twice.')"));
+    // Whoever only reads sees the words that count.
+    tab.go("/agents/baker?at=skills&skill=count", &format!("{WORDS}.includes('Guess.')"));
     tab.go("/agents/baker?at=tasks", &format!("{WORDS}.includes('Bake the rolls')"));
     assert!(!tab.run(WORDS).as_str().unwrap().contains("Count the till"));
 

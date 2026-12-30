@@ -681,7 +681,7 @@ fn answer(page: Shown, written: bool, joined: bool) -> Value {
 }
 
 /// Both changed the same part. The page stays as it is, and the person chooses.
-fn both(clashes: &[Clash], newest: Option<Version>) -> Refused {
+pub(crate) fn both(clashes: &[Clash], newest: Option<Version>) -> Refused {
     let clashes = clashes
         .iter()
         .map(|Clash { before, mine, theirs }| json!({"before": before, "mine": mine, "theirs": theirs}));
