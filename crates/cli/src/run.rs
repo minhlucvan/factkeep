@@ -22,6 +22,7 @@ use crate::runner::guard::guard;
 use crate::runner::{proxy, wall, walls};
 use crate::settings::Agents;
 use crate::setup::setup;
+use crate::space::space;
 use crate::start::{learn_tools, start};
 use crate::team::{self, Desktop, RunnerCommand, TeamCommand, files_of, page_of, text_page};
 use crate::{Said, server, show};
@@ -66,6 +67,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
             | Command::Start { .. }
             | Command::Edge(_)
             | Command::Folder { .. }
+            | Command::Space { .. }
             | Command::Team(_)
             | Command::Review { .. }
     );
@@ -151,6 +153,9 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     };
     let store = open(&address, typed.as_deref(), &here, &author, instance.as_deref(), clock.clone())?;
     let utc_offset = store.utc_offset()?.unwrap_or(utc_offset);
+    if let Command::Space { command } = &cli.command {
+        return Ok((space(command, &store, &address, &here)?, None));
+    }
     if let Command::Review { by, files } = cli.command {
         let by = by.or(author.person);
         let files = files.or_else(|| files_of(&address).filter(|folder| folder.is_dir()));
@@ -197,6 +202,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
         | Command::Start { .. }
         | Command::Edge(_)
         | Command::Folder { .. }
+        | Command::Space { .. }
         | Command::Team(_)
         | Command::Review { .. }
         | Command::Serve { .. }

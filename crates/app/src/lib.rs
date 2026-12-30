@@ -21,6 +21,7 @@ mod replay;
 mod scopes;
 mod settings;
 mod shapes;
+mod space;
 mod surfaces;
 mod words;
 mod yeses;
@@ -42,7 +43,7 @@ pub use documents::{
 };
 pub use edge::{Ahead, Copied, Hand, Origin, copy, look};
 pub use error::{Error, Report, UnfitValue};
-pub use factkeep_core::{in_words, near, nearest, plain};
+pub use factkeep_core::{Difference, KindDiffers, in_words, near, nearest, plain};
 pub use factkeep_core::{visible, visible_json};
 pub use factkeep_store_vault::{NotPushed, Problem, Pushed, VaultStore};
 pub use kinds::{PageUnfit, fits_their_kinds, has_of_kind, kinds_of_pages, text_of, words_of};
@@ -54,6 +55,7 @@ pub use shapes::{
     Built, Change, Check, Decision, Dependent, Explanation, Fields, Finding, Found, Moved, Place, Read,
     Reason, Search, Seen, Source, SourceSeen, UnderMandate, View, Went, Written, WrittenFact,
 };
+pub use space::{SpaceCheck, SpaceJoined, SpaceNow, SpaceProblem, SpaceText, both_sides, space_file};
 pub use surfaces::Surfaces;
 pub use words::{Looked, searched, writers};
 pub use yeses::{Yeses, approved_checks, checks_now, has_what_it_approves, held_checks, yeses_of_kind};
