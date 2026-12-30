@@ -296,6 +296,7 @@ impl Desk for Office {
             existed: vec![],
             new_words: None,
             locked: vec![],
+            waits: vec![],
             held,
         })
     }
@@ -1022,6 +1023,8 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
         from_outside: None,
         on_trial: false,
         trying: None,
+        order: None,
+        follows: None,
     }
 }
 
@@ -1157,6 +1160,8 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
         from_outside: None,
         on_trial: false,
         trying: None,
+        order: None,
+        follows: None,
     }
 }
 

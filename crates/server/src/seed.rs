@@ -38,6 +38,7 @@ pub(crate) fn fill(space: &Workspace, person: &Key) -> Result<(), Error> {
         cites: Vec::new(),
         from_file: None,
         trashed: false,
+        asks: None,
     };
     let pages = [
         ("handbook/how-we-work", page("How we work here", Body::Markdown(HANDBOOK.into()))),

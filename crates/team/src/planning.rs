@@ -294,7 +294,7 @@ impl<S: Store> Team<S> {
             let fact = match known {
                 Some(known) => {
                     let body = Body::Markdown(ask.text.clone());
-                    let new = Artifact { body, trashed: false, ..known };
+                    let new = Artifact { body, trashed: false, asks: None, ..known };
                     Fact::new(new.to_value(), Kind::Asserted, Status::Proposed)
                 }
                 None => a_page(&in_a_line(&format!("Plan: {}", task.title)), &ask.text),
@@ -1164,6 +1164,7 @@ fn a_page(title: &str, text: &str) -> Fact {
         cites: Vec::new(),
         from_file: None,
         trashed: false,
+        asks: None,
     };
     Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
 }

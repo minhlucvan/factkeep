@@ -69,6 +69,7 @@ fn look(path: &str, bytes: &[u8]) -> Result<Option<Held>, String> {
         cites: Vec::new(),
         from_file: None,
         trashed: false,
+        asks: None,
     };
     match look_for_keys(&artifact, &mut |_| Ok(bytes.to_vec())) {
         Ok(unseen) => Ok(unseen.into_iter().next().map(|note| Held::Unseen(note.says))),

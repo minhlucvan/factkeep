@@ -900,27 +900,6 @@ main:has(> #pan) > :is(#bar, #news) {
   font: 600 10.5px/15px Inter, sans-serif;
   text-align: center;
 }
-.ats {
-  position: absolute;
-  z-index: 90;
-  inset: calc(100% - 2px) auto auto 34px;
-  width: 190px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--bg);
-  box-shadow: var(--sh);
-}
-.ats button {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  width: 100%;
-  padding: 5px 8px;
-}
-.ats button:is(:hover, [aria-selected="true"]) {
-  background: var(--hover);
-}
 .on-chosen {
   position: fixed;
   z-index: 60;
@@ -1161,4 +1140,57 @@ main:has(> #pan) > :is(#bar, #news) {
 }
 #pan .l:is(.in-4, .in-5) {
   padding-inline-start: 62px;
+}
+
+/* A plan: what the agents ask, and what the yes does, below its words. */
+.plan-rest,
+.plan-question {
+  margin-top: 26px;
+}
+.plan-rest h2,
+.below-plan {
+  margin: 26px 0 6px;
+}
+.plan-rest ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: disc;
+}
+.plan-rest li {
+  padding: 2px 0;
+}
+.plan-rest li.new {
+  background: light-dark(#fdf3cf, #453c1c);
+}
+.plan-rest details {
+  margin-top: 10px;
+}
+.plan-question {
+  margin-top: 8px;
+}
+.plan-question p {
+  margin: 0;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 2px;
+}
+/* What there is to know about a step. It warns of nothing. */
+.beside-step {
+  color: var(--soft);
+  font-size: 0.84375rem;
+  font-style: italic;
+}
+/* What the server reads of a step. One can still write in it. */
+.read-line {
+  color: var(--soft);
+  font-size: 0.84375rem;
+}
+.to-step {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }

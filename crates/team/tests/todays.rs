@@ -22,7 +22,7 @@ const ANA: &str = "sys/today/people/ana";
 
 fn today(text: &str) -> Artifact {
     let body = Body::Markdown(text.into());
-    Artifact { title: "Today".into(), body, cites: Vec::new(), from_file: None, trashed: false }
+    Artifact { title: "Today".into(), body, cites: Vec::new(), from_file: None, trashed: false, asks: None }
 }
 
 fn write<S: Store>(

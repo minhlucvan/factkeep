@@ -164,6 +164,9 @@ impl<S: Store> Team<S> {
         by: &Author,
     ) -> Result<Option<Committed>, Error> {
         let known = |key: &Key| expected.iter().any(|one| one.key == *key);
+        let first = self.ask_first_of(who, writes).await?;
+        let writes = &first.put(writes);
+        all.extend(first.expected.into_iter().filter(|new| !known(&new.key)));
         all.extend(self.origins(who, writes, expected).await?);
         let (opened, unmoved) = self.noes(who, writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));
@@ -172,6 +175,7 @@ impl<S: Store> Team<S> {
         let brought = self.handed_in_by(writes).await?;
         all.extend(brought.expected.into_iter().filter(|new| !known(&new.key)));
         let accepting = self.by_mandates(who, writes, by).await?;
+        let writes = &accepting.put(writes);
         all.extend(accepting.expected.into_iter().filter(|new| !known(&new.key)));
         let (titles, unmoved) = self.same_titles(writes).await?;
         all.extend(unmoved.into_iter().filter(|new| !known(&new.key)));

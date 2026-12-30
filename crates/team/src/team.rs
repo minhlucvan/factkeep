@@ -734,7 +734,7 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Committed>, Error> {
         let accepting = self.by_mandates(who, &writes, &author(who)).await?;
         let own = writes.len();
-        let mut writes = writes;
+        let mut writes = accepting.put(&writes);
         self.same_title_here(&mut writes);
         let (titles, unmoved) = self.same_titles(&writes).await?;
         let expected: Vec<Expected> = expected.into_iter().chain(unmoved).collect();

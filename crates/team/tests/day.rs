@@ -154,8 +154,14 @@ fn round_by<S: Store>(
         } else {
             Body::Markdown(text)
         };
-        let page =
-            Artifact { title: name.clone(), body, cites: Vec::new(), from_file: Some(file), trashed: false };
+        let page = Artifact {
+            title: name.clone(),
+            body,
+            cites: Vec::new(),
+            from_file: Some(file),
+            trashed: false,
+            asks: None,
+        };
         let write = Write::new(key(&name), Fact::new(page.to_value(), Kind::Extracted, Status::Proposed));
         (Expected { key: write.key.clone(), version: saw }, write)
     };

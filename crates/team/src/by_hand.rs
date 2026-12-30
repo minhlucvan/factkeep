@@ -371,6 +371,7 @@ impl<S: Store> Team<S> {
                 cites: Vec::new(),
                 from_file: None,
                 trashed: false,
+                asks: None,
             };
             let fact = Fact::new(page.to_value(), Kind::Asserted, Status::Proposed);
             task.own_page = Some(own.clone());

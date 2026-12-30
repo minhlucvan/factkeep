@@ -70,7 +70,7 @@ pub use messages::{
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     MovePlace, MovedPlace, NO_ADDRESS, PageAt, RestorePlace, SavePage, SavedPage, SetLook, SetProperty,
-    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPlace, Verdict, address,
+    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPage, TurnedPlace, Verdict, address,
 };
 pub use plans::{
     AnswerPlan, BeginJob, ChangePlan, GivePlan, HandOver, JobAsk, JobIs, JobShown, JobTask, PageOfJob,
@@ -905,6 +905,10 @@ pub struct Pushed {
     /// the person, or take back what was not meant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<LockedPage>,
+    /// Those of the written pages that stay where they are until a person answers: one that a person approved should go to
+    /// the trash, or one that a person put there should come back. A dry run asks no mandate, so it can name one that would go.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<Key>,
     /// The files that came in with this push and in which nobody can look for keys and passwords, such as a PDF or macros.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unseen: Vec<Unseen>,

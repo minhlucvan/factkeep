@@ -105,6 +105,8 @@ pub(crate) fn with_words(page: &Record, title: Option<&str>, text: Option<String
     if let Some(text) = text {
         artifact.body = Body::Markdown(text);
     }
+    // Whoever writes other words wants the page to stay.
+    artifact.asks = None;
     let mut fact = page.fact.clone();
     fact.value = artifact.to_value();
     fact.status = Status::Proposed;

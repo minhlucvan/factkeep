@@ -268,6 +268,9 @@ fn work_is_given_in_ones_own_words() {
         tab.run("document.querySelector('#scroll').focus()");
         tab.tab_to("New task");
         tab.browser.press(&["Enter"]);
+        tab.until("document.activeElement.ariaLabel === 'What do you need?'");
+        tab.tab_to("A small task, without a plan");
+        tab.browser.press(&["Enter"]);
         tab.until(words);
     };
     opens(&mut tab);

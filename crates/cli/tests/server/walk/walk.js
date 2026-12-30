@@ -200,6 +200,7 @@ const giveFromMenu = async () => {
 /** Opens the window for a new task, and says who should do it. */
 const newTask = async (who) => {
   await click("New task");
+  await click("A small task, without a plan");
   await until("the line", workLine);
   (await until("who does it", () => named("Whoever fits", one("[role=dialog]")))).click();
   (await until(who, () => all("[role=menuitem]").find((it) => it.textContent.trim().startsWith(who)))).click();
@@ -1772,6 +1773,7 @@ async function today(step) {
     atSide("Tasks");
     await until("the tasks", () => text("h1") === "Tasks");
     await click("New task");
+    await click("A small task, without a plan");
     await until("the window", workLine);
     named("Whoever fits", one("[role=dialog]")).click();
     const names = (await until("who does it", () => all("[role=menuitem]").length > 2 && all("[role=menuitem]"))).map((it) => it.textContent);

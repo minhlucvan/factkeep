@@ -592,6 +592,7 @@ impl Workspace {
                 cites: cites.clone(),
                 from_file: None,
                 trashed: false,
+                asks: None,
             };
             send(desk, &self.disk, found, &artifact)?;
             artifacts.push(Made { key: found.key.clone(), saw, artifact: artifact.to_value() });

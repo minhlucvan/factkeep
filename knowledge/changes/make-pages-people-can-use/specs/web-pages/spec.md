@@ -292,12 +292,12 @@ The window for a new page SHALL take the words of a person, and SHALL show which
 
 #### Scenario: An agent suggests pages
 
-- **WHEN** Ana writes what she needs, chooses an agent and presses "Suggest pages"
+- **WHEN** Ana writes what she needs and presses "Send"
 - **THEN** the window shows the pages that the agent would write, each with a title that she can change, and no page exists
 
 #### Scenario: Nobody said where the pages go
 
-- **WHEN** Ana presses "Suggest pages" for a page that goes into no other
+- **WHEN** Ana presses "Send" for a page that goes into no other
 - **THEN** the agent is asked, and the first page that it suggests stands on its own beside the first places
 
 #### Scenario: The words of a brief are changed
