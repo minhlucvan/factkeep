@@ -16530,6 +16530,12 @@
             "description": "Names the key. It is not the key itself.",
             "type": "string"
           },
+          "largest_file": {
+            "description": "The most bytes that one file may have. A larger one is refused with `too_large`.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "name": {
             "$ref": "#/components/schemas/Key",
             "description": "Such as `people/ana` or `agents/researcher`."
@@ -16586,7 +16592,8 @@
           "owner",
           "instance",
           "version",
-          "protocol"
+          "protocol",
+          "largest_file"
         ],
         "type": "object"
       },
