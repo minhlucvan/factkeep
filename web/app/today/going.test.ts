@@ -170,10 +170,10 @@ test("a row says in short what a yes changes", () => {
 // Scenario: web-frame: A page that nobody approved was changed
 test("only what was not there before is a new page", () => {
   const key = "teas/zhu";
-  expect(allIsNew({ key, version: 1 })).toBe("All of it is new. Nothing stood there before.");
+  expect(allIsNew({ key, version: 1 })).toBe("All of it is new.");
   expect(allIsNew({ key, version: 2 })).toBe("This page was there before, but no earlier version of it is approved. So a yes is for all of it.");
   // A draft that went back and came again is no page yet, also if it has no place to go to.
-  for (const draft of [{ key: "sys/drafts/a/1", place: "reports/may" }, { key: "sys/drafts/a/1" }]) expect(allIsNew({ ...draft, version: 3 })).toBe("All of it is new. Nothing stood there before.");
+  for (const draft of [{ key: "sys/drafts/a/1", place: "reports/may" }, { key: "sys/drafts/a/1" }]) expect(allIsNew({ ...draft, version: 3 })).toBe("All of it is new.");
 });
 
 // Scenario: work-pages: An agent throws the page away

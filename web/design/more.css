@@ -726,16 +726,16 @@ body:not(:has(#side)) {
 main:has(> #news:not(:empty)) {
   grid-template-rows: 46px auto minmax(0, 1fr);
 }
-main:has(> #strip) {
+main:has(> nav#strip) {
   grid-template-rows: auto 46px minmax(0, 1fr);
 }
-main:has(> #strip):has(> #news:not(:empty)) {
+main:has(> nav#strip):has(> #news:not(:empty)) {
   grid-template-rows: auto 46px auto minmax(0, 1fr);
 }
 #bar {
   grid-row: 1;
 }
-#strip {
+nav#strip {
   display: flex;
   grid-row: 1;
   gap: 2px;
@@ -746,22 +746,22 @@ main:has(> #strip):has(> #news:not(:empty)) {
   font-size: 0.84375rem;
   scrollbar-width: none;
 }
-#strip ~ #bar {
+nav#strip ~ #bar {
   grid-row: 2;
 }
-#strip > div {
+nav#strip > div {
   display: flex;
   flex: none;
   align-items: center;
   max-width: 190px;
   border-radius: 7px 7px 0 0;
 }
-#strip > .cur {
+nav#strip > .cur {
   background: var(--bg);
   box-shadow: 0 0 0 1px var(--line);
   font-weight: 600;
 }
-#strip a {
+nav#strip a {
   padding: 5px 8px;
   overflow: hidden;
   color: inherit;
@@ -769,11 +769,11 @@ main:has(> #strip):has(> #news:not(:empty)) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#strip .ib {
+nav#strip .ib {
   flex: none;
   padding: 5px 8px;
 }
-#strip .ib .i {
+nav#strip .ib .i {
   width: 13px;
   height: 13px;
 }

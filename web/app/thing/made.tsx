@@ -4,14 +4,14 @@ import type { FileInfo } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { coming } from "../on-need.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
-import { sentence, whyOf } from "../words.ts";
+import { large, sentence, whyOf } from "../words.ts";
 
 /** A page or a file that lies in a version, and in a folder where in it. */
 export type Lies = { name: string; version: number; path?: string };
 type Own = { at: Lies; /** Says that a person could look at it. */ onRead?: (() => void) | undefined };
 
-/** A page that an agent made. It stands in a closed frame: no scripts, no forms, no network and no way out. */
-export function MadePage({ at: { name, version, path }, onRead }: Own) {
+/** A page that an agent made, or a drawing. It stands in a closed frame: no scripts, no forms, no network and no way out. */
+export function MadePage({ at: { name, version, path }, drawing, onRead }: Own & { /** The name of a drawing. */ drawing?: string | undefined }) {
   const space = useSpace();
   const { before } = useGoing().place;
   const frame = useRef<HTMLIFrameElement>(null);
@@ -40,13 +40,13 @@ export function MadePage({ at: { name, version, path }, onRead }: Own) {
   if (why) return <p role="alert">{sentence(why)}</p>;
   return (
     <>
-      <p className="soft small">An agent made this page. It is shown without scripts, forms or network.</p>
+      {drawing === undefined && <p className="soft small">An agent made this page. It is shown without scripts, forms or network.</p>}
       {isLeft && (
         <p role="status">
           Links do not open in here. <Button onClick={() => void open()}>Show the page again</Button>
         </p>
       )}
-      <iframe ref={frame} className="made-page" sandbox="" title="The page that an agent made" referrerPolicy="no-referrer" onLoad={loaded} />
+      <iframe ref={frame} className="made-page" sandbox="" title={drawing ?? "The page that an agent made"} referrerPolicy="no-referrer" onLoad={loaded} />
     </>
   );
 }
@@ -109,19 +109,25 @@ export function MadeFile({ at, file: { name, media, size, show, only_bytes = fal
   }, [isShown]);
   return (
     <>
-      <About at={at} name={name} kind={kind} size={size} />
+      <About at={at} name={name} isNamed={title === name} kind={kind} size={size} />
       {by && <Inside at={at} by={by} since={since} aim={aim} title={title} isOther={only_bytes} onRead={onRead} onTold={onTold} />}
-      {show === "frame" && <MadePage at={at} onRead={onRead} />}
+      {show === "frame" && <MadePage at={at} drawing={/^image\//.test(media) ? title : undefined} onRead={onRead} />}
       {show === "image" && <Picture at={at} title={title} onRead={onRead} />}
     </>
   );
 }
 
 /** What a file is, and the way to have it. */
-export const About = ({ at, name, kind, size }: { at: Lies; name: string; kind: string; size?: number | undefined }) => (
+export const About = ({ at, name, isNamed = false, kind, size }: { at: Lies; name: string; /** Whether its name stands above already. */ isNamed?: boolean; kind: string; size?: number | undefined }) => (
   <p className="soft made-about">
     <span>
-      <bdi>{name}</bdi>, {kind}
+      {isNamed ? (
+        large(kind)
+      ) : (
+        <>
+          <bdi>{name}</bdi>, {kind}
+        </>
+      )}
       {size !== undefined && `, ${sizeOf(size)}`}
       {(kind === "Word" || kind === "PowerPoint") && ", simple view"}
     </span>

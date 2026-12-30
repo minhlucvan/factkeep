@@ -7,8 +7,6 @@ import { AT_WORK, TODAY } from "./questions.ts";
 import { useGoing, useSpace, useWords } from "./using.tsx";
 import { whyOf } from "./words.ts";
 
-const EXAMPLES = ["Put two pages in order: they have different prices for the same supplier", "Get ready for a fair: we are there on 14 March, with a stand", "A guide for new people: the first week, who to ask and where things are"];
-
 /** Where the words lie that nobody sent yet. */
 export const JOB_WORDS = ["new job", "words"] as const;
 
@@ -43,7 +41,6 @@ export function NewJob({ below, onBegun }: { below: string; onBegun?: () => void
         setWords(now);
         setWhy("");
       }}
-      examples={EXAMPLES}
       why={why}
       isSending={isSending}
       onSend={() => void send()}

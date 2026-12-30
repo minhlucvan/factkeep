@@ -39,7 +39,7 @@ import { coming } from "../on-need.ts";
 import { touchedIn, useDoes, useLooked } from "./doing.ts";
 import { beforeTrash } from "./thrown.ts";
 import { noPage, useEditor, useWriting } from "./own-text.ts";
-import { NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
+import { isWayOnly, NoPage, ToWhatIsThere, useEmpty } from "./empty.tsx";
 import type { TabsNow, Writing } from "./editor/index.tsx";
 import { firstKeys, writeKept } from "./first-keys.ts";
 import { copyPage, makePage, wasBegun } from "./making.ts";
@@ -124,7 +124,7 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   return (
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />} side={beside && <PageBeside key={beside} place={beside} />}>
       <Leaving onLeave={(isHere) => (wasHere.current = isHere)} />
-      {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} isAtOnce={isMandate(place) && version === undefined} />}
+      {own?.page && !own.page.opens && <ToWhatIsThere address={addressOf(place, own.page)} isAtOnce={isWayOnly(own, version) || (isMandate(place) && version === undefined)} />}
       {why !== undefined && !isNone && <p role="alert">{whyOf(why)}</p>}
       {isNone && !isAsking && <NoPage place={place} empty={isOurs(place) ? "taken" : empty} why={whyNotKnown} />}
       {isThere && !isAsking ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}

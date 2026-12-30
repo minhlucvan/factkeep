@@ -27,7 +27,6 @@ export function Tips({ scope }: { scope: string }) {
   const chosen = choices.find(({ id }) => id === scope);
   return (
     <Page look={LOOKS.tips} title="Tips">
-      <p className="soft">What agents learned while they worked. An agent that takes a task gets the ones that fit.</p>
       <div className="rest-bar">
         <Menu
           trigger={<Button kind="quiet" aria-label={`${chosen?.name}. Choose a place`}>{chosen?.name}</Button>}

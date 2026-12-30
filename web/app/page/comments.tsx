@@ -184,7 +184,7 @@ const saidTo = (mentions: readonly string[]): string => {
   return says || "Saved. A comment stays, and can be resolved.";
 };
 
-const HINT = "Add a comment. @ asks a person or an agent";
+const HINT = "Add a comment";
 const DIFFERENT = "What should be different?";
 
 /** The open threads about the page, and the line to begin one, below its properties. */

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { type Going, GoingContext } from "../using.tsx";
-import { emptyBy, NoPage } from "./empty.tsx";
+import { emptyBy, isWayOnly, NoPage } from "./empty.tsx";
 
 const PLACE = "shop/price";
 const going = { link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
@@ -24,4 +24,14 @@ test("a place with a single fact leads to it", () => {
 test("nobody hears that there is no page before that is known", () => {
   expect(renderToStaticMarkup(<NoPage place={PLACE} empty="unknown" why={undefined} />)).not.toContain("There is no page here.");
   expect(renderToStaticMarkup(<NoPage place={PLACE} empty="free" why={undefined} />)).toContain("There is no page here.");
+});
+
+test("a file opens at once, and nobody stops at a page that only leads to it", () => {
+  const file = { page: { opens: false }, below: 0 };
+  expect(isWayOnly(file, undefined)).toBe(true);
+  expect(isWayOnly({ page: { opens: true }, below: 0 }, undefined)).toBe(false);
+  expect(isWayOnly({ page: null, below: 0 }, undefined)).toBe(false);
+  // Pages that lie in it stand on this page and on no other.
+  expect(isWayOnly({ ...file, below: 2 }, undefined)).toBe(false);
+  expect(isWayOnly(file, 3), "somebody asked for this version").toBe(false);
 });

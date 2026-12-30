@@ -34,3 +34,10 @@ test("each kind stands below Kinds with its own sign, and those of Factkeep keep
     { key: "types/variety", name: "Variety", look: { sign: "leaf", tone: "green" }, isFixed: false },
   ]);
 });
+
+test("a file is marked at the side while it is open, and nothing that lies outside the pages is", () => {
+  const at = (path: string) => hereOf({ path, query: new URLSearchParams() });
+  expect(at("/w/fairs/spring/price-list-pdf")).toBe("fairs/spring/price-list-pdf");
+  expect(at("/w/agents/penna")).toBeNull();
+  expect(at("/w/sys/drafts/9/letter")).toBeNull();
+});

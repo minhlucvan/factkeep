@@ -89,10 +89,6 @@
 .dialog.wide > [role="alert"] {
   margin-top: 12px;
 }
-.fast {
-  margin: 14px 0 0;
-  font-size: 0.8125rem;
-}
 /* What a person needs, and the pages that an agent would write for it. */
 .asked-before {
   display: flex;
@@ -123,7 +119,7 @@
   gap: 8px;
   margin-top: 14px;
 }
-.dialog.wide > p:not(.fast, [role="alert"]) {
+.dialog.wide > p:not([role="alert"]) {
   margin: 0 0 6px;
 }
 .would {
@@ -187,8 +183,5 @@
   }
   .starts button {
     padding: 8px;
-  }
-  .fast {
-    display: none;
   }
 }

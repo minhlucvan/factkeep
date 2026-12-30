@@ -7,11 +7,11 @@ import { AGENTS } from "./questions.ts";
 import { useAnswer } from "./using.tsx";
 import "./box.css";
 
-type Own = { words: string; onWords: (words: string) => void; examples: readonly string[]; why: string; isSending: boolean; onSend: () => void };
+type Own = { words: string; onWords: (words: string) => void; why: string; isSending: boolean; onSend: () => void };
 
-/** The one box in which a person says what they need: words, Send, and examples to begin with. It asks for no agent, and who
- * wants a certain one begins with `@` and its name. What stands before the colon of an example is on its button. */
-export function Box({ words, onWords, examples, why, isSending, onSend }: Own) {
+/** The one box in which a person says what they need: words and Send. It asks for no agent, and who
+ * wants a certain one begins with `@` and its name. */
+export function Box({ words, onWords, why, isSending, onSend }: Own) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { value } = useAnswer<Agents>(AGENTS);
   const who = (value?.agents ?? []).filter(({ stands }) => stands !== "out").map(({ agent }) => agent);
@@ -48,21 +48,6 @@ export function Box({ words, onWords, examples, why, isSending, onSend }: Own) {
         </div>
       </div>
       {why && <p role="alert">{why}</p>}
-      <div className="examples">
-        {examples.map((one) => (
-          <button
-            key={one}
-            type="button"
-            disabled={words.trim() !== "" && !examples.includes(words)}
-            onClick={() => {
-              onWords(one);
-              field.current?.focus();
-            }}
-          >
-            {one.split(":")[0]}
-          </button>
-        ))}
-      </div>
     </form>
   );
 }

@@ -11,8 +11,6 @@ import { AGENTS, briefOf, BRIEFS, placesIn, TODAY } from "./questions.ts";
 import { useAnswer, useSpace, useTelling, useWords } from "./using.tsx";
 import { whyOf } from "./words.ts";
 
-/** Words to begin with. */
-const EXAMPLES = ["An open day in June: who comes, what we show and what it costs", "A guide for new people: the first week, who to ask and where things are", "Compare our two suppliers: prices, delivery and how well the things last"];
 /** Where the words lie that nobody sent yet. */
 const BOX = ["new page", "brief"] as const;
 
@@ -73,7 +71,6 @@ export function Need({ below, again, onAsked }: { below: string; again?: BriefSh
         setText(now);
         setWhy("");
       }}
-      examples={EXAMPLES}
       why={why}
       isSending={isSending}
       onSend={() => void send()}

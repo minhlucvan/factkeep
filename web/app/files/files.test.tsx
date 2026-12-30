@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { FileLook, LookedCell, LookedParagraph } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { columnName, linesOf, nextChanged, step, whatOf } from "./grid.ts";
-import { Grid, Simple } from "./shown.tsx";
+import { Grid, Missing, Simple } from "./shown.tsx";
 import { changedIn, isAllTold, isOpening, noWords, notShown, piecesOf, whatChanged, whyUnopened } from "./says.ts";
 
 const cell = (at: string, row: number, column: number, more: Partial<LookedCell> = {}): LookedCell => ({ at, row, column, shows: at, ...more });
@@ -140,9 +140,17 @@ test("a slide without words is one too, and a slide that is gone is not left out
 test("what is not shown is named, with how many there are", () => {
   expect(notShown(look({}))).toBeUndefined();
   expect(notShown(look({ not_shown: [{ what: "chart", count: 1 }, { what: "comment", count: 3 }] }))).toBe("Not shown here: 1 chart and 3 comments.");
-  expect(notShown(look({ not_shown: [{ what: "macro" }, { what: "no_result", count: 2 }, { what: "other", parts: ["xl/new.xml"] }] }))).toBe("Not shown here: macros, the results of 2 formulas and other parts (xl/new.xml).");
+  expect(notShown(look({ not_shown: [{ what: "macro" }, { what: "no_result", count: 2 }, { what: "other", parts: ["xl/new.xml"] }] }))).toBe("Not shown here: macros, the results of 2 formulas and 1 other part.");
   // A server that is newer than this page can name a kind that it does not know.
-  expect(notShown(look({ not_shown: [{ what: "hologram" as "chart", count: 2, parts: ["xl/h.xml"] }] }))).toBe("Not shown here: other parts (xl/h.xml).");
+  expect(notShown(look({ not_shown: [{ what: "hologram" as "chart", count: 2, parts: ["xl/h.xml"] }] }))).toBe("Not shown here: 1 other part.");
+  // Those names tell a reader nothing, but whoever says yes can see all of them.
+  const parts = ["docProps/app.xml", "ppt/slideMasters/slideMaster1.xml"];
+  expect(notShown(look({ not_shown: [{ what: "other", parts }] }))).toBe("Not shown here: 2 other parts.");
+  const html = renderToStaticMarkup(<Missing file={look({ not_shown: [{ what: "chart", count: 1 }, { what: "other", parts }] })} />);
+  expect(html).toContain("<summary>Not shown here: 1 chart and 2 other parts.</summary>");
+  expect(html).not.toContain("<details open");
+  for (const part of parts) expect(html).toContain(part);
+  expect(renderToStaticMarkup(<Missing file={look({ not_shown: [{ what: "chart", count: 1 }] })} />)).not.toContain("details");
 });
 
 /// Scenario: file-views: Too large, locked or damaged

@@ -4,7 +4,7 @@ import type { FileLook, LookedCell, LookedParagraph } from "../../client/shapes.
 import { Button } from "../../design/button.tsx";
 import { Gone, New } from "../comparing/index.tsx";
 import { columnName, isMarked, linesOf, nextChanged, step, whatOf, type Spot } from "./grid.ts";
-import { piecesOf, type InCell } from "./says.ts";
+import { notShown, othersIn, piecesOf, type InCell } from "./says.ts";
 
 const spotOf = ({ row, column }: Spot): string => `${row}.${column}`;
 
@@ -212,3 +212,22 @@ const TableIn = ({ rows }: { rows: InCell[][] }) => (
     </table>
   </div>
 );
+
+/** What the file has and nobody sees here. What is said by its place in the file alone is one press away. */
+export function Missing({ file }: { file: Pick<FileLook, "not_shown"> }) {
+  const [says, others] = [notShown(file), othersIn(file)];
+  if (!says) return null;
+  if (!others.length) return <p role="status">{says}</p>;
+  return (
+    <details className="missing">
+      <summary>{says}</summary>
+      <ul className="soft small">
+        {others.map((part) => (
+          <li key={part}>
+            <bdi>{part}</bdi>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

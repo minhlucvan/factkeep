@@ -96,7 +96,7 @@ const inSpace = (what: React.ReactNode) => {
 };
 
 // Scenario: task-plans: No agent is named
-test("the box is words, Send and examples, and asks for no agent", () => {
+test("the box is words and Send, and asks for no agent", () => {
   const html = inSpace(<NewJob below="" />);
   expect(html).toContain('aria-label="What do you need?"');
   expect(plain(html)).toContain("|Send|");

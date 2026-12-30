@@ -36,7 +36,7 @@ const CALLED: Partial<Record<NotShown["what"], readonly [string, string]>> = {
 function nameOf({ what, count, parts = [] }: NotShown): string {
   if (what === "no_result") return count === undefined ? "the results of formulas" : count === 1 ? "the result of 1 formula" : `the results of ${count.toLocaleString("en-GB")} formulas`;
   const called = CALLED[what];
-  if (!called) return `other parts${parts.length ? ` (${parts.join(", ")})` : ""}`;
+  if (!called) return parts.length ? many(parts.length, "other part") : "other parts";
   return count === undefined ? called[1] : many(count, ...called);
 }
 
@@ -47,6 +47,9 @@ export function notShown({ not_shown = [] }: Pick<FileLook, "not_shown">): strin
   if (last === undefined) return undefined;
   return `Not shown here: ${all.length ? `${all.join(", ")} and ` : ""}${last}.`;
 }
+
+/** The parts that nobody has a word for, by where each stands in the file. */
+export const othersIn = ({ not_shown = [] }: Pick<FileLook, "not_shown">): string[] => not_shown.flatMap(({ what, parts = [] }) => (what === "no_result" || CALLED[what] ? [] : parts));
 
 /** How many places are another than in the older version. */
 export const changedIn = ({ sheets = [], cells = [], paragraphs = [] }: FileLook): number =>

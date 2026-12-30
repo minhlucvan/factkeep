@@ -73,7 +73,8 @@ export function Today({ query }: { query: URLSearchParams }) {
             {isReady && values.total > 0 && <NewValues {...values} />}
             {isReady && values.tips > 0 && <NewTips />}
             {!isUnknown(mine.why) && <YourDay mine={mine.value} why={mine.why} />}
-            {value && <Rest day={value} decides={decides} />}
+            {/* It waits for the part above, which would push it down. */}
+            {value && (mine.value !== undefined || mine.why !== undefined) && <Rest day={value} decides={decides} />}
             <StoppedThemselves />
             <Recent />
           </>
@@ -383,9 +384,11 @@ function OneRow({ thing, known }: { thing: OneThing; known: WaitingOne | undefin
 }
 
 /** The tasks of this person. What ends this week stands open, and the rest is one press away. */
-function YourDay({ mine, why }: { mine: MyTasks | undefined; why: unknown }) {
+export function YourDay({ mine, why }: { mine: MyTasks | undefined; why: unknown }) {
   const { this_week = [], this_week_total = 0, later = [], later_total = 0, asked = [], asked_total = 0, done = [] } = mine ?? {};
   const today = doneToday(done, new Date());
+  // A day without a task needs no words, and nobody is told of a part that is not there yet.
+  if (mine ? !this_week.length && !today.length && !later.length && !asked.length : why === undefined) return null;
   return (
     <Section name="Your day" side={<NewWork isQuiet />}>
       {!mine ? (
@@ -394,7 +397,7 @@ function YourDay({ mine, why }: { mine: MyTasks | undefined; why: unknown }) {
         <TaskGroup
           mine={mine}
           groups={[
-            { name: "This week", lines: [...this_week, ...today], total: this_week_total + today.length, none: "Nothing planned for this week.", isOpen: true, isMine: true },
+            { name: "This week", lines: [...this_week, ...today], total: this_week_total + today.length, isOpen: true, isMine: true },
             { name: "Coming up", lines: later, total: later_total, isUnfolded: !this_week.length, isMine: true },
             { name: "You asked others", lines: asked, total: asked_total },
           ]}
@@ -474,7 +477,7 @@ function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }
     <>
       {groups.map((group) =>
         group.isOpen ? (
-          <Fragment key={group.name}>{group.lines.length ? list(group) : <p className="soft">{group.none}</p>}</Fragment>
+          <Fragment key={group.name}>{group.lines.length ? list(group) : group.none && <p className="soft">{group.none}</p>}</Fragment>
         ) : group.lines.length ? (
           <details key={group.name} className="more-tasks" open={group.isUnfolded}>
             <summary>
@@ -489,12 +492,12 @@ function TaskGroup({ mine, groups }: { mine: MyTasks; groups: readonly Group[] }
 }
 
 /** What went on without this person. */
-function Rest({ day, decides }: { day: Answer; decides: boolean }) {
+export function Rest({ day, decides }: { day: Answer; decides: boolean }) {
   const { me } = useSpace();
   const { link } = useGoing();
   const { mandates = [], sample = [], own, news, upto, unreadable = [] } = day;
   const all = link("/journal");
-  const isEmpty = !mandates.length && !(decides && sample.length) && !news?.total && !own?.total;
+  if (!mandates.length && !(decides && sample.length) && !news?.total && !own?.total && !unreadable.length) return null;
   return (
     <Section
       name="Went without you"
@@ -511,7 +514,6 @@ function Rest({ day, decides }: { day: Answer; decides: boolean }) {
           <Seen upto={upto} />
         </Part>
         <OwnChanges own={own} />
-        {isEmpty && <p className="soft">Nothing new.</p>}
         {unreadable.length > 0 && <p className="soft small calm">{`${unreadable.length} of what belongs here cannot be read.`}</p>}
       </div>
     </Section>

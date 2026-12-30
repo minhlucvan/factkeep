@@ -124,3 +124,20 @@
   box-shadow: 0 0 0 3px var(--yellow);
   background: var(--yellow);
 }
+/* The parts that only have a place in the file to be called by. */
+.missing {
+  margin: 0 0 12px;
+}
+.file-shown .missing summary {
+  border: 0;
+  font-weight: 400;
+  width: fit-content;
+  cursor: pointer;
+}
+.missing ul {
+  margin: 4px 0 0;
+}
+.thing .missing {
+  padding: 0;
+  border: 0;
+}

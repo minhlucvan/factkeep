@@ -27,7 +27,7 @@ A property of a kind belongs to all pages of that kind. "Take it off" removes it
    - **needed**
 4. Open **How a new one begins**, and write the text that each new page of the kind starts with.
 
-**Ready-made** has sets of kinds for an agency, a software team and a shop. They are only a start. "Undo" puts back what nobody used or changed yet.
+**More** at the top right has sets of kinds for an agency, a software team and a shop. They are only a start. "Undo" puts back what nobody used or changed yet.
 
 Six kinds come with Factkeep: Task, Project, Decision, Policy, Mandate and Meeting. You can add to them, but not rename them or throw them away.
 

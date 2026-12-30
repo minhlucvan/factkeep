@@ -79,7 +79,7 @@ const isNewPage = ({ key, version }: PageAt): boolean => version === 1 || isDraf
 
 /** What stands above all of a text, if there is no approved version to compare it with. */
 export const allIsNew = (one: PageAt): string =>
-  isNewPage(one) ? "All of it is new. Nothing stood there before." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
+  isNewPage(one) ? "All of it is new." : "This page was there before, but no earlier version of it is approved. So a yes is for all of it.";
 
 /** What it came from and what its yes does not name yet. `review` says what it rests on, and that stands there with its version. */
 export const fromElse = (from: readonly PageAt[], review: Pick<Reviewed, "sources"> | undefined): PageAt[] => {

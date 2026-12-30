@@ -42,6 +42,9 @@ export function hereOf({ path, query }: Pick<Place, "path" | "query">): string |
   if (path === "/trust") return query.has("mandates") || query.has("new") ? MANDATED : POLICIES;
   if (path === OWN[KIND]) return KIND;
   if (path === "/tasks" && query.has("new")) return query.get("in");
+  // A file has a page of its own. The other things that are stored stand at no place of the list.
+  const stored = path.startsWith("/w/") ? path.slice("/w/".length) : "";
+  if (stored) return /^(sys|agents)\//.test(stored) ? null : stored;
   return path.startsWith("/trust/") ? mandateAt(path.slice("/trust/".length)) : placeIn(path, query);
 }
 

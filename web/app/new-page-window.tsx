@@ -119,7 +119,6 @@ export function Window({ below, first, onPlace, onBegin, onClose }: { below: str
         </>
       )}
       <Begin starts={startsOf(kinds.value?.kinds ?? (kinds.why === undefined ? undefined : null), below)} why={why} onBegin={begin} isSecond={isKnown} />
-      <p className="soft fast">Hold ⌥ while you press + and an empty page opens at once.</p>
     </Dialog>
   );
 }

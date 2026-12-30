@@ -26,25 +26,6 @@
   margin-inline-start: auto;
   white-space: nowrap;
 }
-.examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-.examples button {
-  padding: 3px 10px;
-  border-radius: 99px;
-  background: var(--hover);
-  color: var(--soft);
-  font-size: 0.84375rem;
-}
-.examples button:hover {
-  color: var(--ink);
-}
-.examples button:disabled {
-  opacity: 0.5;
-}
 .need > [role="alert"] {
   margin: 8px 0 0;
   font-size: 0.875rem;

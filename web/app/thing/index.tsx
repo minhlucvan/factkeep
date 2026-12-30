@@ -6,7 +6,7 @@ import { Button } from "../../design/button.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
-import { Page, Versions, Waiting, type Step } from "../frame/index.tsx";
+import { Page, Star, Versions, Waiting, type Step } from "../frame/index.tsx";
 import { toPage } from "../heights.ts";
 import { isFolder } from "../journal/index.tsx";
 import { Leaving } from "../keyboard.tsx";
@@ -71,18 +71,19 @@ const newestOf = (key: string, { version, since }: Asked): string =>
   version ? reviewOf(key, version, since) : `/api/artifact?${new URLSearchParams({ key, ...(since && { since: String(since) }) })}`;
 
 const looksLike = (key: string) => (isHandbook(key) ? LOOKS.agent : isFolder(key) ? { sign: "folder", tone: "grey" } as const : lookOf(key, {}));
-const wayTo = (key: string, space: string): Step[] =>
+const wayTo = (key: string, space: string, called: Called["names"] = {}): Step[] =>
   isHandbook(key) ? [{ name: "Members", to: "/people" }, { name: nameOf(key), to: `/${key}` }]
-  : isMandate(key) ? [{ name: "Mandates", to: "/pages/mandates" }]
+  : isMandate(key) ? [{ name: "Mandates", to: "/trust?mandates" }]
   : isDraft(key) ? [{ name: "Today", to: "/today" }]
   : key.startsWith("sys/") ? [{ name: space, to: "/pages" }]
   : tipsBeside(key) !== undefined ? [{ name: "Tips", to: tipsBeside(key)! }]
-  : parents(key).map((one) => ({ name: placeName(one), to: folderAddress(one) }));
+  : parents(key).map((one) => ({ name: called[one] ?? placeName(one), to: folderAddress(one) }));
 
 function One({ name, review, asked, question, parts, onNewer }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes; /** Shows the newer version, if one came while this one was read. */ onNewer: (() => void) | undefined }) {
   const { me } = useSpace();
   const { version, latest, before, standing, decision, unreadable } = review;
   const title = nameOfThing(review);
+  const { value: called } = useAnswer<Called>(calledOf(name.startsWith("sys/") ? [] : parents(name)));
   const address = (version: number, more = "") => `/w/${name}?v=${version}${more}`;
   const since = asked.since ?? undefined;
   const older = since ?? before ?? (version > 1 ? version - 1 : null);
@@ -91,8 +92,13 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
     <Page
       look={looksLike(name)}
       title={title}
-      way={wayTo(name, me.title)}
-      tools={<Versions place={name} now={version} addressOf={(one) => address(one)} />}
+      way={wayTo(name, me.title, called?.names)}
+      tools={
+        <>
+          {review.file && !name.startsWith("sys/") && <Star key={name} place={name} />}
+          <Versions place={name} now={version} addressOf={(one) => address(one)} />
+        </>
+      }
       isWide={asked.isBeside || (review.file !== undefined && kindOf(review.file.name) === "Excel")}
     >
       <div className="told">
@@ -238,7 +244,7 @@ function OneFile({ at, file: { path, change }, question, since, isFirst, aim, on
       </summary>
       {!isOpen ? null : !value ? <Waiting why={why} /> : value.show === "text" ? <Compared told={value} isWhole /> : value.show === "image" ? <Picture at={at} title={path} /> : value.show === "frame" ? <MadePage at={at} /> : by ? (
         <>
-          <About at={at} name={path.slice(path.lastIndexOf("/") + 1)} kind={kindOf(path)} size={value.size} />
+          <About at={at} name={path.slice(path.lastIndexOf("/") + 1)} isNamed kind={kindOf(path)} size={value.size} />
           <Inside at={at} by={by} since={value.change ? since : null} aim={aim} title={path} isOther={value.change === "changed"} onRead={() => onRead(path)} />
         </>
       ) : <p role="alert">This file cannot be shown as text. Read how it is stored before you decide.</p>}

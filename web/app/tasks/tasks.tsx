@@ -44,7 +44,6 @@ export function Tasks({ query }: { query: URLSearchParams }) {
   return (
     <Page look={LOOKS.tasks} title="Tasks" heading={heading} isWide>
       <div className="coll">
-        <p className="soft under">All tasks of all pages</p>
         <Views all={[one("person", "By person", "person"), one("page", "By page", "doc"), one("board", "Board", "board")]}>
           <Bar chosen={chosen} view={view} />
         </Views>

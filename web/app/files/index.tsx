@@ -7,8 +7,8 @@ import { Tabs } from "../../design/tabs.tsx";
 import { lookedAt } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { sentence, whyOf } from "../words.ts";
-import { isAllTold, isOpening, noWords, notCompared, notShown, whatChanged, whyUnopened } from "./says.ts";
-import { Grid, Simple } from "./shown.tsx";
+import { isAllTold, isOpening, noWords, notCompared, whatChanged, whyUnopened } from "./says.ts";
+import { Grid, Missing, Simple } from "./shown.tsx";
 import "./files.css";
 
 type Lies = { name: string; version: number; path?: string };
@@ -45,12 +45,11 @@ function Look({ at: { name, version, path }, since, aim, isOther = false, onRead
   const nothing = noWords(file);
   const { sheets = [] } = file;
   const sheet = chosen ?? found?.file.sheet ?? file.sheet;
-  const missing = notShown(file);
   const uncompared = since ? notCompared(file, since) : undefined;
   const changed = whatChanged(file, since, isOther);
   return (
     <div className="file-shown">
-      {missing && <p role="status">{missing}</p>}
+      <Missing file={file} />
       {uncompared && <p role="status">{uncompared}</p>}
       {changed && <p className="soft small">{changed}</p>}
       {sheets.length > 1 && sheet !== undefined && <Tabs name="Sheets" all={sheets.map(({ name, hidden, gone, changed }) => ({ id: name, name: `${name}${gone ? ", gone" : hidden ? ", hidden" : ""}`, ...(changed && { count: changed }) }))} at={sheet} onChoose={setChosen} />}

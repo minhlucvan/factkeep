@@ -154,10 +154,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
           {words.trim() && (
             <button type="button" onClick={ask}>
               <Sign name="ask" />
-              <span>
-                {`Ask “${words.trim()}” on this page`}
-                <small>An agent answers in the page</small>
-              </span>
+              {`Ask “${words.trim()}” on this page`}
             </button>
           )}
         </>

@@ -18,6 +18,7 @@ export function Saved() {
   const now = useSyncExternalStore(
     useCallback((tell: () => void) => space.watchSaved(tell), [space]),
     () => space.saved,
+    () => space.saved,
   );
   return <span id="saved">{SAVED[now]}</span>;
 }

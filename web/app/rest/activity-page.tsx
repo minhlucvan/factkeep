@@ -20,7 +20,6 @@ export function Activity() {
   const { link } = useGoing();
   return (
     <Page look={LOOKS.activity} title="Activity">
-      <p className="soft">The last change of each thing, the newest first. New ones appear by themselves.</p>
       {!value ? (
         <Waiting why={why} />
       ) : value.changed.length ? (
