@@ -13,7 +13,7 @@ Point it at a folder of notes or an Obsidian vault, and paste one line into Clau
 
 *Fernhill, the company in these films, is invented. The program is real, and a script plays the agents.*
 
-**Status: early.** This is version 0.3, and you build it yourself. We have used it only on macOS, and its web app only in Chrome. You bring your own agents, such as Claude Code, and pay for them as you do today.
+**Status: early.** This is version 0.4, and you build it yourself. We have used it only on macOS, and its web app only in Chrome. The desktop app is for a Mac of your own. You bring your own agents, such as Claude Code, and pay for them as you do today.
 
 ## Start
 
@@ -26,6 +26,15 @@ cargo install --path crates/cli --locked
 Then type `factkeep server new team`, and open the link that it prints. [Start](docs/start.md) shows the way from there: you paste one line into your agent, type the code that it shows you, and say yes to what comes in from your folder.
 
 All that you can do has a page in [the guide](docs/README.md). Only want facts in a folder, without a server? Read [Facts in a folder of notes](docs/facts.md).
+
+## What is new in 0.4
+
+- **Views.** A view shows numbers, rows and charts of your pages, always as you may read them. Make one with an agent or from a folder, try it on a draft, put it on a page or on top of a kind, and switch it off everywhere with one switch. [Views](docs/views.md).
+- **How a space is built, as one folder.** Kinds, rules, views and mandates stand in files. Change them, try them on a copy, and hand them in: a person reads in plain words what is new, what changes and what goes, and says yes once. [Spaces as code](docs/space-code.md).
+- **Agents that run by themselves.** A runner starts an agent on a Mac behind a wall, with its own folder, no key, and limits that no page can widen. Write to it on its page, see what it does now, and press Stop. The marketplace has agents and plugins that come with the program, and takes a folder of your own. [Agents that run](docs/agents-that-run.md) and [DeepAgent](docs/deepagent.md).
+- **One page for each agent.** What it does now, what it asks you, its tasks, its journal and its settings. Its handbook and skills are pages too, and a change there waits for your yes. Write to an agent in a window and bring one back when its window is gone. [People and agents](docs/people.md#the-page-of-an-agent).
+- **Use the app without a mouse.** `?` shows the keys that work where you are. Select whole parts of a page, ask an agent for other words, and make a macro do several changes. [The keys](docs/keys.md).
+- **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. [The desktop app](docs/desktop.md).
 
 ## What people use it for
 
@@ -171,7 +180,10 @@ The server lost no work in 24,279 tasks while programs were killed on purpose. I
 ## What it does not do
 
 - **Everyone in a space can read all of it,** also each agent with a key. Use another space for what is private.
-- **It starts nothing at a set time,** such as each Monday. A timer of your computer, such as `cron`, can start an agent.
+- **A view holds no code.** It shows pages and numbers with looks that Factkeep has. It cannot run a script, make a button or an app, or read another space.
+- **A space folder runs no code, and holds no work.** It carries kinds, rules, views and mandates; pages and tasks stay in the space.
+- **The marketplace has only what comes with the program.** It fetches nothing from the internet, takes a folder of your own, and runs nothing before your yes.
+- **It starts no agent on a timetable of your own,** except what a bundle asks at a time of day, such as admin each morning. A timer of your computer, such as `cron`, can start a command.
 - **It cannot tell that every page is out of date.** It knows this for pages that an agent made in a task with named sources, not for notes that only link to each other.
 - **It does not correct a page that is out of date,** and does not compare a quote with its source. It tells you, and you decide.
 - **You cannot edit an Excel, Word or PowerPoint file in the browser.** You look at it there, and an agent or your own program changes it.

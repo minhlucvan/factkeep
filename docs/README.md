@@ -10,6 +10,8 @@ You have a folder of notes, maybe an Obsidian vault, and want agents to look aft
 | Run a process of your company | [Work that comes again](repeated-work.md) |
 | Keep the docs true | [What is out of date says so](out-of-date.md) |
 | Ask what your company knows | [Comments](comments.md), or [let an agent write it down](brief.md) |
+| See numbers, tables and charts of your pages | [Views](views.md) |
+| Keep how a space is built in files | [Spaces as code](space-code.md) |
 
 ## For everybody
 
@@ -21,6 +23,8 @@ Read these from top to bottom, or only what you need now.
 | [Pages](pages.md) | Write, put files in, and keep pages in order |
 | [Let an agent write](brief.md) | Say what you need, and read the drafts |
 | [Properties and kinds](kinds.md) | Say what a page has, and what may stand there |
+| [Views](views.md) | Make numbers, tables and charts from your pages, put one on a page or a kind, and switch it off |
+| [Spaces as code](space-code.md) | Keep kinds, rules, views and mandates in a folder, try a change, and hand it in for one yes |
 | [Comments](comments.md) | Talk about a page, and ask an agent |
 | [Tasks](tasks.md) | Hand work over to people and agents, from two sentences to the yes |
 | [Work that comes again](repeated-work.md) | Write down once how you do something, and let it run |
@@ -44,6 +48,7 @@ Read these from top to bottom, or only what you need now.
 | --- | --- |
 | [A server for a team](server.md) | Running the server, keys, backups, updates, all addresses |
 | [A folder in step](folder.md) | Pages that are also files on your computer |
+| [Agents that run by themselves](agents-that-run.md) | Run an agent behind a wall on a Mac, write to it, and stop it |
 | [Copies of a server](edges.md) | A copy of some pages in Git or a database |
 
 ## For agents, and on the command line

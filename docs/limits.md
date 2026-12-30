@@ -1,6 +1,6 @@
 # Limits
 
-What does not work in Factkeep 0.3, what can surprise you, and what nobody has tested yet.
+What does not work in Factkeep 0.4, what can surprise you, and what nobody has tested yet.
 
 ## Not there yet
 
@@ -218,6 +218,9 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **An agent cannot move a page to where other mandates work,** or out from under one. It is refused, with the names of these mandates. What may count without your yes would change with the place, so a person moves such a page.
 - **Another program that runs as you can read the key of the model.** It stands in `runner.toml` on that Mac, which only you can read. The agent behind its wall cannot.
 - **DeepAgent works only on a Mac for now.** On Linux and Windows no such agent starts, and the runner says so.
+- **At most 20 messages wait for one agent,** and a Stop always gets through. A message is given at most once: if the runner ends in between, the page says that it is not known whether it was read, and does not send it again by itself. A message is not a task, and an agent writes no message to another agent.
+- **Calls that fail at the model use no tokens, but count.** After three failures in a row the next call waits, up to a minute; after 100 failed calls in one day the agent stops until the next day in UTC. A refused key or an account with no money stops the agent until a person lets it go on. DeepSeek may still charge for a call that failed.
+- **The tokens of today that a page shows are held in the memory of the server.** After the server starts again it says that they are not known yet, until the runner tells them again. Five sessions in a row without a result stop the agent until a person lets it go on; an empty budget or a Stop of a person does not count.
 - **A question or a fact can still mislead an agent.** They lie in files of their own, apart from the instructions, and are marked as text to read. That lowers the risk and does not remove it.
 - **What an agent hands in is not cleaned of secrets.** So a tool with an agent cannot ask for settings in `env`. Let a script before it use them. The last words of an agent that failed stay on the computer of the runner.
 - **A trigger asks in the name of the runner, with its rights.** What it asks looks in the history as if the runner had asked by itself. The event of the question says which trigger it was.
@@ -258,6 +261,28 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 - **Everybody in the space can open a draft of a view.** A page shows the draft only to whoever asked for it and to whoever may approve. But it is a stored page, as every draft is.
 - **A chart over time can say that its pages changed too often to somebody who may open only a few of their versions.** So it can tell them that a page they may read has versions which are hidden from them. It says nothing of pages, sources and kinds that they may not read.
+- **A view is still written by an agent or a program.** The app shows a view, lets you turn the settings it offers, approve a version and switch it off. It has no form for `view.toml`; ask an agent to make or change one.
+- **A view holds no code.** In 0.4 it reads the pages of this space and shows them with the looks that Factkeep has. It cannot run a script, make a button or an app, read another space, or show data that is not in Factkeep.
+- **A view cannot be only for you.** Every view that has a yes stands for everybody in the space who may read its pages. "Only for me" is not there yet.
+- **A view answers within two seconds.** A read gives at most 10,000 rows, and a sum over more is not shown. A view over time follows at most 500 pages, 5,000 versions (1,000 when asked public by a day) and 60 points. A view stands at most three deep, and holds at most 8 reads (24 with the views inside it) and 50 looks (with those inside it). When there are more, it says so and shows no part as the whole.
+
+## Spaces as code
+
+- **The folder says how a space is built, and never what is being done.** Tasks, plans, questions and answers are not in it, and a hand-in cannot change them. The text of a kind and the text that a new page of it begins with are part of how it is built.
+- **A missing file or folder asks for nothing.** Deleting the folder of a kind, view or mandate changes nothing; a rule goes when its lines leave `rules.toml`. A hand-in never puts a kind into the trash; a person does that in the app.
+- **Comments in the files stay in your folder.** The space keeps no remarks from files, so another folder that gets the space does not see them. A change in the app does not take them out of a folder that is there already.
+- **A folder holds small text files.** At most 5,000 files, each of at most 1 MB. A link, a picture or a workbook is refused. A picture or workbook on the page of a kind stays in the space, and its bytes are never in the folder.
+- **A folder remembers its space.** It cannot be used against another space, and it cannot lie inside a vault; use a folder beside it. The files hold no ids, so a copy of the files without `.factkeep/` can start another space or a plugin.
+- **A yes is for what one person may approve.** Only a person may say yes, and only when they may approve all of it; an agent is refused, whatever its key allows. A mandate among the hand-in keeps its own yes. What a person may not read stands as "something here is closed to you", and they cannot say yes to a hand-in that changes it.
+- **No Git server, branches or pull requests.** Git is a copy that you keep yourself. Commit the folder, review it in your own host, and hand it in after the merge.
+- **The folder runs no code in 0.4, and changes no pages in bulk.** When a kind changes, `space check` names the pages that no longer fit, and an agent mends them as ordinary changes.
+
+## Marketplace
+
+- **The marketplace has only what comes with the program.** The server fetches nothing: there is no public list, no Git address, no update and no count of users. Adding one only brings its files in; nothing runs before a person's yes, and a plugin that is already there is refused.
+- **A folder of your own has at most 200 files.** Hidden files and `node_modules` stay on your computer. It must hold `plugin.toml` or `AGENTS.md` at its top, and it comes in under the name of the folder. Nobody checked it except for what looks like a key or a password.
+- **One question waits at a time.** "Look again now" sends the question that a plugin asks by itself, or else the last one; while one is open there is no second.
+- **A page can show what a plugin asked and what an agent answered.** The last answer stands on the page of the agent, and "When it starts" names when a plugin asks by itself and why it stopped. After the server starts again, the tokens are not known until the runner tells them again.
 
 ## The graph
 
