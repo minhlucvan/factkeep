@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use factkeep_contract::{
-    Act, Artifact, At, Author, Body, Changed, Commit, CommitId, Committed, Dependency, Evidence, Expected,
-    Fact, Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Ruling, Status, Store,
+    Act, Artifact, Asks, At, Author, Body, Changed, Commit, CommitId, Committed, Dependency, Evidence,
+    Expected, Fact, Folder, FromFile, Key, Kind, LeftOut, Page, Part, Record, Review, Ruling, Status, Store,
     StoreError, Timestamp, Unreadable, Version, Write,
 };
 use factkeep_core::page_key;
@@ -472,7 +472,7 @@ fn write_by(store: &MemoryStore, at: &str, fact: Fact, by: Author) {
 
 fn artifact(text: &str) -> Artifact {
     let body = Body::Markdown(text.into());
-    Artifact { title: "A page".into(), body, cites: Vec::new(), from_file: None, trashed: false }
+    Artifact { title: "A page".into(), body, cites: Vec::new(), from_file: None, trashed: false, asks: None }
 }
 
 fn page(text: &str) -> factkeep_contract::Value {
@@ -1323,6 +1323,26 @@ fn a_file_that_is_gone_moves_its_page_to_the_trash() {
     assert_eq!(world.round().sent, ["notes/a.md"]);
     assert!(!world.is_trashed("wiki/notes/a"));
     assert_eq!(world.versions("wiki/notes/a").len(), 5);
+    world.assert_quiet();
+}
+
+/// Scenario: approved-trash: An agent throws away an approved page
+#[test]
+fn a_page_that_should_go_keeps_its_file_until_a_person_says_yes() {
+    let world = World::new(&[("notes/a.md", b"one"), ("notes/b.md", b"two")]);
+    world.round();
+    let name = binh().person.unwrap();
+    let mut yes = Fact::new(Review::new(Act::Approve, name).to_value(), Kind::Asserted, Status::Proposed);
+    yes.rests_on = vec![Dependency::new(key("wiki/notes/a"), Version(1))];
+    world.write(Review::decision_key(&key("wiki/notes/a")).as_str(), yes);
+    world.round();
+    let fact = world.versions("wiki/notes/a").pop().unwrap().fact;
+    let artifact = Artifact { asks: Some(Asks::Trash), ..Artifact::read(&fact).unwrap().unwrap() };
+    world.write("wiki/notes/a", Fact { value: artifact.to_value(), ..fact });
+    world.round();
+    assert_eq!(world.file("notes/a.md"), "one");
+    // It is asked once, and no round asks again.
+    assert_eq!(world.versions("wiki/notes/a").len(), 2);
     world.assert_quiet();
 }
 

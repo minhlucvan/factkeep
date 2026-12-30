@@ -2,19 +2,20 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use factkeep_app::{is_shown, searched, writers};
+use factkeep_app::{is_shown, searched, searched_files, writers};
 use factkeep_contract::{
     Artifact, Author, Body, Dependency, FactId, FromFile, Key, Record, Status, Timestamp, Version, is_kept,
 };
 use factkeep_review::{Field, FieldValue, Link, Names, PagePart, fields, links, parts};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use super::words::cut;
 use crate::listing::is_listed;
 
 /// Goes up whenever the lines of [`Derived`] change for a record that stayed the same, also if only a rule in the core
 /// did. An index with another number is built anew.
-pub(crate) const FORMAT: u32 = 6;
+pub(crate) const FORMAT: u32 = 7;
 
 /// The lines of one fact.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
@@ -32,6 +33,10 @@ pub(crate) struct Derived {
     pub(crate) links: BTreeMap<String, BTreeSet<String>>,
     /// Its title, its address and its text, cut into words. Nothing if no search finds it.
     pub(crate) words: Option<[String; 3]>,
+    /// Its files that a search looks into, as the JSON of an artifact without a title. Reading them takes long, so their
+    /// words come later: see `files.rs`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) files: Option<String>,
     /// What whoever finds facts over MCP looks through. Nothing if no list of facts shows it.
     pub(crate) says: Option<Says>,
 }
@@ -118,6 +123,18 @@ impl Derived {
             let away = links.filter(|(_, link)| !link.place().1.is_empty());
             derived.links = away.map(|(written, link)| (written, wanted(&link))).collect();
             derived.words = Some([cut(&small.title), cut(name), cut(text)]);
+            let files = body.as_ref().and_then(searched_files);
+            derived.files = files.map(|body| {
+                let bare = Artifact {
+                    title: String::new(),
+                    body,
+                    cites: Vec::new(),
+                    from_file: None,
+                    trashed: false,
+                    asks: None,
+                };
+                json!(bare).to_string()
+            });
         }
         derived.small = Some(small);
         derived

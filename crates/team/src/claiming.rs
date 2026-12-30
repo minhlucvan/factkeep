@@ -13,6 +13,7 @@ use factkeep_core::{
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::index::{by_a_person, cannot_be_read, is_lately};
 use crate::members::only_answers;
+use crate::planning::plan_waits;
 use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
 use crate::steps::{First, noes, refused, wanted as wanted_by, way_out, with_noes};
 use crate::team::{ROUNDS, Team, is_ours};
@@ -187,7 +188,10 @@ impl<S: Store> Team<S> {
         }
         let before: BTreeMap<Key, Task> =
             task.after.iter().filter_map(|key| Some((key.clone(), self.task_in(known.get(key)?)?))).collect();
-        let first = self.first(&before).await?;
+        let mut first = self.first(&before).await?;
+        if task.plan.is_some() || task.planned.is_some() {
+            first = first.waits_for_work_only(&before);
+        }
         let locks: Vec<Option<Lock>> =
             lock_keys.iter().map(|key| Lock::read(&known.get(key)?.fact)).collect();
         let now = self.now();
@@ -210,6 +214,7 @@ impl<S: Store> Team<S> {
                     Some(question) => self.instructions(question).await?,
                     None => None,
                 };
+                let comments = self.beside_the_plan(who, &task).await;
                 return Ok(Some(Claimed {
                     held: Held { task: key.clone(), claim: version },
                     new_words: Self::new_words(&task, version),
@@ -219,6 +224,7 @@ impl<S: Store> Team<S> {
                     from_outside,
                     on_trial: self.is_on_trial(who),
                     trying: self.trying(who).filter(|_| !runner),
+                    comments,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -311,6 +317,7 @@ impl<S: Store> Team<S> {
             .filter(|page| !agent.expected.iter().any(|one| one.key == page.key));
         expected.extend(unmoved);
         let done = self.commit(who, writes, expected).await?;
+        let comments = if done.is_some() { self.beside_the_plan(who, &task).await } else { Vec::new() };
         Ok(done.map(|done| Claimed {
             held: Held { task: key.clone(), claim: done.versions[0] },
             task,
@@ -320,6 +327,7 @@ impl<S: Store> Team<S> {
             on_trial: self.is_on_trial(who),
             new_words: None,
             trying: self.trying(who).filter(|_| !runner),
+            comments,
         }))
     }
 
@@ -391,6 +399,7 @@ impl<S: Store> Team<S> {
                     on_trial: self.is_on_trial(who),
                     new_words,
                     trying: None,
+                    comments: Vec::new(),
                 });
             }
         }
@@ -473,7 +482,17 @@ impl<S: Store> Team<S> {
                 )));
             }
             // Whoever drops the task needs to know nothing about those that come first.
-            let first = if answer.drop { First::default() } else { self.first(&before).await? };
+            let mut first = if answer.drop { First::default() } else { self.first(&before).await? };
+            if task.plan.is_some() || task.planned.is_some() {
+                first = first.waits_for_work_only(&before);
+            }
+            if !answer.drop && plan_waits(&task) {
+                return Err(Error::Invalid(format!(
+                    "the plan of `{}` waits for a yes: start it with `plan.start`, or say with `plan.change` what should \
+                     be different",
+                    answer.task
+                )));
+            }
             let before = first.states;
             let states = task.after.iter().map(|key| (key, before.get(key)));
             let why = match turn(&answer.task, &task.state, task.tries, states, [], self.now()) {
@@ -597,6 +616,9 @@ impl<S: Store> Team<S> {
         let (after, unmoved) = self.end_after(&holding.key, &holding.task).await?;
         writes.extend(after);
         expected.extend(unmoved);
+        let (tasks, unmoved) = self.end_with_job(&holding.key, &holding.task).await?;
+        writes.extend(tasks);
+        expected.extend(unmoved);
         let done = self.commit(who, writes, expected).await?;
         Ok(done.map(|done| done.versions[0]))
     }
@@ -634,15 +656,15 @@ impl<S: Store> Team<S> {
     }
 }
 
-fn is_mine(claim: &Claim, who: &Who) -> bool {
+pub(crate) fn is_mine(claim: &Claim, who: &Who) -> bool {
     claim.by == who.name.as_str() && claim.instance == who.instance
 }
 
-/// Notes who holds a task. Those of more than a day ago are left out, unless it is a step of a run.
+/// Notes who holds a task. Those of more than a day ago are left out, unless it is a step of a run or of a plan.
 fn remember(task: &mut Task, now: Timestamp) {
     let State::Claimed(Claim { by, instance, .. }) = &task.state else { return };
     // Of a step it stays known for good who worked on it, because they may not judge it. Each name is enough once.
-    let (is_step, all) = (task.step.is_some(), task.held_by.clone());
+    let (is_step, all) = (task.step.is_some() || task.planned.is_some(), task.held_by.clone());
     let last = |old: &Holder| !all.iter().any(|other| other.by == old.by && other.at > old.at);
     task.held_by.retain(|old| {
         (&old.by, &old.instance) != (by, instance) && (is_lately(old.at, now) || (is_step && last(old)))

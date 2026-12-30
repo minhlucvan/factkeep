@@ -16,6 +16,7 @@ use crate::Error;
 use crate::claiming::Holding;
 use crate::following::stand;
 use crate::index::{Signer, is_below};
+use crate::leaving::is_newest;
 use crate::mandates::{Brought, name_in_words};
 use crate::shapes::{Judge, Made, Push, Who};
 use crate::steps::waits_for;
@@ -321,6 +322,16 @@ impl<S: Store> Team<S> {
     pub(crate) async fn yes_to(&self, who: &Who, record: &Record) -> Result<Brought, Error> {
         let about = Dependency::new(record.key.clone(), record.version);
         let decision = Review::decision_key(&record.key);
+        if Artifact::asks(&record.fact).is_some() {
+            let both = [record.key.clone(), decision];
+            let histories = self.store().history(&both, At::Latest).await?;
+            let [versions, decisions] = histories.as_slice() else {
+                return Err(Error::NotFound(record.key.clone()));
+            };
+            is_newest(&record.key, record.version, versions)?;
+            let done = self.page_answered(who, &record.key, (versions, decisions), Act::Approve).await?;
+            return Ok(Brought { writes: done.writes, expected: done.expected, ..Brought::default() });
+        }
         let decisions = self.history(std::slice::from_ref(&decision)).await?.pop().unwrap_or_default();
         let mut yes = self.brought_by(&about, &record.fact.value).await?;
         yes.expected.extend([
@@ -368,7 +379,7 @@ impl<S: Store> Team<S> {
 const LET_ON_BY_HAND: &str = "a yes to a result whose work is not signed yet only lets that work go on, and Factkeep writes \
                               that itself: say yes with `factkeep team approve`, or on its page";
 
-fn approved(who: &Who, about: Dependency) -> Fact {
+pub(crate) fn approved(who: &Who, about: Dependency) -> Fact {
     let said = Review::new(Act::Approve, who.name.to_string());
     let mut yes = Fact::new(said.to_value(), Kind::Asserted, Status::Supported);
     yes.rests_on = vec![about];

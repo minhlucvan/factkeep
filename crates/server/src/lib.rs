@@ -8,6 +8,7 @@ mod api;
 mod app;
 mod asking;
 mod body;
+mod bytes;
 mod caller;
 mod collection;
 mod comparing;
@@ -65,6 +66,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use factkeep_contract::Clock;
 use tokio::sync::watch;
 
+use crate::bytes::Addresses;
 use crate::join::Joins;
 use crate::load::{Loads, Searches};
 use crate::news::line::Lines;
@@ -102,6 +104,8 @@ pub(crate) struct Server {
     mcp: mcp::Slot,
     /// The most bytes that a file may have.
     most_file: u64,
+    /// Where the bytes of one file can come in once.
+    addresses: Arc<Addresses>,
     /// What agents with a harness do right now.
     works: Works,
     /// Turns to `true` when the server shall stop.

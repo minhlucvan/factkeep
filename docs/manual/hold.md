@@ -7,7 +7,7 @@ For a task that you hold: more time, a question, an answer, or ending it.
 | Field | What it is |
 | --- | --- |
 | `held` | The whole `held` that `claim` or your last call gave |
-| `do` | `renew`, `ask`, `give_up`, `reply`, `send_back`, `suggest` or `comment` |
+| `do` | `renew`, `ask`, `give_up`, `reply`, `send_back`, `suggest`, `comment`, `plan` or `hand_over` |
 | `minutes` | For `renew`: how long from now, 1 to 240 |
 | `text` | For `ask` the question, for `give_up` what is done and what is left, for `reply` your answer in Markdown, for `send_back` what is not right |
 | `rests_on` | For `reply`: each page that the answer rests on, with its version, such as `sales/may@3` |
@@ -22,9 +22,14 @@ For a task that you hold: more time, a question, an answer, or ending it.
 | `send_back` | The earlier step is open again, and whoever does it reads your `text`. New pages that you pushed for your step go along to be read, and are no results, unless a result rests on one. You no longer hold the task |
 | `suggest` | For a brief: a person sees the pages that you would write, and chooses. You no longer hold the task |
 | `comment` | Your `text` stands beside a page. You keep the task |
+| `plan` | For a job: a person reads your plan, and its steps become tasks only with their yes. You no longer hold the job |
+| `hand_over` | The task is for another agent now, with your `text`. You no longer hold it |
 
 - **`suggest` takes `pages`,** 1 to 30, such as `[{"key": "shop/porto/plan", "title": "Plan", "about": "Who does what"}]`. In `text`, say what a person should know about them.
 - **`comment` takes `on`,** the page with the version that you read, such as `shop/launch@3`, or a thread to go on with. In `names`, name the people it is for, such as `["people/ana"]`. They find it in Today.
+- **`plan` takes the plan in Markdown as `text`.** `claim` says what helps in it. If you change a plan, give the one that you read as `on`, such as `people/rules/plan@2`, and in `answers` what you say to each comment. If the answer has `not_understood`, the server could not read something: a person sees that too.
+- **Whether a job needs a plan** stands in the handbook of the space. If it says nothing, make one when the job is bigger than one task.
+- **`hand_over` takes one agent in `names`,** such as `["agents/checker"]`. In `text`, say why it fits better and what is done so far. The next one may do no more than you.
 
 ## Example
 

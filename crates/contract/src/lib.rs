@@ -17,6 +17,7 @@ mod face;
 mod fact;
 mod folder;
 mod key;
+mod looked;
 mod mandate;
 mod member;
 mod message;
@@ -44,7 +45,7 @@ pub mod wire;
 pub use access::{Access, Level, WrongAccess};
 pub use address::{Address, Before, FactId, InvalidId, Meant};
 pub use artifact::{
-    Act, Artifact, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
+    Act, Artifact, Asks, Body, Bytes, Cite, File, FileRef, InvalidShape, Place, Review, Table, document_type,
 };
 pub use author::{Author, MAX_NAME};
 pub use bundle::{
@@ -62,6 +63,10 @@ pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
+pub use looked::{
+    FileLook, InSearch, InTable, LookedArea, LookedCell, LookedChange, LookedKind, LookedParagraph,
+    LookedSheet, LookedSlide, NotCompared, NotShown, NotShownKind, Unopened, UnopenedWhy,
+};
 pub use mandate::{
     AlsoLeft, AskJudge, AskTool, Check, CheckInWords, Checked, Corrections, Covers, Mandate, Pause, Rule,
     Ruling, Says, Stopped, StoppedBy, Tally, Word,
@@ -87,8 +92,8 @@ pub use store::{
 };
 pub use suggestion::{SaidOfTry, Suggestion, Tried, TryAct, TryState, Wrote};
 pub use task::{
-    Applied, Brief, BriefPage, Chosen, Claim, Closed, Drafted, Holder, Input, Lock, PageAnswer, PageQuestion,
-    State, Task, Tips, Wanted,
+    Applied, Brief, BriefPage, Chosen, Claim, Closed, Drafted, Handed, Holder, Input, Lock, PageAnswer,
+    PageQuestion, Plan, PlanAnswer, PlanYes, Planned, State, Task, Tips, Wanted,
 };
 pub use time::{Clock, InvalidTime, Timestamp};
 pub use tip::Tip;

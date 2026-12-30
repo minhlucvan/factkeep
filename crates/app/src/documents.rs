@@ -5,6 +5,7 @@
 //! asked for it keeps the files, and writes the artifact over the version that was read, and over no other one.
 
 mod keys;
+mod looked;
 mod since;
 
 use std::collections::{BTreeMap, HashMap};
@@ -19,6 +20,7 @@ use sha2::{Digest, Sha256};
 
 use crate::csv::{edited, to_csv};
 pub use keys::{look_for_keys, look_for_new_keys, unseen_files};
+pub use looked::{FileLine, LookAsk, look_at_file, searched_files, words_of_files};
 pub use since::{DocumentDiffers, what_differs};
 
 /// The most bytes of a card as JSON.
@@ -520,16 +522,10 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
         Body::Html(words) => return text("a page in HTML", words.clone(), false),
         Body::Table(table) => return text("a table, as CSV", to_csv(table), false),
         Body::Json(value) => return text("data in JSON", format!("{value:#}\n"), false),
-        Body::File(file) => (file.name.as_str(), file.bytes.clone()),
-        Body::Folder(files) => {
-            let names = || files.keys().map(String::as_str);
-            let asked =
-                file.ok_or_else(|| DocumentError::WhichFile(names().take(5).map(quoted).collect()))?;
-            let (name, FileRef { sha256, size }) = files.get_key_value(asked).ok_or_else(|| {
-                DocumentError::NoFile { asked: cut(asked), near: meant_files(asked, names().collect()) }
-            })?;
-            (name.as_str(), Bytes::Outside { sha256: sha256.clone(), size: *size })
-        }
+        Body::File(_) | Body::Folder(_) => match named(artifact, file)? {
+            Some(found) => found,
+            None => return Err(DocumentError::NoPart("this document has no file".into())),
+        },
     };
     let other = |what, why: String| Ok(Held::Other { what, why: DocumentError::NoWords(why) });
     if let Bytes::Outside { size, .. } = &bytes
@@ -562,6 +558,23 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
         }
         _ => other("a file", quoted(name)),
     }
+}
+
+/// The name and the bytes of the file that is asked for. `None` if the document has no files.
+fn named<'a>(artifact: &'a Artifact, file: Option<&str>) -> Result<Option<(&'a str, Bytes)>, DocumentError> {
+    Ok(match &artifact.body {
+        Body::File(file) => Some((file.name.as_str(), file.bytes.clone())),
+        Body::Folder(files) => {
+            let names = || files.keys().map(String::as_str);
+            let asked =
+                file.ok_or_else(|| DocumentError::WhichFile(names().take(5).map(quoted).collect()))?;
+            let (name, FileRef { sha256, size }) = files.get_key_value(asked).ok_or_else(|| {
+                DocumentError::NoFile { asked: cut(asked), near: meant_files(asked, names().collect()) }
+            })?;
+            Some((name.as_str(), Bytes::Outside { sha256: sha256.clone(), size: *size }))
+        }
+        _ => None,
+    })
 }
 
 /// The files that somebody could mean: with the same name in another folder, or with almost this path.

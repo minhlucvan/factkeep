@@ -16,9 +16,9 @@ pub struct AskBrief {
     /// the answer names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<Key>,
-    /// The agent.
-    #[serde(rename = "for")]
-    pub agent: Key,
+    /// The agent. Without one, any agent of the space can take it.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
 }
 
 /// Suggests the pages of a brief, and ends the claim. Only the agent that holds it does so.
@@ -115,9 +115,9 @@ pub struct BriefShown {
     pub text: String,
     /// The place.
     pub place: Key,
-    /// The agent.
-    #[serde(rename = "for")]
-    pub agent: Key,
+    /// The agent that it is for, or that took it last. None if nobody was named and nobody took it yet.
+    #[serde(default, rename = "for", skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Key>,
     /// When the agent last asked the server for anything. Only a server knows this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub heard_at: Option<Timestamp>,

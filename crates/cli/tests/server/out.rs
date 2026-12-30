@@ -43,7 +43,8 @@ fn all_good(answers: &[Answer]) {
 /// Every way in that needs a key, as `docs/openapi.json` has them, and the older ones that are not there.
 fn ways() -> Vec<(String, String)> {
     let all: Value = serde_json::from_str(include_str!("../../../../docs/openapi.json")).unwrap();
-    let open = ["/healthz", "/v1/join", "/v1/join/wait", "/v1/openapi.json", "/v1/me"];
+    // `/v1/bytes` takes no key, only a secret of its own. `bytes_once` sees that it ends with the agent.
+    let open = ["/healthz", "/v1/join", "/v1/join/wait", "/v1/openapi.json", "/v1/me", "/v1/bytes"];
     let mut ways = Vec::new();
     for (path, how) in all["paths"].as_object().unwrap() {
         if !open.contains(&path.as_str()) {

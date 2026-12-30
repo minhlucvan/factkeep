@@ -453,6 +453,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep renew` | Holds the task for `--minutes` from now, 30 if you give none and at most 240. `factkeep pull --minutes` in the folder of a task does the same, also to a shorter time |
 | `factkeep ask` | Asks a person. The task then waits for the answer |
 | `factkeep give-up` | Gives the task back with a note. With `--drop`, nobody shall do it |
+| `factkeep hand-over` | Gives a task that you hold to an agent that fits better, with why. The next one may do no more than you |
 | `factkeep reply` | Answers a question about a page with the words in a Markdown file. `--rests-on` names each page it rests on, with its version. It changes no page |
 | `factkeep answer` | Answers a task that waits. `--saw` is the version that you read. Only for a person |
 | `factkeep approve` | Approves one version of a fact or an artifact: the one that you name with `--saw`. Without `--saw`, the message names the newest, and a mandate is shown whole. It makes no new version. The draft of a task goes to the place that its agent suggested, to another one with `--place`, or nowhere with `--leave`. Only for a person |
@@ -463,6 +464,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep tips` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each tip, and how often it helped |
 | `factkeep playbook` | Shows, starts, skips and stops [work that comes again](#playbook) |
 | `factkeep thread` | [Talks about a page](#thread) |
+| `factkeep job` and `factkeep plan` | Give a job to the team, and [say yes to its plan](#job-and-plan) |
 | `factkeep brief` | Says what you need, and [an agent writes the pages that you choose](#brief) |
 | `factkeep suggestion` | Tries, shows and decides about [other words beside a page](#suggestion) |
 | `factkeep mandate` | [Approves a kind of change ahead of time](#mandate): lists, tries, stops and takes back |
@@ -565,12 +567,25 @@ A **brief** says what you need and below which page. An agent answers with the p
 
 | Command | What it does |
 | --- | --- |
-| `factkeep brief ask` | Asks the agent that `--for` names. `-` as the page means a new place at the top, named by your first words. Nothing is written yet. Only for a person |
+| `factkeep brief ask` | Asks the agent that `--for` names, or whoever takes it. `-` as the page means a new place at the top, named by your first words. Nothing is written yet. Only for a person |
 | `factkeep brief suggest` | Hands in the list of pages from a JSON file, for the agent that holds the brief |
 | `factkeep brief show` | Shows how far it is, and its pages |
 | `factkeep brief change` | Says it in other words, and asks again. Only for whoever asked |
 | `factkeep brief write` | Lets the agent write the suggested pages, or those in the file that `--pages` names. Only for whoever asked |
 | `factkeep brief drop` | Takes it away with its work. Pages that have a yes stay. Only for whoever asked |
+
+### job and plan
+
+A **job** is what a person needs, in their words. It becomes a task with a page of its own. Its agent can write a **plan** first: a page below that one. When a person says yes to the plan, its steps become tasks. Both need a [server](server.md).
+
+| Command | What it does |
+| --- | --- |
+| `factkeep job begin` | Gives a job. Whoever fits takes it, or the agent whose name stands first, such as `@penna`. `--done-when` says when it is done, `--below` where its page comes, and `--input` what to work from. With `--plan`, nothing is written before you have said yes to a plan. Only for a person |
+| `factkeep job show` | Shows how far it is, with its plan as the server understood it, what the server did not understand, and the tasks |
+| `factkeep plan give` | Hands in a plan from a Markdown file, for the agent that holds the job. `--saw` is the version that it changes, and `--answers` a JSON file with what it says to comments |
+| `factkeep plan change` | Says what should be different, and lets it be planned again. `--thread` goes on with an open comment. Only for a person |
+| `factkeep plan answer` | Answers a question of the plan. What waited only for that goes on. Only for a person who may approve |
+| `factkeep plan start` | Says yes to the version that `--saw` names, with the `--seal` that `job show` gave. `--agent` names the handbook of each agent that the plan adds, such as `agents/archivist@1`. If there is a newer one, nothing starts. Only for a person who may approve |
 
 ### suggestion
 
@@ -639,7 +654,7 @@ echo "Small moves of the list prices need nobody." > tea-prices/README.md
 - **Old ones at `sys/mandates`** accept nothing. `factkeep mandate list` names them, so that you can hand them in again as folders.
 - **What gives power always needs a person:** mandates, the rules of folders and collections, plugins, playbooks, agents, the handbook, and `how-we-work`. So does what a step or a task gives, as long as it or a later one in the same work still asks for a yes.
 - **If an accepted page moves to such a place,** for example into the handbook, it waits for a person there, and `mv` says so. If it moves out again, it counts as before.
-- **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`.
+- **What a person wrote or approved** waits for a person too, unless the mandate says `over_people = true`. Then an agent can also put an approved page into the trash there. Without that, the page stays until a person says yes.
 - **It stops by itself** after its last day, after `per_day` changes on one day, and when people corrected too many of the last ones. On a server it also stops when the person who gave it may no longer approve, until somebody says yes again.
 - **To take back is to add a version** with the value from before, or to mark the fact as wrong if there was none. What someone changed since stays as it is, and the answer names it.
 - **`factkeep explain`** shows the whole way of an accepted fact: the mandate, who gave it, each check with its numbers, the writer, and the quote.

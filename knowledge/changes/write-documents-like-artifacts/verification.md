@@ -259,6 +259,89 @@ Red with `cargo test -p factkeep-team --test editing`, each over the memory and 
 
 Green: `editing` passes with 46 tests, and its three new ones pass on a vault too. All other tests of `factkeep-app` and `factkeep-team` passed, and 79 of the server for documents, MCP, the manual, small edits, scopes and the list of allowed commands. `cargo clippy` for `factkeep-app`, `factkeep-team` and `factkeep`, `cargo fmt --check`, `cargo xtask check` and `openspec validate` are clean. The words of the yes in `web/app/thing/rules.ts` and their test did not run here.
 
+## 2.3 The address for bytes
+
+On 30 December 2026, over `release/0.3.0` at `0b7e284f`.
+
+**Red, before the code:** `cargo test -p factkeep --test server bytes_once::` gave 17 failed and 1 passed. `push` did not know `file`. The one that passed only asks for refusals, so without the code it proves nothing:
+
+```
+assertion `left == right` failed
+  left: (0, 40)
+ right: (32, 8)
+test result: FAILED. 1 passed; 17 failed; 0 ignored; 0 measured; 990 filtered out
+```
+
+**Green:** the 18 in `crates/cli/tests/server/bytes_once.rs`, and 6 beside the code in `crates/server/src/bytes.rs`, where a clock can be given: it ends after ten minutes, also in the middle of a file.
+
+**Changed in the tests since the red run,** each for a reason:
+
+- The author of an agent stands in `by.agent`. The test looked for `by.person`.
+- The claim of a task has another number after each push. The test sent the old one, and the answer to an upload now says the new one.
+- An almost right secret was made with a 0 as its last digit. One secret in 16 ends with 0, so the test failed now and then. Found by running all of them 48 times, eight at once.
+
+**Found by the tests:** two addresses of one task did not work, because the first file changed the number of the claim. And the list of the tools called `file` required.
+
+**Broken on purpose,** 9 places: two at once may use it, the key is not asked again after the last byte, the push is not tried first, a claim counts after it was given back, sources without a version, a refusal that quotes, too few bytes, copies without a name, and no look for keys. Seven were noticed at once. **Too few bytes** without a stated length and **two copies without a name** were not. Both have a test now, and it noticed them.
+
+**All together:** `cargo test --workspace --no-fail-fast` passed 4,600 tests, 2 failed, 1,032 did not run. Both failures say that `docs/openapi.json` lacks `/v1/bytes` and `Came`. That file is written when this is joined. With it written for a moment, `factkeep-server --lib` passed 153 and `factkeep --test server` passed 812, none failed. That run also found that the test of an agent that is out must know `/v1/bytes` as an address that takes no key. After the big run only the words for a full disk, one test for them and that line changed. `cargo clippy --workspace --all-targets -- -D warnings`, `cargo xtask check` and `openspec validate --all --strict` found nothing.
+
+**With the real `curl`,** by hand: the command from the answer sent a file of 90 MB from a path with a space and a `$` in 9 seconds, in a build without optimisation, and the same bytes came back. With one byte more than announced it got `wrong_size`.
+
+**Not tried:** a full disk, an agent behind our wall, a proxy in front of the server, and Windows. The walks in a browser and the tests of the web app did not run.
+
+**The share of one person** came after all of this, with the tests `nobody_takes_more_than_half` and `a_slow_sender_leaves_room_for_others`. The two tests of a full server now send from several names, because one alone gets no more than half.
+
+**The review of `56258ad4`** by somebody who did not write it, by reading only, found no way into another space, over a stored version, to a second use or to a yes. It found four smaller things, and each was looked up in the code and is right:
+
+- A task that its agent claimed after asking did not count. Test: `an_address_without_a_task_ends_when_its_agent_claims_one`.
+- `vault:.kdbx` and `.vault.kdbx` came in at every door, because another reason was found first. `.env` too, which the review did not name. Test: `a_key_file_is_refused_whatever_else_is_wrong_with_its_name`, and one in `crates/core/tests/folder.rs`.
+- Only one clock counted the ten minutes. That it stands still in sleep was not shown here. Test: `it_also_ends_by_the_clock_of_the_wall`.
+- The log named nobody. Test: `the_log_says_whose_address_it_was`.
+
+**Built and run on 30 December 2026,** with `081aecb6` of `release/0.3.0` merged in. All tests passed in their first build, so the red run came after it: each mend was taken out for a moment, and all seven tests that belong to them failed.
+
+```text
+test bytes::tests::nobody_takes_more_than_half ... FAILED
+test bytes::tests::it_also_ends_by_the_clock_of_the_wall ... FAILED
+test files_for_keys_and_hidden_ones_never_leave ... FAILED
+test bytes_once::a_slow_sender_leaves_room_for_others ... FAILED
+test bytes_once::a_key_file_is_refused_whatever_else_is_wrong_with_its_name ... FAILED
+test bytes_once::an_address_without_a_task_ends_when_its_agent_claims_one ... FAILED
+test bytes_once::the_log_says_whose_address_it_was ... FAILED
+```
+
+A test of before failed too, `the_time_also_ends_in_the_middle_of_a_file`, because it moves the clock of the wall.
+
+**All together then:** `cargo test --workspace --no-fail-fast` passed 4,746 tests, 2 failed, 1,088 did not run. Both failures say that `docs/openapi.json` lacks `/v1/bytes` and `Came`. With that file written for a moment, both passed. It is written at the join. `cargo clippy --workspace --all-targets -- -D warnings` and `cargo xtask check` found nothing.
+
+**The rest of a refused body** is never read as the next request. The server closes the line. Bodies of 36 bytes and of 7.2 MB, with and without a stated length, and full of hidden requests, each got one answer. Test: `the_rest_of_a_refused_body_is_no_request`.
+
+**Memory,** in a build without optimisation on a Mac, counted every 30 ms with `ps`. The largest that is let in at once is four files of this size.
+
+| Files at once, each about 64 MB | Before | Most |
+| --- | --- | --- |
+| 1 text | 44 MB | 107 MB |
+| 4 texts | 44 MB | 294 MB |
+| 1 workbook with a large picture | 44 MB | 106 MB |
+| 4 such workbooks | 45 MB | 294 MB |
+
+So each file takes about as much memory as it is large.
+
+**The memory does not come down soon.** Measured again together with `look-at-files-in-the-app`, which also reads a workbook for the search, with the same workbooks:
+
+| Sent | Most | Half a minute later |
+| --- | --- | --- |
+| 4 at once | 540 MB | 456 MB |
+| 8 at once, 2 of them refused | 786 MB | 496 MB |
+
+| Sent one after the other | Most | 2 seconds later |
+| --- | --- | --- |
+| 16 | 1,083 MB | 967 MB |
+| 30 | 926 MB | 536 MB |
+
+`vmmap` says after 8 in a row that the program itself holds 1.3 MB. The rest is freed, and the allocator of macOS keeps it. It fell by itself in the row of 30, from 926 to 170 MB, and rose again. So nothing was seen that grows without end, but a server needs about 1 GB of room for this. Linux and a build with optimisation were not measured.
+
 ## Everything, together with release/0.3.0
 
 On 29 December 2026 with `4557b78d` of `release/0.3.0` merged in: `cargo test --workspace` passed 4,445 tests, none failed, 982 did not run (those marked `ignored`, which run only when asked for by name). `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo xtask check` and `openspec validate --all --strict` were clean. The walks in a browser did not run here.

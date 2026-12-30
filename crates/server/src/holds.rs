@@ -610,6 +610,12 @@ pub(crate) fn confirmed(
     if newest.version != saw {
         return Err(faster(key));
     }
+    if Artifact::asks(&newest.fact).is_some() {
+        let help = format!(
+            "someone asks about `{key}` and the trash: say yes or no to that first, in Today or on the page"
+        );
+        return Err(Refused::invalid(help));
+    }
     let (artifact, text) = page(newest)?;
     stands(key, &artifact)?;
     let (yes, is_refused) = yes(&history, &decisions(caller, newest)?);
@@ -677,6 +683,10 @@ pub(crate) fn brought_up(
         && on_screen(&desk, key, saw)? != *shown
     {
         return Err(faster(key));
+    }
+    // The answer is about the page as it stands, whatever moved below it.
+    if Artifact::asks(&newest.fact).is_some() {
+        return Ok((saw, shown));
     }
     let (moved, now) = moved_as_read(caller, newest, read)?;
     if moved.is_empty() {

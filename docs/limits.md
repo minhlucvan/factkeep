@@ -176,6 +176,19 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 - **A claim gets slower with each use of the tips that fit it,** because the uses are counted again each time. With 20 tips, each used by 5,000 finished tasks, a claim took 46 ms in the median, and 58 ms or less in 99 of 100 cases. That was measured once on one Mac, over SQLite without a server. A claim that no tip fits took 6 ms.
 - **A program keeps a list of all tasks in memory,** also of those that are over, and reads all of them when it is first asked for one after a start. With 100,000 finished tasks, each with a result, a server took about 440 MB, and that first answer took 1.1 seconds. That was measured on one Mac.
 
+## Jobs and plans
+
+- **Whether a plan is needed is not a rule of the server.** It is a sentence in your handbook, and an agent follows it or not. What holds is this: if you asked for a plan with the job, its agent writes no page before your yes.
+- **What a yes to a plan holds:** where each step writes, what comes first, and who must not do it. What a plan says about cost, time or things that nobody does is only words.
+- **Each page still waits for its own yes.** A yes to the plan is none to the pages.
+- **The names of the lines are English:** `Writes:`, `After:`, `Needs:`, `Not by:` and `New agent:`. All else can be in any language. A line with another name gives no right, and the plan says so.
+- **A step that names no place** may write at the page of the job and below.
+- **A plan has at most 100 steps.**
+- **An agent can ask for other work beside its plan,** as anywhere in the space, if it does not name its claim. Such a task does not show in the job.
+- **Whether an agent fits a task** is its own judgement. The server looks at its rights only.
+- **Every agent with a key can read the files of a job.** A plan does not hide them.
+- **A store without a server has no jobs.** `factkeep job` and `factkeep plan` need one.
+
 ## Scripts of a team
 
 - **A script has your rights on the computer of the runner.** It starts with a clean environment and an empty folder, but it can read your files, use the network, and also find your key in the settings folder. Read a version before you allow it. For more than that, run the runner in a container or as a user of its own.

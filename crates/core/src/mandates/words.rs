@@ -43,7 +43,7 @@ pub fn told(mandate: &Mandate) -> Vec<Word> {
     words.extend([text(" are taken over without asking you, until "), Word::Day(mandate.until.clone())]);
     words.push(text(format!(". At most {} a day.", mandate.per_day)));
     if mandate.over_people {
-        words.push(text(" That includes new versions of what people wrote or approved."));
+        words.push(text(" That includes new versions of what people wrote or approved, and putting such a page into the trash."));
     }
     words
 }

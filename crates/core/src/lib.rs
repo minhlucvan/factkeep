@@ -78,9 +78,9 @@ pub use fitting::{Apart as ApartFrom, Unfitting, is_missing, unfit, unfit_change
 pub use fixed::{About as RuleAbout, FixedRule, OnlyPeople, Person as NeedsPerson, fixed_rules};
 pub use folder::{
     Counting, Held, KeyLines, Left as LeftIn, Step, added_key, folder_problem, gives_orders, goes_back,
-    held_content, held_name, imports, is_page_of, joined_lines, looks_like_a_key, loose, moved_path,
-    no_key_in_a_recipe, other_lines, page_key, page_path, part_of, rule_that_counts, stands_with, step,
-    takes_its_file_along, too_many, too_many_gone, twins,
+    held_content, held_name, imports, is_key_file, is_page_of, joined_lines, looks_like_a_key, loose,
+    moved_path, no_key_in_a_recipe, other_lines, page_key, page_path, part_of, rule_that_counts, stands_with,
+    step, takes_its_file_along, too_many, too_many_gone, twins,
 };
 pub use formula::{
     Added, Exact, Formula, Got, KindOf, KindPage, KnownPage, KnownPages, Lack, LeadsTo, LeftOut, Moment,
@@ -129,8 +129,9 @@ pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use staleness::{stale, stale_through};
 pub use steps::{
-    LinkedPage, Signs, Someone, StepsRead, Unsure, WorkStage, counted_at, is_left_out, nobody_signs,
-    opened_again, read_steps, same_words, signed_at, step_is_over, work_stage,
+    LinkedPage, OldStep, PlanDoubt, PlanRead, PlannedQuestion, PlannedStep, Signs, Someone, StepsRead,
+    Unsure, WorkStage, counted_at, is_left_out, nobody_signs, opened_again, read_plan, read_steps,
+    same_plan_words, same_steps, same_words, signed_at, step_is_over, work_stage,
 };
 pub use surface::{Rendered, Surface, render};
 pub use tasks::{

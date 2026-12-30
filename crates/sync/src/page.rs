@@ -3,7 +3,7 @@
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use factkeep_app::is_office;
-use factkeep_contract::{Artifact, Body, Bytes, Fact, File, FromFile, Key, Kind, Status};
+use factkeep_contract::{Artifact, Asks, Body, Bytes, Fact, File, FromFile, Key, Kind, Status};
 use factkeep_core::{blocks, find};
 
 use crate::Error;
@@ -124,7 +124,7 @@ pub(crate) fn from_file(
     };
     let title_now = title(text);
     let mut artifact =
-        Artifact { title: title_now, body, cites: Vec::new(), from_file: None, trashed: false };
+        Artifact { title: title_now, body, cites: Vec::new(), from_file: None, trashed: false, asks: None };
     let mut fact = Fact::new(serde_json::Value::Null, Kind::Observed, Status::Proposed);
     if let Some(old) = old {
         if let Some(Ok(before)) = Artifact::read(old) {
@@ -156,13 +156,15 @@ pub(crate) fn from_file(
 /// The same page in the trash. `None` if it is no page.
 pub(crate) fn to_trash(old: &Fact) -> Option<Fact> {
     let artifact = Artifact::read(old)?.ok()?;
-    let value = Artifact { trashed: true, ..artifact }.to_value();
+    let value = Artifact { trashed: true, asks: None, ..artifact }.to_value();
     Some(Fact { value, status: Status::Proposed, ..old.clone() })
 }
 
-/// Whether a page is in the trash. A person can also have marked it as `wrong` or `superseded`.
+/// Whether a page is in the trash, or someone wants it there and a person has yet to answer. A round does the same with
+/// both, or it would ask again each time. A person can also have marked it as `wrong` or `superseded`.
 pub(crate) fn is_gone(fact: &Fact) -> bool {
     matches!(fact.status, Status::Wrong | Status::Superseded)
+        || Artifact::asks(fact) == Some(Asks::Trash)
         || matches!(Artifact::read(fact), Some(Ok(Artifact { trashed: true, .. })))
 }
 

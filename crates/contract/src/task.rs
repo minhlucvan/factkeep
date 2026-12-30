@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -65,6 +67,18 @@ pub struct Task {
     /// What a person wants written, and the pages for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief: Option<Brief>,
+    /// When it is done, as whoever asked said it, one line each.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub done_when: Vec<String>,
+    /// The plan for it. Each job that a person gave in a message has one, also before anybody wrote a word of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Plan>,
+    /// The step of a plan that it is, and what that lets it do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub planned: Option<Planned>,
+    /// Who handed it over to whom, the last one last.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub handed: Vec<Handed>,
     /// The pages that say how work is done there, from the workspace down. A claim fixes them. They are no inputs, so
     /// a result does not rest on them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -216,6 +230,85 @@ pub struct BriefPage {
     /// What would stand in it, in one line.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub about: String,
+}
+
+/// The plan of a task. Its words are a page below that of the task. Here is only what a person said about them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    /// Whether no page is written for the job before a person approved a plan.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
+    /// The page. None before the agent has handed one in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Key>,
+    /// The version that a person approved last, and the tasks from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<PlanYes>,
+    /// What people answered to its questions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<PlanAnswer>,
+}
+
+/// The yes of a person to one version of a plan.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanYes {
+    /// The page, at the version that was on the screen.
+    pub page: Dependency,
+    /// Who.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+    /// The task of each step, by the name of the step.
+    pub tasks: BTreeMap<String, Key>,
+}
+
+/// An answer to a question of a plan. It goes by the words of the question, because its number can move.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanAnswer {
+    /// The question.
+    pub question: String,
+    /// The answer.
+    pub answer: String,
+    /// Who.
+    pub by: String,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// What a plan lets one of its tasks do.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Planned {
+    /// The plan, at the version of the last yes that this task was in.
+    pub plan: Dependency,
+    /// The name of the step.
+    pub step: String,
+    /// Where it may write: there and below. Without a place, nowhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<Key>,
+    /// The questions without whose answer it does not begin.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
+    /// The names of the steps whose doers must not do it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_by: Vec<String>,
+}
+
+/// One hand-over of a task.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Handed {
+    /// Who held it.
+    pub by: Key,
+    /// Whom it is for since then.
+    pub to: Key,
+    /// Why, and what was done so far.
+    pub why: String,
+    /// When.
+    pub at: Timestamp,
 }
 
 /// A page that a task made and that needs a yes. Until then it stands only with the task, and is among no pages.

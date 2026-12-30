@@ -61,7 +61,7 @@ FACTKEEP_KEY=$ANA_KEY factkeep add price/hosting --value 20 --text "EUR a month.
   --source https://hosting.example/prices --quote "20 EUR a month"
 ```
 
-Then ask for the task. **In the browser,** press "New task" under "Tasks", write this, and choose `researcher`. These words are all that the agent hears, and its result waits for your yes:
+Then ask for the task. **In the browser,** press "New task" under "Tasks" and then "A small task, without a plan", write this, and choose `researcher`. These words are all that the agent hears, and its result waits for your yes:
 
 > Write what hosting costs in a year from price/hosting, as the document reports/hosting
 

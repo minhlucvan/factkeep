@@ -14,6 +14,18 @@ A paragraph with one link whose title begins with `part:` SHALL be a part: it na
 - **WHEN** the title names an unknown word, a word twice, or no known thing to show
 - **THEN** the link is shown as a link, and saving the page keeps it as it is
 
+### Requirement: A table can show one kind
+A part with `kind` SHALL show only the pages of that kind among those of its place. The kind is named by the word that a page has for its own kind, or by its address. A word that names no kind here MUST be refused with the names that are near.
+
+#### Scenario: A table of one kind
+- **GIVEN** a place with recipes and suppliers, and a page with a part for that place that says `kind: recipe`
+- **WHEN** the page is opened, also with a view, and also part by part
+- **THEN** the recipes of that place are the rows, and nothing else is
+
+#### Scenario: A table of a kind that has no page here
+- **WHEN** the part names a kind of the space that no page of the place has
+- **THEN** the table is empty, and no error is shown
+
 ### Requirement: A round trip changes nothing
 Opening and saving a page with parts and tabs MUST NOT change a byte that nobody touched.
 
