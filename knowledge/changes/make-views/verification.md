@@ -251,7 +251,7 @@ Green: 22 tests in `views::over`, 18 in `crates/app/tests/views.rs`, and `cargo 
 - Nothing passes in a real history yet: the doors of 3.5 have to give `ViewSight::may_open` the function that `editor::history` asks, and `was_trashed` the answer of the tree. The tests give both by hand.
 - No time was measured. The limit of 2 seconds is not built, because it belongs to the doors.
 - **The doors of 3.5 are a draft that was never compiled:** the shapes with their examples, and the tests in `crates/cli/tests/server/views.rs`. None was seen red. `cargo fmt` ran.
-- **The first look of 4.1 draws answers that were written by hand.** `tsc` passed, and so did the 10 tests of `web/app/views`. It was looked at wide and on a phone, light and dark. Nothing in the app shows it yet, and cards, the calendar and a view in a view were not looked at.
+- **The first look of 4.1 draws answers that were written by hand.** `tsc` passed, and so did the 10 tests of `web/app/views`. The whole web run failed 3 of 1,102 tests the first time, none of them of views, while the computer had other work. Alone, one of the three ran past its 5 seconds. The next whole run passed all 1,102. It was looked at wide and on a phone, light and dark. Nothing in the app shows it yet, and cards, the calendar and a view in a view were not looked at.
 - 3.4 is not done, and nothing after 3.6 is finished.
 
 ### Task 2.2b
