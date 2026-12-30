@@ -62,10 +62,10 @@ export class Space {
   }
 
   /** Does something on the server, and asks again for what it touches. */
-  async act<Value>(path: string, body: unknown, touches: readonly string[]): Promise<Value> {
+  async act<Value>(path: string, body: unknown, touches: readonly string[], isLeaving = false): Promise<Value> {
     this.#sends(1);
     try {
-      const said = await this.#watched(this.#wire.act<Value>(path, body));
+      const said = await this.#watched(this.#wire.act<Value>(path, body, isLeaving));
       for (const question of touches) this.answers.again(question);
       return said;
     } finally {

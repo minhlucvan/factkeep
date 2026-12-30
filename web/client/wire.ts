@@ -128,8 +128,9 @@ export class Wire {
   }
 
   /** Does something that is no commit, such as giving a right. */
-  act<Value>(path: string, body: unknown): Promise<Value> {
-    return this.#post<Value>(path, body);
+  /** `isLeaving`: the page closes now, and the browser still has to send it. */
+  act<Value>(path: string, body: unknown, isLeaving = false): Promise<Value> {
+    return this.#read(this.#send(this.#space + path, { ...posted(body), ...(isLeaving && { keepalive: true }) }));
   }
 
   /** Keeps a file by the SHA-256 of its bytes. No page has it yet. */

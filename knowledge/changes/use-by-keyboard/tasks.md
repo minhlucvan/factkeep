@@ -21,7 +21,7 @@ Part 1 is in 0.3. The owner said yes to the page that one can play on 30 Decembe
 - [ ] 2.8 The panel of keys, instead of the sheet "Keys to know"
 - [ ] 2.9 `H` hands work to the team: what goes along, narrowing it with `scope`, `@` for whoever wants to name one, and nobody is moved
 - [ ] 2.10 That an agent works, at the side list, and once that it is done
-- [ ] 2.11 A failing test for each of the five faults in "Nothing jumps under the hand", with real clicks, before the panel and `Y` are built
+- [ ] 2.11 A failing test for each of the five faults in "Nothing jumps under the hand", with real clicks, before the panel and `Y` are built. Done: the click beside a button, the double click, and the button that comes where another one was. The one about the panel comes with 2.8, and the one about a lesson with 2.12
 - [ ] 2.12 A lesson with examples of its own, which sends nothing. It begins only when somebody asks for it in the box
 
 ## 3. Chains

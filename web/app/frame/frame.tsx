@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Button } from "../../design/button.tsx";
-import { useCommands } from "../keys.ts";
+import { hears, useCommands } from "../keys.ts";
 import { coming } from "../on-need.ts";
 import { useGoing, useIsNarrow, useTelling } from "../using.tsx";
 import { FinderContext, type Makes } from "./finder.ts";
@@ -49,7 +49,7 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
   const [finding, setFinding] = useState({ isOpen: false, start: "", turn: 0 });
   const find = useCallback((start = "") => setFinding(({ turn: before }) => ({ isOpen: true, start, turn: before + 1 })), []);
   const { part: box, why: whyNoBox } = useFinding(finding.isOpen);
-  const { tell } = useTelling();
+  const { say, tell } = useTelling();
   // A browser does not ask again for a part that failed once, so each press says what helps.
   useEffect(() => {
     if (whyNoBox === undefined || !finding.isOpen) return;
@@ -58,6 +58,7 @@ export function Frame({ news, onNews, at, adds, makes, children }: { adds: React
   }, [whyNoBox, finding.isOpen, tell]);
   // It comes while nobody waits for it, so that it is there at the first press.
   useEffect(() => void loadFinding().catch(() => undefined), []);
+  useEffect(() => hears((what) => what === "typing" && say({ says: "You seem to be typing, so nothing was decided." })), [say]);
   // The keys that people know from other programs. A second time they close it.
   useCommands({
     find: () => setFinding(({ isOpen, start, turn: before }) => (isOpen ? { isOpen: false, start, turn: before } : { isOpen: true, start: "", turn: before + 1 })),

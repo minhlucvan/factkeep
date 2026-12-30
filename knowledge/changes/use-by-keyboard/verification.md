@@ -47,3 +47,26 @@ FAIL  web keys: a second listener for the whole page takes letters from whoever 
 - Vietnamese and Japanese with a real input method, VoiceOver, and a real keyboard without Latin letters. The rules for them have only tests with invented presses.
 - The scenarios for areas, selecting parts, the box, the panel of keys, the answer to each press, typing without a cursor, writing and looking. Nothing of them is built.
 - The setting that turns single letters off is not there yet (task 2.5). The listener already obeys it.
+
+# Parts 2 to 6, for 0.4
+
+## Typing and clicks that decide nothing (2.4 and three faults of 2.11)
+
+Red, `vitest run app/holding.test.ts`, with a listener that sent at once:
+
+```text
+   × a word that is typed where no text is decides nothing 5ms
+   × a yes that was meant is sent: after a moment, with the next key, or when the page closes 1ms
+   × after a pause a letter is a key again 0ms
+   × letters after a click that hit nothing are typing, and one alone is still a key 0ms
+   × a key whose command only has to wait for its page is no typing 0ms
+AssertionError: why: expected [ '1' ] to deeply equal []
+AssertionError: not yet: expected [ '1' ] to deeply equal []
+AssertionError: expected [ '1', '2', '3' ] to deeply equal [ '1' ]
+AssertionError: expected [ [], true, undefined ] to deeply equal [ [], false, 'typing' ]
+AssertionError: expected [ [ '1' ], [], [] ] to deeply equal [ [ '1' ], [], [ 'not yet' ] ]
+```
+
+Green: `vitest run` passed as a whole. `app/today/decided.test.ts` was written together with its code, so it was not seen red.
+
+In a real Chrome, with real clicks and keys, the screens of this branch were laid over an older program (0.2.0), because no program was built here. "why" and "yes" typed at an entry decided nothing. A double click on Yes decided one of five. A click beside the buttons and then "no new price" decided nothing. `Z` took a yes back. A held `Y` counted once. A yes was there after the page was left at once. The app said "you said yes" only after the server had answered. This was a script outside of the repository, and a walk has to hold it.

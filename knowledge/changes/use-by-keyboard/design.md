@@ -95,7 +95,7 @@ A second tester found five faults in the page that one can play, on 29 December 
 | A button moved when the panel of keys changed its height, and "Send back" was not hit | The panel has one height. What changes in it, or in the answer at the top, moves no button of the page |
 | Letters that came after that miss decided something | A press that hit nothing leaves the place where one was, and the letters that follow are typing without a cursor |
 | A double click on Yes took two entries | An act that takes an entry away takes no second click or press until the next entry stands still. The second press of a double click never counts |
-| A button came where another one had been | Where a button was that decides, no other button that decides stands at once. The next entry takes nothing for 0.4 seconds |
+| A button came where another one had been | Where a button was that decides, no other button that decides stands at once. The next entry takes no click for 0.4 seconds. Keys are pressed one by one, so three quick presses of `Y` are three, and a held one counts once |
 | A lesson went on after a wrong step | A step is done when its command ran, and not when any key was pressed |
 
 **A lesson has examples of its own.** It begins only when somebody asks for it, with "learn" or "help" in the box. Nothing on an everyday page offers it. It never works on what really waits, because someone who learns presses `Y` to see what happens. The examples exist only in the app, are marked as examples, and send nothing to the server.

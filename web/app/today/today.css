@@ -423,14 +423,6 @@
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.review-answers kbd {
-  margin-inline-start: 4px;
-  padding: 0 5px;
-  border: 1px solid;
-  border-radius: 4px;
-  color: inherit;
-  opacity: 0.75;
-}
 .review-end {
   display: flex;
   flex-direction: column;
@@ -471,9 +463,6 @@ body:has(.review) .toast p {
     margin-inline-start: 32px;
   }
   .rows > li > .r {
-    display: none;
-  }
-  .review-answers kbd {
     display: none;
   }
   .review-answers textarea {

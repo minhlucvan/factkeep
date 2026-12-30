@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { clashes, COMMANDS, type Command } from "./commands.ts";
+import { Holding } from "./holding.ts";
 import { Keys } from "./keys.ts";
 
 const one = (id: string, keys: string[], where: Command["where"] = "everywhere"): Command => ({ id, name: id, keys, where });
@@ -20,11 +21,11 @@ type Press = Partial<Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "altKe
 /** Presses a key, as on something that lies in `on`. Gives what ran, and whether the browser still has the key. */
 function pressed(key: string, { on, altGraph = false, ...more }: Press = {}, { isMac = true, hasLetters = true, taken = COMMANDS } = {}) {
   const ran: string[] = [];
-  const keys = new Keys(taken, { isMac, hasLetters: () => hasLetters });
+  const keys = new Keys(taken, { isMac, hasLetters: () => hasLetters, holding: new Holding(), tell: () => undefined });
   for (const { id } of taken) keys.can(id, () => void ran.push(id));
   let isLeft = true;
   const target = { closest: (asked: string) => (on !== undefined && asked.split(", ").includes(on) ? {} : null) };
-  keys.hear({ key, code: "", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, defaultPrevented: false, keyCode: 0, ...more, target, getModifierState: (name: string) => name === "AltGraph" && altGraph, preventDefault: () => (isLeft = false) } as unknown as KeyboardEvent);
+  keys.hear({ key, code: "", timeStamp: 0, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, isComposing: false, defaultPrevented: false, keyCode: 0, ...more, target, getModifierState: (name: string) => name === "AltGraph" && altGraph, preventDefault: () => (isLeft = false) } as unknown as KeyboardEvent);
   return [ran.join(), isLeft];
 }
 const NOTHING = ["", true];
@@ -88,8 +89,9 @@ test("a held key counts once, and the browser does not get the rest of it", () =
 
 test("a command is there as long as what is on the screen can do it", () => {
   const ran: string[] = [];
-  const keys = new Keys(COMMANDS, { isMac: true, hasLetters: () => true });
-  const press = () => keys.hear({ key: "y", target: null, getModifierState: () => false, preventDefault: () => undefined } as unknown as KeyboardEvent);
+  const keys = new Keys(COMMANDS, { isMac: true, hasLetters: () => true, holding: new Holding(), tell: () => undefined });
+  let time = 0;
+  const press = () => keys.hear({ key: "y", timeStamp: (time += 1_000), target: null, getModifierState: () => false, preventDefault: () => undefined } as unknown as KeyboardEvent);
   press();
   const first = keys.can("yes", () => void ran.push("first"));
   const second = keys.can("yes", () => void ran.push("second"));
