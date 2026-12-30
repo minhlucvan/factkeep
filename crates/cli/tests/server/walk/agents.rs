@@ -96,7 +96,10 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     let (mut tab, address) = a_team();
     // Nobody read its handbook yet, so all of it is open.
     tab.go("/agents/builder", &there("builder"));
-    assert_eq!(tab.run(PARTS), json!(["Handbook", "Where builder works", "Its folder", "Working journal"]));
+    assert_eq!(
+        tab.run(PARTS),
+        json!(["Handbook", "Where builder works", "Its space", "Its folder", "Working journal"])
+    );
     let heard = tab.browser.heard();
     for wanted in [
         "note \"\"",
@@ -146,6 +149,7 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
         "Handbook",
         "Works on now",
         "Where writer works",
+        "Its space",
         "What it made",
         "Its folder",
         "Give it work, or start it",
@@ -414,6 +418,27 @@ fn who_only_reads_and_an_agent_that_is_quiet() {
     }
     tab.go("/agents/nobody", "document.querySelector('#main [role=alert]')");
     assert!(tab.run(WORDS).as_str().unwrap().contains("There is no agent with the name nobody."));
+}
+
+/// Scenario: agents-as-pages: A person makes a page there
+/// Scenario: agents-as-pages: A person opens a page of an agent
+#[test]
+#[ignore = "it needs a browser"]
+fn an_agent_has_pages_of_its_own() {
+    let (mut tab, _) = a_team();
+    tab.go("/agents/writer", "document.querySelector('.its-space button')");
+    let press = "document.querySelector('.its-space button').dispatchEvent(new MouseEvent('click', {bubbles: true, altKey: true}))";
+    tab.run(press);
+    tab.until(
+        "location.pathname.includes('/pages/agents/writer/') && document.activeElement?.id === 'title'",
+    );
+    tab.browser.write("What I learned");
+    let row = "document.querySelector('#side [aria-current=page]')";
+    tab.until(&format!("{row}?.textContent === 'What I learned'"));
+    let way = "[...document.querySelectorAll('.crumbs a')].map((one) => one.textContent)";
+    assert_eq!(tab.run(way), json!(["Members", "writer"]));
+    tab.run("[...document.querySelectorAll('.crumbs a')].at(-1).click()");
+    tab.until("location.pathname.endsWith('/agents/writer') && document.querySelector('.its-space a')?.textContent.includes('What I learned')");
 }
 
 /// A new agent begins as an empty page, and a new person gets a key. Who may do neither has no button for it.

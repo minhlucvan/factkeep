@@ -21,6 +21,7 @@ import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.ts
 import { ago, daysAgo, large, many, nameOf, plainTitle, wayName, whyOf } from "../words.ts";
 import { knowledgeOf, skillsIn, tipFrom, type SkillFile } from "./folder.ts";
 import { isOff, pageAddressOf, placeAddress, PLACES, standOf, useJob, type BroughtPage, type Harnessed, type PlaceId } from "../harness/index.ts";
+import { ItsSpace } from "./its-space.tsx";
 import { ByStage, TaskRowLine } from "./its-tasks.tsx";
 import { withoutWho } from "./made.ts";
 import { rowOf } from "./rows.ts";
@@ -162,6 +163,7 @@ function Root(own: Own) {
           );
         })}
       </ul>
+      <ItsSpace agent={agent} />
       <Handbook line={line} title={nameOf(agent)} />
     </div>
   );

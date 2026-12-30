@@ -17,6 +17,10 @@ The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a n
 
 An empty page also offers the ready ones, such as a researcher and a writer. [DeepAgent](deepagent.md#another-agent) says how to go on. **One that I already have** gives you a line to paste into the agent program that you use. It shows you a code, and you type the code on the same page.
 
+### The page of an agent
+
+It is a page like each other one: press its icon for another icon or colour, and **Add a cover** above its name. None of that asks for a new yes. **Its space** has the pages that belong to it, such as notes. **New page** makes one there. While you are at an agent, its pages also stand below its name at the side. Everybody in the space can read them.
+
 ## What each may do
 
 | It says | The person |

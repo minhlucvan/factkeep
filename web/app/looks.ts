@@ -51,7 +51,8 @@ export function lookOf(key: string, page: { icon?: string; color?: string; table
 function kindOf(key: string, page: { table?: boolean } | null): Look {
   if (isMandate(key)) return LOOKS.mandate;
   if (key.startsWith("policies/")) return LOOKS.policy;
-  if (key.startsWith("agents/")) return { sign: "agent", tone: "teal" };
+  // What lies below an agent is a page or a folder as any other.
+  if (/^agents\/[^/]+$/.test(key)) return { sign: "agent", tone: "teal" };
   if (key.startsWith("people/")) return { sign: "person", tone: "blue" };
   return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
 }

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import { Tile } from "../../design/tile.tsx";
-import { lookOfAgent } from "../looks.ts";
+import { lookOf, lookOfAgent } from "../looks.ts";
 import { sent } from "./face.tsx";
 
 const agent = "agents/keeper";
@@ -33,4 +33,10 @@ test("without a program it has the sign of an agent, and nobody guesses", () => 
 test("a colour alone keeps the program in sight, and no page gets the mark of one", () => {
   expect(sent({ icon: "waves", color: "pink" })).toEqual({ icon: "agent", color: "pink" });
   expect(sent({ icon: "cup" })).toEqual({ icon: "cup" });
+});
+
+// Scenario: agents-as-pages: A person makes a page there
+test("a page in the space of an agent looks like a page, and only the agent like an agent", () => {
+  expect(lookOf("agents/keeper", null).sign).toBe("agent");
+  expect(lookOf("agents/keeper/notes", { icon: undefined } as never).sign).not.toBe("agent");
 });

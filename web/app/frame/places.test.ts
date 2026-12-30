@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { addressOf, hereOf, isApart, kindRows, wayTo } from "./places.tsx";
+import { addressOf, agentIn, hereOf, isApart, kindRows, wayTo } from "./places.tsx";
 
 const at = (address: string) => {
   const { pathname: path, searchParams: query } = new URL(address, "http://127.0.0.1");
@@ -40,4 +40,12 @@ test("a file is marked at the side while it is open, and nothing that lies outsi
   expect(at("/w/fairs/spring/price-list-pdf")).toBe("fairs/spring/price-list-pdf");
   expect(at("/w/agents/penna")).toBeNull();
   expect(at("/w/sys/drafts/9/letter")).toBeNull();
+});
+
+// Scenario: agents-as-pages: A person opens a page of an agent
+test("a page of an agent belongs to that agent, and the way at the top leads back to it", () => {
+  expect(agentIn("/pages/agents/keeper/notes/may", "agents/keeper/notes/may")).toBe("agents/keeper");
+  expect(agentIn("/agents/keeper", null)).toBe("agents/keeper");
+  expect([agentIn("/people", null), agentIn("/pages/shop", "shop")]).toEqual([undefined, undefined]);
+  expect(["agents", "agents/keeper", "agents/keeper/notes", "shop"].map(wayTo)).toEqual(["/people", "/agents/keeper", "/pages/agents/keeper/notes", "/pages/shop"]);
 });

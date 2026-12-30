@@ -101,7 +101,7 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   const task = ofWork ? undefined : taskOfDraft(place);
   const { value: story } = useAnswer<TaskStory>(task === undefined ? null : taskOf(task));
   const from = story?.line;
-  const way = task !== undefined ? [{ name: "Tasks", to: "/tasks" }, ...(from ? [{ name: plainTitle(from.title), to: from.own_page ? folderAddress(from.own_page) : taskAddress(task) }] : [])] : plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : page && standsAtTasks(page) ? [{ name: "Tasks", to: "/tasks" }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
+  const way = task !== undefined ? [{ name: "Tasks", to: "/tasks" }, ...(from ? [{ name: plainTitle(from.title), to: from.own_page ? folderAddress(from.own_page) : taskAddress(task) }] : [])] : plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : page && standsAtTasks(page) ? [{ name: "Tasks", to: "/tasks" }] : above.map((key) => ({ name: key === "types" ? "Kinds" : key === "agents" ? "Members" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));

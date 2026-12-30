@@ -26,6 +26,7 @@ import { DeepAgent } from "./deep.tsx";
 import { propertiesOf, useFace } from "./face.tsx";
 import { SetUp } from "./set-up.tsx";
 import { useHarnessed, type BroughtPage, type Harnessed } from "../harness/index.ts";
+import { ItsSpace } from "./its-space.tsx";
 import { madeIn, withoutWho } from "./made.ts";
 import { worksFor } from "./turn.ts";
 import "./agents.css";
@@ -164,6 +165,7 @@ function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: st
           <Part name={`Where ${title} works`}>
             <Row look={LOOKS.space} name={me.title} to="/pages" says={line.seat.place} />
           </Part>
+          <ItsSpace agent={line.agent} />
           <Wrote journal={journal.value} />
           <ItsFolder line={line} title={title} />
           {wasHere && mayStart && (
