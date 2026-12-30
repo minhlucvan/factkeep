@@ -65,6 +65,11 @@
 .reading .table {
   padding-inline-end: 1px;
 }
+/* A word is cut only if it is longer than its column may be. A wide table moves to the side. */
+.reading table {
+  border-collapse: collapse;
+  overflow-wrap: break-word;
+}
 .reading :is(td, th) {
   padding: 6px 9px;
   border: 1px solid var(--line);
