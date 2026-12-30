@@ -11,7 +11,7 @@ use factkeep_contract::{
     is_type, place_of_views, views_of,
 };
 
-use super::{KindOf, KindPage, worked_values};
+use super::{KindOf, KindPage, Worked, worked_values};
 use crate::editing::{Leads, Link, Names, PagePart, links, parts};
 use crate::fields::{Field, FieldValue, fields};
 use crate::page_kinds::{Standard, is_standard, kind_by_place, standard, with_standard};
@@ -149,17 +149,40 @@ impl KnownPages {
         }
     }
 
-    /// Each page of this kind with its fields. What is worked out stands in them as if somebody had written it, and
-    /// what somebody wrote in its place does not count. See [`as_if_written`].
+    /// Where each page stands that has a kind, with where that kind stands. One that only shows others has none here.
     #[must_use]
-    pub fn of_kind(&self, kind: &Key) -> BTreeMap<FactId, (Arc<KnownPage>, Vec<Field>)> {
+    pub fn kinds(&self) -> BTreeMap<Key, Key> {
+        self.each(&self.pages).into_iter().map(|(page, kind)| (page.key.clone(), kind)).collect()
+    }
+
+    /// The same for the pages in the trash, which had a kind before they went there.
+    #[must_use]
+    pub fn kinds_in_trash(&self) -> BTreeMap<Key, Key> {
+        self.each(&self.trash).into_iter().map(|(page, kind)| (page.key.clone(), kind)).collect()
+    }
+
+    /// What the pages of this kind have, or those of a folder that describes its own.
+    #[must_use]
+    pub fn has(&self, kind: &Key) -> Vec<Property> {
+        self.properties(kind, &standard())
+    }
+
+    /// Where a link on this page leads, if it leads to one page.
+    #[must_use]
+    pub fn leads(&self, page: &Key, word: &str) -> Option<Key> {
+        self.led(self.pages.get(page)?, &first_link(word)?).cloned()
+    }
+
+    /// The worked-out values of each page of this kind, by the ids of its properties. See [`worked_values`].
+    #[must_use]
+    pub fn worked(&self, kind: &Key) -> BTreeMap<Key, BTreeMap<String, Worked>> {
         let standard = standard();
         let kinds: BTreeSet<&Key> = types(&self.pages).chain(standard.iter().map(|one| &one.key)).collect();
         let has: Vec<(&Key, Vec<Property>)> =
             kinds.into_iter().map(|key| (key, self.properties(key, &standard))).collect();
         let kinds: Vec<KindOf<'_>> =
             has.iter().map(|(key, has)| KindOf { key, called: "", properties: has, checks: &[] }).collect();
-        let pages = self.each();
+        let pages = self.each(&self.pages);
         let pages: Vec<KindPage<'_>> = pages
             .iter()
             .map(|(page, kind)| KindPage { key: &page.key, kind, fields: &page.fields })
@@ -172,10 +195,16 @@ impl KnownPages {
             }
             self.led(self.pages.get(page)?, read.borrow().get(word)?.as_ref()?).cloned()
         };
-        let worked = worked_values(kind, &kinds, &pages, &leads);
-        let has = has.iter().find(|(key, _)| *key == kind).map(|(_, has)| &has[..]).unwrap_or_default();
+        worked_values(kind, &kinds, &pages, &leads)
+    }
+
+    /// Each page of this kind with its fields. What is worked out stands in them as if somebody had written it, and
+    /// what somebody wrote in its place does not count. See [`as_if_written`].
+    #[must_use]
+    pub fn of_kind(&self, kind: &Key) -> BTreeMap<FactId, (Arc<KnownPage>, Vec<Field>)> {
+        let has = self.has(kind);
         let has: Vec<&Property> = has.iter().filter(|one| !one.removed && one.is_worked_out()).collect();
-        let with = |(key, values): (Key, BTreeMap<String, super::Worked>)| {
+        let with = |(key, values): (Key, BTreeMap<String, Worked>)| {
             let page = self.pages.get(&key)?;
             let own = page.fields.iter().filter(|field| !has.iter().any(|one| one.has(&field.name)));
             let worked = has.iter().filter_map(|one| {
@@ -183,7 +212,7 @@ impl KnownPages {
             });
             Some((page.id.clone(), (Arc::clone(page), own.cloned().chain(worked).collect())))
         };
-        worked.into_iter().filter_map(with).collect()
+        self.worked(kind).into_iter().filter_map(with).collect()
     }
 
     /// This page and all that its properties lead to, also over others. A value of any of them can come from it.
@@ -221,8 +250,8 @@ impl KnownPages {
         })?
     }
 
-    /// Each page that has a kind, with the address of that kind.
-    fn each(&self) -> Vec<(&KnownPage, Key)> {
+    /// Each of these pages that has a kind, with the address of that kind.
+    fn each<'a>(&self, pages: &'a BTreeMap<Key, Arc<KnownPage>>) -> Vec<(&'a KnownPage, Key)> {
         let known: RefCell<BTreeMap<Key, Means>> = RefCell::default();
         let means = |key: &Key| {
             if let Some(means) = known.borrow().get(key) {
@@ -237,7 +266,7 @@ impl KnownPages {
         };
         let folders: BTreeMap<Option<Key>, Gives> = self.beside.iter().filter_map(gives).collect();
         let ground = Ground { folders: Cow::Owned(folders), gates: BTreeSet::new(), means: &means };
-        let of = self.pages.values().filter(|page| !page.shows_a_whole).filter_map(|page| {
+        let of = pages.values().filter(|page| !page.shows_a_whole).filter_map(|page| {
             if let Some(kind) = kind_by_place(&page.key) {
                 return Some((&**page, kind));
             }

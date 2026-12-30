@@ -11,6 +11,12 @@ use crate::plain::{quoted, short};
 
 /// Every page has one, so it is never one too many.
 pub(super) const TITLE: &str = "title";
+/// The page itself.
+pub(super) const PAGE: &str = "page";
+/// The page above it.
+pub(super) const PLACE: &str = "page.place";
+/// The day on which a read with `over` looks at the page.
+pub(super) const DAY: &str = "page.day";
 
 /// What a read can give.
 #[derive(Clone, Debug)]
@@ -25,6 +31,8 @@ pub(super) struct Source<'a> {
     fixed: Vec<Property>,
     /// All kinds, for the page that a property leads to.
     kinds: &'a [ViewSource<'a>],
+    /// Whether each row is a page on one day of several.
+    pub is_over: bool,
 }
 
 /// A property that a word means.
@@ -34,6 +42,23 @@ pub(super) struct Meaning {
     pub property: Property,
     /// How to know it again. `None` for what every row has, because nobody can call that something else.
     pub named: Option<ViewNamed>,
+    /// The property that leads to the page on which it stands, if that is another one.
+    pub through: Option<Box<Meaning>>,
+}
+
+impl Meaning {
+    /// Whether every page has it, and nobody described it.
+    pub(super) fn is_fixed(&self) -> bool {
+        match (&self.through, &self.named) {
+            (None, named) => named.is_none(),
+            (Some(_), _) => is_of_pages(&self.property.id),
+        }
+    }
+}
+
+/// Whether every page has this.
+fn is_of_pages(id: &str) -> bool {
+    of_pages().iter().any(|one| one.id == id)
 }
 
 fn fixed(word: &str, kind: FieldKind) -> Property {
@@ -51,7 +76,18 @@ fn of_pages() -> Vec<Property> {
         chosen("page.state", &["waits", "approved", "let_on", "refused"]),
         fixed("page.changed", FieldKind::Date),
         fixed("page.changed_by", FieldKind::Who),
-        fixed("page.place", FieldKind::Page),
+        fixed(PLACE, FieldKind::Page),
+        fixed(PAGE, FieldKind::Page),
+    ]
+}
+
+/// What a page has on a day of several. Who changed it last and what waits is known only for now.
+fn of_pages_over_time() -> Vec<Property> {
+    vec![
+        fixed(TITLE, FieldKind::Words),
+        fixed(PAGE, FieldKind::Page),
+        fixed(PLACE, FieldKind::Page),
+        fixed(DAY, FieldKind::Date),
     ]
 }
 
@@ -102,6 +138,7 @@ fn named<'a>(read: &ViewRead, world: &ViewWorld<'a>) -> Option<Source<'a>> {
             called: from.word().into(),
             fixed: of(from),
             kinds,
+            is_over: false,
         });
     }
     match (&read.kind, &read.below) {
@@ -109,7 +146,7 @@ fn named<'a>(read: &ViewRead, world: &ViewWorld<'a>) -> Option<Source<'a>> {
         (None, Some(below)) => {
             let own = world.places.iter().find(|one| one.word == place(below)).copied();
             let called = own.map_or_else(|| "a page".into(), |own| short(own.called));
-            Some(Source { own, is_place: true, called, fixed: of_pages(), kinds })
+            Some(Source { own, is_place: true, called, fixed: of_pages(), kinds, is_over: false })
         }
         (None, None) => None,
     }
@@ -118,9 +155,15 @@ fn named<'a>(read: &ViewRead, world: &ViewWorld<'a>) -> Option<Source<'a>> {
 /// Where the rows of the read with this name come from in the end.
 pub(super) fn source<'a>(view: &ViewFile, name: &str, world: &ViewWorld<'a>) -> Option<Source<'a>> {
     let mut read = view.read.get(name)?;
+    let mut is_over = false;
     // More steps than there are reads would be a circle.
     for _ in 0..view.read.len() {
+        is_over |= read.over.is_some();
         match &read.read {
+            None if is_over => {
+                let of_now = named(read, world)?;
+                return Some(Source { fixed: of_pages_over_time(), is_over, ..of_now });
+            }
             None => return named(read, world),
             Some(other) => read = view.read.get(other)?,
         }
@@ -132,7 +175,14 @@ impl<'a> Source<'a> {
     /// The rows of a kind, or its open page.
     pub(super) fn of_kind(own: ViewSource<'a>, world: &ViewWorld<'a>) -> Self {
         let called = short(own.called);
-        Self { own: Some(own), is_place: false, called, fixed: of_pages(), kinds: world.kinds }
+        Self {
+            own: Some(own),
+            is_place: false,
+            called,
+            fixed: of_pages(),
+            kinds: world.kinds,
+            is_over: false,
+        }
     }
 
     /// The word of the kind or the place, if it has something of its own.
@@ -145,10 +195,31 @@ impl<'a> Source<'a> {
     /// What every row has goes first, so a property that people call `title` is known by its field or its id. A name with
     /// a point in it goes before a step to another page.
     pub(super) fn find(&self, word: &str) -> Result<Meaning, String> {
+        let found = self.meant(word)?;
+        if self.is_over && found.through.is_some() {
+            return Err(format!(
+                "{} stands on another page, and `over` follows only the pages of its own read: follow those pages instead",
+                quoted(word)
+            ));
+        }
+        if self.is_over && found.property.is_worked_out() {
+            return Err(format!(
+                "{} is worked out, and nobody knows it for an earlier day: if it is added up from other pages, follow those \
+                 with `over`, and add their values up by `{DAY}`",
+                quoted(word)
+            ));
+        }
+        Ok(found)
+    }
+
+    /// The same, whether a read can give it or not.
+    fn meant(&self, word: &str) -> Result<Meaning, String> {
         if let Some(found) = self.here(word) {
             return found;
         }
-        for (at, _) in word.match_indices('.') {
+        // `page.` is how the words begin that every page has. Of a task, `page` is the page that it is about.
+        let is_of_the_page = |first: &str| first == PAGE && self.fixed.iter().any(|one| one.field == PLACE);
+        for (at, _) in word.match_indices('.').filter(|(at, _)| !is_of_the_page(&word[..*at])) {
             if let Some(Ok(first)) = self.here(&word[..at]) {
                 return self.step(&first, word, &word[at + 1..]);
             }
@@ -161,12 +232,13 @@ impl<'a> Source<'a> {
     /// The same for the rows themselves.
     fn here(&self, word: &str) -> Option<Result<Meaning, String>> {
         if let Some(fixed) = self.fixed.iter().find(|one| one.field == word) {
-            return Some(Ok(Meaning { property: fixed.clone(), named: None }));
+            return Some(Ok(Meaning { property: fixed.clone(), named: None, through: None }));
         }
         let found = found_in(self.own.as_ref()?, word)?;
         Some(found.map(|property| Meaning {
             named: Some(ViewNamed { id: property.id.clone(), there: None }),
             property: property.clone(),
+            through: None,
         }))
     }
 
@@ -198,10 +270,10 @@ impl<'a> Source<'a> {
                     ));
                 }
                 // It is not there, so this is the message.
-                return there.find(rest);
+                return there.meant(rest);
             }
         };
-        if found.named.is_some() && there.is_fixed(&found.property.id) {
+        if found.named.is_some() && is_of_pages(&found.property.id) {
             return Err(format!(
                 "{} has the id {}, and that is what every page has: a view cannot tell them apart",
                 quoted(found.property.called()),
@@ -212,15 +284,19 @@ impl<'a> Source<'a> {
         Ok(Meaning {
             property: Property { name: Some(word.to_owned()), ..found.property },
             named: first.named.clone().map(|named| ViewNamed { there: Some(end), ..named }),
+            through: Some(Box::new(first.clone())),
         })
     }
 
-    fn is_fixed(&self, id: &str) -> bool {
-        self.fixed.iter().any(|one| one.id == id)
-    }
-
     fn of_a_page(&self) -> Self {
-        Self { own: None, is_place: false, called: String::new(), fixed: of_pages(), kinds: self.kinds }
+        Self {
+            own: None,
+            is_place: false,
+            called: String::new(),
+            fixed: of_pages(),
+            kinds: self.kinds,
+            is_over: false,
+        }
     }
 
     /// The word of now for a property that a word meant, or why there is none. It always leads back to that property.
@@ -244,7 +320,7 @@ impl<'a> Source<'a> {
             let there = self.kinds.iter().find(|one| one.word == end.kind);
             let there = there.ok_or_else(|| format!("there is no kind {}", quoted(&end.kind)))?;
             let last = match there.properties.iter().find(|one| one.id == end.id) {
-                _ if self.of_a_page().is_fixed(&end.id) => vec![end.id.as_str()],
+                _ if is_of_pages(&end.id) => vec![end.id.as_str()],
                 Some(last) if last.removed => return Err(taken_off(last.called(), &short(there.called))),
                 Some(last) => words_for(last),
                 None => return Err(taken_off(word, &short(there.called))),
@@ -261,7 +337,7 @@ impl<'a> Source<'a> {
     fn leading_back(&self, words: &[String], named: &ViewNamed, in_braces: bool) -> Option<String> {
         let leads_back = |word: &&String| {
             (!in_braces || fits_in_braces(word))
-                && self.find(word).is_ok_and(|found| found.named.as_ref() == Some(named))
+                && self.meant(word).is_ok_and(|found| found.named.as_ref() == Some(named))
         };
         words.iter().find(leads_back).cloned()
     }
@@ -272,7 +348,7 @@ fn words_for(property: &Property) -> Vec<&str> {
     vec![property.called(), &property.field, &property.id]
 }
 
-fn kind_at_the_end(property: &Property) -> Option<&str> {
+pub(super) fn kind_at_the_end(property: &Property) -> Option<&str> {
     type_name(&property.to.as_ref()?.key)
 }
 
