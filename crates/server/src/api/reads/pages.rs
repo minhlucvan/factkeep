@@ -9,7 +9,8 @@ use axum::response::Response;
 use factkeep_contract::{FactId, Key, Version};
 use factkeep_review::{FileShown, Form, Home, Saved};
 use factkeep_team::shapes::{
-    DocumentRead, Outbox, PageOfJob, ReadDocument, ValueAsk, ValueStory, WorkPage, address,
+    DocumentRead, FileLooked, LookAtFile, Outbox, PageOfJob, ReadDocument, ValueAsk, ValueStory, WorkPage,
+    address,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -299,6 +300,59 @@ pub(crate) async fn file(
     on(server, &caller, query, |_, caller, ask: &FileOfPage| {
         let page = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
         Ok(block_on(app::desk(caller).file(&page.key, ask.version, ask.since, &ask.path))?)
+    })
+    .await
+}
+
+/// Which part of which file to look at.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LookOfPage {
+    /// What the page is, wherever it stands.
+    #[serde(default)]
+    id: Option<FactId>,
+    /// Where it stands, or stood before. Name this or the `id`.
+    #[serde(default, deserialize_with = "address")]
+    key: Option<Key>,
+    /// Without it, the newest.
+    #[serde(default)]
+    version: Option<Version>,
+    /// The older version to compare with. Without it, nothing is marked as changed.
+    #[serde(default)]
+    since: Option<Version>,
+    /// Where the file stands, if the page is a folder of files.
+    #[serde(default)]
+    path: Option<String>,
+    /// The sheet of a workbook. Without it, the first one that is not hidden.
+    #[serde(default)]
+    sheet: Option<String>,
+    /// The `next` of the part before. Name the same sheet with it.
+    #[serde(default)]
+    from: Option<usize>,
+    /// A place to begin at, such as `May!B7`, as a search gives it. It counts instead of `sheet` and `from`.
+    #[serde(default)]
+    at: Option<String>,
+}
+
+/// What a person sees of a file of Office. It takes a moment, and `on` runs it on a thread that may block.
+pub(crate) async fn look(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<Of<FileLooked>> {
+    on(server, &caller, query, |_, caller, ask: &LookOfPage| {
+        let page = there(caller, ask.id.as_ref(), ask.key.as_ref())?;
+        let ask = LookAtFile {
+            key: page.key.clone(),
+            version: ask.version,
+            since: ask.since,
+            file: ask.path.clone(),
+            sheet: ask.sheet.clone(),
+            from: ask.from.unwrap_or_default(),
+            at: ask.at.clone(),
+        };
+        let more = block_on(caller.workspace.team.look_at_file(&caller.who, &ask))?;
+        Ok(Of { page, more })
     })
     .await
 }

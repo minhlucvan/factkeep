@@ -17,6 +17,7 @@ mod face;
 mod fact;
 mod folder;
 mod key;
+mod looked;
 mod mandate;
 mod member;
 mod message;
@@ -62,6 +63,10 @@ pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
 pub use key::{InvalidKey, Key};
+pub use looked::{
+    FileLook, InSearch, InTable, LookedArea, LookedCell, LookedChange, LookedKind, LookedParagraph,
+    LookedSheet, LookedSlide, NotCompared, NotShown, NotShownKind, Unopened, UnopenedWhy,
+};
 pub use mandate::{
     AlsoLeft, AskJudge, AskTool, Check, CheckInWords, Checked, Corrections, Covers, Mandate, Pause, Rule,
     Ruling, Says, Stopped, StoppedBy, Tally, Word,

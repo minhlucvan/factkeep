@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use factkeep_contract::{
     Act, Author, Bundle, Closed, CommitId, Dependency, DocumentEdit, DocumentPart, Drafted, Event, FactId,
-    Input, Key, Place, Question, State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
+    FileLook, Input, Key, Place, Question, State, Status, Task, Timestamp, Tip, Unreadable, Version, Wanted,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -745,6 +745,37 @@ pub struct ReadDocument {
     /// The part, with the words of the card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<DocumentPart>,
+}
+
+/// Asks for what a person sees of one file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LookAtFile {
+    /// The document.
+    pub key: Key,
+    /// Its version, or else the newest.
+    pub version: Option<Version>,
+    /// The older version to compare with.
+    pub since: Option<Version>,
+    /// The file, if the document is a folder.
+    pub file: Option<String>,
+    /// The sheet of a workbook.
+    pub sheet: Option<String>,
+    /// How many cells or paragraphs to leave out.
+    pub from: usize,
+    /// The place to begin at.
+    pub at: Option<String>,
+}
+
+/// What a person sees of one file.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct FileLooked {
+    /// The version of the page that was looked at.
+    pub version: Version,
+    /// The older version that it is compared with, if somebody asked for that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<Version>,
+    /// The file.
+    pub file: FileLook,
 }
 
 /// The card of a document, or one part of it.

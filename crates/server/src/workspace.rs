@@ -7,8 +7,8 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use factkeep_app::Error;
 use factkeep_contract::{
-    At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Message, Page, Record, Review, Store,
-    StoreError, Suggestion,
+    Artifact, At, Changed, Clock, Commit, CommitId, Committed, Folder, Key, Lock, Message, Page, Record,
+    Review, Store, StoreError, Suggestion,
 };
 use factkeep_review::Room;
 use factkeep_store_sqlite::SqliteStore;
@@ -23,7 +23,7 @@ use tokio::sync::watch;
 use crate::acting::Acting;
 use crate::files::parts;
 use crate::folder::{FACTS, FILES, make_private};
-use crate::index::{Bell, Follower};
+use crate::index::{Bell, FileWords, Follower, ReadFiles};
 use crate::keys::Keys;
 use crate::load::{Line, Turns};
 use crate::news::ring::Feed;
@@ -134,8 +134,9 @@ impl Workspace {
         )
         .map_err(|error| Error::Address(format!("the rules of a space cannot start: {error}")))?;
         let say = move |what: &str| eprintln!("factkeep: workspace {name}: {what}");
-        let index = Follower::start(bell, path.to_owned(), Arc::clone(&store), say)
-            .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
+        let index =
+            Follower::start(bell, path.to_owned(), Arc::clone(&store), words_in(Arc::clone(&team)), say)
+                .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
         Ok(Self {
             store: Arc::new(ReadOnly(store)),
             files,
@@ -149,6 +150,21 @@ impl Workspace {
             line: Line::default(),
         })
     }
+}
+
+/// Reads the words of files for the index. Whoever searches is asked for their rights when they do.
+fn words_in(team: Arc<Team<Told>>) -> ReadFiles {
+    Arc::new(move |files| {
+        let artifact: Artifact = match serde_json::from_str(files) {
+            Ok(artifact) => artifact,
+            Err(error) => return FileWords::Away(error.to_string()),
+        };
+        match team.words_of_files(&artifact) {
+            Ok(lines) => FileWords::Read(lines),
+            Err(error) if error.is_busy() => FileWords::Busy,
+            Err(error) => FileWords::Away(error.to_string()),
+        }
+    })
 }
 
 /// Refuses an artifact that names a file which was not sent.

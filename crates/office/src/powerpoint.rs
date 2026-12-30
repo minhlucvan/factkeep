@@ -141,7 +141,7 @@ fn read_slide(file: &File, part: String, slide: u32, notes: bool) -> Result<(Sto
                 file.package.room.take_one::<Paragraph>(0)?;
                 let paragraph = u32::try_from(paragraphs.len() + 1).unwrap_or(u32::MAX);
                 let place = Place::Slide { slide, notes, paragraph };
-                paragraphs.push(Paragraph { place, segments: Vec::new(), level: None });
+                paragraphs.push(Paragraph { place, segments: Vec::new(), level: None, table: None });
             }
             (Space::Drawing, "r") => run = Run { open: tag.at.clone(), ..Run::default() },
             (Space::Drawing, "fld") => barriers.push((depth, "a field")),

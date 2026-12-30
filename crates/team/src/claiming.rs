@@ -896,7 +896,7 @@ fn in_words(first: &str, all: &[WorkQuestion]) -> String {
     first.into_iter().chain(lines).collect::<Vec<_>>().join("\n")
 }
 
-fn is_mine(claim: &Claim, who: &Who) -> bool {
+pub(crate) fn is_mine(claim: &Claim, who: &Who) -> bool {
     claim.by == who.name.as_str() && claim.instance == who.instance
 }
 

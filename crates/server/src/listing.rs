@@ -25,7 +25,7 @@ use crate::caller::Caller;
 use crate::collection::newest;
 use crate::editor::page;
 use crate::faces::Collections;
-use crate::index::{Asked, Found, Index, Known, Line, Rank, cut_words, found, line_with};
+use crate::index::{Asked, Found, Index, Known, Line, Place, Rank, cut_words, found, line_with};
 use crate::kept;
 use crate::refused::Refused;
 use crate::workspace::{Guarded, is_within};
@@ -611,6 +611,9 @@ pub(crate) struct FoundPages {
     found: Vec<FoundPage>,
     /// How many there are.
     total: usize,
+    /// How many pages have files whose words nobody has read yet. While it is not 0, ask again in a second or two: more
+    /// pages can be found then.
+    files_wait: usize,
     /// Results that have the words and stand only with their work, because nobody has put them anywhere. They are no
     /// pages, so `total` does not count them. First those with all words in the title, then those of the newest work, and
     /// at most 20. Of the text, only that of the newest 100 is looked at. Only the first part has them.
@@ -626,8 +629,11 @@ pub(crate) struct FoundPage {
     key: Key,
     #[serde(flatten)]
     page: PageLine,
-    /// The line of its text that has the most of the words, cut if it is long.
+    /// The line of its text that has the most of the words, cut if it is long. In a workbook it is a row.
     line: Option<String>,
+    /// Where the line stands, if it is in a file of the page. The files of drafts are not looked into.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    place: Option<Place>,
 }
 
 /// A result of work that has the words.
@@ -686,7 +692,7 @@ fn drafts(caller: &Caller, asked: &Asked) -> Result<Vec<FoundDraft>, Refused> {
             whole: None,
             checked: None,
         };
-        Some(FoundDraft { found: FoundPage { key, page, line }, work: one.work })
+        Some(FoundDraft { found: FoundPage { key, page, line, place: None }, work: one.work })
     });
     Ok(found.take(MOST_DRAFTS).collect())
 }
@@ -698,8 +704,13 @@ fn find_after(
     most: usize,
 ) -> Result<(FoundPages, Option<Rank>, Arc<Known>), Refused> {
     let (space, asked) = (&caller.workspace, Asked::read(words));
-    let ask = |index: &Index| index.search(&asked, after, most + 1);
-    let (known, Found { mut hits, total, complete }) =
+    // All of one moment, or a line could be one of another file.
+    let ask = |index: &Index| {
+        let found = index.search(&asked, after, most + 1)?;
+        let lines = index.lines_in_files(found.hits.iter().take(most).map(|hit| &hit.key), &asked)?;
+        Ok((found, lines, index.files_wait()?))
+    };
+    let (known, (Found { mut hits, total, complete }, lines, files_wait)) =
         space.index.ask(space.store.last(), patience(caller), ask)?;
     let more = cut(&mut hits, most);
     let next = hits.last().filter(|_| more).cloned();
@@ -707,17 +718,22 @@ fn find_after(
     // The text of the same moment, or the line could be one that nobody looked for.
     let records = block_on(space.store.get_many(&keys, At::Commit(known.upto)))?;
     let above = Collections::above(caller, keys.iter().filter_map(|key| Some((key, known.pages.get(key)?))))?;
-    let found = keys.into_iter().zip(records).filter_map(|(key, record)| {
+    let found = keys.into_iter().zip(records).zip(lines).filter_map(|((key, record), in_files)| {
         let page = above.line(&key, known.pages.get(&key)?);
         let text = match Artifact::read(&record?.fact) {
             Some(Ok(Artifact { body: Body::Markdown(text), .. })) => text,
             _ => String::new(),
         };
-        Some(FoundPage { key, page, line: line_with(&text, &asked) })
+        let (place, text) = in_files.map_or((None, text), |(place, says)| (Some(place), says));
+        Some(FoundPage { key, page, line: line_with(&text, &asked), place })
     });
     let found = found.collect();
     let drafts = if after.is_none() { drafts(caller, &asked)? } else { Vec::new() };
-    Ok((FoundPages { found, total, drafts, searched: Searched::new(&asked, complete) }, next, known))
+    Ok((
+        FoundPages { found, total, files_wait, drafts, searched: Searched::new(&asked, complete) },
+        next,
+        known,
+    ))
 }
 
 /// What an agent finds over MCP. Nothing if the index cannot say it now, or if someone looks into what Factkeep keeps for

@@ -21,12 +21,35 @@ The app SHALL show what stands in an Excel, Word, PowerPoint or PDF file to ever
 - **WHEN** somebody who may not read the file asks for its cells or finds words from it
 - **THEN** they get what they would get for a file that is not there
 
+### Requirement: Search finds the words of a file
+A search SHALL find a page by the words of its Excel, Word, PowerPoint and text files, and say where they stand. It MUST show them only to whoever may read the page, and no other page may wait for them.
+
+#### Scenario: Words in a file
+- **WHEN** somebody looks for words that stand in one row of a workbook
+- **THEN** they find its page, with that row and its place, and the place opens the file there
+
+#### Scenario: The file changed or went away
+- **WHEN** a page gets another file, or goes to the trash
+- **THEN** nobody finds it by the words of the old file
+
+#### Scenario: Words that nobody can find
+- **WHEN** a file is a PDF, cannot be opened, or has more words than a search keeps
+- **THEN** the app can say that a search does not find all of its words
+
 ### Requirement: What is not shown is named
 If a part of a file cannot be shown, the app MUST say which, before a person is asked for a yes.
 
 #### Scenario: A chart and a comment
 - **WHEN** a workbook has a chart and comments that are not shown
 - **THEN** the app names both and offers the download
+
+#### Scenario: Hidden, or never calculated
+- **WHEN** a workbook has a hidden sheet and a formula without a result
+- **THEN** the sheet is there with a sign that Excel hides it, and the formula is there with a sign that it has no result
+
+#### Scenario: Tracked changes
+- **WHEN** a Word file has words that a tracked change took out
+- **THEN** the app says that it has tracked changes which are not shown
 
 #### Scenario: Too large, locked or damaged
 - **WHEN** a file is too large, has a password or is damaged

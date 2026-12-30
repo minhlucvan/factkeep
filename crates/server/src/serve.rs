@@ -86,6 +86,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         link: link.unwrap_or_default(),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,
+        addresses: Arc::new(crate::bytes::Addresses::new(options.most_file)),
         mcp: Default::default(),
         stop: watch::Sender::new(false),
     });

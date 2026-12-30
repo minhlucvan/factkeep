@@ -20,19 +20,19 @@ use factkeep_team::shapes::{
     BeginTry, Beginning, BriefAsk, BriefShown, Briefs, BundlePages, ChangeBrief, ChangeCollection,
     ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind, ChangedMandate,
     ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecidePage,
-    DecideSteps, DecidedPage, DocumentRead, DropBrief, FolderRound, Follow, FollowableAsk, Followed, Framed,
-    GivePlan, GiveStep, GiveTask, GiveUp, HandOver, HarnessAgents, HarnessAsk, HearMessage, Inbox, JobAsk,
-    JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList,
-    Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult,
-    OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList,
-    PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadDocument,
-    ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory,
-    RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember, SetProperty,
-    SettleComment, ShowPage, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop, SuggestPages,
-    TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack,
-    TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread, TurnedPage,
-    TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk, WasPutAside,
-    WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
+    DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow, FollowableAsk,
+    Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandOver, HarnessAgents, HarnessAsk, HearMessage,
+    Inbox, JobAsk, JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
+    MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk,
+    NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine,
+    PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query,
+    ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine,
+    RunList, RunStory, RunsAsk, SaidInThread, SavePage, SavedPage, SeenAsk, SendBack, SetLook, SetMember,
+    SetProperty, SettleComment, ShowPage, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop,
+    SuggestPages, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk,
+    TookBack, TookSet, ToolList, TrashPlace, TriggerAsk, Triggered, TryMandate, TurnPage, TurnThread,
+    TurnedPage, TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, Waiting, WaitingAsk,
+    WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -69,7 +69,7 @@ use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
 use crate::trash::{ThrownPages, TrashAsk};
 use crate::trust::Trust;
-use crate::{Server, join, mcp, page, routes, space};
+use crate::{Server, bytes, join, mcp, page, routes, space};
 
 /// The status for whoever has the answer already.
 pub(crate) const UNCHANGED: u16 = 304;
@@ -394,6 +394,20 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Nothing,
+        takes: Holds::Bytes,
+        gives: json::<bytes::Came>(),
+        refuses: bytes::REFUSES,
+        ..Route::new(
+            "PUT",
+            bytes::PATH,
+            "bytes_put",
+            "Takes the bytes of one file once. The tool `push` of `/mcp` gives the secret for `Authorization: Bearer`, and \
+             no other key opens this.",
+            || put(bytes::take_in),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<InboxAsk>),
         gives: json::<Inbox>(),
         ..Route::read(
@@ -671,6 +685,17 @@ pub(crate) const ROUTES: &[Route] = &[
             "page_file",
             "Gives one file of a page that is a folder, and how it differs from an older version. Name the page by `id` or `key`.",
             || get(pages::file),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<pages::LookOfPage>),
+        gives: json::<pages::Of<FileLooked>>(),
+        refuses: &[(404, "not_found"), (404, "unknown_name")],
+        ..Route::read(
+            "/v1/page/look",
+            "page_file_look",
+            "Shows a part of a file for Excel, Word or PowerPoint in words, what changed since an older version, and what is not shown. Name the page by `id` or `key`.",
+            || get(pages::look),
         )
     },
     Route {

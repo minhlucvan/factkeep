@@ -402,7 +402,7 @@ export type Places = { places: { key: string; page: Listed | null; below: number
 
 
 /** `GET /api/pages/find`. `drafts` are results of work that have no place yet. They are not counted in `total`. */
-export type Found = { found: (Listed & { key: string; line: string | null })[]; total: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };
+export type Found = { found: (Listed & { key: string; line: string | null; place?: { path?: string; at: string } })[]; total: number; files_wait?: number; drafts?: (Listed & { key: string; line: string | null; work: { page: PageAt & { id?: Id }; title: string } })[] };
 
 /** `GET /v1/page/versions`: the newest first. What one person saved within a short time is one line, up to `version`. */
 export type Versions = { id: Id; key: string; upto: Commit; complete: boolean; versions: { version: number; from: number; by: Author; at: string; folder?: string }[] };

@@ -14,6 +14,7 @@ use crate::artifact::{Laid, lay};
 use crate::asking::{count, is_agent, too_long};
 use crate::claiming::{Holding, sources};
 use crate::editing::Done;
+use crate::files::Unnamed;
 use crate::following::not_by_hand;
 use crate::index::is_below;
 use crate::leaving::Wanted;
@@ -38,6 +39,17 @@ impl<S: Store> Team<S> {
 
     /// The same, and says of each page how whoever writes it came to it. It is what they say, and proves nothing.
     pub async fn push_from(&self, who: &Who, push: &Push, from: Option<&Recipe>) -> Result<Pushed, Error> {
+        self.push_over(who, push, from, None).await
+    }
+
+    /// The same, and this file counts as here although it has no name yet. Give one only to try a push.
+    pub(crate) async fn push_over(
+        &self,
+        who: &Who,
+        push: &Push,
+        from: Option<&Recipe>,
+        unnamed: Option<&Unnamed>,
+    ) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
         let push = &self.led_on(push).await?;
         let edited;
@@ -47,7 +59,7 @@ impl<S: Store> Team<S> {
             edited = self.edited(who, push).await?;
             (&edited.0, edited.1)
         };
-        let facts = self.check(who, push)?;
+        let facts = self.check(who, push, unnamed)?;
         for round in 0..ROUNDS {
             if round > 0 {
                 // What moved may be how this agent stands.
@@ -81,14 +93,14 @@ impl<S: Store> Team<S> {
     ) -> Result<Option<Pushed>, Error> {
         self.may_work(who, "pushing").await?;
         let push = &self.led_on(push).await?;
-        self.try_push(who, push, &self.check(who, push)?, None, unmoved).await
+        self.try_push(who, push, &self.check(who, push, None)?, None, unmoved).await
     }
 
     /// The same push with each page of its task at the address of now.
     ///
     /// Whoever took the task before a page moved knows only the address from then. All else is refused at an address that
     /// a page left, or the work would land in a place that nobody looked at.
-    async fn led_on(&self, push: &Push) -> Result<Push, Error> {
+    pub(crate) async fn led_on(&self, push: &Push) -> Result<Push, Error> {
         let mut push = push.clone();
         let held = match &push.held {
             Some(held) => self.newest([held.task.clone()].into()).await?.remove(&held.task),
@@ -156,7 +168,7 @@ impl<S: Store> Team<S> {
     }
 
     /// Checks what can be checked without the store, and reads the facts.
-    fn check(&self, who: &Who, push: &Push) -> Result<Vec<Change>, Error> {
+    fn check(&self, who: &Who, push: &Push, unnamed: Option<&Unnamed>) -> Result<Vec<Change>, Error> {
         let wrong = |what: String| Err(Error::Invalid(what));
         if !push.stays.is_empty() && !push.done {
             return wrong(
@@ -224,8 +236,12 @@ impl<S: Store> Team<S> {
                 no_tip_for_another(who, key)?;
                 continue;
             }
-            match Artifact::read(&fact) {
-                Some(Ok(_)) => {}
+            let is_waiting = |document: &Artifact| {
+                let sha256 = unnamed.map(|file| file.kept().sha256.to_string());
+                sha256.is_some_and(|sha256| document.files().iter().all(|(named, _)| *named == sha256))
+            };
+            let is_here = match Artifact::read(&fact) {
+                Some(Ok(document)) => is_waiting(&document),
                 Some(Err(problem)) => return wrong(format!("`{key}`: {problem}")),
                 None => {
                     return wrong(format!(
@@ -233,10 +249,12 @@ impl<S: Store> Team<S> {
                          {{\"_tip\": {{…}}}} for what was learned"
                     ));
                 }
+            };
+            if !is_here {
+                self.files(key, artifact).map_err(|problem| {
+                    Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
+                })?;
             }
-            self.files(key, artifact).map_err(|problem| {
-                Error::Invalid(format!("`{key}`: {problem}: send the file first, then push again"))
-            })?;
             self.fits_its_place(who, key, artifact)?;
         }
         for change in &facts {
