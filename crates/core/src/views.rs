@@ -12,20 +12,23 @@ mod rows;
 mod slots;
 mod source;
 
+use std::collections::BTreeSet;
+
 use factkeep_contract::{Property, ViewFile, ViewWork, WorkHow};
 
 use crate::plain::short;
 
 pub use check::{setting_problem, view_faults};
 pub use looks::nesting_problem;
-pub use names::{view_names, with_view_names};
+pub use names::{ViewReads, view_names, view_reads, with_view_names};
 pub use over::{
     ViewFollow, ViewHistory, ViewOtherUnit, ViewThen, ViewTold, ViewWent, too_many_followed,
     too_many_versions, view_went,
 };
 pub use results::{ViewAdded, ViewGives, ViewGroup, ViewResult, view_results};
 pub use rows::{
-    ViewCell, ViewLack, ViewLand, ViewReader, ViewRow, ViewRows, ViewThing, view_follows, view_rows,
+    ViewCell, ViewColumns, ViewLack, ViewLand, ViewPiece, ViewReader, ViewRow, ViewRows, ViewThing,
+    ViewValue, view_columns, view_follows, view_rows, view_said,
 };
 
 /// A kind or a place that a view can read, with what its pages have.
@@ -104,6 +107,8 @@ pub struct Respelled {
     pub changed: Vec<(Vec<ViewStep>, String)>,
     /// What it needs and is gone.
     pub faults: Vec<ViewFault>,
+    /// The same in sentences for whoever only looks at the view, each once.
+    pub misses: BTreeSet<String>,
 }
 
 /// How many rows a read gave.

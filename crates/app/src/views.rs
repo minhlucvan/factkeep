@@ -1,17 +1,18 @@
 //! What a view reads, with the rights of whoever looks.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::sync::Arc;
 
 use factkeep_contract::{
-    Act, Artifact, Collection, FactId, Key, Property, Record, Store, Timestamp, ViewFile, ViewNames,
-    is_beside, is_type, is_views, place_of_views, type_name,
+    Act, Artifact, Collection, Color, Face, FactId, Key, Property, Record, Store, Timestamp, ViewFile,
+    ViewNames, is_beside, is_type, is_views, place_of_views, type_name,
 };
 use factkeep_core::{
-    Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult,
-    ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, standard,
-    too_many_followed, too_many_versions, view_faults, view_follows, view_results, view_rows, view_went,
-    with_view_names,
+    Field, FieldValue, KnownPage, KnownPages, ViewColumns, ViewFollow, ViewHistory, ViewLand, ViewPiece,
+    ViewReader, ViewReads, ViewResult, ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewWent,
+    ViewWorld, Worked, day_of, standard, too_many_followed, too_many_versions, view_columns, view_faults,
+    view_follows, view_names, view_reads, view_results, view_rows, view_said, view_went, with_view_names,
 };
 use toml::de::{DeTable, DeValue};
 
@@ -27,6 +28,8 @@ pub struct ViewGround {
     places: Vec<Known>,
     /// The facts that say what the pages of a kind or a place have, of those that this reader may read.
     beside: BTreeSet<Key>,
+    /// Where each of the pages stands in `pages`.
+    at: BTreeMap<Key, usize>,
     /// The addresses that these pages left.
     left: BTreeMap<Key, Key>,
     /// The pages in the trash that this reader may read. Only a read with `over` asks for them.
@@ -55,10 +58,29 @@ impl Known {
 /// What a view has to show to one reader.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewAnswer {
+    /// The view with the words of now.
+    pub view: ViewFile,
+    /// What the columns of each read are.
+    pub columns: BTreeMap<String, ViewColumns>,
+    /// Each text of the view with its values for this reader, by the text as it stands in `view`.
+    pub said: BTreeMap<String, Vec<ViewPiece>>,
     /// The rows of each read.
     pub rows: BTreeMap<String, ViewRows>,
     /// What is worked out of them. It is worked out of the rows that this reader gets, and never taken from somebody else.
     pub results: BTreeMap<String, ViewResult>,
+}
+
+/// How a page looks in a list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewFace<'a> {
+    /// Where it stands.
+    pub key: &'a Key,
+    /// Its title.
+    pub title: String,
+    /// The sign that somebody chose for it.
+    pub icon: Option<String>,
+    /// Its colour.
+    pub color: Option<String>,
 }
 
 /// Who opens a view, and where.
@@ -178,6 +200,7 @@ impl<S: Store> Facts<S> {
             places,
             beside,
             left: left.into_iter().map(|(key, (_, now))| (key, now)).collect(),
+            at: things.iter().enumerate().map(|(at, thing)| (thing.key.clone(), at)).collect(),
             pages: things,
             gone,
             now,
@@ -337,6 +360,97 @@ impl ViewGround {
         Err(faults.iter().map(|fault| fault.in_words(line)).collect())
     }
 
+    /// The same for a view that is stored with these names, by the words of now.
+    ///
+    /// # Errors
+    ///
+    /// All that is wrong with it now, each with its place.
+    pub fn view_again(
+        &self,
+        name: &str,
+        view: &ViewFile,
+        names: &ViewNames,
+        others: &dyn Fn(&str) -> Option<ViewFile>,
+    ) -> Result<ViewFile, Vec<String>> {
+        self.with_world(others, |world| {
+            let now = with_view_names(view, names, world);
+            let mut faults = now.faults;
+            if faults.is_empty() {
+                faults = view_faults(name, &now.view, world);
+            }
+            if faults.is_empty() {
+                Ok(now.view)
+            } else {
+                Err(faults.iter().map(|fault| fault.in_words(|_| None)).collect())
+            }
+        })
+    }
+
+    /// Which property each word of the view means now.
+    #[must_use]
+    pub fn names(&self, view: &ViewFile) -> ViewNames {
+        self.with_world(&|_| None, |world| view_names(view, world))
+    }
+
+    /// The text of a stored view with the words that properties have now. All else stays as it was written, also the
+    /// remarks. What was taken off keeps its old word.
+    #[must_use]
+    pub fn text_of(&self, text: &str, view: &ViewFile, names: &ViewNames) -> String {
+        let now = self.with_world(&|_| None, |world| with_view_names(view, names, world));
+        if now.changed.is_empty() {
+            return text.to_owned();
+        }
+        let written = respelled(text, &now.changed);
+        let is_right = |written: &String| from_toml::<ViewFile>(written).is_ok_and(|view| view == now.view);
+        // Only without its remarks, if a word cannot be put in where it stands. That is still the same view.
+        let anew = || toml::to_string(&now.view).unwrap_or_else(|_| text.to_owned());
+        written.filter(is_right).unwrap_or_else(anew)
+    }
+
+    /// What a view asks for, for whoever says yes to it.
+    #[must_use]
+    pub fn reads(&self, view: &ViewFile, names: &ViewNames) -> Vec<ViewReads> {
+        self.with_world(&|_| None, |world| view_reads(&with_view_names(view, names, world).view, world))
+    }
+
+    /// Each kind that this reader may read: its word in a file, what people call it, and what its pages have.
+    pub fn kinds(&self) -> impl Iterator<Item = (&str, &str, &[Property])> {
+        self.kinds.iter().map(|one| (one.word.as_str(), one.called.as_str(), one.properties.as_slice()))
+    }
+
+    /// How a page looks in a list. `None` if there is none that this reader may open, whatever the reason.
+    #[must_use]
+    pub fn face(&self, page: &Key) -> Option<ViewFace<'_>> {
+        let page = &self.pages[*self.at.get(page)?];
+        let one = |fields: &'_ [Field], name: &str| {
+            fields.iter().find(|field| field.name == name).and_then(|field| match &field.held {
+                FieldValue::One(held) => Some(held.clone()),
+                _ => None,
+            })
+        };
+        let icon = one(&page.fields, Face::ICON).filter(|icon| Face::is_sign(icon));
+        let is_color = |word: &String| Color::ALL.iter().any(|color| color.word() == word);
+        let color = one(&page.fields, Face::COLOR).filter(is_color);
+        Some(ViewFace { key: &page.key, title: one(&page.fixed, "title").unwrap_or_default(), icon, color })
+    }
+
+    /// The word of the kind of a page that this reader may open.
+    #[must_use]
+    pub fn kind_of(&self, page: &Key) -> Option<&str> {
+        self.pages[*self.at.get(page)?].kind.as_deref()
+    }
+
+    /// All pages that this reader may read, also those in the trash, by where they stand.
+    pub fn pages(&self) -> impl Iterator<Item = &Key> {
+        self.pages.iter().chain(&self.gone).map(|page| &page.key)
+    }
+
+    /// The moment of this reading, or that of the past view.
+    #[must_use]
+    pub fn moment(&self) -> Timestamp {
+        self.now
+    }
+
     /// What a view that is stored with these names reads and works out for this reader. One with `over` needs
     /// [`Facts::view_answer`].
     ///
@@ -362,7 +476,9 @@ impl ViewGround {
         self.with_view(view, names, opened, over, |view, world, land, reader| {
             let rows = view_rows(view, world, land, reader)?;
             let results = view_results(view, world, &rows)?;
-            Ok(ViewAnswer { rows, results })
+            let columns = view_columns(view, world)?;
+            let said = view_said(view, world, land, reader, &results)?;
+            Ok(ViewAnswer { view: view.clone(), columns, said, rows, results })
         })
     }
 
@@ -394,6 +510,9 @@ impl ViewGround {
         }
         self.with_world(&|_| None, |world| {
             let now = with_view_names(view, names, world);
+            if !now.misses.is_empty() {
+                return Err(now.misses.into_iter().collect());
+            }
             if !now.faults.is_empty() {
                 return Err(now.faults.iter().map(|fault| fault.in_words(|_| None)).collect());
             }
@@ -426,12 +545,33 @@ impl ViewGround {
     }
 }
 
+/// The text with these values at their places. `None` if one of the places is not in it.
+fn respelled(text: &str, changed: &[(Vec<ViewStep>, String)]) -> Option<String> {
+    let table = DeTable::parse(text).ok()?;
+    let one = |(at, new): &(Vec<ViewStep>, String)| Some((found(table.get_ref(), at)?.1, new));
+    let mut all = changed.iter().map(one).collect::<Option<Vec<_>>>()?;
+    // From the end, so that the places before stay right.
+    all.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
+    let mut now = text.to_owned();
+    for (span, new) in all {
+        now.get(span.clone())?;
+        now.replace_range(span, &toml::Value::String(new.clone()).to_string());
+    }
+    Some(now)
+}
+
 /// The line of a place in the file, from 1. A word has the line where it is written.
 fn line(text: &str, table: &DeTable<'_>, at: &[ViewStep]) -> Option<usize> {
-    let mut start = None;
+    let (start, _) = found(table, at)?;
+    Some(1 + text.get(..start)?.matches('\n').count())
+}
+
+/// Where a place begins in the file, and where its value stands.
+fn found(table: &DeTable<'_>, at: &[ViewStep]) -> Option<(usize, Range<usize>)> {
+    let mut place = None;
     let mut here: Option<&DeValue<'_>> = None;
     for step in at {
-        let (place, value) = match step {
+        let (start, value) = match step {
             ViewStep::Word(word) => {
                 let table = here.map_or(Some(table), DeValue::as_table)?;
                 let (key, value) = table.get_key_value(word.as_str())?;
@@ -442,7 +582,7 @@ fn line(text: &str, table: &DeTable<'_>, at: &[ViewStep]) -> Option<usize> {
                 (value.span().start, value)
             }
         };
-        (start, here) = (Some(place), Some(value.get_ref()));
+        (place, here) = (Some((start, value.span())), Some(value.get_ref()));
     }
-    Some(1 + text.get(..start?)?.matches('\n').count())
+    place
 }
