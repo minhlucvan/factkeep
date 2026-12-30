@@ -2,9 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { FileLook, LookedCell, LookedParagraph } from "../../client/shapes.ts";
+import { Refusal } from "../../client/wire.ts";
 import { columnName, linesOf, nextChanged, step, whatOf } from "./grid.ts";
 import { Grid, Simple } from "./shown.tsx";
-import { changedIn, notShown, piecesOf, whyUnopened } from "./says.ts";
+import { changedIn, isOpening, noWords, notShown, piecesOf, whyUnopened } from "./says.ts";
 
 const cell = (at: string, row: number, column: number, more: Partial<LookedCell> = {}): LookedCell => ({ at, row, column, shows: at, ...more });
 const words = (at: string, shows: string, more: Partial<LookedParagraph> = {}): LookedParagraph => ({ at, area: "body", shows, ...more });
@@ -105,6 +106,21 @@ test("why a file does not open is said in a few words", () => {
   expect(whyUnopened("old")).toBe("This is an old kind of file, which cannot be shown here.");
   expect(whyUnopened()).toBe("This file cannot be shown here.");
   expect(whyUnopened("damaged")).toBe("This file is damaged, so it cannot be shown here.");
+});
+
+test("a server that opens another file is asked again, and says nothing of a fault", () => {
+  const busy = new Refusal(503, { code: "busy", message: "another file is being opened" });
+  expect(isOpening(busy)).toBe(true);
+  expect(isOpening(undefined)).toBe(true);
+  expect(isOpening(new Refusal(404, { code: "not_found", message: "there is nothing" }))).toBe(false);
+});
+
+test("a file of which nothing stands here never looks like an empty one", () => {
+  expect(noWords(look({ kind: "other" }))).toBe("This file cannot be shown here.");
+  expect(noWords(look({ kind: "word" }))).toBe("There are no words in this file.");
+  expect(noWords(look({ kind: "word", paragraphs: [words("paragraph 1", "a")] }))).toBeUndefined();
+  expect(noWords(look({ kind: "powerpoint", slides: [{ number: 1 }] }))).toBeUndefined();
+  expect(noWords(look({ sheet: "May", sheets: [{ name: "May", cells: 0 }] }))).toBeUndefined();
 });
 
 test("the number of changes counts all sheets, or the paragraphs that are here", () => {

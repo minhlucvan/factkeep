@@ -1,4 +1,5 @@
 import type { FileLook, LookedParagraph, NotShown, UnopenedWhy } from "../../client/shapes.ts";
+import { Refusal } from "../../client/wire.ts";
 import { many } from "../words.ts";
 import { isMarked } from "./grid.ts";
 
@@ -9,6 +10,15 @@ const WHY: Record<UnopenedWhy, string> = {
   damaged: "This file is damaged, so it cannot be shown here.",
 };
 export const whyUnopened = (why?: UnopenedWhy): string => (why && WHY[why]) ?? "This file cannot be shown here.";
+
+/** The server opens one file at a time. While it is busy with another, the app asks again by itself. */
+export const isOpening = (why: unknown): boolean => why === undefined || (why instanceof Refusal && why.code === "busy");
+
+/** What stands there instead of nothing at all. */
+export function noWords({ kind, sheet, slides, paragraphs }: FileLook): string | undefined {
+  if (kind !== "excel" && kind !== "word" && kind !== "powerpoint") return whyUnopened();
+  return sheet !== undefined || slides?.length || paragraphs?.length ? undefined : "There are no words in this file.";
+}
 
 /** One and several of each. What is not in here is named by where it stands in the file. */
 const CALLED: Partial<Record<NotShown["what"], readonly [string, string]>> = {

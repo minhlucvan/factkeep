@@ -7,7 +7,7 @@ import { Tabs } from "../../design/tabs.tsx";
 import { lookedAt } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { many, sentence, whyOf } from "../words.ts";
-import { changedIn, notCompared, notShown, whyUnopened } from "./says.ts";
+import { changedIn, isOpening, noWords, notCompared, notShown, whyUnopened } from "./says.ts";
 import { Grid, Simple } from "./shown.tsx";
 import "./files.css";
 
@@ -31,9 +31,10 @@ function Look({ at: { name, version, path }, since, onRead }: Own) {
     // It is told once, and `onRead` is a new one with each drawing.
   }, [isRead]);
   if (isUnknown) return <p role="alert">{whyUnopened()}</p>;
-  if (!value) return why === undefined ? <p className="soft">Opening…</p> : <p role="alert">{sentence(whyOf(why))}</p>;
+  if (!value) return isOpening(why) ? <p className="soft">Opening…</p> : <p role="alert">{sentence(whyOf(why))}</p>;
   const { file } = value;
   if (file.unopened) return <p role="alert">{whyUnopened(file.unopened.why)}</p>;
+  const nothing = noWords(file);
   const { sheets = [] } = file;
   const sheet = chosen ?? file.sheet;
   const missing = notShown(file);
@@ -45,6 +46,7 @@ function Look({ at: { name, version, path }, since, onRead }: Own) {
       {uncompared && <p role="status">{uncompared}</p>}
       {changed !== undefined && <p className="soft small">{changed ? many(changed, "change") : "No change"}{file.next !== undefined && !sheets.length ? " so far" : ""} since version {since}</p>}
       {sheets.length > 1 && sheet !== undefined && <Tabs name="Sheets" all={sheets.map(({ name, hidden, gone, changed }) => ({ id: name, name: `${name}${gone ? ", gone" : hidden ? ", hidden" : ""}`, ...(changed && { count: changed }) }))} at={sheet} onChoose={setChosen} />}
+      {nothing && <p>{nothing}</p>}
       <Parts key={sheet} at={{ name, version, ...(path !== undefined && { path }) }} since={since} first={sheet === file.sheet ? file : undefined} sheet={sheet} />
     </div>
   );
@@ -66,7 +68,7 @@ function Parts({ at: { name, version, path }, since, first, sheet }: Pick<Own, "
   return (
     <>
       {one && (one.sheet !== undefined ? <Grid sheet={one.sheet} cells={cells} /> : <Simple paragraphs={all.flatMap(({ paragraphs = [] }) => paragraphs)} {...(one.slides && { slides: one.slides })} isPart={from > 0} />)}
-      {why !== undefined && isMore ? <p role="alert">{sentence(whyOf(why))}</p> : isMore ? <p className="soft">Opening…</p> : null}
+      {isMore && !isOpening(why) ? <p role="alert">{sentence(whyOf(why))}</p> : isMore ? <p className="soft">Opening…</p> : null}
       {!isMore && from > 0 && (
         <p>
           <Button onClick={() => setMore(true)}>Show more</Button>
