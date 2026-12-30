@@ -14,7 +14,7 @@ export type Look = { sign: SignName; tone: Color; own?: string; /** What an agen
 
 const Mark = ({ sign }: { sign: SignName | undefined }) =>
   sign && (
-    <i className="mark" aria-hidden="true">
+    <i className="corner" aria-hidden="true">
       <Sign name={sign} />
     </i>
   );

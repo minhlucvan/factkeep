@@ -98,7 +98,7 @@ function AboutAgent({ one, hasAdmin }: { one: One; hasAdmin: boolean }) {
     <>
       <Label tone="teal">Agent</Label>
       <Standing one={one} hasAdmin={hasAdmin} />
-      <span className="soft">{(one.line && programOf(one.line.seat)?.name) ?? may(one)}</span>
+      <span className="soft">{(one.line && programOf(one.line)?.name) ?? may(one)}</span>
     </>
   );
 }

@@ -56,16 +56,25 @@ function kindOf(key: string, page: { table?: boolean } | null): Look {
   return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
 }
 
-/** What an agent runs with. A plugin that this app does not know has the sign of a plugin and its own name. */
+/** What an agent runs with. Its sign is a drawing of our own, and no mark of its maker. */
 export type Program = { name: string; sign: SignName; tone: Tone };
-export function programOf({ runs }: { runs?: string }): Program | undefined {
-  if (runs === undefined) return undefined;
-  return runs === "plugins/dsh" ? { name: "DeepSeek Harness", sign: "waves", tone: "blue" } : { name: runs.slice(runs.lastIndexOf("/") + 1), sign: "plug", tone: "orange" };
+type RunsWith = { seat: { runs?: string }; program?: string };
+/** By the name of the plugin that runs an agent, or of the program in whose window it works. */
+export const PROGRAMS = {
+  "claude-code": { name: "Claude Code", sign: "prompt", tone: "orange" },
+  codex: { name: "Codex", sign: "brackets", tone: "grey" },
+  "plugins/dsh": { name: "DeepSeek Harness", sign: "waves", tone: "blue" },
+} as const satisfies Record<string, Program>;
+export function programOf({ seat: { runs }, program }: RunsWith): Program | undefined {
+  const id = runs ?? program;
+  if (id === undefined) return undefined;
+  if (Object.hasOwn(PROGRAMS, id)) return PROGRAMS[id as keyof typeof PROGRAMS];
+  return runs === undefined ? { name: id, sign: "window", tone: "grey" } : { name: id.slice(id.lastIndexOf("/") + 1), sign: "plug", tone: "orange" };
 }
 
 /** An agent looks like its program, until somebody chooses an icon. Then the program stands in the corner. */
-export function lookOfAgent({ agent, look = {}, seat }: { agent: string; look?: Face; seat: { runs?: string } }): Look {
-  const program = programOf(seat);
+export function lookOfAgent({ agent, look = {}, ...runs }: RunsWith & { agent: string; look?: Face }): Look {
+  const program = programOf(runs);
   const own = lookOf(agent, look);
   if (!program) return own;
   return look.icon === undefined ? { ...own, sign: program.sign, tone: look.color === undefined ? program.tone : own.tone } : { ...own, mark: program.sign };

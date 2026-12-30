@@ -40,6 +40,7 @@ const TOOLS = {
   graph: "M12 9a3 3 0 100-6 3 3 0 000 6zM5 21a2 2 0 100-4 2 2 0 000 4zM19 21a2 2 0 100-4 2 2 0 000 4zM10.5 8.5L6 17M13.5 8.5L18 17M7 19h10",
   check: "M5 12l5 5 9-10",
   open: "M9 6l6 6-6 6",
+  down: "M6 9l6 6 6-6",
   plus: "M12 5v14M5 12h14",
   more: "M5 12h1M11.5 12h1M18 12h1",
   side: "M4 5h16v14H4zM9 5v14",
@@ -82,6 +83,8 @@ const TOOLS = {
   settings: "M4 8h8M18 8h2M15 10.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM4 16h2M12 16h8M9 18.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   chip: "M7 7h10v10H7zM10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3",
+  prompt: "M4 5h16v14H4zM8 10l3 2.5-3 2.5M13 15h3",
+  brackets: "M9 6l-6 6 6 6M15 6l6 6-6 6",
   waves: "M3 8c3-4 6-4 9 0s6 4 9 0M3 16c3-4 6-4 9 0s6 4 9 0",
 } as const;
 

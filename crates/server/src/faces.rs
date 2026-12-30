@@ -145,7 +145,7 @@ fn is_image(caller: &Caller, key: &Key) -> Result<bool, Refused> {
 }
 
 /// Whether this is the key of an agent, and not of something below it.
-fn is_an_agent(key: &Key) -> bool {
+pub(crate) fn is_an_agent(key: &Key) -> bool {
     key.as_str().strip_prefix("agents/").is_some_and(|name| !name.contains('/'))
 }
 
@@ -203,7 +203,8 @@ fn is_seen(caller: &Caller, held: &Face, now: &Face) -> Result<(), Refused> {
 /// Gives an agent another look. It stands beside its folder, because each change of the folder waits for a yes.
 fn put_beside(caller: &Caller, agent: &Key, was: &Face, now: &Face) -> Result<Version, Refused> {
     only_a_person(caller)?;
-    let record = newest(caller, agent)?.ok_or_else(|| Refused::not_found("there is no agent with this name"))?;
+    let record =
+        newest(caller, agent)?.ok_or_else(|| Refused::not_found("there is no agent with this name"))?;
     if let Some(Ok(artifact)) = Artifact::read(&record.fact) {
         stands(agent, &artifact)?;
     }
@@ -229,21 +230,21 @@ fn put_beside(caller: &Caller, agent: &Key, was: &Face, now: &Face) -> Result<Ve
     Err(Refused::busy("many people change this agent at this moment: try it again"))
 }
 
-/// The looks of some agents, in their order.
-pub(crate) fn of_agents(caller: &Caller, agents: &[Key]) -> Result<Vec<Face>, Refused> {
+/// The looks of some agents and the programs in whose windows they work, in their order.
+pub(crate) fn of_agents(caller: &Caller, agents: &[Key]) -> Result<Vec<Frame>, Refused> {
     let places: Vec<Key> = agents.iter().map(|agent| views_of(Some(agent))).collect();
     let found = caller.store().read(&places, At::Latest)?;
     found
         .into_iter()
         .map(|record| {
-            let mut look = record.map(|record| Frame::of(&record.fact).look).unwrap_or_default();
+            let mut frame = record.map(|record| Frame::of(&record.fact)).unwrap_or_default();
             // One that is gone, or that this reader may not see, says nothing.
-            if let Some(image) = &look.picture
+            if let Some(image) = &frame.look.picture
                 && !is_image(caller, image)?
             {
-                look.picture = None;
+                frame.look.picture = None;
             }
-            Ok(look)
+            Ok(frame)
         })
         .collect()
 }

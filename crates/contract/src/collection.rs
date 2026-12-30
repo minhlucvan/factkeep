@@ -6,7 +6,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{AddUp, Artifact, Body, Face, Fact, InvalidShape, Key, Means, PageKind, Pointer, Property, is_type};
+use crate::{
+    AddUp, Artifact, Body, Face, Fact, InvalidShape, Key, Means, PageKind, Pointer, Property, is_type,
+};
 
 /// What a person set for one collection, in the first format. [`Collection`] reads it too, and is what gets written.
 #[derive(Clone, Debug, Default, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
@@ -215,6 +217,10 @@ pub struct Frame {
     /// because each change of it waits for a yes.
     #[serde(skip_serializing_if = "Face::is_plain")]
     pub look: Face,
+    /// The program in whose window an agent works, as a person said it, such as `claude-code`. It is told and nothing is
+    /// held to it. What runs an agent by itself stands in its folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
 }
 
 /// A font that a person can choose for a page.
@@ -345,7 +351,7 @@ impl Collection {
     /// The format with values that are worked out, and with checks. A program from before would let people write such a
     /// value by hand.
     pub const WORKED: u64 = 4;
-    /// The format with the look of an agent.
+    /// The format with the look and the program of an agent.
     pub const LOOKS: u64 = 5;
     /// The most conditions in one view.
     pub const MOST_ASKED: usize = 50;
@@ -369,7 +375,11 @@ impl Collection {
     fn from_data(data: Value) -> Result<Self, String> {
         let read = match data.get("format") {
             None => serde_json::from_value::<Views>(data).map(Self::from),
-            Some(format) if [Self::FORMAT, Self::KINDS, Self::WORKED, Self::LOOKS].iter().any(|one| *format == *one) => {
+            Some(format)
+                if [Self::FORMAT, Self::KINDS, Self::WORKED, Self::LOOKS]
+                    .iter()
+                    .any(|one| *format == *one) =>
+            {
                 serde_json::from_value(data)
             }
             Some(format) => {
@@ -386,7 +396,7 @@ impl Collection {
     /// The oldest format that says all that is here, so that programs of before read what they can.
     #[must_use]
     pub fn needs(&self) -> u64 {
-        if !self.page.look.is_plain() {
+        if !self.page.look.is_plain() || self.page.program.is_some() {
             return Self::LOOKS;
         }
         if !self.kind.checks.is_empty() || self.properties.iter().any(Property::is_worked_out) {

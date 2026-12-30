@@ -6,7 +6,7 @@ use crate::actions::act;
 use crate::client::{Answer, Folder, Server};
 use crate::commands::{Someone, err};
 use crate::reads::look;
-use crate::starting::{approve, begun};
+use crate::starting::{approve, begun, prepare};
 
 struct Who<'a>(&'a Server, String);
 
@@ -488,4 +488,33 @@ fn an_agent_has_a_look_and_keeps_its_yes() {
     assert_eq!(scribe()["look"], chosen);
     act(&space.key, "page.look", &ask(&chosen, &json!({}))).is(200);
     assert_eq!(scribe()["look"], Value::Null);
+}
+
+/// Scenario: agents-as-pages: Nobody said the program
+/// Scenario: agents-as-pages: A person said the program
+#[test]
+fn a_person_says_in_which_program_an_agent_works() {
+    let (space, someone) = begun();
+    let act = |name: &str, ask: &Value| act(&space.server, &space.key, name, ask);
+    let say = |of: &str, program: Value| json!({"in": of, "what": {"page": {"program": program}}});
+    let hand_in = |saw: u64, seat: &str| {
+        std::fs::create_dir_all(someone.work.join("keeper")).unwrap();
+        std::fs::write(someone.work.join("keeper/agent.toml"), seat).unwrap();
+        prepare(&someone, "keeper", saw, "I keep the notes.");
+    };
+    let program = || {
+        let all = look(&space.server, &space.key, "agents").is(200).json();
+        let all = all["agents"].as_array().unwrap().clone();
+        all.into_iter().find(|one| one["agent"] == "agents/keeper").unwrap()["program"].clone()
+    };
+    hand_in(0, "window = true\n");
+    assert_eq!(program(), Value::Null, "nobody guesses");
+    act("collection.change", &say("agents/keeper", json!("claude-code"))).is(200);
+    assert_eq!(program(), "claude-code");
+    for (of, name) in [("handbook", "codex"), ("agents/keeper", ""), ("agents/keeper", "two\nlines")] {
+        act("collection.change", &say(of, json!(name))).refused(400, "invalid");
+    }
+    // A plugin runs it from now on, so no window does.
+    hand_in(1, "window = false\nruns = \"plugins/dsh\"\n");
+    assert_eq!(program(), Value::Null);
 }

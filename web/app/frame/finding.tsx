@@ -8,7 +8,7 @@ import { useNewWork } from "../new-work.ts";
 import { calledOf, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
-import { many, parents, placeName, whyOf } from "../words.ts";
+import { many, NEW_AGENT, parents, placeName, whyOf } from "../words.ts";
 import type { Makes } from "./finder.ts";
 import { doable, isMeant } from "./doable.ts";
 import { Hits } from "./found-lines.tsx";
@@ -59,6 +59,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
     page: () => opening.newPage(),
     task: () => newWork(),
     invite: opening.invite,
+    agent: () => go(NEW_AGENT),
     settings: () => opening.settings(),
     plugins: () => opening.settings("plugins"),
     graph: () => go("/graph"),

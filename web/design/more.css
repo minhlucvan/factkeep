@@ -81,10 +81,10 @@ button:is(.fact, .men) {
   font-size: 38px;
   line-height: 1;
 }
-.glyph:has(.mark) {
+.glyph:has(.corner) {
   position: relative;
 }
-.mark {
+.corner {
   position: absolute;
   inset: auto -4px -4px auto;
   display: grid;
@@ -94,18 +94,18 @@ button:is(.fact, .men) {
   border-radius: 4px;
   background: var(--bg);
 }
-.pic .mark {
+.pic .corner {
   inset: auto -5px -5px auto;
   width: 26px;
   height: 26px;
   border-radius: 8px;
 }
-.glyph .mark .i {
+.glyph .corner .i {
   width: 10px;
   height: 10px;
   stroke-width: 2.4;
 }
-.pic .mark .i {
+.pic .corner .i {
   width: 18px;
   height: 18px;
   stroke-width: 2;

@@ -213,7 +213,7 @@ pub struct PropertyFit {
 }
 
 /// One setting of how a page is shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FrameChange {
     /// The font. Without one, it is the one of the app.
@@ -224,6 +224,8 @@ pub enum FrameChange {
     Small(bool),
     /// Whether the app keeps people from writing in it by accident.
     Locked(bool),
+    /// The program in whose window an agent works, such as `claude-code`. Without one, nobody says it.
+    Program(Option<String>),
 }
 
 impl CollectionChange {
@@ -263,6 +265,7 @@ impl FrameChange {
             Self::Wide(is) => frame.wide = is,
             Self::Small(is) => frame.small = is,
             Self::Locked(is) => frame.locked = is,
+            Self::Program(name) => frame.program = name,
         }
     }
 }

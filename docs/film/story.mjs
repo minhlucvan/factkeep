@@ -235,10 +235,10 @@ export const flows = [
 
   { id: 'hire', first: 'Hire an agent.', who: 'You say: “I need someone who looks after our suppliers.”', last: 'It works by the words<br>that you approved.', note: NOTE,
     see: 'A person describes an agent for the suppliers. The agent admin writes its handbook, and the handbook waits for a yes.',
-    before: async o => { await o.open('/today'); await o.press({ css: 'a', has: 'Members' }, 500); await o.press({ css: 'button', has: 'Invite' }, 300); },
+    before: async o => { await o.open('/today'); await o.press({ css: 'a', has: 'Members' }, 500); await o.press({ css: 'button', has: 'New agent' }, 300); },
     beats: [
       { seconds: 4, words: 'You say what it should take care of.',
-        play: async o => { await o.press({ css: 'button', has: 'Describe it' }, 300); await o.type('our suppliers', 45); await o.w(300); await o.still(); await o.calm({ css: 'button', has: 'Let admin prepare it' }); await o.w(900); } },
+        play: async o => { await o.press({ css: '.takes-care' }, 300); await o.type('Our suppliers', 45); await o.w(300); await o.still(); await o.calm({ css: 'button', has: 'Let admin write its handbook' }); await o.w(900); } },
       { seconds: 3, words: 'admin writes its handbook. That waits for you.',
         before: async o => { const { world } = o; world.offer('buyer', BUYER); await o.open('/today'); await o.see('1 thing waits'); },
         play: async o => { await o.w(700); await o.still(); await o.press({ css: 'main a', has: 'Look at it' }, 300); await o.press({ css: 'button,a', is: 'Open' }, 300); await o.see('What I never do'); } },

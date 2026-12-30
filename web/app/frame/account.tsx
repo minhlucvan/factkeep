@@ -31,7 +31,7 @@ export function Account() {
     {
       items: [
         { id: "settings", name: "Settings of this space", sign: "settings", isLeading: true },
-        ...(me.role === "manage" ? [{ id: "members", name: "Invite", sign: "people" as const, isLeading: true }] : []),
+        ...(me.role === "manage" ? [{ id: "members", name: "Invite a person", sign: "people" as const, isLeading: true }] : []),
       ],
     },
     {

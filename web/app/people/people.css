@@ -10,3 +10,9 @@
   padding-block: 3px;
   color: inherit;
 }
+/* Both stay beside each other, also where the views need the whole line. */
+.come-in {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}

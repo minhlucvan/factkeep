@@ -13,15 +13,21 @@ test("the program is the icon, and goes into the corner of one that somebody cho
   expect(lookOfAgent({ agent, seat: dsh })).toEqual({ sign: "waves", tone: "blue" });
   const own = lookOfAgent({ agent, seat: dsh, look: { icon: "book", color: "yellow" } });
   expect(own).toEqual({ sign: "book", tone: "yellow", mark: "waves" });
-  expect(renderToStaticMarkup(<Tile look={own} />)).toContain('class="mark"');
+  expect(renderToStaticMarkup(<Tile look={own} />)).toContain('class="corner"');
   expect(lookOfAgent({ agent, seat: { runs: "plugins/other" } }).sign).toBe("plug");
+});
+
+test("a window has the program that a person said, and a plugin counts more", () => {
+  expect(lookOfAgent({ agent, seat: {}, program: "claude-code" }).sign).toBe("prompt");
+  expect(lookOfAgent({ agent, seat: dsh, program: "codex" }).sign).toBe("waves");
+  expect(lookOfAgent({ agent, seat: {}, program: "My own" }).sign).toBe("window");
 });
 
 // Scenario: agents-as-pages: Nobody said the program
 test("without a program it has the sign of an agent, and nobody guesses", () => {
   const plain = lookOfAgent({ agent, seat: {} });
   expect(plain).toEqual({ sign: "agent", tone: "teal" });
-  expect(renderToStaticMarkup(<Tile look={plain} />)).not.toContain("mark");
+  expect(renderToStaticMarkup(<Tile look={plain} />)).not.toContain("corner");
 });
 
 test("a colour alone keeps the program in sight, and no page gets the mark of one", () => {

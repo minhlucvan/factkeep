@@ -29,6 +29,11 @@ The app SHALL show a mark for the program of an agent, with its name where there
 - **WHEN** an agent works in a window, and nobody said with which program
 - **THEN** it has the sign of an agent and no mark
 
+#### Scenario: A person said the program
+- **GIVEN** a person who chose Claude Code for a new agent
+- **WHEN** somebody looks at the list of agents
+- **THEN** it has the mark of Claude Code, until a plugin runs it
+
 ### Requirement: A new agent begins as an empty page
 Whoever may write SHALL get a page for a new agent with a name, a choice of the program, and a place for what it takes care of. The page MUST NOT offer what does not exist here.
 

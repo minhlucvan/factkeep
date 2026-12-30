@@ -285,6 +285,8 @@ export type Agents = {
     job?: string;
     /** What a person chose for it. Without it the app has a rule. */
     look?: Face;
+    /** The program in whose window it works, as a person said it. */
+    program?: string;
     stands: Stands;
     /** The version of the newest decision about that. `member.place` takes it as `undo`. */
     decided?: number;

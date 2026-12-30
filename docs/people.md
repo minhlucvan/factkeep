@@ -8,12 +8,14 @@ The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a n
 
 ## Bring somebody in
 
-Press **Invite** on Members, and choose:
+**A person:** press **Invite a person** on Members, and type the name. The key is shown once. Give it to that person in a private way, not in a chat that others read. They sign in with it.
 
-- **A person: "Make a key".** Type the name. The key is shown once. Give it to that person in a private way, not in a chat that others read. They sign in with it.
-- **An agent: "Describe it".** Say what it should take care of. The agent admin writes a handbook for it, and the handbook waits for your yes. Before that, the agent does nothing.
-- **A ready agent: "Open the marketplace".** A researcher, a writer or a builder. [DeepAgent](deepagent.md#another-agent) says how to go on.
-- **An agent you already have: "Copy the line".** Paste the line into Claude Code or another agent program. It shows you a code. Type the code here, below [Your computers](settings.md#your-computers).
+**An agent:** press **New agent**. An empty page opens. Give it a name, and write what it should take care of. At **With** you choose its program: Claude Code, Codex or another one works while its window is open, and DeepSeek Harness works by itself on your Mac. Then choose:
+
+- **Bring it in.** Its handbook has your words, and waits for your yes on its page. Before that, the agent does nothing.
+- **Let admin write its handbook.** This is there if admin works in a window. Its handbook then waits for your yes too.
+
+An empty page also offers the ready ones, such as a researcher and a writer. [DeepAgent](deepagent.md#another-agent) says how to go on. **One that I already have** gives you a line to paste into the agent program that you use. It shows you a code, and you type the code on the same page.
 
 ## What each may do
 
@@ -51,7 +53,7 @@ The menu with three dots has:
 - **"Copy it now. Nobody can see it again, also not here."** That is about a new key. If it is lost, make another, and end the old one under [Logins and keys](settings.md#safety).
 - **"Someone changed meanwhile what … may do. Nothing was undone."** Look at the list again, and choose anew.
 - **"A person took back every approved version, so it gets no task until one is approved."** Read the handbook of the agent, and say yes to it.
-- **You see no Invite.** Only who looks after the space can bring people in.
+- **You see no Invite a person.** Only who looks after the space can bring people in.
 - **"For the agent this is an instruction and no lock."** That is about its tools. With our plugin, Claude Code also refuses what is set to no. Other programs do not.
 
 For an agent that works by itself, without a window that you keep open, see [DeepAgent](deepagent.md).

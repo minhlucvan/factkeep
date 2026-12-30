@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Expected, Face, Key, Member, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp, Version,
-    Write,
+    Act, Expected, Face, Key, Member, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp,
+    Version, Write,
 };
 use factkeep_core::{Approval, OnlyPeople, Standing, approval, artifacts, standing, that_stand};
 use serde_json::Value;
@@ -164,6 +164,7 @@ impl<S: Store> Team<S> {
             seat: book.shown,
             job: book.job,
             look: Face::default(),
+            program: None,
             stands,
             decided: member.map(|(version, _)| version),
             trial,

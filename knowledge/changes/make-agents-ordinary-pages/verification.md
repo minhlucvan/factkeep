@@ -10,6 +10,16 @@
 
 **Not run yet:** `cargo test -p factkeep --test server looks::` with the new test. It compiles, and waits for the turn to build.
 
+## Part 2: a new agent
+
+| What | Result |
+| --- | --- |
+| `pnpm --dir web exec vitest run` | 1,109 passed |
+| By hand against the server of 0.3.0: a name, a text, Claude Code, **Bring it in** | Its page has the handbook with these words, and waits for a yes. A stand-in kept the program |
+| At 390 and wide, light and dark | As in the drawing |
+
+**Not run yet:** `looks::a_person_says_in_which_program_an_agent_works` and the walk `someone_new_comes_in`. Both compile.
+
 ## Tried before the plan, with the server of 0.3.0
 
 - A page below `agents/admin` is an ordinary page: it opens in the editor, and a list has it.

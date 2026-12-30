@@ -13,7 +13,9 @@ use factkeep_review::{
     Field, FieldValue, Gone, PageRow, Said, Seen, fits, is_standard, put_after, said_of, seen, with_field,
     word_for,
 };
-use factkeep_team::shapes::{ChangeCollection, ChangedCollection, CollectionChange, PropertyFit, WorkOut};
+use factkeep_team::shapes::{
+    ChangeCollection, ChangedCollection, CollectionChange, FrameChange, PropertyFit, WorkOut,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Number, json};
@@ -21,6 +23,7 @@ use serde_json::{Number, json};
 use crate::api::unknown::unknown;
 use crate::caller::Caller;
 use crate::editor::{TRIES, history};
+use crate::faces::is_an_agent;
 use crate::index::Line;
 use crate::keys::random;
 use crate::kinds::changing::with_page;
@@ -372,8 +375,19 @@ fn changed(
             let there = place.as_ref().filter(|place| pages.keys().any(|key| key.is_within(place)));
             let help = "name in `in` the page or the folder that shall look like this: there is none at this address";
             there.ok_or_else(|| Refused::not_found(help))?;
+            if let FrameChange::Program(Some(name)) = change {
+                let is_fit = name.trim() == name
+                    && (1..=MOST_NAME).contains(&name.chars().count())
+                    && !name.contains(char::is_control);
+                if !place.as_ref().is_some_and(is_an_agent) || !is_fit {
+                    return Err(Refused::invalid(format!(
+                        "`program` is for an agent: name one in `in`, and the program in one line of at most \
+                         {MOST_NAME} letters"
+                    )));
+                }
+            }
             let mut now = kept.now.clone();
-            change.set(&mut now.page);
+            change.clone().set(&mut now.page);
             return Ok((now, None, None));
         }
         if let CollectionChange::Gives { kind } = what {

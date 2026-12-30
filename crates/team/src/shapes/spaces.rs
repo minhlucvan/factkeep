@@ -211,6 +211,9 @@ pub struct AgentLine {
     /// The sign, the colour and the cover that a person chose for it. Only a server says this.
     #[serde(default, skip_serializing_if = "Face::is_plain")]
     pub look: Face,
+    /// The program in whose window it works, as a person said it. Only a server says this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
     /// How it stands.
     pub stands: Stands,
     /// The version of the newest decision about that. Nothing if nobody decided yet: then it is in the team.

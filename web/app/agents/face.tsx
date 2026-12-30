@@ -5,7 +5,7 @@ import { CoverPicture } from "../../design/covers.tsx";
 import type { Property } from "../../design/properties.tsx";
 import { isPageSign, Sign } from "../../design/signs.tsx";
 import type { Look } from "../../design/tile.tsx";
-import { lookOfAgent, programOf } from "../looks.ts";
+import { lookOfAgent, programOf, type Program } from "../looks.ts";
 import { coverOf, imageOf } from "../page/cover.ts";
 import { useCover } from "../page/cover-menu.tsx";
 import { IconMenu } from "../page/icon-menu.tsx";
@@ -14,12 +14,14 @@ import { useSpace, useTelling } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
 
 type Line = Agents["agents"][number];
+/** What `Page` takes of it. */
+type Parts = { look: Look; tile?: ReactElement; cover?: ReactNode; adds?: ReactNode };
 
 /** What is sent if somebody chooses. A colour goes with a sign, and the mark of a program is none that a page can have. */
 export const sent = (now: Face): Face => (now.icon !== undefined && !isPageSign(now.icon) ? { ...now, icon: "agent" } : now);
 
 /** The icon and the cover of an agent, chosen as on each page. */
-export function useFace(line: Line): { look: Look; tile?: ReactElement; cover?: ReactNode; adds?: ReactNode } {
+export function useFace(line: Line): Parts {
   const space = useSpace();
   const { tell } = useTelling();
   /** What this person chose, until the list says it too. */
@@ -38,18 +40,21 @@ export function useFace(line: Line): { look: Look; tile?: ReactElement; cover?: 
       return false;
     }
   };
-  const mayChoose = space.me.role !== "read";
-  const { cover: change, add } = useCover(mayChoose ? { look: now, onLook } : undefined);
-  const look = lookOfAgent({ ...line, look: now });
-  const program = programOf(line.seat);
+  return useFaceOf(now, lookOfAgent({ ...line, look: now }), programOf(line), space.me.role === "read" ? undefined : onLook);
+}
+
+/** The large icon, the cover, and what changes them. Without `onLook` nobody may. */
+export function useFaceOf(now: Face, look: Look, program: Program | undefined, onLook: ((now: Face) => Promise<boolean>) | undefined): Parts {
+  const { me } = useSpace();
+  const { cover: change, add } = useCover(onLook && { look: now, onLook });
   const shown = coverOf(now);
   return {
     look,
-    ...(mayChoose && { tile: <IconMenu look={now} shown={look} rule={program} onLook={onLook} />, adds: add }),
+    ...(onLook && { tile: <IconMenu look={now} shown={look} rule={program} onLook={onLook} />, adds: add }),
     ...((shown || now.picture) && {
       cover: (
         <>
-          {now.picture ? <img className="own" src={`/s/${space.me.workspace}${imageOf(now.picture)}`} alt="" /> : shown && <CoverPicture name={shown} />}
+          {now.picture ? <img className="own" src={`/s/${me.workspace}${imageOf(now.picture)}`} alt="" /> : shown && <CoverPicture name={shown} />}
           {change}
         </>
       ),
@@ -58,8 +63,8 @@ export function useFace(line: Line): { look: Look; tile?: ReactElement; cover?: 
 }
 
 /** What stands below the name of each agent, in the same words. */
-export function propertiesOf({ seat }: Pick<Line, "seat">, owner: string | null | undefined): Property[] {
-  const program = programOf(seat);
+export function propertiesOf(line: Pick<Line, "seat" | "program">, owner: string | null | undefined): Property[] {
+  const program = programOf(line);
   return [
     ...(program ? [{ id: "with", name: "With", sign: "chip" as const, value: <span className="with"><Sign name={program.sign} /> <bdi>{program.name}</bdi></span> }] : []),
     ...(owner ? [{ id: "owner", name: "Looked after by", sign: "person" as const, value: <bdi>{nameOf(owner)}</bdi> }] : []),

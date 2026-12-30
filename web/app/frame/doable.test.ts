@@ -6,10 +6,10 @@ const names = (words: string, role: Parameters<typeof doable>[1] = "manage") => 
 
 /// Scenario: web-frame: Find does things too
 test("the box to find offers what one can do before a word is typed, and what fits the words after it", () => {
-  expect(names("")).toEqual(["New page", "New task", "Invite somebody", "Settings", "Connect a plugin", "Open the graph"]);
+  expect(names("")).toEqual(["New page", "New task", "Invite a person", "New agent", "Settings", "Connect a plugin", "Open the graph"]);
   expect(names("set")).toEqual(["Settings"]);
   expect(names("dark")).toEqual(["Settings"]);
-  expect(names("new")).toEqual(["New page", "New task"]);
+  expect(names("new")).toEqual(["New page", "New task", "New agent"]);
   expect(names("tomato")).toEqual([]);
 });
 
