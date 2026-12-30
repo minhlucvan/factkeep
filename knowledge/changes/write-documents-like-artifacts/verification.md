@@ -326,7 +326,21 @@ A test of before failed too, `the_time_also_ends_in_the_middle_of_a_file`, becau
 | 1 workbook with a large picture | 44 MB | 106 MB |
 | 4 such workbooks | 45 MB | 294 MB |
 
-So each file takes about as much memory as it is large. The memory was still taken right after the end. How much it is after hours was not measured.
+So each file takes about as much memory as it is large.
+
+**The memory does not come down soon.** Measured again together with `look-at-files-in-the-app`, which also reads a workbook for the search, with the same workbooks:
+
+| Sent | Most | Half a minute later |
+| --- | --- | --- |
+| 4 at once | 540 MB | 456 MB |
+| 8 at once, 2 of them refused | 786 MB | 496 MB |
+
+| Sent one after the other | Most | 2 seconds later |
+| --- | --- | --- |
+| 16 | 1,083 MB | 967 MB |
+| 30 | 926 MB | 536 MB |
+
+`vmmap` says after 8 in a row that the program itself holds 1.3 MB. The rest is freed, and the allocator of macOS keeps it. It fell by itself in the row of 30, from 926 to 170 MB, and rose again. So nothing was seen that grows without end, but a server needs about 1 GB of room for this. Linux and a build with optimisation were not measured.
 
 ## Everything, together with release/0.3.0
 

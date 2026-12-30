@@ -693,7 +693,7 @@ pub(crate) const ROUTES: &[Route] = &[
         refuses: &[(404, "not_found"), (404, "unknown_name")],
         ..Route::read(
             "/v1/page/look",
-            "page_look",
+            "page_file_look",
             "Shows a part of a file for Excel, Word or PowerPoint in words, what changed since an older version, and what is not shown. Name the page by `id` or `key`.",
             || get(pages::look),
         )

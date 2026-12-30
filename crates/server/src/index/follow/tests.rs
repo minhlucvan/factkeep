@@ -361,6 +361,8 @@ fn a_search_does_not_wait_for_a_file_and_says_so() {
         FileWords::Read(line("oolong 1200"))
     };
     let (follower, _) = follow_with(&shelf, Arc::new(read));
+    // If this test fails, the file is let go before the follower waits for it.
+    let closed = closed;
     assert_eq!(has(&follower, shelf.last(), "oolong"), (vec![], 1));
     // What is saved meanwhile is found, although the file is still being read.
     shelf.save("b/page", page("Ash", "leaf"));
@@ -391,7 +393,8 @@ fn words_of_a_file_that_is_gone_are_not_written() {
         drop(held.lock());
         FileWords::Read(line(if files.contains("old.txt") { "oolong" } else { "sencha" }))
     };
-    let (follower, _) = follow_with(&shelf, Arc::new(read));
+    let (follower, said) = follow_with(&shelf, Arc::new(read));
+    let closed = closed;
     soon("nobody read it", || begun.load(Ordering::SeqCst));
     shelf.save("a/file", with_file("new.txt"));
     let goal = shelf.last();
@@ -399,6 +402,35 @@ fn words_of_a_file_that_is_gone_are_not_written() {
     drop(closed);
     soon("the new file was never read", || has(&follower, goal, "sencha").0 == ["a/file"]);
     assert_eq!(has(&follower, goal, "oolong"), (vec![], 0));
+    assert_eq!(said.all(), Vec::<String>::new(), "it was not even built anew");
+}
+
+/// Scenario: file-views: The file changed or went away
+#[test]
+fn a_page_in_place_of_a_file_keeps_its_own_words() {
+    let shelf = Shelf::new();
+    shelf.save("a/file", with_file("old.txt"));
+    let (gate, begun) = (Arc::new(Mutex::new(())), Arc::new(std::sync::atomic::AtomicBool::new(false)));
+    let closed = gate.lock().unwrap();
+    let (held, began) = (Arc::clone(&gate), Arc::clone(&begun));
+    let read = move |files: &str| {
+        began.store(true, Ordering::SeqCst);
+        drop(held.lock());
+        FileWords::Read(line(if files.contains("old.txt") { "oolong" } else { "sencha" }))
+    };
+    let (follower, _) = follow_with(&shelf, Arc::new(read));
+    let closed = closed;
+    soon("nobody read it", || begun.load(Ordering::SeqCst));
+    shelf.save("a/file", page("Ash", "leaf"));
+    let goal = shelf.last();
+    assert_eq!(has(&follower, goal, "leaf"), (vec!["a/file".into()], 0), "no file waits any more");
+    drop(closed);
+    // Files are read one after the other, so the first is through when the second is found.
+    shelf.save("b/file", with_file("new.txt"));
+    let goal = shelf.last();
+    soon("the second file was never read", || has(&follower, goal, "sencha").0 == ["b/file"]);
+    assert_eq!(has(&follower, goal, "leaf").0, ["a/file"]);
+    assert_eq!(has(&follower, goal, "oolong").0, Vec::<String>::new());
 }
 
 /// Scenario: file-views: Too large, locked or damaged
