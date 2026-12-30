@@ -157,6 +157,18 @@ test("a key that is not in the hint does nothing, and the chain stays", () => {
   expect(ran).toEqual(["today"]);
 });
 
+test("a letter after `q` plays the macro with it, and R and Q keep what they do", () => {
+  const { keys, ran, told, press } = heard(["record", "play"]);
+  const letters: unknown[] = [];
+  keys.can("play", (_, key) => void letters.push(key));
+  for (const key of ["r", "q", "b", "1"]) {
+    press("q");
+    press(key);
+  }
+  expect([ran, letters]).toEqual([["record"], ["q q", "q b"]]);
+  expect([keys.chain, told.at(-1)]).toEqual(["q", "wrong"]);
+});
+
 /// Scenario: keyboard: Someone turns to something else
 test("a chain ends with Escape, a click, another window, or another key that is no letter", () => {
   const ends: Record<string, (one: ReturnType<typeof heard>) => unknown> = {

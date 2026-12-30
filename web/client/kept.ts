@@ -1,5 +1,5 @@
-/** The only place that keeps something in the browser: choices of the look and the keys, and what signing in needs. Never a page, an
- * answer or a word that someone typed. */
+/** The only place that keeps something in the browser: choices of the look and the keys, and what signing in needs. Never a page or
+ * an answer. The one thing with words that someone typed are the macros of a person: they go when the login ends. */
 
 /** The choices, and what each may be. Anything else there is as if nothing was chosen. */
 const CHOICES = { look: ["light", "dark"], letters: ["off"], keys: ["shown"] } as const;
@@ -35,6 +35,11 @@ export const hideSteps = (space: string): void => quietly(() => localStorage.set
 /** Whether this person was told once that a command has a key. */
 export const isTold = (command: string): boolean => quietly(() => localStorage.getItem(`factkeep-told ${command}`) !== null) ?? true;
 export const setTold = (command: string): void => quietly(() => localStorage.setItem(`factkeep-told ${command}`, "1"));
+
+/** The macros of one person in one space. */
+const macrosOf = (who: string): string => `factkeep-macros ${who}`;
+export const keptMacros = (who: string): unknown => quietly(() => JSON.parse(localStorage.getItem(macrosOf(who)) ?? "[]") as unknown);
+export const keepMacros = (who: string, all: readonly unknown[]): void => quietly(() => (all.length ? localStorage.setItem(macrosOf(who), JSON.stringify(all)) : localStorage.removeItem(macrosOf(who))));
 
 /** What `factkeep review` gave this browser to sign in. The pages of today wrote it. */
 export const secret = (): string | undefined => quietly(() => localStorage.getItem("factkeep-secret")) ?? undefined;

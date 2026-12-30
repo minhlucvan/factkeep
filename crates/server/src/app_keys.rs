@@ -71,7 +71,7 @@ pub fn all() -> Result<Vec<AppCommand>, serde_json::Error> {
 pub fn text() -> Result<String, serde_json::Error> {
     let mut text = String::from(
         "# Keys of the app\n\n\
-         `mod` is Command on a Mac and Control elsewhere. `g t` is one key after the other. While a cursor is in a text, only \
+         `mod` is Command on a Mac and Control elsewhere. `g t` is one key after the other, and `*` any letter. While a cursor is in a text, only \
          `Escape` and the keys with `mod` work. The role is the least one that may do it: this list gives no right. What has \
          an address needs no browser: send it with your key, or use the tool or the command that does the same.\n\n\
          | Command | Keys | Where | Role | The same without a browser |\n| --- | --- | --- | --- | --- |\n",

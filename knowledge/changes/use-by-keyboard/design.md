@@ -240,8 +240,9 @@ What has to be added, each with a scenario: a thread on several parts, and putti
 | What is kept | the names of commands and what was typed into their boxes, never presses. So a macro still works when a key changes |
 | How one sees it | as a list of lines with the names from `⌘K`. A line can be taken out |
 | Where it runs | at the page or the entry where the keyboard is |
+| What is in it | commands, opening an entry, a property, and a move. Where one writes a comment or a text, it opens that and stops |
 | What stops it | a command that is `careful`, one that this place does not have, `Esc`, or 50 commands. It says where it stopped and what it had done |
-| Whose it is | one person's, in this browser. It has their rights and no others |
+| Whose it is | one person's, in this browser. It has their rights and no others. It goes when they sign out, because the words in it may be about the company |
 | What it is not | work for an agent. Who wants the same thing done each week gives a task or a playbook |
 
 `careful` are a yes, a no, giving or ending a task, sharing, inviting, giving a right, connecting something, and deleting.

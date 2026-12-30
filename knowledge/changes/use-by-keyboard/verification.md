@@ -100,3 +100,11 @@ AssertionError: expected undefined to deeply equal { name: 'work', …(6) }
 Green: `vitest run` as a whole. In a real Chrome, as above: `H` with a page, with two chosen pages and with `@`, the words that stay after `Esc`, "Handed to the team" and `Z` that drops the task, nobody moved, and the line on the screen at 375 pixels. An agent then took the work and handed in a result while the person wrote. Nothing was said until they stopped, and "Show it" led to it. The lesson sent nothing.
 
 What is told is only work that was handed over in this window since it was loaded. After that, the number at Today tells of it, as before. The mark of an agent stands only at the agents that the side list has, and was not seen in Chrome, because the space of the try has none there.
+
+## The same again, and macros (5)
+
+`app/by-keys/macros.test.ts` and `again.test.ts` were written with their code, and nobody saw them red.
+
+In a real Chrome, as above, in a table of five teas: a value set by hand in one row, `.` on another one, `Z` that takes it back, a recorded value and "down", played with `Q` `Q` and with a letter, `R` refused as a letter, a stop before "Hand work to the team", a stop where nothing can take the value, and the macro still there after loading anew. The first run found two faults, which are mended: opening an entry beside the table was no step, and `Esc` there was none either.
+
+A page is read before its value is changed, so what somebody else wrote meanwhile is refused as `both`, as with the mouse.

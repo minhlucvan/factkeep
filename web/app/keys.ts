@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { chosen } from "../client/kept.ts";
+import type { Held } from "../client/shapes.ts";
 import { COMMANDS, type Command } from "./commands.ts";
 import { holding, MEANT, type Holding } from "./holding.ts";
 
@@ -15,7 +16,9 @@ export type By = "key" | "click";
 /** What a press came to. `done`: the command ran. `nothing`: no command has this letter here. `wrong`: it leads nowhere after
  * the keys of an open chain. `not yet`: what the command needs is still on its way. `typing`: these were letters of a word, and
  * nobody has a text open. */
-export type Heard = { is: "done"; id: string; by: By; key?: string } | { is: "nothing" | "wrong" | "not yet"; key: string } | { is: "typing" } | { is: "chain" } | { is: "up"; key: string } | { is: "can" };
+export type Heard = { is: "done"; id: string; by: By; key?: string } | { is: "nothing" | "wrong" | "not yet"; key: string } | { is: "typing" } | { is: "chain" } | { is: "up"; key: string } | { is: "can" } | { is: "changed"; change: Change; done: Promise<unknown> };
+/** A change that a person can do again on another page. */
+export type Change = { is: "set"; name: string; called: string; held: Held; words: string } | { is: "move"; to: string; name: string };
 /** What a command does. `false` leaves the key to the browser. */
 export type Does = (by: By, key?: string) => unknown;
 
@@ -83,6 +86,12 @@ export class Keys {
     if (!all.some((does) => does(by, key) !== false)) return false;
     this.#about.tell({ is: "done", id, by, ...(key !== undefined && { key }) });
     return true;
+  }
+
+  /** Something was changed that can be done again. If `done` fails, it was not. */
+  changed<Value>(change: Change, done: Promise<Value>): Promise<Value> {
+    this.#about.tell({ is: "changed", change, done });
+    return done;
   }
 
   /** The key that brought what is said now, if a key did. */
@@ -163,7 +172,7 @@ export class Keys {
     event.preventDefault();
     if (event.repeat) return true;
     const both = `${this.#chain} ${key}`;
-    const next = this.#commands.find(({ id, keys }) => keys?.includes(both) && this.#isThere(id));
+    const next = this.#commands.find(({ id, keys }) => keys?.includes(both) && this.#isThere(id)) ?? this.#commands.find(({ id, keys }) => /^\p{L}$/u.test(key) && keys?.includes(`${this.#chain} *`) && this.#isThere(id));
     if (next) {
       this.endChain();
       this.run(next.id, "key", both);

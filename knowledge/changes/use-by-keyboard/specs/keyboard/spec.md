@@ -349,6 +349,12 @@ A macro SHALL do the commands that one person recorded, with the rights of that 
 - **WHEN** a macro comes to a command that this place does not have
 - **THEN** it stops, says which one, and does none of the rest
 
+#### Scenario: A computer that several people use
+
+- **GIVEN** a person who recorded a macro
+- **WHEN** they sign out, or their login ends
+- **THEN** nothing of the macro is left in this browser
+
 ### Requirement: Agents read the same list
 
 Each control with a key SHALL say it to a program that reads the page. The list SHALL have an address, in Markdown and JSON, that names for each command its key, its place, the least role, and the call over MCP or in the terminal if there is one. The list MUST NOT give a right.

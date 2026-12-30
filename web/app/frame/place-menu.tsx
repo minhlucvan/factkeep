@@ -2,10 +2,11 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 
 import type { Favourites, MovedPlace, Page as PageShown, Places, TurnedPlace } from "../../client/shapes.ts";
 import { Menu, type MenuGroup, type MenuPlace } from "../../design/menu.tsx";
+import { keys } from "../keys.ts";
 import { lookOf } from "../looks.ts";
 import { FAVOURITES, folderAddress, pageOf, placeIn, placesIn, touchedBy } from "../questions.ts";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
-import { isMandate, mandateAddress, many, namesIn, whyOf } from "../words.ts";
+import { isMandate, mandateAddress, many, namesIn, placeName, whyOf } from "../words.ts";
 import { hereOf, isApart } from "./places.tsx";
 import { footOf, movedSays, placeItems, putInto, targetsFor, type OnePlace } from "./place-items.ts";
 
@@ -131,7 +132,7 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
     },
     move: (to: string) =>
       does(async () => {
-        const { goal, got } = await putInto(key, to, (goal) => put(key, goal));
+        const { goal, got } = await keys.changed({ is: "move", to, name: to ? placeName(to) : "Spaces" }, putInto(key, to, (goal) => put(key, goal)));
         follow(key, goal);
         const back = async () => {
           await put(goal, key);

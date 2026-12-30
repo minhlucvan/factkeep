@@ -1,6 +1,7 @@
 import { Watchers } from "./watchers.ts";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { keepMacros } from "./kept.ts";
 import type { Tab } from "./news.ts";
 import type { Me, NewsEvent } from "./shapes.ts";
 import { Space } from "./space.ts";
@@ -229,6 +230,19 @@ test("whoever is taken out of the space sees nothing of it", async () => {
   await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
   expect(space.access.state).toMatchObject({ is: "left", why: "no longer in" });
   expect(list().answer).toBeUndefined();
+});
+
+/// Scenario: keyboard: A computer that several people use
+test("the macros of a person are gone when their login ends", async () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (name: string) => kept.get(name) ?? null, setItem: (name: string, value: string) => void kept.set(name, value), removeItem: (name: string) => void kept.delete(name) });
+  const { now, space } = tab();
+  keepMacros(`${space.me.workspace} ${space.me.name}`, [{ lines: [{ does: "down" }] }]);
+  expect(kept.size).toBe(1);
+  now.left = true;
+  await expect(space.act("/v1/x", {}, [])).rejects.toThrow();
+  expect(kept.size).toBe(0);
+  vi.unstubAllGlobals();
 });
 
 test("what is saved piece by piece counts while it is not saved, and is forgotten with the space", async () => {

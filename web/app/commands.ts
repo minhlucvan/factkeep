@@ -9,7 +9,7 @@ export type Command = {
   name: string;
   /** Other words that people look for. */
   also?: string;
-  /** Such as `y`, `mod+k` or `g t`. `mod` is ⌘ on a Mac and Ctrl elsewhere. Without one it stands only where one looks for it. */
+  /** Such as `y`, `mod+k` or `g t`. `q *` is `q` and then any letter that no other command has there. `mod` is ⌘ on a Mac and Ctrl elsewhere. Without one it stands only where one looks for it. */
   keys?: readonly string[];
   /** `everywhere`, or places such as `list page`: a list that one goes along, an open page, something in Today that waits for
    * this person, the graph. */

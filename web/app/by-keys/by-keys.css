@@ -4,7 +4,7 @@
   flex: none;
   gap: 3px;
 }
-:is(#keys, #chain, .finder, .toast, .lesson) kbd {
+:is(#keys, #chain, #macro, .dialog, .finder, .toast, .lesson) kbd {
   display: inline-grid;
   place-items: center;
   min-width: 24px;
@@ -287,4 +287,80 @@ body:has(#keys) #look {
   [data-list] > :has(:focus-visible) {
     outline: 2px solid Highlight;
   }
+}
+
+/* What is recorded or played now. */
+#macro {
+  position: fixed;
+  z-index: 39;
+  right: 22px;
+  bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 7px 8px 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--shadow, 0 4px 16px rgb(0 0 0 / 12%));
+  font-size: 0.875rem;
+}
+body:has(#keys) #macro {
+  bottom: 142px;
+}
+#macro i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+#macro[data-plays] i {
+  background: var(--act);
+}
+#macro bdi {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#macro button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+}
+#macros,
+#macros ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#macros > li + li {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+#macros header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#macros header input {
+  width: 84px;
+  padding: 0 10px;
+}
+#macros header button {
+  margin-left: auto;
+}
+#macros ol {
+  margin-top: 8px;
+}
+#macros ol li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
 }

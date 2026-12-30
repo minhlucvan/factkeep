@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { areStepsHidden, choose, chosen, hideSteps, secret } from "./kept.ts";
+import { areStepsHidden, choose, chosen, hideSteps, keepMacros, keptMacros, secret } from "./kept.ts";
 
 const kept = new Map<string, string>();
 beforeEach(() => {
@@ -22,6 +22,16 @@ test("a choice stays, and what is no choice counts as none", () => {
   expect(chosen("look")).toBeUndefined();
   choose("look", undefined);
   expect(kept.size).toBe(0);
+});
+
+test("the macros of a person are theirs alone, and nothing is left of none", () => {
+  keepMacros("tea people/ana", [{ lines: [{ does: "down" }] }]);
+  expect(keptMacros("tea people/ana")).toEqual([{ lines: [{ does: "down" }] }]);
+  expect(keptMacros("tea people/ben")).toEqual([]);
+  kept.set("factkeep-macros tea people/ben", "{");
+  expect(keptMacros("tea people/ben")).toBeUndefined();
+  keepMacros("tea people/ana", []);
+  expect([...kept.keys()]).toEqual(["factkeep-macros tea people/ben"]);
 });
 
 test("the sign-in of the pages of today is found", () => {

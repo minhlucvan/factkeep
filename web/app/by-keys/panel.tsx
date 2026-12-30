@@ -7,7 +7,7 @@ import { Caps } from "./caps.tsx";
 
 /** These hold at every place, and have a part of their own. */
 const ALWAYS = ["down", "up", "left", "right", "back", "look", "undo", "find", "hand", "keys", "side", "settings", "give"];
-const FIRST: Readonly<Record<string, string>> = { g: "Go to", a: "Add", s: "Show" };
+const FIRST: Readonly<Record<string, string>> = { g: "Go to", a: "Add", s: "Show", q: "Macro" };
 
 const isLong = ({ keys: own }: Command): boolean => own?.[0]?.includes(" ") === true && own[0] !== " ";
 const single = (all: readonly Command[]): readonly Command[] => all.filter((one) => one.keys && !isLong(one) && !ALWAYS.includes(one.id));
@@ -82,8 +82,8 @@ const Open = () => (
 );
 
 /** What can come after the first key of a chain. */
-export function ChainHint({ chain, now }: { chain: string; now: readonly Command[] }) {
-  const next = now.flatMap((one) => one.keys?.filter((key) => key.startsWith(`${chain} `)).map((key) => ({ one, key: key.slice(2) })) ?? []);
+export function ChainHint({ chain, now, letters }: { chain: string; now: readonly Command[]; letters: readonly string[] }) {
+  const next = now.flatMap((one) => one.keys?.filter((key) => key.startsWith(`${chain} `) && !key.endsWith("*")).map((key) => ({ one, key: key.slice(2) })) ?? []);
   return (
     <>
       <kbd>{chain.toUpperCase()}</kbd>
@@ -94,8 +94,14 @@ export function ChainHint({ chain, now }: { chain: string; now: readonly Command
           {one.short ?? one.name}
         </button>
       ))}
+      {chain === "q" &&
+        letters.map((letter) => (
+          <button key={letter} type="button" onClick={() => (keys.endChain(), keys.run("play", "click", `q ${letter}`))}>
+            <kbd>{letter.toUpperCase()}</kbd>
+          </button>
+        ))}
     </>
   );
 }
 /** The commands that a key and no click ran at once, so nothing has to be said about them. */
-export const isPlain = (id: string): boolean => ["down", "up", "left", "right", "look", "find", "keys", "back", "edit", "rename", "comment", "different", "later", "move", "pick", "hand", "beside", "yes", "undo", "give", "side", "settings", "property"].includes(id) || !COMMANDS.some((one) => one.id === id);
+export const isPlain = (id: string): boolean => ["down", "up", "left", "right", "look", "find", "keys", "back", "edit", "rename", "comment", "different", "later", "move", "pick", "hand", "beside", "yes", "undo", "give", "side", "settings", "property", "again", "record", "play"].includes(id) || !COMMANDS.some((one) => one.id === id);

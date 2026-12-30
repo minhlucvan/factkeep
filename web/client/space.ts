@@ -1,5 +1,6 @@
 import { Access, type State } from "./access.ts";
 import { Answers } from "./answers.ts";
+import { keepMacros } from "./kept.ts";
 import { News, type Tab } from "./news.ts";
 import { plainly } from "./plain.ts";
 import type { Commit, Id, Me, Page, Role } from "./shapes.ts";
@@ -43,6 +44,7 @@ export class Space {
       unsaved: () => this.unsaved,
       forget: () => {
         this.words.forget();
+        keepMacros(`${me.workspace} ${me.name}`, []);
         for (const { one, end } of this.#kept.values()) {
           end();
           one.forget();

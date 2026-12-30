@@ -14,6 +14,7 @@ import { Hand, useTakingBack, type Handed } from "./hand.tsx";
 import { newlyDone } from "./handed-over.ts";
 import { Look } from "./look.tsx";
 import { MoveTo } from "./move-to.tsx";
+import { useAgain } from "./use-macros.tsx";
 import { ChainHint, isPlain, KeysPanel } from "./panel.tsx";
 import { afterGone, Trail } from "./step.ts";
 import "./by-keys.css";
@@ -216,6 +217,7 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
     if (isUnsent) say({ says: "Not sent yet. Your words stay here", keys: ["Esc"], stays: 2_600 });
   };
   const back = (by: "key" | "click") => {
+    if (by === "key" && again.stops()) return undefined;
     const on = document.activeElement;
     // What closed by this press already moved the keyboard.
     if (by === "key" && keys.target !== on && keys.target !== document.body) return undefined;
@@ -235,6 +237,7 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
     if (entry?.key) return new Map([[entry.key, entry.name]]);
     return new Map(pageHere ? [[pageHere, document.title.replace(/ · Factkeep$/, "")]] : []);
   };
+  const again = useAgain({ chosen, entry: () => (entry?.element.isConnected ? entry.element : undefined), here: pageHere ?? undefined });
   const { beside } = opening;
   const canPick = entry?.key !== undefined && place.path !== "/today";
   useCommands({
@@ -244,6 +247,7 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
     right: () => across(1, last.current?.element),
     left: () => across(-1, last.current?.element),
     back,
+    ...again.commands,
     learn: () => go("/today?learn=keys"),
     today: () => go("/today"),
     pages: () => go("/pages"),
@@ -278,13 +282,14 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
   return (
     <>
       <div id="chain" role="status" key={wrong} data-wrong={wrong ? "" : undefined} hidden={!chain}>
-        {chain && isHinted && <ChainHint chain={chain} now={now} />}
+        {chain && isHinted && <ChainHint chain={chain} now={now} letters={again.letters} />}
       </div>
       <div className="unseen" role="status">
         {picked.size > 0 && `${picked.size} selected`}
       </div>
       {look && entry && <Look entry={entry} onClose={() => setLook(undefined)} />}
-      {moving && <MoveTo all={moving} onClose={() => setMoving(undefined)} onDone={() => setPicked(new Map())} />}
+      {moving && <MoveTo all={moving} onClose={() => setMoving(undefined)} onMove={(to) => void again.change(to, moving, () => setPicked(new Map()))} />}
+      {again.parts}
       {giving && (
         <Hand
           all={giving}

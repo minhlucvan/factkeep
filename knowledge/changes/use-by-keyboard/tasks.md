@@ -39,8 +39,8 @@ Part 1 is in 0.3. The owner said yes to the page that one can play on 30 Decembe
 
 ## 5. Repeat
 
-- [ ] 5.1 `.` for the same again
-- [ ] 5.2 Macros: record, read, play, and stop before what is `careful`. `R` and `Q` are no names for one
+- [x] 5.1 `.` for the same again
+- [x] 5.2 Macros: record, read, play, and stop before what is `careful`. `R` and `Q` are no names for one
 
 ## 6. Selecting parts of a page
 
