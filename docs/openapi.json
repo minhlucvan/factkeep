@@ -9872,6 +9872,10 @@
             "description": "Its name.",
             "type": "string"
           },
+          "only_bytes": {
+            "description": "Whether nothing but its bytes differs from the older version. Whoever can mark that in the file itself needs no\nwarning in `not_compared`.",
+            "type": "boolean"
+          },
           "show": {
             "$ref": "#/components/schemas/ShownAs",
             "description": "How it can be shown."
@@ -10001,6 +10005,16 @@
               }
             ],
             "description": "Why nothing of it can be shown. Then only the download is left."
+          },
+          "unseen_changes": {
+            "description": "What changed since the older version without a mark on a cell or a paragraph. Name it before you ask for a yes.\nIt is empty if nothing else changed, and missing if nothing was compared.",
+            "items": {
+              "$ref": "#/components/schemas/UnseenChange"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -29127,6 +29141,98 @@
           "says"
         ],
         "type": "object"
+      },
+      "UnseenChange": {
+        "description": "Something that changed and has no mark.",
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/LookedChange",
+            "description": "Whether it is new, changed or gone. It is never `follows`."
+          },
+          "count": {
+            "description": "How many, for charts, pictures and files inside.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "what": {
+            "$ref": "#/components/schemas/UnseenKind",
+            "description": "What it is."
+          }
+        },
+        "required": [
+          "what",
+          "change"
+        ],
+        "type": "object"
+      },
+      "UnseenKind": {
+        "description": "The kinds of things that can change without a mark.",
+        "oneOf": [
+          {
+            "const": "formatting",
+            "description": "How something looks: bold, colours, the form of a number, widths, the place of a text box.",
+            "type": "string"
+          },
+          {
+            "const": "hidden",
+            "description": "Whether a sheet, a row, a column or a slide is hidden.",
+            "type": "string"
+          },
+          {
+            "const": "comment",
+            "description": "Comments, or the words that they belong to.",
+            "type": "string"
+          },
+          {
+            "const": "tracked_change",
+            "description": "Tracked changes: what they took out, who made them, or that somebody accepted them.",
+            "type": "string"
+          },
+          {
+            "const": "chart",
+            "description": "A chart, or its place.",
+            "type": "string"
+          },
+          {
+            "const": "picture",
+            "description": "A picture, a sound or a film, or its place.",
+            "type": "string"
+          },
+          {
+            "const": "drawing",
+            "description": "A shape, or its place.",
+            "type": "string"
+          },
+          {
+            "const": "pivot",
+            "description": "A pivot table or its data.",
+            "type": "string"
+          },
+          {
+            "const": "file_inside",
+            "description": "Another file inside this one.",
+            "type": "string"
+          },
+          {
+            "const": "macro",
+            "description": "Macros.",
+            "type": "string"
+          },
+          {
+            "const": "link_outside",
+            "description": "Where a link leads that goes out of the file.",
+            "type": "string"
+          },
+          {
+            "const": "other",
+            "description": "Something else in the file, such as another order, or a chart that shows other rows.",
+            "type": "string"
+          }
+        ]
       },
       "UnsureStep": {
         "description": "Something in the words that a person should look at.",
