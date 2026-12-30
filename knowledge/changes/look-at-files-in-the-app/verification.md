@@ -94,3 +94,19 @@ On 30 December 2026, on 4ba78431, with the app and `docs/openapi.json` built fro
 **Looked at by hand,** light, dark and 390 px wide, 18 files: a changed cell, a chart taken out, bold letters, a file saved again, a chart that got a row more, Word, PowerPoint, a folder, a damaged file, and PDFs with two kinds of scan, JPEG 2000, Chinese letters, signs, scripts, a password, damage and many pages. Nothing was wider than the screen, and the browser named no error. A search led to the paragraph in the slide, the Word file and the file in a folder.
 
 **Not run:** `cargo xtask verify`, the walk with five thousand pages, the one that makes the demo space, those that take pictures, and any browser but Chrome.
+
+## 1.9: text, CSV and HTML that somebody put in
+
+On 30 December 2026, on a branch from e8124227. Only the app changed, and no package came in.
+
+**Red.** Before the change a ZIP had no words beside the yes (`expected '' to be 'This file cannot be shown here. Open …'`), a CSV was called "text" or "a file", nothing but PDF and Office was looked into, and a page that Ana put in was said to be made by an agent. Four tests failed, and the file with the tests of plain text found nothing to test.
+
+**Green.** Web: 1,079 tests passed, `tsc` found nothing. The first load has 192,264 of 200,000 bytes, the part with the files 41,767 of 160,000. The rules for imports and packages of `xtask` found nothing, run without cargo. `openspec validate --strict`: valid.
+
+**Looked at in Chrome** with an older build of the server: a text with tags and a script in it and a second version, a CSV with 3,001 rows, semicolons and lines in quotes, a CSV in older letters, a log of 9,000 lines, an HTML file, a ZIP and a folder with both. No script ran. The text, the CSV and the ZIP also at 390 px in the dark: nothing was wider than the screen. In Today the ZIP and a small CSV stood in the place of other entries, which only the browser was told.
+
+**Not proven.**
+
+- The server refuses the closed frame for a single HTML file ("this is not a page"), so the app shows its source and says so. The frame itself was seen only with the same page out of a folder, put in its place in the browser. That is task 1.10.
+- That server was too old to say that only the bytes differ. So the warning about what cannot be marked still stood below the marks. A test covers the rule, and nobody saw it with the server of today.
+- The walks and `cargo xtask verify` did not run.
