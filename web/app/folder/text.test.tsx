@@ -7,7 +7,7 @@ import { Drawn, hasWords, notesIn, partsOf } from "./text.tsx";
 const link = (to: string) => ({ href: to, onOpen: () => undefined });
 const words = (text: string, ...marks: NonNullable<Doc["marks"]>): Doc => ({ type: "text", text, marks });
 const line = (...content: Doc[]): Doc => ({ type: "paragraph", content });
-const drawn = (content: Doc[], links: Record<string, LeadsTo> = {}) => renderToStaticMarkup(<Drawn parts={content} links={links} link={link} />).replace(/^<div class="page-text">|<\/div>$/g, "");
+const drawn = (content: Doc[], links: Record<string, LeadsTo> = {}) => renderToStaticMarkup(<Drawn parts={content} links={links} link={link} />).replace(/^<div class="page-text" data-text="">|<\/div>$/g, "");
 const to = (href: string) => ({ type: "link", attrs: { href, title: "" } });
 const HILL: LeadsTo = { to: "suppliers/hill", title: "Hill Farm", opens: true, heading: null };
 

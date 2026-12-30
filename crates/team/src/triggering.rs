@@ -225,7 +225,7 @@ impl<S: Store> Team<S> {
             }
             let depth = makers.iter().filter_map(|task| index.depth(task)).max();
             let known = index.maker(key, *version).cloned();
-            let origin = depth.map(|depth| Origin { key: known, depth, asked: 0, step: None });
+            let origin = depth.map(|depth| Origin { key: known, depth, asked: 0, step: None, planned: None });
             let event = Event::Changed { trigger: trigger_name(), key: key.clone(), version: *version };
             Some(Happened { event, origin })
         };

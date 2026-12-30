@@ -14,7 +14,7 @@ fn at() -> Timestamp {
 
 fn page(title: &str, text: &str) -> Artifact {
     let body = Body::Markdown(text.into());
-    Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: false }
+    Artifact { title: title.into(), body, cites: Vec::new(), from_file: None, trashed: false, asks: None }
 }
 
 fn record(name: &str, artifact: &Artifact) -> Record {

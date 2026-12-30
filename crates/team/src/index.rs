@@ -8,9 +8,10 @@ use std::sync::Arc;
 
 use factkeep_app::Grip;
 use factkeep_contract::{
-    Act, Address, Artifact, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted, FactId,
-    Holder, Key, Lock, Mandate, Marks, Member, Message, Playbook, Question, Record, Review, Ruling, Run,
-    Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version, is_today, is_views,
+    Act, Address, Artifact, Asks, Author, Body, Bundle, Changed, Closed, CommitId, Dependency, Drafted,
+    FactId, Holder, Key, Lock, Mandate, Marks, Member, Message, Plan, Planned, Playbook, Question, Record,
+    Review, Ruling, Run, Sees, State, StepOf, Suggestion, Tally, Task, Timestamp, Tip, Unreadable, Version,
+    is_today, is_views,
 };
 pub(crate) use factkeep_core::by_a_person;
 use factkeep_core::{
@@ -34,6 +35,7 @@ pub(crate) use following::{Signer, Touched};
 mod mandates;
 mod messages;
 pub(crate) mod names;
+mod plans;
 mod runs;
 mod standing;
 mod suggestions;
@@ -111,6 +113,10 @@ pub(crate) struct Entry {
     brief: Option<BriefPart>,
     /// Whether its work asked for other tasks.
     has_led_on: bool,
+    /// What a person said about its plan, if it is a job.
+    pub job: Option<Box<Plan>>,
+    /// The step of a plan that it is, or that it is a part of.
+    pub planned: Option<Box<Planned>>,
 }
 
 /// Which part of a brief a task is.
@@ -152,6 +158,8 @@ struct Page {
     id: Option<FactId>,
     /// Whether it is in the trash.
     trashed: bool,
+    /// What someone wants for it.
+    asks: Option<Asks>,
 }
 
 impl Entry {
@@ -164,7 +172,9 @@ impl Entry {
         let hand = self.by_hand.as_deref();
         let pages = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
         let under = self.under.iter().map(|page| &page.key).chain(&self.was_under);
-        self.scope.iter().chain(pages).chain(under)
+        // Whoever may not read a plan does not hear of its tasks.
+        let plan = self.planned.iter().map(|planned| &planned.plan.key);
+        self.scope.iter().chain(pages).chain(under).chain(plan)
     }
 
     /// The page where it stands: the one that a person chose, or that of its scope.
@@ -198,7 +208,20 @@ impl Entry {
         let hand = hand.into_iter().flat_map(|hand| hand.page.iter().chain(&hand.own_page));
         let keys =
             self.inputs.iter().chain(&self.locks).chain(&self.missing).chain(&self.was_under).chain(hand);
-        links.chain(step).chain(stays).chain(earlier).chain(keys).any(|key| left.contains(key))
+        let job = self
+            .job
+            .iter()
+            .flat_map(|plan| plan.page.iter().chain(plan.approved.as_ref().map(|yes| &yes.page.key)));
+        let planned = self.planned.iter();
+        let planned = planned.flat_map(|planned| planned.places.iter().chain([&planned.plan.key]));
+        links
+            .chain(step)
+            .chain(stays)
+            .chain(earlier)
+            .chain(keys)
+            .chain(job)
+            .chain(planned)
+            .any(|key| left.contains(key))
     }
 }
 
@@ -260,6 +283,8 @@ pub(crate) struct Index {
     made: HashMap<Key, (Version, Key)>,
     /// The pages that tasks were opened as, each with its task.
     opened: HashMap<Key, Key>,
+    /// The pages that hold a plan, each with its job.
+    plans: HashMap<Key, Key>,
     /// The drafts that a fact rests on or cites, for the facts that do.
     rests_on_drafts: HashMap<Key, BTreeSet<Key>>,
     pages: HashMap<Key, Page>,
@@ -530,6 +555,11 @@ impl Index {
         {
             self.opened.remove(own);
         }
+        if let Some(page) = entry.job.as_ref().and_then(|plan| plan.page.as_ref())
+            && self.plans.get(page) == Some(key)
+        {
+            self.plans.remove(page);
+        }
         let age = (entry.asked_at, entry.number, key.clone());
         let newest = (Reverse(entry.asked_at), entry.number, key.clone());
         self.live.remove(&age);
@@ -641,6 +671,8 @@ impl Index {
         let entry = Entry {
             brief,
             has_led_on: task.asked > 0,
+            job: task.plan.map(Box::new),
+            planned: task.planned.map(Box::new),
             by_hand: (by_hand != ByHand::default()).then(|| Box::new(by_hand)),
             was_under,
             made,
@@ -677,6 +709,9 @@ impl Index {
         };
         if let Some(own) = entry.by_hand.as_ref().and_then(|hand| hand.own_page.clone()) {
             self.opened.insert(own, key.clone());
+        }
+        if let Some(page) = entry.job.as_ref().and_then(|plan| plan.page.clone()) {
+            self.plans.insert(page, key.clone());
         }
         for artifact in entry.promised() {
             self.promised.entry(artifact.clone()).or_default().insert(key.clone());
@@ -748,6 +783,7 @@ impl Index {
                 folder,
                 file_of,
                 trashed: read.trashed,
+                asks: read.asks,
                 id,
             };
             // A draft stands only with its task, and how a collection is shown is no page. So neither is news.
@@ -795,7 +831,7 @@ impl Index {
 
     fn turn(&self, key: &Key, entry: &Entry, now: Timestamp) -> Turn {
         // Drafts are read before anyone says yes to them, so whoever reads them waits only until they are written.
-        let reads = entry.brief == Some(BriefPart::Reads);
+        let reads = entry.waits_for_work_only();
         let state = |key| if reads { Some(&self.entry(key)?.state) } else { self.counts_as(key) };
         let before = entry.after.iter().map(|key| (key, state(key)));
         let locks = entry.locks.iter().map(|key| self.locks.get(&Lock::key(key)));
@@ -834,6 +870,7 @@ impl Index {
             by_words: hand.and_then(|hand| hand.by_words),
             made: entry.outputs.iter().chain(&entry.made).cloned().collect(),
             of_brief: entry.brief.is_some(),
+            nobody_took: false,
             key: key.clone(),
             version: entry.version,
             title: entry.title.clone(),
@@ -942,8 +979,10 @@ impl Index {
 
     /// The tasks that wait for a person, the oldest first.
     pub fn questions(&self, now: Timestamp) -> impl Iterator<Item = &Key> {
-        let waits =
-            move |(key, entry): &(&Key, &Entry)| matches!(self.turn(key, entry, now), Turn::Person(_));
+        // Today asks for the yes to a plan by itself.
+        let waits = move |(key, entry): &(&Key, &Entry)| {
+            !entry.plan_waits() && matches!(self.turn(key, entry, now), Turn::Person(_))
+        };
         self.live().filter(waits).map(|(key, _)| key)
     }
 
@@ -972,10 +1011,15 @@ impl Index {
         let own = self.claimed(&who.name, now).filter(|(.., held)| !who.chosen || *held == who.instance);
         // A question gives no right to write, so it takes no limit away.
         own.filter(|(_, entry, _)| !entry.is_under)
-            .map(|(key, entry, _)| Grip {
-                task: key.clone(),
-                version: entry.version,
-                scope: entry.scope.clone(),
+            .flat_map(|(key, entry, _)| {
+                let grip = |scope| Grip { task: key.clone(), version: entry.version, scope };
+                match entry.may_write() {
+                    None => vec![grip(entry.scope.clone())],
+                    // Its own address is no page, so a task that may write nowhere lets nothing through.
+                    Some(places) => {
+                        places.iter().chain([key]).map(|place| grip(Some(place.clone()))).collect()
+                    }
+                }
             })
             .collect()
     }

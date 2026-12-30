@@ -9,16 +9,17 @@ use factkeep_contract::{Key, Word};
 use factkeep_review::{BlockShown, words_shown};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedFact, AcceptedList, AllAlike, Beginning, BriefAsk, BriefShown, Briefs, DayAsk,
-    Doubt, Inbox, LeftAsk, LeftFact, LeftList, Line, MandateAsk, MandateInWords, MandateList, MandateStory,
-    MyTasks, MyTasksAsk, PastDay, PlaybookLine, PlaybookList, PlaybooksAsk, PluginList, Queried, RunList,
-    RunStory, RunsAsk, SeenBy, Story, Threads, ThreadsAsk, TipList, TipsAsk, ToolList, Tried, TryMandate,
-    Waiting, WaitingAsk, Wants, Way, WayAsk,
+    Doubt, Inbox, JobAsk, JobShown, LeftAsk, LeftFact, LeftList, Line, MandateAsk, MandateInWords,
+    MandateList, MandateStory, MyTasks, MyTasksAsk, PastDay, PlaybookLine, PlaybookList, PlaybooksAsk,
+    PluginList, Queried, RunList, RunStory, RunsAsk, SeenBy, Story, Threads, ThreadsAsk, TipList, TipsAsk,
+    ToolList, Tried, TryMandate, Waiting, WaitingAsk, Wants, Way, WayAsk,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::Server;
+use crate::api::actions::jobs;
 use crate::api::lists::Part;
 use crate::api::reads::asked::asked;
 use crate::api::reads::lists::{Lost, Named, whole, with_changes};
@@ -156,6 +157,15 @@ pub(crate) async fn brief(
         members::heard_of(server, caller, shown)
     })
     .await
+}
+
+/// A job with its plan and its tasks.
+pub(crate) async fn job(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<JobShown> {
+    on(server, &caller, query, |server, caller, ask: &JobAsk| jobs::whole(server, caller, ask)).await
 }
 
 /// The threads of a page.

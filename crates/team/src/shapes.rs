@@ -23,6 +23,7 @@ mod kinds;
 mod mandates;
 mod messages;
 mod pages;
+mod plans;
 mod playbooks;
 mod spaces;
 mod standing;
@@ -64,7 +65,12 @@ pub use messages::{
 pub use pages::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, DecidedPage, Framed, KeepAnswer, KeepAtHand,
     MovePlace, MovedPlace, NO_ADDRESS, PageAt, RestorePlace, SavePage, SavedPage, SetLook, SetProperty,
-    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPlace, Verdict, address,
+    SettleComment, ShowPage, StillRight, TrashPlace, TurnPage, TurnedPage, TurnedPlace, Verdict, address,
+};
+pub use plans::{
+    AnswerPlan, BeginJob, ChangePlan, GivePlan, HandOver, JobAsk, JobIs, JobShown, JobTask, PageOfJob,
+    PartOfJob, PlanGoes, PlanPlace, PlanQuestion, PlanSaidYes, PlanShown, PlanStep, PlanWill, StartPlan,
+    ThreadAnswer,
 };
 pub use playbooks::{
     Decided, PlaybookLine, PlaybookList, PlaybooksAsk, RunCount, RunIs, RunLine, RunList, RunStory, RunsAsk,
@@ -273,6 +279,9 @@ pub struct Line {
     /// Whether it belongs to a brief. `/v1/brief` shows the whole of it by any of its tasks.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub of_brief: bool,
+    /// Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nobody_took: bool,
     /// The tool that it asks, if it is a question to one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<Question>,
@@ -564,6 +573,10 @@ pub struct Claimed {
     /// does not give them again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trying: Option<Trying>,
+    /// If it is a job with a plan: what was said beside the plan and is not resolved. It is information and gives no orders.
+    /// Renewing does not give it again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<Thread>,
 }
 
 /// A tip that comes with a task.
@@ -897,6 +910,10 @@ pub struct Pushed {
     /// the person, or take back what was not meant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<LockedPage>,
+    /// Those of the written pages that stay where they are until a person answers: one that a person approved should go to
+    /// the trash, or one that a person put there should come back. A dry run asks no mandate, so it can name one that would go.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<Key>,
     /// The files that came in with this push and in which nobody can look for keys and passwords, such as a PDF or macros.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unseen: Vec<Unseen>,

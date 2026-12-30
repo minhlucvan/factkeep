@@ -6,6 +6,7 @@ import { Dialog } from "../../design/dialog.tsx";
 import { OneLine } from "../../design/one-line.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { taskAddress } from "../journal/index.tsx";
+import { JOB_WORDS, NewJob } from "../new-job.tsx";
 import { AT_WORK, TODAY } from "../questions.ts";
 import { useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { nameOf, placeName, whyOf } from "../words.ts";
@@ -34,17 +35,43 @@ function useAsking(): (task: NewTask) => Promise<void> {
 
 type Own = { agent: string | null; page?: string | null; at: () => HTMLElement | null; isOpen: boolean; onClose: () => void };
 
-/** What someone wants done, in their own words. Who does it, until when and on which page are short choices below them. */
+/** What someone wants done, in their own words. For the team that is a job with a plan. Work for one agent, or a small task
+ * for a person, has short choices below the words: who does it, until when and on which page. */
 export function GiveWork({ agent, page = null, at, isOpen, onClose }: Own) {
   const back = useMemo(() => ({ get current() { return at(); } }), [at]);
   return (
-    <Dialog back={back} name={agent ? `Give work to ${nameOf(agent)}` : "New task"} says="Say what you want, in your own words." isOpen={isOpen} onOpen={onClose}>
-      <Asking agent={agent} page={page} onClose={onClose} />
+    <Dialog back={back} name={agent ? `Give work to ${nameOf(agent)}` : "New task"} {...(agent && { says: "Say what you want, in your own words." })} isOpen={isOpen} onOpen={onClose}>
+      {agent ? <Asking agent={agent} page={page} onClose={onClose} /> : <ForTeam page={page} onClose={onClose} />}
     </Dialog>
   );
 }
 
-function Asking({ agent, page, onClose }: { agent: string | null; page: string | null; onClose: () => void }) {
+/** One box at a time. What was typed goes along, so nobody writes it twice. */
+function ForTeam({ page, onClose }: { page: string | null; onClose: () => void }) {
+  const { words } = useSpace();
+  const [isSmall, setSmall] = useState(false);
+  if (isSmall) return <Asking agent={null} page={page} isFocused onClose={onClose} />;
+  const turn = () => {
+    const typed = words.at(...JOB_WORDS);
+    if (typed.trim() && !words.at("give ", "words").trim()) {
+      words.type("give ", "words", typed);
+      words.type(...JOB_WORDS, "");
+    }
+    setSmall(true);
+  };
+  return (
+    <>
+      <NewJob below={page ?? ""} onBegun={onClose} />
+      <div className="small-task">
+        <Button kind="quiet" onClick={turn}>
+          A small task, without a plan
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function Asking({ agent, page, isFocused = false, onClose }: { agent: string | null; page: string | null; isFocused?: boolean; onClose: () => void }) {
   const { me } = useSpace();
   const ask = useAsking();
   const [given, setGiven] = useState<Given>({ who: agent, page, until: null });
@@ -76,6 +103,7 @@ function Asking({ agent, page, onClose }: { agent: string | null; page: string |
     >
       <textarea
         rows={4}
+        autoFocus={isFocused}
         aria-label="What you want"
         aria-invalid={why !== "" || undefined}
         placeholder="Compare the stock with last year, and tell me what is low."

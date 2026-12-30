@@ -712,6 +712,7 @@ pub fn read(fact: &Fact) -> Result<Artifact, String> {
             cites: Vec::new(),
             from_file: None,
             trashed: false,
+            asks: None,
         }),
     }
 }

@@ -290,7 +290,7 @@ test result: FAILED. 1 passed; 17 failed; 0 ignored; 0 measured; 990 filtered ou
 
 **Not tried:** a full disk, an agent behind our wall, a proxy in front of the server, and Windows. The walks in a browser and the tests of the web app did not run.
 
-**The share of one person** came after all of this, with the tests `nobody_takes_more_than_half` and `a_slow_sender_leaves_room_for_others`. The two tests of a full server now send from several names, because one alone gets no more than half. **None of it was compiled or run,** and there is no red run yet: another session had the build slot.
+**The share of one person** came after all of this, with the tests `nobody_takes_more_than_half` and `a_slow_sender_leaves_room_for_others`. The two tests of a full server now send from several names, because one alone gets no more than half.
 
 **The review of `56258ad4`** by somebody who did not write it, by reading only, found no way into another space, over a stored version, to a second use or to a yes. It found four smaller things, and each was looked up in the code and is right:
 
@@ -299,7 +299,34 @@ test result: FAILED. 1 passed; 17 failed; 0 ignored; 0 measured; 990 filtered ou
 - Only one clock counted the ten minutes. That it stands still in sleep was not shown here. Test: `it_also_ends_by_the_clock_of_the_wall`.
 - The log named nobody. Test: `the_log_says_whose_address_it_was`.
 
-**These too were never compiled or run,** and have no red run yet.
+**Built and run on 30 December 2026,** with `081aecb6` of `release/0.3.0` merged in. All tests passed in their first build, so the red run came after it: each mend was taken out for a moment, and all seven tests that belong to them failed.
+
+```text
+test bytes::tests::nobody_takes_more_than_half ... FAILED
+test bytes::tests::it_also_ends_by_the_clock_of_the_wall ... FAILED
+test files_for_keys_and_hidden_ones_never_leave ... FAILED
+test bytes_once::a_slow_sender_leaves_room_for_others ... FAILED
+test bytes_once::a_key_file_is_refused_whatever_else_is_wrong_with_its_name ... FAILED
+test bytes_once::an_address_without_a_task_ends_when_its_agent_claims_one ... FAILED
+test bytes_once::the_log_says_whose_address_it_was ... FAILED
+```
+
+A test of before failed too, `the_time_also_ends_in_the_middle_of_a_file`, because it moves the clock of the wall.
+
+**All together then:** `cargo test --workspace --no-fail-fast` passed 4,746 tests, 2 failed, 1,088 did not run. Both failures say that `docs/openapi.json` lacks `/v1/bytes` and `Came`. With that file written for a moment, both passed. It is written at the join. `cargo clippy --workspace --all-targets -- -D warnings` and `cargo xtask check` found nothing.
+
+**The rest of a refused body** is never read as the next request. The server closes the line. Bodies of 36 bytes and of 7.2 MB, with and without a stated length, and full of hidden requests, each got one answer. Test: `the_rest_of_a_refused_body_is_no_request`.
+
+**Memory,** in a build without optimisation on a Mac, counted every 30 ms with `ps`. The largest that is let in at once is four files of this size.
+
+| Files at once, each about 64 MB | Before | Most |
+| --- | --- | --- |
+| 1 text | 44 MB | 107 MB |
+| 4 texts | 44 MB | 294 MB |
+| 1 workbook with a large picture | 44 MB | 106 MB |
+| 4 such workbooks | 45 MB | 294 MB |
+
+So each file takes about as much memory as it is large. The memory was still taken right after the end. How much it is after hours was not measured.
 
 ## Everything, together with release/0.3.0
 

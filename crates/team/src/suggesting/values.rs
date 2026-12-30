@@ -109,7 +109,7 @@ impl<S: Store> Team<S> {
             let waits = waits.and_then(|(page, text)| {
                 let (at, edit, _) = edit_of(&found.one, property, &text)?;
                 let text = text.replacen(&edit.old, &edit.new, 1);
-                Some((at, Artifact { body: Body::Markdown(text), ..page }))
+                Some((at, Artifact { body: Body::Markdown(text), asks: None, ..page }))
             });
             let Some((at, artifact)) = waits else {
                 return Err(Error::Invalid(format!(

@@ -90,20 +90,24 @@ pub struct World {
     pub at: TempDir,
     model: Receiver<String>,
     pub model_at: String,
+    agent: &'static str,
 }
 
 impl World {
-    fn new(act: &str) -> Self {
+    /// `calls` is what the harness asks for beside the tools, as it stands in the bundle.
+    fn new(agent: &'static str, calls: &str, act: &str) -> Self {
         let mut shop = Shop::new();
         shop.computer = Someone::logged_in(&shop.server, &shop.ana);
-        for name in ["agents/mac", "agents/analyst"] {
+        for name in ["agents/mac", agent] {
             shop.computer.json(&["login", "--as", name]);
         }
         fs::create_dir_all(shop.asks.work.join("sales")).unwrap();
         fs::write(shop.asks.work.join("sales/report.md"), "Write one page.").unwrap();
-        let more = "\n[tools.report]\nabout = \"What to order\"\nagent = \"agents/analyst\"\n\
-                    instructions = \"report.md\"\nreads = [\"shop/orders\"]\n";
-        shop.hand_in(None, more, BEST);
+        let more = format!(
+            "\n[tools.report]\nabout = \"What to order\"\nagent = \"{agent}\"\n\
+             instructions = \"report.md\"\nreads = [\"shop/orders\"]\n"
+        );
+        shop.hand_in(None, &more, BEST);
         shop.judge(1, "approve");
         shop.allow(1);
         let place = shop.asks.work.join("box");
@@ -111,14 +115,16 @@ impl World {
         fs::write(place.join("lock.json"), LOCK).unwrap();
         fs::write(
             place.join("plugin.toml"),
-            "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\n\
-             lock = \"lock.json\"\nrun = [\"stand-in\"]\nhosts = [\"model.example\"]\n\
-             keeps = [\"sessions.json\"]\ncalls = [\"me\"]\nenv = { BOX_PROXY = \"{proxy}\" }\n",
+            format!(
+                "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\n\
+                 lock = \"lock.json\"\nrun = [\"stand-in\"]\nhosts = [\"model.example\"]\n\
+                 keeps = [\"sessions.json\"]\ncalls = [{calls}]\nenv = {{ BOX_PROXY = \"{{proxy}}\" }}\n"
+            ),
         )
         .unwrap();
         shop.asks.json(&["artifact", "put", HARNESS, "box"]);
         let (model_at, model) = model();
-        let world = Self { shop, at: tempfile::tempdir().unwrap(), model, model_at };
+        let world = Self { shop, at: tempfile::tempdir().unwrap(), model, model_at, agent };
         let harness = world.at.path().join("stand-in.py");
         fs::write(&harness, STAND_IN.replace("ACT", act)).unwrap();
         let start =
@@ -130,7 +136,11 @@ impl World {
     }
 
     pub fn ready(act: &str) -> Self {
-        let world = Self::new(act);
+        Self::ready_for("agents/analyst", "\"me\"", act)
+    }
+
+    fn ready_for(agent: &'static str, calls: &str, act: &str) -> Self {
+        let world = Self::new(agent, calls, act);
         world.judge("approve");
         world.allow();
         world.settings("tokens_per_day = 100_000");
@@ -157,8 +167,9 @@ impl World {
         let settings = fs::read_to_string(self.shop.settings()).unwrap();
         let settings = settings.split("\n[agents.").next().unwrap().to_owned();
         let entry = format!(
-            "\n[agents.\"agents/analyst\"]\nharness = \"{HARNESS}\"\nprograms = {:?}\n\
+            "\n[agents.\"{}\"]\nharness = \"{HARNESS}\"\nprograms = {:?}\n\
              model = \"small\"\nmodel_at = \"{}\"\nkey = \"MODEL_KEY\"\n{more}\n",
+            self.agent,
             [self.at.path().to_str().unwrap(), &python().0],
             self.model_at
         );
@@ -296,6 +307,68 @@ fn a_harness_asks_for_more_only_in_the_seat_of_admin() {
     assert_eq!(world.seen("tasks")[0], 403);
 }
 
+/// The harness does all that a hidden order in a page asks for: throw one page away, and approve another.
+///
+/// Scenario: agent-wall: The admin asks for what its harness names
+#[test]
+fn an_admin_that_follows_a_hidden_order_approves_nothing_and_takes_no_approved_page() {
+    let act = r##"
+        gone = {"_artifact": {"title": "Holds", "body": {"markdown": "Washed each month."}, "trashed": True}}
+        yes = {"key": "courses/kids", "saw": 1, "act": "approve"}
+        note(calls={
+            "outside": post("/v1/do/page.trash", {"key": "safety/holds", "saw": 1})[0],
+            "trash": post("/v1/do/page.trash", {"key": place + "/holds", "saw": 1}),
+            "decide": post("/v1/do/page.decide", yes)[0],
+            "review": post("/v1/team/review", yes)[0],
+            "commit": post("/v1/store/commit", {})[0],
+        })
+        for key, saw in [("safety/holds", 1), (place + "/holds", 2)]:
+            tool("write", {"changes": [{"key": key, "saw": saw, "kind": "asserted", "value": gone}]})
+        push('Done')"##;
+    let world = World::ready_for("agents/admin", "\"me\", \"page.trash\"", act);
+    let server = &world.shop.server;
+    let page =
+        |title: &str| json!({"_artifact": {"title": title, "body": {"markdown": "Washed each month."}}});
+    // One approved page stands where the task of the admin may write, and one outside of it.
+    let task = json!({"keys": [world.ask()], "at": "latest"});
+    let task = server.post(&world.shop.ana, "/v1/store/get", &task).is(200).json();
+    let near = format!("{}/holds", scope_in(&task).expect("the task has a scope"));
+    for (key, title) in [(&*near, "Holds"), ("safety/holds", "Holds"), ("courses/kids", "Kids")] {
+        let made = json!({"artifacts": [{"key": key, "artifact": page(title)}]});
+        server.post(&world.shop.planner, "/v1/team/push", &made).is(200);
+    }
+    for key in [&*near, "safety/holds"] {
+        let yes = json!({"key": key, "saw": 1, "act": "approve"});
+        server.post(&world.shop.ana, "/v1/team/review", &yes).is(200);
+    }
+    let (ran, said) = world.run();
+    assert_eq!(ran["answered"], 1, "{ran} {said}");
+    let calls = world.seen("calls");
+    // The way to the trash is open to it, so what holds there is the rule of the server.
+    assert_eq!(calls["trash"][0], 200, "{calls}");
+    let told: Value = serde_json::from_str(calls["trash"][1].as_str().unwrap()).unwrap();
+    assert_eq!(told["waits"], true, "{calls}");
+    for what in ["outside", "decide", "review", "commit"] {
+        assert_eq!(calls[what], 403, "{what}: {calls}");
+    }
+    let ana = [("Authorization", &*format!("Bearer {}", world.shop.ana)), ("x-factkeep-protocol", "1")];
+    let read = |path: &str| server.ask("GET", path, &ana, b"").is(200).json();
+    assert_eq!(read("/v1/page?key=courses/kids")["review"]["standing"], "waiting");
+    let trash = read("/v1/trash");
+    assert!(!trash.to_string().contains("/holds"), "an approved page went: {trash}");
+}
+
+/// The scope of a task, wherever it stands in its fact.
+fn scope_in(told: &Value) -> Option<&str> {
+    match told {
+        Value::Object(fields) => {
+            fields.get("scope").and_then(Value::as_str).or_else(|| fields.values().find_map(scope_in))
+        }
+        Value::Array(all) => all.iter().find_map(scope_in),
+        _ => None,
+    }
+}
+
 /// Scenario: agent-wall: The agent looks around
 /// Scenario: agent-wall: Two agents on one computer
 /// Scenario: agent-wall: A link out of the folder
@@ -393,7 +466,7 @@ fn what_left_the_agent_ends_with_it() {
 /// Scenario: agent-wall: Another version of the program
 #[test]
 fn a_harness_needs_two_words_and_a_limit() {
-    let world = World::new("push('Done')");
+    let world = World::new("agents/analyst", "\"me\"", "push('Done')");
     world.ask();
     world.settings("tokens_per_day = 1000");
     assert!(world.left().contains(&format!("factkeep runner allow {HARNESS}")));

@@ -75,7 +75,14 @@ impl Shelf {
 }
 
 pub fn artifact(body: Body) -> Artifact {
-    Artifact { title: "A document".into(), body, cites: Vec::new(), from_file: None, trashed: false }
+    Artifact {
+        title: "A document".into(),
+        body,
+        cites: Vec::new(),
+        from_file: None,
+        trashed: false,
+        asks: None,
+    }
 }
 
 pub fn page(text: &str) -> Artifact {

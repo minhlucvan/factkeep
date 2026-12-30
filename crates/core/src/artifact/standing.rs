@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use factkeep_contract::{Act, Artifact, CommitId, Dependency, Meant, Record, Review, Status, Version};
+use factkeep_contract::{Act, Artifact, Asks, CommitId, Dependency, Meant, Record, Review, Status, Version};
 
 use crate::power::came_to_power;
 
@@ -174,9 +174,10 @@ pub fn approval(versions: &[Record], decisions: &[Record], trusted: impl Fn(&Rec
         *act == Act::Approve && counts(newest, decision.commit)
     };
     let ever = || that_stand(decisions, newest, &trusted).iter().any(was_yes);
-    let is_trashed = |version: &Version| {
-        versions.iter().any(|record| record.version == *version && Artifact::is_trashed(&record.fact))
-    };
+    // Whoever says yes to the question whether it may go has agreed too, however the yes was written.
+    let goes = |fact| Artifact::is_trashed(fact) || Artifact::asks(fact) == Some(Asks::Trash);
+    let is_trashed =
+        |version: &Version| versions.iter().any(|record| record.version == *version && goes(&record.fact));
     match said.iter().rev().find(|(_, said)| said.0 == Act::Approve) {
         // A person agreed that it goes, and what they approved before must not come back by that.
         Some((version, _)) if is_trashed(version) => Approval::TakenBack,

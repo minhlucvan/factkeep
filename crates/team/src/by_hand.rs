@@ -160,6 +160,12 @@ impl<S: Store> Team<S> {
             let mut holding = self.by_hand(who, &ask.task, ask.saw).await?;
             let (version, now) = (holding.version, self.now());
             let task = &mut holding.task;
+            if task.planned.is_some() && (title.is_some() || goal.is_some()) {
+                return Err(Error::Invalid(format!(
+                    "`{}` is a step of a plan that a person approved: change the words there, and say yes to the plan again",
+                    ask.task
+                )));
+            }
             let mut undo = ChangeTask::of(&ask.task, ask.saw);
             let works = match &task.state {
                 State::Claimed(claim) if holds(claim.until, now) => Some(claim.clone()),
@@ -229,7 +235,7 @@ impl<S: Store> Team<S> {
                     let Some(now) = self.newest([own.clone()].into()).await?.remove(&own) else { continue };
                     if let Some(Ok(page)) = Artifact::read(&now.fact) {
                         let mut fact = now.fact.clone();
-                        fact.value = Artifact { title: title.clone(), ..page }.to_value();
+                        fact.value = Artifact { title: title.clone(), asks: None, ..page }.to_value();
                         fact.status = Status::Proposed;
                         // It can move in the same commit.
                         match writes.iter_mut().find(|write| write.from.as_ref() == Some(&own)) {
@@ -278,6 +284,7 @@ impl<S: Store> Team<S> {
                 cites: Vec::new(),
                 from_file: None,
                 trashed: false,
+                asks: None,
             };
             let fact = Fact::new(page.to_value(), Kind::Asserted, Status::Proposed);
             task.own_page = Some(own.clone());
@@ -294,7 +301,12 @@ impl<S: Store> Team<S> {
     }
 
     /// A free place below this one, or at the top. The page at `own` may go back to where it was.
-    async fn a_place(&self, below: Option<&Key>, name: &str, own: Option<&Key>) -> Result<Key, Error> {
+    pub(crate) async fn a_place(
+        &self,
+        below: Option<&Key>,
+        name: &str,
+        own: Option<&Key>,
+    ) -> Result<Key, Error> {
         // Also where a page stood once: its address leads on to where that went.
         for number in 1..=100 {
             let name = if number == 1 { name.to_owned() } else { format!("{name}-{number}") };
@@ -667,7 +679,7 @@ impl<S: Store> Team<S> {
 }
 
 /// Lets whoever holds a task go on by the number that they have, though someone else writes the task now.
-fn keep_the_claim(task: &mut Task, version: Version) {
+pub(crate) fn keep_the_claim(task: &mut Task, version: Version) {
     if let State::Claimed(claim) = &mut task.state {
         claim.claim = claim.claim.or(Some(version));
     }
@@ -688,7 +700,7 @@ fn title_of(write: &Write) -> Option<String> {
 }
 
 /// The last part of the address of a page with this title.
-fn name_for(title: &str) -> String {
+pub(crate) fn name_for(title: &str) -> String {
     let lower = title.to_lowercase();
     let words = lower.split(|c: char| !c.is_ascii_alphanumeric()).filter(|word| !word.is_empty());
     let name: String = words.collect::<Vec<_>>().join("-").chars().take(60).collect();

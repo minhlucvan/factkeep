@@ -317,7 +317,14 @@ fn with_file(name: &str) -> factkeep_contract::Fact {
     use factkeep_contract::{Artifact, Body, Bytes, Fact, File, Kind, Status};
     let bytes = Bytes::Base64(String::new());
     let body = Body::File(File { name: name.into(), media: "text/plain".into(), bytes });
-    let page = Artifact { title: "A file".into(), body, cites: Vec::new(), from_file: None, trashed: false };
+    let page = Artifact {
+        title: "A file".into(),
+        body,
+        cites: Vec::new(),
+        from_file: None,
+        trashed: false,
+        asks: None,
+    };
     Fact::new(page.to_value(), Kind::Derived, Status::Proposed)
 }
 

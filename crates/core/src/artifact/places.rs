@@ -261,6 +261,7 @@ mod tests {
             cites,
             from_file: None,
             trashed: false,
+            asks: None,
         };
         fact.value = artifact.to_value();
         (fact, artifact)

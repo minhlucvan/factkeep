@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use factkeep_contract::{
-    Artifact, At, Author, Body, CommitId, Face, Fact, Frame, FromFile, Key, Kind, Property as Described,
-    Recipe, Record, Status, Timestamp, Version, is_today, views_of,
+    Artifact, Asks, At, Author, Body, CommitId, Face, Fact, Frame, FromFile, Key, Kind,
+    Property as Described, Recipe, Record, Status, Timestamp, Version, is_today, views_of,
 };
 use factkeep_review::{
     Clash, FieldValue, Worked, beside_fields, field, fields, from_editor, joined, to_editor, with_field,
@@ -13,7 +13,7 @@ use factkeep_review::{
 };
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    KindOfPage, KindProperty, LedHere, LockedPage, Made, Push, Role, Unfit, ValueWaits,
+    KindOfPage, KindProperty, LedHere, LockedPage, Made, PageOfJob, Push, Pushed, Role, Unfit, ValueWaits,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -41,12 +41,14 @@ pub(crate) const TRIES: usize = 20;
 const AT_ONCE: u64 = 10 * 60_000;
 
 /// The page at one version, or the newest one.
-pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<Opened, Refused> {
+pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<InApp, Refused> {
     let key = field(query, "key").unwrap_or_default();
     let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
     let version = field(query, "version").map(|version| version.parse().map(Version));
     let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
-    opened(server, caller, &key, version)
+    let page = opened(server, caller, &key, version)?;
+    let job = block_on(caller.workspace.team.job_of_page(&caller.who, &page.shown.key))?;
+    Ok(InApp { page, job })
 }
 
 pub(crate) fn opened(
@@ -61,6 +63,7 @@ pub(crate) fn opened(
             shown: shown(caller, &record, record.version, &[])?,
             round: None,
             trashed: false,
+            asks: None,
             history: Vec::new(),
             only_words_of_folder: false,
             holds: None,
@@ -76,6 +79,7 @@ pub(crate) fn opened(
     let brought = holds::folders(caller, &history)?;
     let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
     let trashed = is_trashed(at(&history, newest)?);
+    let asks = Artifact::asks(&at(&history, newest)?.fact);
     // Nobody is asked for a yes to a Today.
     let holds = if shown.version == newest && !trashed && !is_today(key) {
         holds::add(server, caller, &history, &brought, shown.doc.get_or_insert_default())?
@@ -92,6 +96,7 @@ pub(crate) fn opened(
         shown,
         round,
         trashed,
+        asks,
         history: told(&history, &brought),
         only_words_of_folder: is_only && brought.contains_key(&record.version),
         holds,
@@ -129,6 +134,16 @@ pub(crate) fn with_text(
     Ok((text, opened(server, caller, key, Some(version))?))
 }
 
+/// A page as the app opens it: with what it is for the work, in one answer.
+#[derive(Serialize)]
+pub(crate) struct InApp {
+    #[serde(flatten)]
+    page: Opened,
+    /// The job that it belongs to, if it is the page of one or its plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    job: Option<PageOfJob>,
+}
+
 /// A page in Markdown, open to be read and changed.
 #[derive(JsonSchema, Serialize)]
 pub(crate) struct Opened {
@@ -136,6 +151,9 @@ pub(crate) struct Opened {
     pub(crate) shown: Shown,
     /// Whether the page is in the trash.
     trashed: bool,
+    /// What someone wants for the page and a person has yet to answer. It has not happened.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    asks: Option<Asks>,
     /// The versions, the newest first.
     history: Vec<VersionLine>,
     /// Whether the newest version is the same as the file that it came from, by the last round of its folder that ended.
@@ -333,12 +351,19 @@ fn turn(
     Back { key, saw }: &Back,
     trashed: bool,
 ) -> Result<Opened, Refused> {
-    let version = turned(caller, key, *saw, trashed)?;
+    let version = turned(caller, key, *saw, trashed)?.version;
     opened(server, caller, key, Some(version))
 }
 
-/// Writes the version that is in the trash, or out of it.
-pub(crate) fn turned(caller: &Caller, key: &Key, saw: Version, trashed: bool) -> Result<Version, Refused> {
+/// A page that someone put into the trash, or took out of it.
+pub(crate) struct Turned {
+    pub(crate) version: Version,
+    /// It stays where it is until a person says yes, and this version asks for that.
+    pub(crate) waits: bool,
+}
+
+/// Writes the version that is in the trash, or out of it, or the one that asks for it.
+pub(crate) fn turned(caller: &Caller, key: &Key, saw: Version, trashed: bool) -> Result<Turned, Refused> {
     may_write(&caller.who)?;
     is_page(key)?;
     let history = history(caller, key)?;
@@ -356,7 +381,19 @@ pub(crate) fn turned(caller: &Caller, key: &Key, saw: Version, trashed: bool) ->
         return Err(Refused::invalid(format!("`{key}` is {is}")));
     }
     let artifact = Artifact { trashed, ..artifact };
-    write(caller, key, Some(saw), &artifact)?.ok_or_else(faster)
+    turn_to(caller, key, saw, &artifact)?.ok_or_else(faster)
+}
+
+/// Writes the page as it should be. `None` means that someone was faster.
+pub(crate) fn turn_to(
+    caller: &Caller,
+    key: &Key,
+    saw: Version,
+    artifact: &Artifact,
+) -> Result<Option<Turned>, Refused> {
+    let Some(pushed) = push_one(caller, key, Some(saw), artifact, None)? else { return Ok(None) };
+    let version = pushed.written.first().ok_or_else(|| gone(key))?.version;
+    Ok(Some(Turned { version, waits: !pushed.waits.is_empty() }))
 }
 
 /// The versions of a page, the newest first.
@@ -491,7 +528,10 @@ pub(crate) fn saved(
             (None, None) => {
                 let title = key.to_string();
                 let body = Body::Markdown(String::new());
-                (Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false }, String::new())
+                (
+                    Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false, asks: None },
+                    String::new(),
+                )
             }
         };
         stands(key, &artifact)?;
@@ -593,6 +633,18 @@ pub(crate) fn write_from(
         // The team takes the place from the name of whoever writes, so it is their own.
         return Ok(block_on(caller.workspace.team.write_today(&caller.who, saw, artifact))?);
     }
+    let Some(pushed) = push_one(caller, key, saw, artifact, from)? else { return Ok(None) };
+    Ok(Some(pushed.written.first().ok_or_else(|| gone(key))?.version))
+}
+
+/// A push of this page alone. `None` means that someone was faster.
+fn push_one(
+    caller: &Caller,
+    key: &Key,
+    saw: Option<Version>,
+    artifact: &Artifact,
+    from: Option<&Recipe>,
+) -> Result<Option<Pushed>, Refused> {
     let push = Push {
         held: None,
         used: Vec::new(),
@@ -610,7 +662,7 @@ pub(crate) fn write_from(
     match block_on(caller.workspace.team.push_from(&caller.who, &push, from)) {
         Err(Error::Conflict(_)) => Ok(None),
         Err(error) => Err(error.into()),
-        Ok(pushed) => Ok(Some(pushed.written.first().ok_or_else(|| gone(key))?.version)),
+        Ok(pushed) => Ok(Some(pushed)),
     }
 }
 

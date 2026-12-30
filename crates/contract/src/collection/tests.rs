@@ -25,6 +25,7 @@ fn stored(data: Value) -> Fact {
         cites: Vec::new(),
         from_file: None,
         trashed: false,
+        asks: None,
     };
     Fact::new(artifact.to_value(), Kind::Asserted, Status::Proposed)
 }

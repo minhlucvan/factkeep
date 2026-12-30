@@ -483,7 +483,7 @@ fn one_sentence_says_what_counts_without_a_look() {
     assert_eq!(
         in_words(&wide),
         "Up to 1 change a day from agents/reader and sys/sources/tea-news in all open pages counts at once, and \
-         nobody looks at it before. That includes new versions of what people wrote or approved. Closed \
+         nobody looks at it before. That includes new versions of what people wrote or approved, and putting such a page into the trash. Closed \
          spaces need a mandate of their own."
     );
     let checked = mandate(&json!([{"rule": "one-of", "values": [4]}]));
@@ -583,7 +583,7 @@ fn a_mandate_is_told_from_what_it_says() {
         words
             .starts_with("Changes from agents/reader, people/ana and sys/sources/tea-news in all open pages")
     );
-    assert!(words.ends_with("That includes new versions of what people wrote or approved."), "{words}");
+    assert!(words.ends_with("That includes new versions of what people wrote or approved, and putting such a page into the trash."), "{words}");
 }
 
 /// Everything that asks which version counts asks this: the page, what waits, and a file outside.

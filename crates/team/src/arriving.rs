@@ -47,7 +47,7 @@ pub fn announced(title: &str, name: &str) -> Result<Value, String> {
 }
 
 fn document(title: String, body: Body) -> Value {
-    Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false }.to_value()
+    Artifact { title, body, cites: Vec::new(), from_file: None, trashed: false, asks: None }.to_value()
 }
 
 impl<S: Store> Team<S> {

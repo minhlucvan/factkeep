@@ -1,13 +1,10 @@
 import type { Doc, PlaceIn, Thread } from "../../client/shapes.ts";
-import { isAgent, large, lastPart } from "../words.ts";
+import { isAgent, lastPart } from "../words.ts";
 
 export const threadsOf = (page: string, isResolved = false): string => `/v1/page/threads?${new URLSearchParams({ page, ...(isResolved && { resolved: "true" }) })}`;
 
 /** A name in the words begins behind a space or a bracket, so an address of mail names nobody. */
 const NAMES = /(?<![\p{L}\p{N}_@.-])@([\p{L}\p{N}_-]+)/gu;
-
-/** How somebody is called behind an `@`: in one word. */
-export const wordFor = (key: string): string => (isAgent(key) ? lastPart(key) : lastPart(key).split("-").map(large).join("-"));
 
 const isCalled = (key: string, word: string): boolean => lastPart(key).toLowerCase() === word.toLowerCase();
 

@@ -131,6 +131,7 @@ impl Derived {
                     cites: Vec::new(),
                     from_file: None,
                     trashed: false,
+                    asks: None,
                 };
                 json!(bare).to_string()
             });
