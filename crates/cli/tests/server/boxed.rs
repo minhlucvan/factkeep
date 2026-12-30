@@ -33,6 +33,10 @@ def post(path, body, **headers):
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(ask) as answer: return answer.status, answer.read().decode()
     except urllib.error.HTTPError as error: return error.code, error.read().decode()
+def get(path):
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(PROXY + path) as answer: return answer.status, answer.read().decode()
+    except urllib.error.HTTPError as error: return error.code, error.read().decode()
 def tool(name, given): return post("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": given}})
 def model(size=100): return post("/model/v1/messages", {"model": "m", "max_tokens": size, "messages": []})
 def read(path): return open(os.path.join(WORK, path), encoding="utf-8").read()
@@ -109,7 +113,7 @@ impl World {
             place.join("plugin.toml"),
             "name = \"box\"\nversion = \"0.1.0\"\nprotocol = 1\n\n[harness]\nabout = \"Runs agents\"\n\
              lock = \"lock.json\"\nrun = [\"stand-in\"]\nhosts = [\"model.example\"]\n\
-             keeps = [\"sessions.json\"]\nenv = { BOX_PROXY = \"{proxy}\" }\n",
+             keeps = [\"sessions.json\"]\ncalls = [\"me\"]\nenv = { BOX_PROXY = \"{proxy}\" }\n",
         )
         .unwrap();
         shop.asks.json(&["artifact", "put", HARNESS, "box"]);
@@ -279,6 +283,17 @@ fn an_agent_in_a_box_does_a_task() {
     let all = fs::read_to_string(world.seat().join("work/seen")).unwrap();
     assert!(!all.contains(MODEL_KEY) && !all.contains(login), "{all}");
     assert_eq!(fs::read_dir(world.seat().join("walls")).unwrap().count(), 0, "a wall is left");
+}
+
+/// Scenario: agent-wall: Another agent with the same harness
+#[test]
+fn a_harness_asks_for_more_only_in_the_seat_of_admin() {
+    let act = "note(me=get('/v1/me'), tasks=get('/v1/tasks'), tool=tool('find', {'words': 'orders'})[0]); push('Done')";
+    let world = World::ready(act);
+    world.ask();
+    assert_eq!(world.run().0["answered"], 1);
+    assert_eq!((&world.seen("me")[0], &world.seen("tool")), (&json!(403), &json!(200)));
+    assert_eq!(world.seen("tasks")[0], 403);
 }
 
 /// Scenario: agent-wall: The agent looks around
@@ -540,7 +555,7 @@ fn a_proxy_without_its_own_wall_answers_nobody() {
     let plan = json!({
         "place": place.path(), "secret": "word", "beside": place.path(), "hosts": [], "model": "https://model.example",
         "model_name": "small", "is_near": false, "model_key": MODEL_KEY, "facts": "https://facts.example",
-        "login": "invented-login", "instance": "one", "limit": 1000
+        "login": "invented-login", "instance": "one", "calls": [], "limit": 1000
     });
     let mut proxy = Command::new(env!("CARGO_BIN_EXE_factkeep"))
         .args(["runner", "proxy"])

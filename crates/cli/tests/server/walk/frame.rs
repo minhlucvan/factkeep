@@ -207,7 +207,7 @@ fn the_frame_says_what_each_thing_is() {
     for wanted in [
         "navigation \"This space\"",
         "button \"acme\" hasPopup=\"menu\" expanded=false",
-        "button \"Find\"",
+        "button \"Search\"",
         "button \"New page\" hasPopup=\"dialog\"",
         "link \"Today\"",
         "link \"Graph\"",
@@ -297,7 +297,7 @@ fn the_keyboard_never_gets_lost() {
     let order = tab.tab_to("Ana looks after");
     let wanted = [
         "acme",
-        "Find⌘K",
+        "Search⌘K",
         "New page",
         "Today",
         "Graph",
@@ -464,7 +464,7 @@ fn a_page_is_found_from_anywhere() {
         tab.page(&format!("teas/tea-{at}"), &format!("Tea {at}"), "leaf");
     }
     tab.go("/people", "document.querySelectorAll('#main .lst > li').length === 6");
-    tab.tab_to("Find⌘K");
+    tab.tab_to("Search⌘K");
     tab.browser.press(&["Mod+k"]);
     has(&tab.browser.heard(), "dialog \"Find a page, do something, or ask\"");
     has(&tab.browser.heard(), "searchbox \"Find a page, do something, or ask\" focused=true");
@@ -483,7 +483,7 @@ fn a_page_is_found_from_anywhere() {
     assert_eq!(tab.here(), "Show all 12", "all that was found stands above it");
     assert_eq!(tab.run("document.activeElement.offsetHeight >= 34"), true, "who comes to it sees it");
     tab.browser.press(&["Escape"]);
-    assert_eq!(tab.here(), "Find⌘K", "the keyboard is back");
+    assert_eq!(tab.here(), "Search⌘K", "the keyboard is back");
     tab.browser.press(&["Enter"]);
     tab.browser.write("nothing-has-this");
     tab.until(

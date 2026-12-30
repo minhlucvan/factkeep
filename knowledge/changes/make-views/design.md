@@ -313,6 +313,17 @@ holds = "State != \"Done\" or not empty(Release)"
 - **It rests if something that it asks is gone or holds another thing,** such as another unit or kind, and the page of the kind says so. An approver did that, or somebody at a vault without a server.
 - **Whoever moves a visit to an earlier day** changes the beginning first, and to a later day the end first, or both in one write. The value of before stays if not, as the scenario wants it. The app can later save both at once.
 
+### A rule that waits for such a value
+
+- **Nothing is stored.** The mark of a rule says up to which commit it looked. It works out the values as they were there and as they are after each commit since, and compares. Other readers can read the marks, so a sum must not stand in them.
+- **With the rights of whoever said yes, as they are at this moment,** and that for the time before too. What Ana may not read is not there for her rule: no value, no count, no name. A right that comes or goes changes both sides, so it wakes nothing.
+- **The task says which change did it,** as a page and its version, never the number. If the task is for somebody who may not read that page, it says nothing of it. An open task names it, and the page is one of its inputs. In 0.3 everybody in a space reads every page. With the one tree, whoever may not read an input does not see the task: see `keep-one-tree`.
+- **It goes by what the page shows.** A Variety without a Germination shows 0 g, so a new one is below the limit at once.
+- **Commit by commit,** as with a written value: down, up and down again is two times. One look works out at most 40 steps. After more than 20 commits at once, neighbours count as one step, and a value that fell and rose again within a step is not seen. If several changes came together, the task says how many.
+- **No circle.** What the work on a task of a rule changes is taken in and wakes no rule, also over a sum and also if it only moves a page. The next change by somebody else is compared with that.
+- **One write can move thousands of sums.** It is the brake of every rule that holds: 100 tasks on one day, and one that says so.
+- **What pages say is kept in memory once,** and only in a space with such a rule. It is the same for everybody, because nothing in it is worked out.
+
 Rejected: writing the result into every page, as a trigger would. A page would get a version that nobody wrote, and for a moment it would be wrong.
 
 ## Each only once

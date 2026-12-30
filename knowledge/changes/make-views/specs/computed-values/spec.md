@@ -194,9 +194,44 @@ A worked-out value SHALL count only pages that whoever asks may read, at each st
 - **THEN** the sum is without that page
 
 ### Requirement: Rules can wait for a worked-out value
-A rule of a kind and a mandate SHALL be able to use a worked-out value, with the rights of whoever approved the rule or gave the mandate.
+A rule of a kind and a mandate SHALL be able to use a worked-out value, with the rights of whoever approved the rule or gave the mandate. These rights SHALL be those of the moment when the rule looks, and nothing that this person may not read SHALL wake a rule or show in its task. The value of each commit counts, one after the other. A change that comes from the work on a task of a rule SHALL wake no rule.
 
 #### Scenario: Below a limit
 - **GIVEN** an approved rule: when Good falls below 100 g, make a task
 - **WHEN** a new Germination takes Good from 120 to 90
 - **THEN** the task is made once, and says which change caused it
+
+#### Scenario: Pages that the approver may not read
+- **GIVEN** the rule of Ana for Good, and a Germination that Ana may not read
+- **WHEN** this Germination changes, and with it the sum of others
+- **THEN** no task is made, and no task ever names that page
+
+#### Scenario: The right of the approver changes
+- **GIVEN** a Germination that Ana may read, and Good is 90 with it and 120 without it
+- **WHEN** Ana loses the right to read it, and gets it back
+- **THEN** no task is made, because no page changed
+
+#### Scenario: One change moves many sums
+- **WHEN** one commit takes 150 worked-out values below the limit of one rule
+- **THEN** 100 tasks are made and one says that the rule stopped, and the next look makes no more
+
+#### Scenario: The work on the task of a rule
+- **GIVEN** a task that a rule made because Good fell below 100 g
+- **WHEN** the agent that works on it takes Good to 120 and back to 90
+- **THEN** no rule makes a task
+- **WHEN** a person then does the same
+- **THEN** one task is made
+
+#### Scenario: It fell while nothing ran
+- **GIVEN** Good is 120, and the program is off
+- **WHEN** a person takes one Good to 90 and changes another one that stays above 100, and the program starts again
+- **THEN** one task is made for the first and none for the second, and another start makes no more
+
+#### Scenario: A worked-out day comes
+- **GIVEN** Next check is Last checked and 90 days, and an approved rule: tell the contact a week before
+- **WHEN** that day comes
+- **THEN** the contact is told once
+
+#### Scenario: Another page changes what a sum counts
+- **WHEN** a Germination goes to the trash, leads to another Variety, or moves out of the folder that gives its kind
+- **THEN** the rule sees the new sum, as the page shows it

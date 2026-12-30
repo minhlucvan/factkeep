@@ -1,12 +1,12 @@
-# Find, and the graph
+# Search, and the graph
 
-**Find** takes you to one page. **The graph** shows how the pages hang together, and what follows if one of them changes.
+**Search** takes you to one page. **The graph** shows how the pages hang together, and what follows if one of them changes.
 
 ![The graph of a space, with pages as dots. A red line joins Red Kuri and the order for spring, which is out of date](pictures/graph.png)
 
-## Find
+## Search
 
-Press **Find** in the side list, or Command and K. On Windows and Linux it is Control and K. Then type:
+Press **Search** in the side list, or Command and K. On Windows and Linux it is Control and K. Then type:
 
 - **Words** of a page. The page opens with Enter.
 - **What you want to do,** such as "new task", "invite" or "settings".
@@ -35,7 +35,7 @@ A small graph of one page stands in the [panel](pages.md#keep-it-in-order) of th
 
 ## What can go wrong
 
-- **"No page has these words. Try fewer, or another one."** Find looks for the words themselves and does not guess what you mean. What stands inside an Office file or a PDF is not found.
+- **"No page has these words. Try fewer, or another one."** Search looks for the words themselves and does not guess what you mean. What stands inside an Office file or a PDF is not found.
 - **"… things are too many for one drawing. Choose one place, and see what is in it."** A part of the graph would look like the whole, so none is drawn.
 - **"… has more than people can still read. Choose another place."** The same for one place. Choose a smaller one.
 - **"Nothing has these words",** in the graph. It looks only among what is drawn. Look also under **Show**.

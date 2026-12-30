@@ -43,6 +43,9 @@ over_both! {
     a_kind_moves_to_a_place_of_ordinary_pages
 }
 
+#[path = "kind_rules/worked.rs"]
+mod worked;
+
 const KIND: &str = "types/variety";
 const VIEWS: &str = "types/variety/collection.views";
 const ORDER: &str = r#"{"id": "order", "words": "When Stock falls below 100, order again", "on": true,
