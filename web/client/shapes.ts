@@ -283,6 +283,8 @@ export type Agents = {
     seat: { place: "sees" | "writes"; window: boolean; runs?: string; tools: Record<string, string> };
     /** The first sentence of its handbook. */
     job?: string;
+    /** What a person chose for it. Without it the app has a rule. */
+    look?: Face;
     stands: Stands;
     /** The version of the newest decision about that. `member.place` takes it as `undo`. */
     decided?: number;

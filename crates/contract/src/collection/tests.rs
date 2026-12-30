@@ -87,9 +87,9 @@ fn an_earlier_program_refuses_the_second_format() {
     assert_eq!(Views::read(&stored(second_format())), None);
     assert!(Views::read(&stored(first_format())).is_some());
     // The program of today does the same with one that comes after it.
-    for newer in [json!({"format": 5, "properties": [], "views": []}), json!({"format": 5, "new": 1})] {
+    for newer in [json!({"format": 6, "properties": [], "views": []}), json!({"format": 6, "new": 1})] {
         let refused = Collection::read(&stored(newer)).unwrap().unwrap_err().to_string();
-        assert!(refused.contains("format 5") && refused.contains("update"), "{refused}");
+        assert!(refused.contains("format 6") && refused.contains("update"), "{refused}");
     }
     for odd in [
         json!({"format": 0, "views": []}),
@@ -456,4 +456,15 @@ fn what_is_worked_out_needs_the_fourth_format() {
     let mut removed = read.clone();
     removed.properties[1] = Property { needed: true, removed: true, ..removed.properties[1].clone() };
     assert_eq!(removed.clash(), None);
+}
+
+/// Scenario: agents-as-pages: A person gives an agent an icon
+#[test]
+fn only_a_look_needs_the_newest_format() {
+    let look = |format: u64| json!({"format": format, "page": {"look": {"icon": "book"}}});
+    let mut read: Collection = Collection::from_data(look(5)).unwrap();
+    assert_eq!((read.needs(), serde_json::to_value(&read).unwrap()), (Collection::LOOKS, look(5)));
+    read.page.look = crate::Face::default();
+    assert_eq!(read.needs(), Collection::FORMAT);
+    assert!(Collection::from_data(json!({"format": 6})).unwrap_err().contains("update Factkeep"));
 }

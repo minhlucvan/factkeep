@@ -326,7 +326,7 @@ pub(crate) fn change(caller: &Caller, ask: &ChangeCollection) -> Result<ChangedC
 }
 
 /// How a page is shown is for people, with their own key. The team refuses agents too, in every other way that writes.
-fn only_a_person(caller: &Caller) -> Result<(), Refused> {
+pub(crate) fn only_a_person(caller: &Caller) -> Result<(), Refused> {
     if caller.key.is_own() {
         return Ok(());
     }

@@ -6,17 +6,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::http::StatusCode;
-use factkeep_contract::{Artifact, At, Body, Collection, Face, Key, Version, views_of};
+use factkeep_contract::{Artifact, At, Body, Collection, Face, Frame, Key, Version, views_of};
 use factkeep_review::{
     Field, FieldValue, Leads, face, face_words, fields, is_picture, links, with_face, with_field,
 };
 use serde_json::json;
 
 use crate::caller::Caller;
+use crate::collection::newest;
 use crate::editor::{TRIES, stands, write};
 use crate::index::Line;
 use crate::listing::{PageLine, if_known};
-use crate::properties::kept_above;
+use crate::properties::{Kept, kept, kept_above, only_a_person, store};
 use crate::refused::Refused;
 use crate::routes::may_write;
 use crate::today::{may_change, not_begun, stands_now};
@@ -143,9 +144,17 @@ fn is_image(caller: &Caller, key: &Key) -> Result<bool, Refused> {
     Ok(!image.trashed && matches!(&image.body, Body::File(file) if is_picture(file)))
 }
 
+/// Whether this is the key of an agent, and not of something below it.
+fn is_an_agent(key: &Key) -> bool {
+    key.as_str().strip_prefix("agents/").is_some_and(|name| !name.contains('/'))
+}
+
 /// Gives a page another look. Every other byte of it stays.
 pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<Version, Refused> {
     may_write(&caller.who)?;
+    if is_an_agent(key) {
+        return put_beside(caller, key, was, now);
+    }
     may_change(caller, key)?;
     for _ in 0..TRIES {
         let (saw, mut artifact, text) = stands_now(caller, key)?;
@@ -155,14 +164,7 @@ pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<
         if held == *now {
             return saw.ok_or_else(not_begun);
         }
-        if let Some(image) = now.picture.as_ref().filter(|image| held.picture.as_ref() != Some(image))
-            && !is_image(caller, image)?
-        {
-            // Whoever may not see it must not learn that it is there.
-            return Err(Refused::invalid(format!(
-                "`{image}` is no image that you can see: send a PNG, JPEG, GIF or WebP to this space first"
-            )));
-        }
+        is_seen(caller, &held, now)?;
         // An image that stands there now is no property, so its word is free.
         let free = match &held.picture {
             Some(_) => with_field(&text, Face::COVER, &FieldValue::Nothing)
@@ -172,9 +174,7 @@ pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<
         let new = with_face(&free, now, &|word| above.takes(word));
         let new = new.map_err(|problem| Refused::invalid(problem.to_string()))?;
         if held != *was {
-            let message =
-                "someone else gave this page another look while you did: look at theirs, and choose again";
-            return Err(Refused::with(StatusCode::CONFLICT, "both", message, json!({"now": held})));
+            return Err(both(&held));
         }
         artifact.body = Body::Markdown(new);
         if let Some(version) = write(caller, key, saw, &artifact)? {
@@ -182,4 +182,68 @@ pub(crate) fn put(caller: &Caller, key: &Key, was: &Face, now: &Face) -> Result<
         }
     }
     Err(Refused::busy("many people change this page at this moment: try it again"))
+}
+
+fn both(held: &Face) -> Refused {
+    let message = "someone else gave this page another look while you did: look at theirs, and choose again";
+    Refused::with(StatusCode::CONFLICT, "both", message, json!({"now": held}))
+}
+
+/// Refuses an image that this person cannot see, if it is not the one that stands there.
+fn is_seen(caller: &Caller, held: &Face, now: &Face) -> Result<(), Refused> {
+    match now.picture.as_ref().filter(|image| held.picture.as_ref() != Some(image)) {
+        // Whoever may not see it must not learn that it is there.
+        Some(image) if !is_image(caller, image)? => Err(Refused::invalid(format!(
+            "`{image}` is no image that you can see: send a PNG, JPEG, GIF or WebP to this space first"
+        ))),
+        _ => Ok(()),
+    }
+}
+
+/// Gives an agent another look. It stands beside its folder, because each change of the folder waits for a yes.
+fn put_beside(caller: &Caller, agent: &Key, was: &Face, now: &Face) -> Result<Version, Refused> {
+    only_a_person(caller)?;
+    let record = newest(caller, agent)?.ok_or_else(|| Refused::not_found("there is no agent with this name"))?;
+    if let Some(Ok(artifact)) = Artifact::read(&record.fact) {
+        stands(agent, &artifact)?;
+    }
+    // A word that no list can draw would stand there for ever.
+    with_face("", now, &|_| false).map_err(|problem| Refused::invalid(problem.to_string()))?;
+    for _ in 0..TRIES {
+        let Kept { saw, now: mut all, problem, .. } = kept(caller, Some(agent))?;
+        if let Some(problem) = problem {
+            return Err(Refused::new(StatusCode::CONFLICT, "unreadable", problem));
+        }
+        if all.page.look == *now {
+            return Ok(record.version);
+        }
+        if all.page.look != *was {
+            return Err(both(&all.page.look));
+        }
+        is_seen(caller, &all.page.look, now)?;
+        all.page.look = now.clone();
+        if store(caller, Some(agent), saw, all)?.is_some() {
+            return Ok(record.version);
+        }
+    }
+    Err(Refused::busy("many people change this agent at this moment: try it again"))
+}
+
+/// The looks of some agents, in their order.
+pub(crate) fn of_agents(caller: &Caller, agents: &[Key]) -> Result<Vec<Face>, Refused> {
+    let places: Vec<Key> = agents.iter().map(|agent| views_of(Some(agent))).collect();
+    let found = caller.store().read(&places, At::Latest)?;
+    found
+        .into_iter()
+        .map(|record| {
+            let mut look = record.map(|record| Frame::of(&record.fact).look).unwrap_or_default();
+            // One that is gone, or that this reader may not see, says nothing.
+            if let Some(image) = &look.picture
+                && !is_image(caller, image)?
+            {
+                look.picture = None;
+            }
+            Ok(look)
+        })
+        .collect()
 }

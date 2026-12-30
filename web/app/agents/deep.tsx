@@ -5,10 +5,10 @@ import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
 import type { MenuItem } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
+import { Properties } from "../../design/properties.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Page, PageMenu, Star, Versions } from "../frame/index.tsx";
 import { To } from "../link.tsx";
-import { LOOKS } from "../looks.ts";
 import type { One } from "../people/index.tsx";
 import { harnessOf, messagesOf, workOf } from "../questions.ts";
 import { useNewWork } from "../new-work.ts";
@@ -16,6 +16,7 @@ import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { nameOf, sentence, setupAddress } from "../words.ts";
 import { isHalted, isOff, isPlace, limitsOf, notYet, pageAddressOf, placeAddress, standOf, TABS, tokensOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand, type TabId } from "../harness/index.ts";
 import { whenAsks } from "../when-asks.ts";
+import { propertiesOf, useFace } from "./face.tsx";
 import { LastAnswers, useAsked } from "./found.tsx";
 import { AgentSpace, InItsSpace, ItsJournal } from "./space.tsx";
 import { State, Tokens } from "./state.tsx";
@@ -58,9 +59,10 @@ function Its({ one, line, harnessed: listed, page, decides, placing, tab }: Own 
   const unread = unreadIn(talk.value?.messages ?? [], agent);
   const mayWork = me.role !== "read";
   const space = link(placeAddress(agent, "space"));
+  const face = useFace(line);
   return (
     <Page
-      look={LOOKS.agent}
+      {...face}
       title={name}
       way={[{ name: page.title, to: pageAddressOf(page) }]}
       tools={<Tools agent={agent} stand={stand} computer={harnessed.work.computer} decides={decides} placing={placing} onSay={say} />}
@@ -86,6 +88,7 @@ function Its({ one, line, harnessed: listed, page, decides, placing, tab }: Own 
           {harnessed.work.computer && <bdi>{harnessed.work.computer}</bdi>}
           <span>{harnessed.work.uses ? `${tokensOf(harnessed.work.uses).words} tokens today` : "Tokens of today are not known yet"}</span>
         </p>
+        <Properties all={propertiesOf(line, one.works?.owner)} />
         {open && (
           <Note>
             <b>{name} has not stopped yet.</b> {open}.

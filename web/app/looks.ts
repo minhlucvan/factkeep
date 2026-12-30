@@ -1,4 +1,5 @@
-import { isPageSign, type PageSign } from "../design/signs.tsx";
+import type { Face } from "../client/shapes.ts";
+import { isPageSign, type PageSign, type SignName } from "../design/signs.tsx";
 import { isColor, TONES, type Look, type Tone } from "../design/tile.tsx";
 import { isMandate } from "./words.ts";
 
@@ -53,6 +54,21 @@ function kindOf(key: string, page: { table?: boolean } | null): Look {
   if (key.startsWith("agents/")) return { sign: "agent", tone: "teal" };
   if (key.startsWith("people/")) return { sign: "person", tone: "blue" };
   return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
+}
+
+/** What an agent runs with. A plugin that this app does not know has the sign of a plugin and its own name. */
+export type Program = { name: string; sign: SignName; tone: Tone };
+export function programOf({ runs }: { runs?: string }): Program | undefined {
+  if (runs === undefined) return undefined;
+  return runs === "plugins/dsh" ? { name: "DeepSeek Harness", sign: "waves", tone: "blue" } : { name: runs.slice(runs.lastIndexOf("/") + 1), sign: "plug", tone: "orange" };
+}
+
+/** An agent looks like its program, until somebody chooses an icon. Then the program stands in the corner. */
+export function lookOfAgent({ agent, look = {}, seat }: { agent: string; look?: Face; seat: { runs?: string } }): Look {
+  const program = programOf(seat);
+  const own = lookOf(agent, look);
+  if (!program) return own;
+  return look.icon === undefined ? { ...own, sign: program.sign, tone: look.color === undefined ? program.tone : own.tone } : { ...own, mark: program.sign };
 }
 
 /** How work can stand. The design gives each of these a colour. */

@@ -16,6 +16,7 @@ use pollster::block_on;
 
 use crate::asking;
 use crate::caller::Caller;
+use crate::faces;
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
 use crate::{Server, body};
@@ -65,7 +66,10 @@ pub(crate) fn agents_of(server: &Server, caller: &Caller) -> Result<AgentList, R
     let logins: BTreeSet<Key> = logins.into_iter().map(|line| line.name).collect();
     let all = block_on(caller.workspace.team.agents(&caller.who, &logins))?.agents;
     let heard = Heard::of(server, caller)?;
-    Ok(AgentList { agents: all.into_iter().map(|line| heard.line(line)).collect() })
+    let names: Vec<Key> = all.iter().map(|line| line.agent.clone()).collect();
+    let looks = faces::of_agents(caller, &names)?;
+    let told = |(line, look)| AgentLine { look, ..heard.line(line) };
+    Ok(AgentList { agents: all.into_iter().zip(looks).map(told).collect() })
 }
 
 async fn member(

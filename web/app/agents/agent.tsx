@@ -7,7 +7,7 @@ import { Label } from "../../design/label.tsx";
 import type { MenuItem } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { Paste } from "../../design/paste.tsx";
-import { Properties, type Property } from "../../design/properties.tsx";
+import { Properties } from "../../design/properties.tsx";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { Tile, type Look } from "../../design/tile.tsx";
 import { inOneLine } from "../apart.tsx";
@@ -23,6 +23,7 @@ import { followed } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
 import { DeepAgent } from "./deep.tsx";
+import { propertiesOf, useFace } from "./face.tsx";
 import { SetUp } from "./set-up.tsx";
 import { useHarnessed, type BroughtPage, type Harnessed } from "../harness/index.ts";
 import { madeIn, withoutWho } from "./made.ts";
@@ -53,15 +54,18 @@ function OneAgent({ name, query }: { name: string; query: URLSearchParams }) {
   const run = agents.find(({ line }) => line.agent === name);
   // One that a plugin runs has pages of its own. It has them too while its computer is off.
   if (run && one?.line) return <Run key={name} one={one} line={one.line} run={run} title={title} query={query} />;
+  if (isKnown && one?.line) return <InWindow key={name} one={one} line={one.line} title={title} hasAdmin={hasAdmin} />;
   return (
-    <Page look={LOOKS.agent} title={title} way={[{ name: "Members", to: "/people" }]} tools={one?.line && <Tools line={one.line} title={title} />}>
-      {!all || !isKnown ? (
-        <Waiting why={why} />
-      ) : one?.line ? (
-        <About key={name} one={one} line={one.line} title={title} hasAdmin={hasAdmin} />
-      ) : (
-        <p role="alert">{`There is no agent with the name ${nameOf(name)}.`}</p>
-      )}
+    <Page look={LOOKS.agent} title={title} way={[{ name: "Members", to: "/people" }]}>
+      {!all || !isKnown ? <Waiting why={why} /> : <p role="alert">{`There is no agent with the name ${nameOf(name)}.`}</p>}
+    </Page>
+  );
+}
+
+function InWindow({ line, title, ...own }: { one: One; line: Line; title: string; hasAdmin: boolean }) {
+  return (
+    <Page {...useFace(line)} title={title} way={[{ name: "Members", to: "/people" }]} tools={<Tools line={line} title={title} />}>
+      <About {...own} line={line} title={title} />
     </Page>
   );
 }
@@ -121,10 +125,6 @@ function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: st
   const { works, ...rest } = one;
   // Whoever holds a task and was not heard for long does not work now.
   const isBusy = works !== undefined && works.works.length > 0 && !line.quiet && isIn;
-  const properties: Property[] = [
-    { id: "kind", name: "Kind", sign: "choice", value: <Label tone="teal">Agent</Label> },
-    ...(owner ? [{ id: "owner", name: "Looked after by", sign: "person" as const, value: <bdi>{nameOf(owner)}</bdi> }] : []),
-  ];
   return (
     <div className="one-agent">
       <div id="strip">
@@ -143,7 +143,7 @@ function About({ one, line, title, hasAdmin }: { one: One; line: Line; title: st
       </div>
       {line.trial && line.stands !== "out" && <Trial line={line} title={title} trial={line.trial} decides={decides} />}
       <Waits line={line} decides={decides} />
-      <Properties all={properties} />
+      <Properties all={propertiesOf(line, owner)} />
       {!wasHere && mayStart && (
         <Part name="Start it">
           {!line.seat.window && <p className="soft">It needs no window of its own. Another agent at work, such as admin, lets it answer beside itself.</p>}

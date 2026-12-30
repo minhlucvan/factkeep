@@ -1,8 +1,10 @@
 import { useState } from "react";
 
+import type { Agents } from "../../client/shapes.ts";
 import { Row } from "../../design/row.tsx";
-import { LOOKS } from "../looks.ts";
-import { useGoing } from "../using.tsx";
+import { lookOfAgent, LOOKS } from "../looks.ts";
+import { AGENTS } from "../questions.ts";
+import { useAnswer, useGoing } from "../using.tsx";
 import { nameOf } from "../words.ts";
 import { pageAddressOf, useHarnessed } from "./harnessed.ts";
 import { PLACES, placeAddress } from "./places.ts";
@@ -14,6 +16,11 @@ export function SideAgents() {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const turn = (id: string) => () => setOpen((was) => new Set(was.has(id) ? [...was].filter((one) => one !== id) : [...was, id]));
   const at = place.query.get("at");
+  const { value } = useAnswer<Agents>(agents.length ? AGENTS : null);
+  const lookOf = (agent: string) => {
+    const line = value?.agents.find((one) => one.agent === agent);
+    return line ? lookOfAgent(line) : LOOKS.agent;
+  };
   return pages.map((page) => {
     const to = pageAddressOf(page);
     const own = agents.filter((one) => one.page === page);
@@ -31,7 +38,7 @@ export function SideAgents() {
               const isOpen = isInside !== open.has(agent);
               return (
                 <li key={agent}>
-                  <Row look={LOOKS.agent} name={nameOf(agent)} {...link(`/${agent}`)} isHere={isHere && (!isInside || !isOpen)} depth={1} inside={{ isShown: isOpen, onTurn: turn(agent) }} />
+                  <Row look={lookOf(agent)} name={nameOf(agent)} {...link(`/${agent}`)} isHere={isHere && (!isInside || !isOpen)} depth={1} inside={{ isShown: isOpen, onTurn: turn(agent) }} />
                   {isOpen && (
                     <ul>
                       {PLACES.map(({ id, name, look }) => (

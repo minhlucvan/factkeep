@@ -434,3 +434,8 @@
 .found-head .button {
   margin-inline-start: auto;
 }
+.with .i {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}

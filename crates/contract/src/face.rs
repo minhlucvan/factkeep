@@ -23,6 +23,14 @@ pub struct Face {
     pub picture: Option<Key>,
 }
 
+impl Face {
+    /// Whether nobody chose anything.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// The colours of the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

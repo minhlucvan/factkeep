@@ -9,13 +9,15 @@ import { Table } from "../../design/table.tsx";
 import { Views } from "../../design/views.tsx";
 import { isSilent } from "../coming.ts";
 import { Page, Waiting } from "../frame/index.tsx";
-import { LOOKS } from "../looks.ts";
+import { lookOfAgent, LOOKS, programOf } from "../looks.ts";
 import { MEMBERS } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, isAgent, MAY, nameOf, plainTitle, whyOf, wholeTime } from "../words.ts";
 import { may, pageOf, useEveryone, type One } from "./everyone.ts";
 import { New } from "./new.tsx";
 import "./people.css";
+
+const lookOfOne = ({ name, line }: One) => (line ? lookOfAgent(line) : isAgent(name) ? LOOKS.agent : LOOKS.person);
 
 /** Everyone in the space, what they may do here, and what they do now. */
 export function People({ isTable }: { isTable: boolean }) {
@@ -41,7 +43,7 @@ export function People({ isTable }: { isTable: boolean }) {
           {all.map((one) => (
             <Line
               key={one.name}
-              look={isAgent(one.name) ? LOOKS.agent : LOOKS.person}
+              look={lookOfOne(one)}
               name={<bdi>{nameOf(one.name)}</bdi>}
               {...link(pageOf(one.name))}
               beside={isAgent(one.name) ? <AboutAgent one={one} hasAdmin={hasAdmin} /> : <AboutPerson one={one} isMe={one.name === me.name} isManager={isManager} />}
@@ -72,7 +74,7 @@ function AsTable({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean }) 
       ]}
       rows={all.map((one) => ({
         id: one.name,
-        look: isAgent(one.name) ? LOOKS.agent : LOOKS.person,
+        look: lookOfOne(one),
         name: <bdi>{nameOf(one.name)}</bdi>,
         href: wayTo(one.name).href,
         cells: { kind: <span>{isAgent(one.name) ? <Label tone="teal">Agent</Label> : <Label tone="blue">Person</Label>}</span>, now: <span>{isAgent(one.name) && <Standing one={one} hasAdmin={hasAdmin} />}</span>, may: <span>{may(one)}</span> },
@@ -96,7 +98,7 @@ function AboutAgent({ one, hasAdmin }: { one: One; hasAdmin: boolean }) {
     <>
       <Label tone="teal">Agent</Label>
       <Standing one={one} hasAdmin={hasAdmin} />
-      <span className="soft">{may(one)}</span>
+      <span className="soft">{(one.line && programOf(one.line.seat)?.name) ?? may(one)}</span>
     </>
   );
 }

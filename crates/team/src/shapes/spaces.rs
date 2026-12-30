@@ -1,7 +1,7 @@
 //! Questions under a page, the members of a team, and what happened there.
 
 use factkeep_contract::{
-    Asks, CommitId, Dependency, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version,
+    Asks, CommitId, Dependency, Face, FactId, Key, PageAnswer, Seat, Stands, Timestamp, Version,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -208,6 +208,9 @@ pub struct AgentLine {
     /// What it is there for: the first sentence of its handbook, from the same version.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job: Option<String>,
+    /// The sign, the colour and the cover that a person chose for it. Only a server says this.
+    #[serde(default, skip_serializing_if = "Face::is_plain")]
+    pub look: Face,
     /// How it stands.
     pub stands: Stands,
     /// The version of the newest decision about that. Nothing if nobody decided yet: then it is in the team.

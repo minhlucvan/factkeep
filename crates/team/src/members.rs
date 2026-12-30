@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Expected, Key, Member, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp, Version,
+    Act, Expected, Face, Key, Member, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp, Version,
     Write,
 };
 use factkeep_core::{Approval, OnlyPeople, Standing, approval, artifacts, standing, that_stand};
@@ -163,6 +163,7 @@ impl<S: Store> Team<S> {
             waits: book.waits,
             seat: book.shown,
             job: book.job,
+            look: Face::default(),
             stands,
             decided: member.map(|(version, _)| version),
             trial,
