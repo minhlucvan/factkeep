@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Space } from "../../client/space.ts";
 import { Away, Refusal } from "../../client/wire.ts";
+import { beginHere, begunAt } from "./begun.ts";
 import { putAt, putFile, putsBelow, whyNotPut } from "./put-in.ts";
 
 const NONE = new AbortController().signal;
@@ -106,4 +107,26 @@ test("a file that is too large is told before it is sent, with the numbers of th
   expect(await says(64 * MB, most)).toEqual([undefined, 2]);
   // An older server does not name it.
   expect(await says(110 * MB, {})).toEqual([undefined, 2]);
+});
+
+/// Scenario: work-pages: Left without a word
+test("a file is the first thing in new work: that makes the work, and the file lies below its real page", async () => {
+  const { key } = beginHere({ below: "fairs" });
+  const did: string[] = [];
+  const act = vi.fn(async (path: string, body: { artifacts?: { key: string }[] }) => {
+    did.push(body.artifacts ? body.artifacts[0]!.key : path);
+    return body.artifacts ? {} : { task: "tasks/7", version: 1, page: { key: "fairs/untitled-7", version: 1 } };
+  });
+  const moved = vi.fn();
+  begunAt(key)!.watchers.add(moved);
+  const space = { act, keepFile: async () => void did.push("bytes"), me: { largest_file: 5 }, isThere: async () => true } as unknown as Space;
+
+  await expect(putsBelow(space, key)!(new File(["much too large"], "film.mov"), NONE)).rejects.toThrow("too large");
+  expect(did, "a file that does not come makes no work").toEqual([]);
+
+  expect(await putsBelow(space, key)!(tea(), NONE)).toEqual({ key: "fairs/untitled-7/may-sales-xlsx", title: "May sales.xlsx" });
+  expect(did.at(0)).toBe("bytes");
+  expect(did.at(-1)).toBe("fairs/untitled-7/may-sales-xlsx");
+  expect(did).toHaveLength(3);
+  expect(moved).toHaveBeenCalled();
 });

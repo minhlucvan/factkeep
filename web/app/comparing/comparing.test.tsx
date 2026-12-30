@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
 import type { Block, Comparison, Mark } from "../../client/shapes.ts";
-import { changesOf, Compared, FromTo, isToldByProperties } from "./index.tsx";
+import { changesOf, Compared, FromTo, isToldByProperties, forReaders, sameWords } from "./index.tsx";
 
 const drawn = (told: Comparison, isWhole = false) => renderToStaticMarkup(<Compared told={told} isWhole={isWhole} />);
 /** What a screen reader says, and what stands there without color. */
@@ -149,4 +149,20 @@ test("a link by the words of its page has a title too, and an empty property tha
   const line = (was: string, now: string) => renderToStaticMarkup(<FromTo one={{ name: "Note", was, now }} />);
   expect(line("", "")).not.toContain("nothing");
   expect(line("a", "")).toContain("nothing");
+});
+
+test("two versions have the same words only if nothing at all that a person reads is another", () => {
+  const told: Comparison = { since: 4, blocks: [words("It stays.")], also: [] };
+  expect(sameWords(told)).toBe(true);
+  expect(sameWords({ ...told, also: [{ name: "known by", was: "asserted", now: "derived" }] }), "how a program came to know it").toBe(true);
+  const others: Partial<Comparison>[] = [{ blocks: [words("It came.", { change: "new" })] }, { blocks: null }, { since: null }, { change: "new" }, { not_compared: "too long" }, { too_large: true }, { left_out: ["a word"] }, { also: [{ name: "title", was: "a", now: "b" }] }, { also: [{ name: "sources", was: "a", now: "b" }] }, { also: [{ name: "status", was: "supported", now: "disputed" }] }, { properties: [{ name: "stock", called: "Stock", was: "1", now: "2" }] }, { source: { lines: [words("x")], total: 1 } }];
+  for (const more of others) expect(sameWords({ ...told, ...more }), JSON.stringify(more)).toBe(false);
+});
+
+test("for a reader the words of programs are left out, and a mark against the page is not", () => {
+  const also = [{ name: "known by", was: "asserted", now: "derived" }, { name: "status", was: "supported", now: "proposed" }];
+  const marked = { name: "status", was: "supported", now: "disputed" };
+  const title = { name: "title", was: "a", now: "b" };
+  expect(forReaders({ also: [...also, title] }).also).toEqual([title]);
+  expect(forReaders({ also: [marked] }).also).toEqual([marked]);
 });

@@ -49,7 +49,7 @@ Who may approve SHALL be able to say, with a mandate for a place that also cover
 - **THEN** the answer names the one that went and, apart from it, the two that wait
 
 ### Requirement: Everything else goes at once
-A page without a yes that counts SHALL go into the trash at once for everybody who may write. So SHALL each page that a person throws away who may approve.
+A page without a yes that counts SHALL go into the trash at once for everybody who may write, but for an agent neither the page of open work nor a plan in which a person wrote. So SHALL each page that a person throws away who may approve.
 
 #### Scenario: A person who may not approve
 - **GIVEN** an approved page

@@ -41,6 +41,7 @@ export const wayTo = (key: string): string => OWN[key] ?? folderAddress(key);
 export function hereOf({ path, query }: Pick<Place, "path" | "query">): string | null {
   if (path === "/trust") return query.has("mandates") || query.has("new") ? MANDATED : POLICIES;
   if (path === OWN[KIND]) return KIND;
+  if (path === "/tasks" && query.has("new")) return query.get("in");
   return path.startsWith("/trust/") ? mandateAt(path.slice("/trust/".length)) : placeIn(path, query);
 }
 
@@ -50,8 +51,9 @@ const [FIRST, FURTHER, PART] = [8, 40, 200];
 /** So few first places begin open. More of them would push the others out of sight, and ask the server for each. */
 const FEW = 8;
 
-/** What stands in one place. `""` is the first of all. */
-export function Places({ place, depth }: { place: string; depth: number }) {
+/** What stands in one place. `""` is the first of all. With `isElsewhere`, the page that is read belongs to another list, so
+ * none of these is marked. */
+export function Places({ place, depth, isElsewhere = false }: { place: string; depth: number; isElsewhere?: boolean }) {
   const [most, setMost] = useState(place ? FIRST : PART);
   // After a press for more, the keyboard goes on with the first one that is new.
   const [next, setNext] = useState(-1);
@@ -61,12 +63,12 @@ export function Places({ place, depth }: { place: string; depth: number }) {
   };
   return (
     <ul>
-      <Part place={place} after="" before={0} most={most} depth={depth} next={next} onMore={more} />
+      <Part place={place} after="" before={0} most={most} depth={depth} next={next} onMore={more} isElsewhere={isElsewhere} />
     </ul>
   );
 }
 
-type PartOwn = { place: string; after: string; before: number; most: number; depth: number; next: number; onMore: (from: number) => void; wasShown?: boolean };
+type PartOwn = { place: string; after: string; before: number; most: number; depth: number; next: number; onMore: (from: number) => void; wasShown?: boolean; isElsewhere: boolean };
 
 /** Which of the pages in this place leads to the page that is read, or is it. */
 const towards = (place: string, here: string | null): string | null => {
@@ -77,7 +79,7 @@ const towards = (place: string, here: string | null): string | null => {
 };
 
 /** One answer of the server, and after it the next one, as long as more are wanted. */
-function Part({ place, after, before, most, depth, next, onMore, wasShown = false }: PartOwn) {
+function Part({ place, after, before, most, depth, next, onMore, wasShown = false, isElsewhere }: PartOwn) {
   const { value, why } = useAnswer<Answer>(placesIn(place, after));
   // A few more take less room than the words that say so.
   const isAll = value !== undefined && before + value.places.length >= value.total && value.places.length <= most - before + 2;
@@ -85,7 +87,7 @@ function Part({ place, after, before, most, depth, next, onMore, wasShown = fals
   const isHere = ({ key }: Listed, at: number) => (isAll || at < most - before) && !(place === "" && isApart(key));
   const { shown, over, movesOf } = useOrdering({ place, after, all: value?.places, isHere, nameOf, isTop: before === 0 });
   const { place: address } = useGoing();
-  const wanted = towards(place, hereOf(address));
+  const wanted = isElsewhere ? null : towards(place, hereOf(address));
   const isWantedShown = wasShown || wanted === null || shown.some(([{ key }]) => key === wanted);
   if (!value) return before === 0 ? <WaitsAtSide why={why} what={place ? "this place" : "your pages"} /> : null;
   const { places, total } = value;
@@ -94,11 +96,11 @@ function Part({ place, after, before, most, depth, next, onMore, wasShown = fals
   return (
     <>
       {shown.map(([one, at]) => (
-        <Item key={one.key} one={one} name={nameOf(one.key)} depth={depth} isNext={before + at === next} isOpen={place === "" && total <= FEW} moves={movesOf(one.key)} over={over?.key === one.key ? over : undefined} />
+        <Item key={one.key} one={one} name={nameOf(one.key)} depth={depth} isNext={before + at === next} isOpen={place === "" && total <= FEW} moves={movesOf(one.key)} over={over?.key === one.key ? over : undefined} isElsewhere={isElsewhere} />
       ))}
       {end < total &&
         (end < most && last ? (
-          <Part place={place} after={last.key} before={end} most={most} depth={depth} next={next} onMore={onMore} wasShown={isWantedShown} />
+          <Part place={place} after={last.key} before={end} most={most} depth={depth} next={next} onMore={onMore} wasShown={isWantedShown} isElsewhere={isElsewhere} />
         ) : (
           <Rest at={isWantedShown ? null : wanted} beside={places} left={total - end} depth={depth} onMore={() => onMore(end)} />
         ))}
@@ -126,9 +128,9 @@ function Rest({ at, beside, left, depth, onMore }: { at: string | null; beside: 
   );
 }
 
-type ItemOwn = { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined };
+type ItemOwn = { one: Listed; name: string; depth: number; isNext?: boolean; isOpen?: boolean; moves?: Moves | undefined; over?: Over | undefined; isElsewhere?: boolean };
 
-function Item({ one: { key, page, below, is_collection }, name, depth, isNext = false, isOpen = false, moves, over }: ItemOwn) {
+function Item({ one: { key, page, below, is_collection }, name, depth, isNext = false, isOpen = false, moves, over, isElsewhere = false }: ItemOwn) {
   const { place, link } = useGoing();
   const here = hereOf(place);
   const isAbove = here?.startsWith(`${key}/`) ?? false;
@@ -148,8 +150,8 @@ function Item({ one: { key, page, below, is_collection }, name, depth, isNext = 
   const menu = useRowMenu({ key, name, isFolder: !page?.opens }, () => setShown(true));
   return (
     <li ref={own} {...moves}>
-      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(OWN[key] ?? addressOf(key, page))} isHere={here === key} isMovable={moves !== undefined && page?.id !== undefined} {...menu} />
-      {isShown && hasInside && <Places place={key} depth={depth + 1} />}
+      <Row look={lookOf(key, page)} name={name} depth={depth} inside={hasInside ? { isShown, onTurn: () => setShown(!isShown) } : undefined} {...link(OWN[key] ?? addressOf(key, page))} isHere={here === key && !isElsewhere} isMovable={moves !== undefined && page?.id !== undefined} {...menu} />
+      {isShown && hasInside && <Places place={key} depth={depth + 1} isElsewhere={isElsewhere} />}
       {/* Last, because the row itself is measured as the first. */}
       {over && <DropLine isAfter={over.isAfter} />}
     </li>

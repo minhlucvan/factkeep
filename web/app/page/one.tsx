@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { planOf } from "../../client/jobs.ts";
-import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps } from "../../client/shapes.ts";
+import type { Called, ChangedCollection, Doc, Face, KindList, MandateList, Page as PageShown, PageAt, PageSaved, PageSteps, TaskStory } from "../../client/shapes.ts";
 import { Refusal } from "../../client/wire.ts";
 import { Below, besideIn, hasWords, namesAll, OUTSIDE, partsOf, showsPages, Text, whereTo, type PartOf, type Rows } from "../folder/index.tsx";
 import { addressOf, Adds, Page, PageMenu, type KindOfProperty, type PageLook, Star, Waiting, wayTo } from "../frame/index.tsx";
@@ -9,20 +9,22 @@ import { toPage } from "../heights.ts";
 import { Leaving } from "../keyboard.tsx";
 import { lookOf } from "../looks.ts";
 import { linkLines } from "../file-line.ts";
+import { hasPlan, standsAtTasks, taskOfDraft } from "../handed.ts";
 import { useNewPage } from "../new-page.tsx";
 import { usePlace } from "../place.ts";
 import { stepsIn } from "../plans.ts";
-import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, touchedBy } from "../questions.ts";
+import { belowOf, calledOf, folderAddress, KINDS, MANDATES, pageOf, placesIn, stepsOf, taskOf, touchedBy } from "../questions.ts";
 import { copyName, forPrograms } from "../programs.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { hasNoSteps, lookOfResult, useReading, Way } from "../work/index.tsx";
 import { taskAddress } from "../journal/index.tsx";
 import { isKind, isMandate, nameOf, parents, placeName, plainTitle, whyOf } from "../words.ts";
 import { BEGIN, useAim } from "./aim.ts";
+import { begunAt, letterKey, workNow } from "./begun.ts";
 import { PageBeside } from "./beside.tsx";
 import { Banner, Box, Press } from "./above.tsx";
 import { CoverPicture } from "../../design/covers.tsx";
-import { Title } from "../../design/title.tsx";
+import { Title, UNTITLED } from "../../design/title.tsx";
 import { coverOf, imageOf } from "./cover.ts";
 import { useCover } from "./cover-menu.tsx";
 import { frameChange, lookIn } from "./frame.ts";
@@ -66,29 +68,40 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
   const { beside, tab, query } = useMemo(() => {
     const { beside, rest } = besideIn(asked);
     const { tab, rest: query } = tabIn(rest);
+    if (begunAt(place)) for (const name of ["new", "in"]) query.delete(name);
     return { beside, tab, query };
-  }, [asked]);
+  }, [asked, place]);
   const { me } = useSpace();
+  const begun = begunAt(place);
+  useMoving(place);
   const version = seen(query);
   const { one: own, isKnown, why: whyNoPlace, isFresh: isBesideFresh, at: besideAt } = usePlace(place);
   // A page in the trash is in no list, but its address still leads to it.
   const isAsked = isKnown && (own ? own.page?.opens === true : true);
-  const { value: came, why, isFresh, at } = useAnswer<PageShown>(isAsked ? pageOf(place, version) : null);
-  const { page, waits, show } = useStill(came, version);
+  const { value: came, why, isFresh, at } = useAnswer<PageShown>(isAsked && (!begun || begun.key !== place) ? pageOf(place, version) : null);
+  const { page: still, waits, show } = useStill(came, version);
+  if (begun && still) begun.isThere = true;
+  /** New work before the server has told of it. What the person writes there goes on in the same text. */
+  const letters = useMemo(() => (begun && !begun.isThere && me.role !== "read" ? { ...noPage(place, UNTITLED), work: workNow(begun, me.name) } : undefined), [begun, begun?.isThere, place, me]);
+  const page = still ?? letters;
   // Whoever opens the newest version has seen it. So has whoever opens what the app cannot draw, and is led to it.
   const isLeading = own?.page?.opens === false;
-  useLooked(place, isLeading ? own?.page?.version : page && !waits && !page.trashed && page.version === page.newest ? page.version : undefined, isLeading ? (isBesideFresh ? besideAt : undefined) : isFresh ? at : undefined);
+  useLooked(place, isLeading ? own?.page?.version : page && !waits && !page.trashed && page.version > 0 && page.version === page.newest ? page.version : undefined, isLeading ? (isBesideFresh ? besideAt : undefined) : isFresh ? at : undefined);
   const ofWork = useOfWork(place);
   // A result stands with its work, as long as it has no place of its own.
   const above = ofWork ? [...parents(ofWork.work.key), ofWork.work.key] : parents(place);
   const { value: called } = useAnswer<Called>(calledOf(above));
   const title = page?.title ?? own?.page?.title ?? placeName(place, own?.written);
+  // Its colour goes by its address, and new work has none yet.
   // The page knows best how it looks, also one of before or in the trash.
   const face = page ? { ...(own?.page?.table && { table: true }), ...page.look } : (own?.page ?? null);
-  const look = isResult(place) ? lookOfResult(place, face ?? {}) : lookOf(place, face);
-  // A plan lies in its task, and that has a page of its own.
+  const look = isResult(place) ? lookOfResult(place, face ?? {}) : begun?.key === place ? { ...lookOf(place, face), tone: "grey" as const } : lookOf(place, face);
+  // A plan lies in its task, and that has a page of its own. So does what came out of one, until a yes puts it in its place.
   const plan = page && planOf(page);
-  const way = plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
+  const task = ofWork ? undefined : taskOfDraft(place);
+  const { value: story } = useAnswer<TaskStory>(task === undefined ? null : taskOf(task));
+  const from = story?.line;
+  const way = task !== undefined ? [{ name: "Tasks", to: "/tasks" }, ...(from ? [{ name: plainTitle(from.title), to: from.own_page ? folderAddress(from.own_page) : taskAddress(task) }] : [])] : plan ? [{ name: "Tasks", to: "/tasks" }, { name: plainTitle(plan.title), to: taskAddress(plan.task) }] : page && standsAtTasks(page) ? [{ name: "Tasks", to: "/tasks" }] : above.map((key) => ({ name: key === "types" ? "Kinds" : (called?.names[key] ?? placeName(key)), to: wayTo(key) }));
   // What lies in it comes with the text above it, so that nothing jumps.
   const isThere = isAsked ? page !== undefined || why !== undefined : isKnown || whyNoPlace !== undefined;
   const isNone = version === undefined && (own?.page === null || isMissing(why));
@@ -117,6 +130,22 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
       {isThere && !isAsking ? <Below place={place} title={title} query={query} /> : <Waiting why={whyNoPlace} />}
     </Page>
   );
+}
+
+/** Goes to the address that the server gave to new work, as soon as there is one. The page stays as it is. */
+function useMoving(place: string): void {
+  const { go, place: at } = useGoing();
+  useEffect(() => {
+    const begun = begunAt(place);
+    if (begun?.key !== place) return undefined;
+    const move = () => {
+      const rest = [...at.query].filter(([name]) => name !== "new" && name !== "in");
+      if (begun.made) go(folderAddress(begun.made.page.key, rest), "instead");
+    };
+    move();
+    begun.watchers.add(move);
+    return () => void begun.watchers.delete(move);
+  }, [place, at, go]);
 }
 
 /** Where Factkeep keeps what is no page, such as a mandate or the rule of a folder. Nobody can write a page there. */
@@ -155,7 +184,9 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   const { writing, left, why: whyNoText } = useWriting(space, page, writes, editor);
   const touched = [...touchedIn(key), placesIn(way.length ? (parents(key).at(-1) ?? "") : "")];
 
-  const does = useDoes(touched);
+  const does = useDoes(touched, key);
+  /** New work has all that a page has, and the first of it makes the page. */
+  const isShut = isNew && !begunAt(key);
   const open = (link: string) => {
     const to = Object.hasOwn(page.links, link) ? page.links[link] : undefined;
     const way = to && whereTo(to);
@@ -200,7 +231,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   };
   const judged = useJudged({ page, policy, isBehind: waits !== undefined, writing, isPlain: isOld || isNew, isList: isList || (isNew && (below?.all ?? 0) > 0), run: isNew || trashed || isOld ? undefined : runIn({ value: steps, why: whyNoSteps }), of: ofWork, touched, does });
   const parts = useMemo(() => (page.doc ? partsOf(page.doc, page.title) : []), [page.doc, page.title]);
-  const comments = useComments({ page, parts, blocks: judged.review?.blocks, isOff: isOld || isNew });
+  const comments = useComments({ page, parts, blocks: judged.review?.blocks, isOff: isOld || isShut });
   /** What the text has at this moment, while someone writes in it. */
   const [live, setLive] = useState<TabsNow>();
   const [liveParts, setLiveParts] = useState<{ parts: readonly Doc[]; lines: readonly string[] }>();
@@ -237,7 +268,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   /** The titles of its steps, for the lines that name them. */
   const titles = plan && stepsIn(parts);
   // Below a plan, because one reads it first and then says what should be different.
-  const talk = isFirstTab && !isOld && !isNew && <CommentsHere key={`comments on ${key}`} comments={comments} />;
+  const talk = isFirstTab && !isOld && !isShut && <CommentsHere key={`comments on ${letterKey(key)}`} comments={comments} />;
   const heading = writing && !isNamed ? <WrittenTitle page={key} writing={writing} /> : <Title title={title} writes={false} onTitle={() => undefined} onEnter={() => undefined} />;
   const [adding, setAdding] = useState<KindOfProperty>();
   const kind = itsKind(page, kinds);
@@ -257,7 +288,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     if (made) setChosen({ version: made.version, look: now });
     return made !== undefined;
   };
-  const face = writes && !isNew ? { look: ownLook, onLook } : undefined;
+  const face = writes && !isShut ? { look: ownLook, onLook } : undefined;
   const { cover: change, add: addCover, open: openCovers } = useCover(face);
   const panel = usePanel(key, beside !== undefined);
   const tools = isNew ? undefined : (
@@ -277,7 +308,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
     </>
   );
   // With a row below the title there is a place for more of them.
-  const adds = writes && !isNew && (
+  const adds = writes && !isShut && (
     <>
       {addCover}
       {!adding && !isList && !isKindOfPages && !rowsIn(page, []).rows.length && <Adds says={kind?.writes ? `For all ${kind.all}` : undefined} onProperty={setAdding} />}
@@ -335,7 +366,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           {page.writes && !trashed && <Press onClick={() => void bringBack()}>Bring this one back</Press>}
         </div>
       )}
-      {page.job?.part === "task" && (!page.work || hasPlan(page.job)) && <Box label="The task" title={<>This page belongs to a task. <To to={taskAddress(page.job.task)}>Open the task</To></>} />}
+      {page.job?.part === "task" && (!page.work || (hasPlan(page.job) && page.job.is !== "plan_waits")) && <Box label="The task" title={<>This page belongs to a task. <To to={taskAddress(page.job.task)}>Open the task</To></>} />}
       {judged.above}
       <TabsRow names={tabs} now={tab} acts={acts} isNaming={isNaming} onNaming={setNaming} onGo={(tab) => go(withTab(place, tab), "beside")} />
       {isFirstTab && page.work && !isOld && !trashed && <WorkRows page={page} work={page.work} touched={touched} />}
@@ -343,7 +374,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
       {!plan && talk}
       {left && editor && !isOld && <editor.Left writing={left} />}
       {!text ? null : writing && editor ? (
-        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} seen={judged.seen} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined}
+        <editor.PageText writing={writing} writes opensAll={isAsked} isPlan={plan !== undefined} beside={judged.beside} seen={judged.seen} known={known} onGo={(one) => go(addressOf(one.key, one))} say={(says) => say({ says })} onOpen={open} onComment={comments.speaks ? comments.onChosen : undefined} onGive={judged.onGive}
           onMake={(title) => makePage(space, title, key)}
           onFile={putsBelow(space, key)}
           tab={tab}
@@ -355,7 +386,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
           drawPart={({ part, acts }) => drawPart(part, acts)}
           beyond={{
             onPage: newPage && !isNew ? () => newPage(key) : undefined,
-            onProperty: isNew ? undefined : () => (isFirstTab ? undefined : go(withTab(place, 0), "instead"), setAdding("text")),
+            onProperty: isShut ? undefined : () => (isFirstTab ? undefined : go(withTab(place, 0), "instead"), setAdding("text")),
             onTab: () => setNaming(true),
             onAdded: (undo) => say({ says: "Added to the page.", undo }),
           }}
@@ -479,9 +510,6 @@ function WrittenTitle({ page, writing }: { page: string; writing: Writing }) {
   }, [page]);
   return <Title title={title} writes onTitle={(words) => writing.entitle(words)} onEnter={toText} />;
 }
-
-/** Whether agents plan this work, or work by a plan. The plan and its tasks stand with the task. */
-const hasPlan = ({ is, approved }: NonNullable<PageShown["job"]>): boolean => approved != null || is === "plans" || is === "plan_waits";
 
 /** The place that a page lies in, as the way to it names that. */
 const aboveOf = (way: Own["way"], key: string): { key: string; name: string } | undefined => {

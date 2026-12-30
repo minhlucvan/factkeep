@@ -100,9 +100,14 @@ const FOLLOWS_CLOSED: &str = "this work follows a page that you may not read. Do
 const SEEN: &str = ". Go through each of `boxes` first, and say in `seen` whether it is true and what you saw, as [{\"box\": \"the words \
                     beside it\", \"is\": true, \"saw\": \"152 words\"}]. One that is not true stops nothing";
 /// Said of a page that a person handed over.
-const ASK_FIRST: &str = ". If `goal` leaves open what would change the work, ask before you begin, all in one go: `hold` with `do`: \
-                         \"ask\" and at most five `questions`, as [{\"text\": \"Who signs it?\", \"answers\": [\"Ana\", \"The \
-                         shop\"]}]. What you take for granted instead, say in the `note`";
+const ASK_FIRST: &str = ". Before you begin, read `goal`, what it follows, and an earlier piece of such work if there is one. What \
+                         you then still do not know of these, ask first: why it is wanted and for whom, an earlier one that \
+                         went well and one that did not, what must not happen, and how one sees that it is good. Smaller \
+                         questions come after, and none that stands somewhere or would change nothing. Ask all in one go: \
+                         `hold` with `do`: \"ask\" and at most five `questions`, as [{\"text\": \"Who signs it?\", \"answers\": \
+                         [\"Ana\", \"The shop\"]}]. Ask once: if `note` says what was answered or left open, begin. What you \
+                         take for granted, say in the `note` that you hand in. If your handbook or the page that this \
+                         follows wants it differently, do as it says there";
 const HAND_IN: &str = "call `push` with the whole `held` below, what you made as `documents` and `facts`, a `note`, and \
                        `done`: true";
 

@@ -57,7 +57,7 @@ export function Finding({ start, isOpen, onOpen, makes }: { makes: Makes; start:
   const { value: called } = useAnswer<Called>(isOpen && !asked ? calledOf([...new Set(recent.flatMap(({ to }) => parents(keyIn(to)).at(-1) ?? []))]) : null);
   const does: Record<string, () => void> = {
     page: () => opening.newPage(),
-    task: () => void newWork(),
+    task: () => newWork(),
     invite: opening.invite,
     settings: () => opening.settings(),
     plugins: () => opening.settings("plugins"),

@@ -3,13 +3,15 @@ import { useMemo, type ReactNode } from "react";
 import { CHANGE } from "../../client/jobs.ts";
 import type { Page as PageShown } from "../../client/shapes.ts";
 import { partsOf } from "../folder/index.tsx";
-import { pageOf } from "../questions.ts";
+import { pageOf, taskOf, TODAY, touchedBy } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { isUnknown, whyOf } from "../words.ts";
 import { CommentsHere, OneThread, useComments } from "./comments.tsx";
+import { WorkQuestions } from "./work.tsx";
 import "./page.css";
 
 export { Questions } from "./plan.tsx";
+export { UntrueOf } from "./untrue.tsx";
 
 /** What a person did with a thread. */
 export type Settled = { is: "said"; words: string } | { is: "closed" };
@@ -56,4 +58,13 @@ function Known({ page, thread, onSending, onDone, children }: Omit<Own, "page"> 
     return isDone;
   };
   return <OneThread one={one} comments={{ ...comments, does }} where="alone" />;
+}
+
+/** All that an agent asks about this page of work, with the same answers to press as on the page. `children` stand there until
+ * it came. */
+export function WorkAsks({ page: key, onSent, children }: { page: string; onSent: (words: string) => void; children: ReactNode }) {
+  const { value: page } = useAnswer<PageShown>(pageOf(key));
+  const work = page?.work;
+  if (!page || !work) return children;
+  return <WorkQuestions page={page} work={work} touched={[...touchedBy(key), taskOf(work.task.key), TODAY]} onSent={onSent} />;
 }

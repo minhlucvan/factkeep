@@ -48,6 +48,8 @@ export function tabIn(query: URLSearchParams): { tab: number; rest: URLSearchPar
 }
 
 export function withTab({ path, query }: Pick<Place, "path" | "query">, tab: number): string {
+  // New work has the address of the tasks until the server knows it.
+  if (path === "/tasks") return `${path}?${new URLSearchParams([...tabIn(query).rest, ...(tab ? [[NAME, String(tab)]] : [])])}`;
   const rest = [...tabIn(query).rest].filter(([name]) => name !== "in");
   return folderAddress(placeIn(path, query) ?? "", tab ? [...rest, [NAME, String(tab)]] : rest);
 }

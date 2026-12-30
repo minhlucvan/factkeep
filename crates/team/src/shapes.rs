@@ -267,6 +267,9 @@ pub struct Line {
     /// The page that it was opened as.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own_page: Option<Key>,
+    /// Who had it last, also when it waits or is over. Absent if nobody ever took it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_by: Option<String>,
     /// The last day for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,
@@ -288,6 +291,10 @@ pub struct Line {
     /// Whether nobody took it for an hour. Then it stands among the questions of Today, and is none. It can still be taken.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub nobody_took: bool,
+    /// Whether it waits only because something that it needs was thrown away. Then it stands among the questions of Today,
+    /// and is none: no answer helps. It goes on once that is back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub thrown_away: bool,
     /// Whether a person still writes it, so that nobody can take it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub writing: bool,

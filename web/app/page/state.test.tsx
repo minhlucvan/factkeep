@@ -25,6 +25,7 @@ test("one line below the title says how the page stands", () => {
   expect(plain(drawn())).toBe("Nobody has approved it yet");
   expect(plain(drawn({ me: "people/ben" }))).toBe("Draft, only you wrote here");
   expect(plain(drawn({ page: page({ version: 0, newest: 0, at: "", history: [] }) }))).toBe("Nobody has written here yet");
+  expect(plain(drawn({ page: page({ version: 0, newest: 0, at: "", history: [], work: {} as never }) })), "new work says how far it is in its rows").toBe("");
   expect(plain(drawn({ page: page({ trashed: true }) }))).toBe("In the trash");
   // The box below it says which version that is.
   expect(plain(drawn({ page: page({ newest: 4 }) }))).toBe("");

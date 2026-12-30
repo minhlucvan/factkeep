@@ -13,7 +13,7 @@ use factkeep_core::{
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
 use crate::by_hand::written;
-use crate::handing::{with_words, words_of};
+use crate::handing::{has_words, with_words, words_of};
 use crate::index::{OWN_PLAN_AWAY, by_a_person, cannot_be_read, is_lately};
 use crate::members::only_answers;
 use crate::planning::plan_waits;
@@ -717,6 +717,8 @@ impl<S: Store> Team<S> {
             }
             task.order = Some(order);
             if let Some((fact, was)) = fact {
+                task.answered.append(&mut lines);
+                has_words(&mut task);
                 writes.push(Write::new(own.clone(), fact));
                 expected.push(Expected { key: own, version: Some(was) });
             }

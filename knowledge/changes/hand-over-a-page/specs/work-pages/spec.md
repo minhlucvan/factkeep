@@ -14,6 +14,44 @@ A task that a person makes in the app SHALL open as a page with the same editor,
 - **WHEN** Ana opens it
 - **THEN** it opens as a page that begins with its words
 
+#### Scenario: A task that needed no yes
+- **GIVEN** a task for which nobody asked for a yes
+- **WHEN** Ana opens it as a page only to look at it
+- **THEN** nothing changes for its result
+- **AND** once a person writes on that page or hands it over, what an agent makes of it waits for a yes, and what a person does themself does not
+
+#### Scenario: Ana writes on it while an agent works
+- **GIVEN** a task for which nobody asked for a yes, which Ana opened as a page and an agent took
+- **WHEN** Ana writes on the page before the agent hands in
+- **THEN** the result waits for a yes
+
+#### Scenario: Who had it last
+- **WHEN** an agent took a task, and it waits or is over
+- **THEN** each list of tasks still says which agent that was, to whoever may see the task
+
+#### Scenario: Left without a word
+- **GIVEN** Ana began new work, and wrote no title and no text
+- **WHEN** she goes on to another page
+- **THEN** nothing was made: no task and no page
+- **AND** both are made with the first word, property, cover or comment
+
+### Requirement: Work without a place stands with the tasks
+The own page of a task that stands in no other page SHALL be found with the tasks. The list of pages in the app MUST NOT show or count it, and `/v1/pages` SHALL say which task a page belongs to.
+
+#### Scenario: The list at the side
+- **GIVEN** a page of work that stands in no other page, with a page inside
+- **WHEN** Ana looks at the pages at the side
+- **THEN** neither is there, and the total does not count them
+- **AND** an agent finds the page in `/v1/pages`, with its task
+
+#### Scenario: Put into another page
+- **WHEN** Ana puts the page of work into another page
+- **THEN** it stands there at the side
+
+#### Scenario: Open without a place
+- **WHEN** Ana reads a page of work that stands in no other page
+- **THEN** Tasks is marked at the side, and no page is
+
 #### Scenario: An agent splits its work
 - **WHEN** an agent makes 50 tasks below its own
 - **THEN** no pages are made for them until somebody opens one
@@ -57,6 +95,10 @@ A page of work that a person writes SHALL NOT be taken by any agent before a per
 - **WHEN** Ana sends a message to the team
 - **THEN** it is handed over by that, without a second press
 
+#### Scenario: What came of a message
+- **WHEN** an agent makes a page for a message that asked for no plan
+- **THEN** the page waits for a yes, unless a mandate covers it, whether the message came from the app, the API or the command line
+
 #### Scenario: A space from before
 - **GIVEN** a space with open tasks from 0.2
 - **WHEN** it is opened with this version
@@ -90,6 +132,10 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 - **WHEN** an agent throws away the page of open work that Ana handed over, and Ana says no
 - **THEN** the page stands there all the time, and it is the order as before, without another press
 
+#### Scenario: An agent throws away what Ana still writes
+- **WHEN** an agent throws away a page of work that Ana has not handed over yet
+- **THEN** the page stays, and Today asks her whether it may go
+
 #### Scenario: Somebody writes while the question is open
 - **GIVEN** an agent asks whether the page may go to the trash
 - **WHEN** somebody answers a question of an agent, adds boxes, or gives the work a new title
@@ -98,7 +144,7 @@ An agent SHALL get the text of the page as its order, at the version that a pers
 #### Scenario: The page of the work is thrown away
 - **WHEN** the page of open work is in the trash
 - **THEN** the work waits for a person if nobody has begun it and says what was thrown away, and whoever has begun can finish
-- **AND** it goes on once the page is back
+- **AND** that is told as something to bring back, and not as a question to answer. It goes on once the page is back
 
 #### Scenario: Another space
 - **WHEN** somebody with a key of another space asks for the page, or hands it over
@@ -172,9 +218,17 @@ An agent SHALL be able to ask up to five questions in one go, each with up to fo
 - **THEN** they stand on the page of the work, and as one line in Today
 - **AND** each has its answers to press and a line for another one
 
+#### Scenario: What it asks first
+- **WHEN** an agent takes a page of work
+- **THEN** it is told to look for the answers itself, and to ask first what it did not find of these: why it is wanted and for whom, an earlier one that went well and one that did not, what must not happen, and how one sees that it is good
+
 #### Scenario: Ana answers
 - **WHEN** Ana presses two answers, writes one and leaves one open
 - **THEN** the three stand on the page in her name, and the agent goes on and knows that one was left open
+
+#### Scenario: An agent writes the page anew
+- **WHEN** an agent writes the page of the work anew and leaves out an answer of Ana that stands there
+- **THEN** nothing is written, and it hears which words are missing. With them it can write, in another form too
 
 #### Scenario: Begin without the answers
 - **WHEN** Ana chooses to answer nothing

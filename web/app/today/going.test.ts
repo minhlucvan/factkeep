@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import type { Alike, Graph, NeedsYes, PastDay, Today, WaitingOne } from "../../client/shapes.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { asksOf, waitsForMe } from "../waits.ts";
-import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, trashAsked, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
+import { allThatWaits, allIsNew, changeInShort, countOf, dayBefore, daysFrom, doneToday, doubtsBeside, fromElse, greeting, isElsewhere, laterDays, nextOf, oldAlready, oldPages, pastRows, reasonOnce, tasksOn, topOf, trashAsked, valuesBeside, type Choice, hidesMore, inRow, valueRead, withoutSaid } from "./going.ts";
+import { askedIn, asksIn, missesIn } from "../words.ts";
 import { inSentences, saysOfAsk, yesRow } from "./rows.ts";
 
 const yes = (key: string, at: string, more: object = {}) => ({ kind: "page", key, version: 2, title: key, by: "agents/penna", at, ...more });
@@ -31,6 +32,12 @@ test("what nobody took is no question, and asks for no answer", () => {
   expect(one).toMatchObject({ id: "sys/tasks/1", is: "ask" });
   expect(one?.tag).toBeUndefined();
   expect(saysOfAsk(asks!)).toBe("reporter asks you something");
+  expect(saysOfAsk({ ...asks!, asks: 4 })).toBe("reporter asks you 4 questions");
+  // Scenario: work-pages: The page of the work is thrown away
+  const away = { ...asks!, state: { waiting: "its page was thrown away: bring it back from the trash, or drop the work" }, thrown_away: true };
+  expect(saysOfAsk(away)).toBe("Its page was thrown away");
+  expect(allThatWaits({ questions: { list: [away], total: 1 } } as never, true)[0]?.tag, "no answer helps").toBeUndefined();
+  expect([askedIn(away), asksIn(away), missesIn(away)]).toEqual([undefined, undefined, "Its page was thrown away: bring it back from the trash, or drop the work."]);
   expect(saysOfAsk(left)).toBe("reporter has not taken it for an hour");
   expect(saysOfAsk({ ...left, for: null })).toBe("Nobody took it for an hour. It can still be taken");
 });
@@ -302,4 +309,11 @@ test("a link in what changes is told by the name of its page, and says so if its
   const link = (after: string) => changeInShort({ before: 1, changes: [{ property: "Supplier", before: "[[Hillfoot]]", after }], more: 0 });
   expect(link("[[suppliers/ardent-cells]]")).toBe("Hillfoot → Ardent cells");
   expect(link("[[suppliers/ardent-cells|Hillfoot]]")).toBe("Hillfoot → Hillfoot (Ardent cells)");
+});
+
+test("a page is not named twice, once as what it came from and once as what it rests on", () => {
+  const [letters, fair] = [{ key: "handbook/letters", version: 1 }, { key: "fairs/spring", version: 2 }];
+  const review = { sources: { a: letters } } as unknown as Parameters<typeof fromElse>[1];
+  expect(fromElse([letters, fair], review)).toEqual([fair]);
+  expect(fromElse([letters], undefined)).toEqual([letters]);
 });

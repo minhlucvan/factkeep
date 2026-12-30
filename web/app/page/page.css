@@ -43,7 +43,7 @@
 .prop > .value:has(.was) {
   flex-wrap: wrap;
 }
-.prop > .value:has(button) {
+.prop > .value:has(button, > .tag) {
   padding: 0;
 }
 .prop > .value > .held {
@@ -1262,4 +1262,15 @@ main:has(> #pan) > :is(#bar, #news) {
 .putting button {
   padding: 4px 0;
   color: var(--act);
+}
+/* The design has the colour of a line for it, and in dark nobody can read that. */
+textarea#title::placeholder {
+  color: var(--soft);
+}
+/* What an agent found not true stands below the line that asks for the yes. */
+.untrue p {
+  margin: 0;
+}
+.untrue b {
+  font-weight: 600;
 }

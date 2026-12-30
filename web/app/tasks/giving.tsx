@@ -20,7 +20,7 @@ export function NewWork({ page = null, isQuiet = false }: { page?: string | null
   const begin = useNewWork();
   if (me.role === "read") return null;
   return (
-    <Button kind={isQuiet ? "quiet" : "main"} onClick={() => void begin({ page })}>
+    <Button kind={isQuiet ? "quiet" : "main"} onClick={() => begin({ page })}>
       <Sign name="plus" />
       New task
     </Button>

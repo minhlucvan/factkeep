@@ -34,7 +34,7 @@ export function Title({ title, writes, onTitle, onEnter }: { title: string; writ
         }}
         onBlur={() => setTyped(undefined)}
         onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          if (event.key !== "Enter" || event.metaKey || event.ctrlKey || event.nativeEvent.isComposing) return;
           event.preventDefault();
           onEnter();
         }}

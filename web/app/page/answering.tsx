@@ -37,11 +37,13 @@ type Own = {
   onAnswer: (answers: readonly Answered[]) => readonly Sent[];
   /** Lets the agent begin with what is there. */
   without?: Sent;
+  /** Hears that answers were sent. Whoever goes through what waits says so in their own way. */
+  onSent?: (words: string) => void;
 };
 
 /** What agents want to know, all of it together: for each question the answers to choose from and a line for another one. One
  * press sends what is there, and what is left out stays open. */
-export function Answering({ page, all, touched, onAnswer, without }: Own) {
+export function Answering({ page, all, touched, onAnswer, without, onSent }: Own) {
   const space = useSpace();
   const { say, tell } = useTelling();
   const { people } = useWhom();
@@ -51,12 +53,18 @@ export function Answering({ page, all, touched, onAnswer, without }: Own) {
   const { role } = space.me;
   if (!all.length) return null;
   const decides = role === "approve" || role === "manage";
+  const isOver = (says: string, answers: readonly Answered[] = []): string => {
+    if (!onSent) return says;
+    onSent(answers.map(({ answer }) => answer).join(", ") || says);
+    return "";
+  };
   const act = async (what: () => Promise<string>) => {
     if (isBusy.current) return;
     isBusy.current = true;
     setSending(true);
     try {
-      say({ says: await what() });
+      const says = await what();
+      if (says) say({ says });
     } catch (error) {
       tell(whyOf(error));
     }
@@ -80,7 +88,7 @@ export function Answering({ page, all, touched, onAnswer, without }: Own) {
       if (waits) return `${whom} will see it in Today. Your answers wait here.`;
       for (const { path, body } of answers.length ? onAnswer(answers) : []) await space.act(path, body, again);
       for (const { question } of answers) space.words.type(page.key, boxOf(question), "");
-      return answers.length ? `You answered ${answers.length === all.length ? "all of it" : many(answers.length, "question")}.` : `${whom} will see it in Today.`;
+      return answers.length ? isOver(`You answered ${answers.length === all.length ? "all of it" : many(answers.length, "question")}.`, answers) : `${whom} will see it in Today.`;
     });
   };
   /** Enter goes on to the next question, and never sends the ones below unseen. */
@@ -111,7 +119,7 @@ export function Answering({ page, all, touched, onAnswer, without }: Own) {
             {!decides ? "Send" : all.length === 1 ? "Send answer" : "Send answers"}
           </Button>
           {decides && without && (
-            <Button kind="quiet" disabled={isSending} onClick={() => void act(async () => (await space.act(without.path, without.body, again), "It begins without the answers."))}>
+            <Button kind="quiet" disabled={isSending} onClick={() => void act(async () => (await space.act(without.path, without.body, again), isOver("It begins without the answers.")))}>
               Begin without answers
             </Button>
           )}
@@ -144,6 +152,8 @@ function One({ page, one: { text, choices = [] }, role, people, onEnter }: { pag
                 onChange={() => setWords(choice)}
                 onClick={() => words === choice && setWords("")}
                 onKeyDown={(event) => {
+                  // By itself the browser would send all of them now.
+                  if (event.key === "Enter") return onEnter(event);
                   if (event.key !== " " || words !== choice) return;
                   event.preventDefault();
                   setWords("");

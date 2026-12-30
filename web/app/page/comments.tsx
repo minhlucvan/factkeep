@@ -12,6 +12,7 @@ import { Text, partsOf } from "../folder/index.tsx";
 import { AGENTS, AT_WORK, calledOf, folderAddress, pageOf, taskOf, TODAY, versionAddress } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { isAgent, nameOf, placeName, isUnknown, whyOf } from "../words.ts";
+import { begunAt, letterKey } from "./begun.ts";
 import { aimOf, LONGEST, OWN, reach, wasReached } from "./aim.ts";
 import { Give, TaskName, Waiting } from "./answer.tsx";
 import { answerers, mayPut } from "./asked.ts";
@@ -74,7 +75,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
   const { say, tell } = useTelling();
   const { key, version } = page;
   const me = space.me.name;
-  const { value: found, why } = useAnswer<Threads>(isOff ? null : threadsOf(key));
+  const { value: found, why } = useAnswer<Threads>(isOff || version === 0 ? null : threadsOf(key));
   const speaks = !isOff && !page.trashed && space.me.role !== "read";
   const { value: agents } = useAnswer<Agents>(isOff ? null : AGENTS);
   const { value: atWork } = useAnswer<AtWork>(speaks ? AT_WORK : null);
@@ -93,7 +94,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
   });
   const plan = planOf(page);
   const changes = plan && isPlanned(plan) ? plan : undefined;
-  const send = useDoes([threadsOf(key), threadsOf(key, true), pageOf(key), TODAY, ...(plan ? [jobOf(plan.task), taskOf(plan.task)] : [])]);
+  const send = useDoes([threadsOf(key), threadsOf(key, true), pageOf(key), TODAY, ...(plan ? [jobOf(plan.task), taskOf(plan.task)] : [])], key);
   const does: Comments["does"] = async (path, body, says, undo) => {
     const isDone = (await send<object>(path, body)) !== undefined;
     if (isDone && says) say({ says, ...(undo && { undo: () => void does(undo.path, undo.body) }) });
@@ -128,7 +129,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
     const at = passageOf(blocks ?? [], words.quote, words.before);
     if (at) return onWindow({ at, takes: true, place: words.range });
     // The stored text does not have them once and in one piece, so the comment is about the page and says them itself.
-    space.words.type(key, "comment", joined(space.words.at(key, "comment"), `“${words.quote}” `));
+    space.words.type(letterKey(key), "comment", joined(space.words.at(letterKey(key), "comment"), `“${words.quote}” `));
     box.current?.focus();
     box.current?.scrollIntoView({ block: "center" });
   };
@@ -161,7 +162,7 @@ export function useComments({ page, parts, blocks, isMarked = true, isOff = fals
   }, [address, atWords, show, placeOf]);
   return {
     page: key, version, me, isPlan: changes !== undefined, here, atWords, why, speaks, does, begin, reply, show, onChosen, chosen, window, onWindow, placeOf, box, agents,
-    isThere: found !== undefined,
+    isThere: found !== undefined || (!isOff && begunAt(key) !== undefined),
     isKnown: !isUnknown(why),
     open: found?.open ?? 0,
     resolved: found?.resolved ?? 0,
@@ -197,8 +198,8 @@ export function CommentsHere({ comments }: { comments: Comments }) {
     /** Whoever searched for something here most often wants an answer, so the first agent is named, and the words can be
      * changed before they are sent. */
     const take = (more: string) => {
-      const before = space.words.at(page, "comment");
-      space.words.type(page, "comment", joined(before, !before && first && !isPlan ? `@${wordFor(first)} ${more}` : more));
+      const before = space.words.at(letterKey(page), "comment");
+      space.words.type(letterKey(page), "comment", joined(before, !before && first && !isPlan ? `@${wordFor(first)} ${more}` : more));
       box.current?.focus();
       box.current?.scrollIntoView({ block: "center" });
     };
@@ -211,7 +212,7 @@ export function CommentsHere({ comments }: { comments: Comments }) {
       {here.map((one) => (
         <OneThread key={one.thread} one={one} comments={comments} where="page" />
       ))}
-      {speaks && <Say id={page} box="comment" name={isPlan ? DIFFERENT : "Add a comment"} hint={isPlan ? DIFFERENT : HINT} me={me} who={who} own={box} onSend={begin} />}
+      {speaks && <Say id={letterKey(page)} box="comment" name={isPlan ? DIFFERENT : "Add a comment"} hint={isPlan ? DIFFERENT : HINT} me={me} who={who} own={box} onSend={begin} />}
     </section>
   );
 }

@@ -21,7 +21,7 @@ The owner read this plan and said on 30 December 2026: "Build it for 0.3". The c
 
 ## 3. The words for agents
 
-- [ ] 3.1 `docs/for-agents.md`, `TASK.md` and the kits: what to ask first, go through each box, say what you took for granted
+- [x] 3.1 `docs/for-agents.md`, `TASK.md` and the kits: what to ask first, go through each box, say what you took for granted
 
 ## 4. Is it good
 

@@ -2,15 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { give } from "../../client/handed.ts";
 import { isPlanned, jobOf, type JobShown, planOf, start as startOf } from "../../client/jobs.ts";
-import type { Called, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
+import type { Called, DecidedPage, Page as PageShown, PageSteps, Policy, Reviewed, RunStory } from "../../client/shapes.ts";
 import type { MenuGroup } from "../../design/menu.tsx";
 import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { partsOf } from "../folder/index.tsx";
-import { seenIn, type SeenNotes } from "../handed.ts";
+import { sameWords } from "../comparing/index.tsx";
+import { seenIn, taskOfDraft, wants, type SeenNotes } from "../handed.ts";
+import { useCommands } from "../keys.ts";
 import { notesOf, planSays } from "../plans.ts";
-import { calledOf, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
+import { calledOf, folderAddress, reviewOf, runOf, taskOf, TODAY } from "../questions.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { signedBy } from "../work/index.tsx";
@@ -18,11 +20,13 @@ import { runWith, whyOf } from "../words.ts";
 import { Above, RulesRest } from "./above.tsx";
 import { coversOf, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
+import { isBlank } from "./blank.ts";
 import { useMadeIn, type OfWork } from "./of-work.tsx";
 import { PlanLine, PlanRest, Questions } from "./plan.tsx";
 import { hasSeen, isRead, mayApprove, menuOfYes, seenOf, standsNow } from "./says.ts";
 import { State } from "./state.tsx";
 import { Marked } from "./warnings.tsx";
+import { UntrueOf } from "./untrue.tsx";
 import { WorkLine, WorkQuestions } from "./work.tsx";
 import { Said } from "./yes.tsx";
 
@@ -58,6 +62,8 @@ export type Judged = {
   /** What one can do about a yes that nobody asks for. */
   menu: MenuGroup["items"];
   onMenu: (id: string) => boolean;
+  /** Hands over a page of work, as long as somebody can. */
+  onGive: (() => void) | undefined;
 };
 
 /** What stands around the text for whoever has to know whether it is right, and what they can do about it. */
@@ -94,11 +100,15 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const { version: read } = seen;
   const hasRead = isRead(page, read, me);
   const { value: news } = useAnswer<Reviewed>(!hasRead && !isPlain ? reviewOf(key, version, read) : null);
+  // What this person's own no put back, for one, has the words that they read before.
+  if (!hasRead && news?.version === version && news.since === read && sameWords(news)) setSeen({ ...seen, version });
   /** The version that this person wants to say yes to, though nobody asks them. */
   const [wanted, setWanted] = useState<number>();
   const part = useRef<HTMLElement>(null);
   const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review), ...[...(page.values ?? []), ...(page.moved ?? [])].map(({ key }) => key)]));
-  const covers = review ? coversOf(review, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
+  // That a draft came out of its own task is no news.
+  const evidence = review?.evidence.filter(({ source, quote }) => quote || source !== taskOfDraft(key));
+  const covers = review && evidence ? coversOf({ ...review, evidence }, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : []), ...(plan ? [jobOf(plan.task), taskOf(plan.task), TODAY] : [])];
   const { act, approve, refuse, refuseNow, pen } = useDeciding(key, review, again);
@@ -163,7 +173,15 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
       });
   }, [isGiving, isCurrent, isBehind, hasRead, version]);
   /** With what moved below it, as it stands on the screen: if that changed, the server takes no yes. */
-  const yes = () => (review && page.moved?.length && !page.asks ? act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, moved: page.moved }, "You said yes.") : approve());
+  const yes = async () => {
+    const isOfWork = taskOfDraft(key) !== undefined;
+    if (!review || page.asks || (!page.moved?.length && !isOfWork)) return approve();
+    let place: string | undefined;
+    const isDone = await act("/v1/do/page.decide", { key, saw: version, act: "approve", shown: review.shown, ...(page.moved?.length && { moved: page.moved }) }, "You said yes.", undefined, (done) => (place = (done as DecidedPage | null)?.stands?.key));
+    // What came out of work stands in its place now, and the way back does not stop at the draft.
+    if (isDone && isOfWork && place && place !== key) go(folderAddress(place), "instead");
+    return isDone;
+  };
   const asked = isDraft ? { ...page, waits: false } : asks === version ? { ...page, waits: true } : page;
   const stands = standsNow(asked, review && !review.unreadable ? review : undefined);
   // The answer to that question is about no words, so nothing below has to stand still.
@@ -194,6 +212,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
           policy={policy}
           note={pen && <PenBox pageKey={key} pen={pen} />}
           covers={covers}
+          untrue={isResult(key) || taskOfDraft(key) !== undefined ? <UntrueOf draft={key} /> : undefined}
           called={called?.names}
           decides={decides}
           isWanted={wanted === version}
@@ -226,7 +245,11 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     </>
   );
   const ofYes = isPlain || page.trashed || page.asks || plan ? [] : menuOfYes(page, review, decides, me).filter(({ id }) => id !== "yes" || run === undefined);
-  const menu = toDo?.writing && toDo.may_give ? [{ id: "plan", name: "Hand over, plan first", sign: "list" as const }, ...ofYes] : ofYes;
+  const gives = toDo && wants(toDo, space.me, isCurrent && isBlank(page));
+  // A window that is open above the page is asked something else.
+  const onGive = gives === "give" || gives === "again" ? () => (document.querySelector("[role=dialog]") ? undefined : giveNow()) : undefined;
+  useCommands({ give: onGive });
+  const menu = toDo?.may_give && gives === "give" ? [{ id: "plan", name: "Hand over, plan first", sign: "list" as const }, ...ofYes] : ofYes;
   const onMenu = (id: string): boolean => {
     if (id === "plan") giveNow("plan");
     else if (id === "yes") setWanted(version);
@@ -234,7 +257,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
     else return false;
     return true;
   };
-  return { state, above, below, beside: notes?.beside, seen: isSeen, review, menu, onMenu };
+  return { state, above, below, beside: notes?.beside, seen: isSeen, review, menu, onMenu, onGive };
 }
 
 /** Whether the text on the screen is this version, and nothing in it waits. It can catch up long after the page came. */

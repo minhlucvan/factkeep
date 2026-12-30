@@ -16,6 +16,9 @@ export function narrowed<One extends { name: string }>(all: readonly One[], word
   return all.filter(({ name }) => asked.every((word) => simple(name).includes(word)));
 }
 
+/** Without this page, which cannot lead to itself. */
+export const butItself = <One extends { id: string }>(all: readonly One[], key: string | undefined): One[] => all.filter(({ id }) => id !== `[[${key}]]`);
+
 export const partsOfHeld = (held: Held): string[] => (held === null || (typeof held === "object" && !Array.isArray(held)) ? [] : [held].flat());
 
 /** The same with this one more, or without it. One alone is stored as a plain value. */

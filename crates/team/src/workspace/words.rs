@@ -68,11 +68,11 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, inputs: &[Entry], has_age
             claimed.held.task
         )
     };
-    text += &the_boxes(claimed);
+    text += &what_it_follows(claimed);
     if claimed.order.is_some() && task.planned.is_none() && wants != Some(JobWants::LastLook) {
         text += ASK_FIRST;
     }
-    text += &what_it_follows(claimed);
+    text += &the_boxes(claimed);
     if wants == Some(JobWants::WorkOrPlan) {
         text += &format!(
             "\n## Whether it needs a plan\n\nLook in the handbook whether a plan is wanted for such work. If it says nothing, \
@@ -300,10 +300,18 @@ fn the_boxes(claimed: &Claimed) -> String {
     )
 }
 
-const ASK_FIRST: &str = "\n## Before you begin\n\nIf the order leaves open what would change the work, ask all of it in one go, at most five \
-     questions. Write them into `scratch/questions.json`, such as `[{\"text\": \"Who signs it?\", \"answers\": [\"Ana\", \"The \
-     shop\"]}]`, and run `factkeep ask --questions scratch/questions.json`. That ends your turn. Do not ask what you can find \
-     out. What you take for granted instead, say in the note when you end.\n";
+/// What an agent asks before it begins. A trial showed which questions agents forget, so those stand first.
+const ASK_FIRST: &str = "\n## Before you begin\n\nRead the order, what it follows, and an earlier piece of such work if there is one. What you \
+     then still do not know of these, ask first. It is what agents forget, and it changes the work most:\n\n\
+     - Why it is wanted, and for whom\n\
+     - An earlier one that went well, and one that did not\n\
+     - What must not happen\n\
+     - How one sees that it is good\n\n\
+     Smaller questions come after. Ask at most five, all in one go, and nothing that stands somewhere or that would change \
+     nothing. Write them into `scratch/questions.json`, such as `[{\"text\": \"Who signs it?\", \"answers\": [\"Ana\", \"The \
+     shop\"]}]`, and run `factkeep ask --questions scratch/questions.json`. That ends your turn.\n\n\
+     Ask once. If it says below what was answered or left open, begin. What you take for granted, say in the note when you \
+     end. If your handbook or the page that this follows wants it differently, do as it says there.\n";
 
 /// The page of the handbook that a person chose for this work. Only one with a yes is a rule.
 fn what_it_follows(claimed: &Claimed) -> String {

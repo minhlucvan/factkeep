@@ -580,7 +580,7 @@ A **job** is what a person needs, in their words. It becomes a task with a page 
 
 | Command | What it does |
 | --- | --- |
-| `factkeep job begin` | Gives a job. Whoever fits takes it, or the agent whose name stands first, such as `@penna`. `--done-when` says when it is done, `--below` where its page comes, and `--input` what to work from. With `--plan`, nothing is written before you have said yes to a plan. `--title` names its page. With `--writing`, you still write on that page, and nobody takes the job yet. Only for a person |
+| `factkeep job begin` | Gives a job. Whoever fits takes it, or the agent whose name stands first, such as `@penna`. `--done-when` says when it is done, `--below` where its page comes, and `--input` what to work from. With `--plan`, nothing is written before you have said yes to a plan. `--title` names its page. With `--writing`, you still write on that page, and nobody takes the job yet. What an agent makes of it waits for your yes, unless a mandate covers it. Only for a person |
 | `factkeep job give` | Hands over the page of a task, at the version that `--saw` names. That version is the order, whoever writes there later. `--plan` asks for a plan first. If there is a newer version, nothing is handed over. Only for a person |
 | `factkeep job show` | Shows how far it is, with its plan as the server understood it, what the server did not understand, and the tasks |
 | `factkeep plan give` | Hands in a plan from a Markdown file, for the agent that holds the job. `--saw` is the version that it changes, and `--answers` a JSON file with what it says to comments |

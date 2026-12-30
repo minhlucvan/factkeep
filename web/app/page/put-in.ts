@@ -2,6 +2,7 @@ import type { Space } from "../../client/space.ts";
 import { Away, Refusal } from "../../client/wire.ts";
 import { belowOf, placesIn } from "../questions.ts";
 import { letters, nameFrom, whyOf } from "../words.ts";
+import { begunAt, makeWork, tellMade } from "./begun.ts";
 
 /** So many files of one name get a number. Screenshots all have the same one, and later ones get letters. */
 const NUMBERED = 9;
@@ -26,7 +27,7 @@ class NotPut extends Error {}
 
 /** Keeps a file of this computer as a page below another one. It stands there wholly or not at all: its bytes come first,
  * and no page has a word of it before. The server looks into it for keys, as for every document. */
-export async function putFile(space: Pick<Space, "act" | "keepFile" | "isThere" | "me">, file: File, below: string, stop: AbortSignal): Promise<{ key: string; title: string }> {
+export async function putFile(space: Pick<Space, "act" | "keepFile" | "isThere" | "me">, file: File, under: string, stop: AbortSignal): Promise<{ key: string; title: string }> {
   // Only a page with a safe address may do this.
   if (!globalThis.crypto?.subtle) throw new NotPut("This browser takes files only at an address that begins with https. Open Factkeep there.");
   const most = space.me.largest_file;
@@ -44,6 +45,11 @@ export async function putFile(space: Pick<Space, "act" | "keepFile" | "isThere" 
     throw why;
   }
   const body = { file: { name: file.name, media: file.type || "application/octet-stream", bytes: { outside: { sha256, size: bytes.byteLength } } } };
+  // New work that nobody wrote in yet has no page on the server. Its first file makes it, and only one that came.
+  stop.throwIfAborted();
+  const begun = begunAt(under);
+  const below = begun ? (await makeWork(space, begun)).page.key : under;
+  if (begun) tellMade(begun);
   const first = `${below}/${nameFrom(file.name)}`;
   for (let turn = 1; ; turn++) {
     stop.throwIfAborted();

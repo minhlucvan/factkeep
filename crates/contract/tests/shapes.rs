@@ -250,10 +250,10 @@ fn work() {
             "needs_yes": true, "gives": [{"key": "a", "form": "one line"}], "given": ["a"], "earlier": [dependency()],
             "drafts": [{"key": "sys/drafts/1/1", "place": "a", "stands": dependency(), "stays": true,
                 "chosen": {"place": "b", "by": "ana"}, "went_back": true}], "reason": "r", "locks": ["a"],
-            "writing": true, "order": {"page": dependency(), "by": "ana", "at": AT, "answers": [told]},
+            "writing": true, "order": {"page": dependency(), "by": "ana", "at": AT, "answers": [told], "only_opened": true},
             "follows": {"page": "handbook/letters", "version": 3, "approved": true},
             "seen": [{"box": "It is short", "is": true, "saw": "152 words", "by": "agents/writer", "at": AT}],
-            "questions": [{"text": "Which month?", "answers": ["May", "June"]}],
+            "questions": [{"text": "Which month?", "answers": ["May", "June"]}], "answered": ["**Which month?** May"],
             "tries": 1, "held_by": [holder], "asked": 1, "state": state, "outputs": [dependency()], "note": "n",
         })
     }));

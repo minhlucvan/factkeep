@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
-import type { Alike, BriefShown, DecidedPage, Mentioned, WaitingOne } from "../../client/shapes.ts";
+import type { AgentAsks, Alike, BriefShown, DecidedPage, Mentioned, Page as PageShown, Reviewed, TaskLine, TaskStory, WaitingOne } from "../../client/shapes.ts";
 import { Button, SignButton } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
@@ -10,20 +10,20 @@ import { Page, Waiting } from "../frame/index.tsx";
 import { pageAddress, taskAddress, whoDid } from "../journal/index.tsx";
 import { useCommands } from "../keys.ts";
 import { LOOKS } from "../looks.ts";
-import { ALIKE, minutesAhead, oneWaiting, taskOf, TODAY, touchedBy } from "../questions.ts";
+import { ALIKE, minutesAhead, oneWaiting, pageOf, reviewOf, taskOf, TODAY, touchedBy } from "../questions.ts";
 import { whatIsShown } from "../deciding.tsx";
 import { useNewPage } from "../new-page.tsx";
 import { threadsOf, useTalk } from "../page/index.tsx";
 import { useNames, Written } from "../tasks/index.tsx";
 import { UnsearchedIn } from "../unsearched.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
-import { calledAs, daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
-import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
+import { calledAs, daysAgo, missesIn, parents, sentence, whyOf, wholeTime } from "../words.ts";
+import { allIsNew, countOf, DID, fromElse, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
 const END = "";
-const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", said: "check", closed: "check", later: "clock" };
+const SIGNS: Record<Choice, SignName> = { yes: "check", no: "close", back: "back", restored: "back", said: "check", closed: "check", later: "clock" };
 type Undo = { page: string; thread: string } | { gone: string; saw: number } | { key: string; decision: number } | { key: string; version: number };
 type Done = { choice: Choice; words?: string; undo?: readonly Undo[] };
 
@@ -207,6 +207,8 @@ function One(own: Own) {
     );
   }
   if (thing.is === "alike") return <Together {...own} group={thing.one} head={head} name={row.name} open={open} who={whoDid(row.who, me.name)} />;
+  if (thing.is === "ask" && thing.one.thrown_away) return <ThrownAway {...own} one={thing.one} head={head} name={row.name} open={open} />;
+  if (thing.is === "ask" && !thing.one.nobody_took && thing.one.own_page && (thing.one.asks ?? 0) > 0) return <AskedOnPage {...own} head={head} name={row.name} open={open} page={thing.one.own_page} />;
   if (thing.is === "ask" && !thing.one.nobody_took) return <Asked {...own} head={head} name={row.name} open={open} />;
   if (thing.is === "talk") return <Talked {...own} one={thing.one} head={head} name={row.name} open={open} />;
   if (thing.is === "brief") return <Suggested one={thing.one} head={head} says={row.says} />;
@@ -318,6 +320,69 @@ function Asked(own: WithHead) {
         </Button>
         <PutAside {...own} name={name} />
       </Answers>
+    </>
+  );
+}
+
+/** Work that lacks a page, which is in the trash. Its own page, its plan, the plan that it comes from or the page that it
+ * follows can be that one. */
+function ThrownAway({ one, head, name, open, onDone, ...own }: WithHead & { one: AgentAsks }) {
+  const space = useSpace();
+  const { tell } = useTelling();
+  const [isSending, setSending] = useState(false);
+  const { value: story } = useAnswer<TaskStory>(taskOf(one.key));
+  const { plan, planned, follows } = story?.task ?? {};
+  const ask = (key: string | null | undefined) => (key ? pageOf(key) : null);
+  const all = [useAnswer<PageShown>(ask(one.own_page)), useAnswer<PageShown>(ask(plan?.page)), useAnswer<PageShown>(ask(planned?.plan.key)), useAnswer<PageShown>(ask(follows?.page))];
+  const gone = all.map(({ value }) => value).find((page) => page?.trashed);
+  const back = async ({ key, newest }: PageShown) => {
+    setSending(true);
+    try {
+      const { asks } = await space.act<PageShown>("/api/page/back", { key, saw: newest }, [...touchedBy(key), pageOf(key), taskOf(one.key)]);
+      // Some pages come back only with a yes, and then that waits here.
+      if (asks) tell("It comes back as soon as somebody says yes.");
+      onDone({ choice: "restored" }, name);
+    } catch (error) {
+      tell(whyOf(error));
+      setSending(false);
+    }
+  };
+  return (
+    <>
+      <div className="review-text">
+        {head}
+        <p className="review-ask">{missesIn(one as Pick<TaskLine, "state" | "thrown_away">)}</p>
+      </div>
+      <Later {...own} onDone={onDone} name={name}>
+        {gone?.writes && !gone.asks && (
+          <Button kind="main" disabled={isSending} onClick={() => void back(gone)}>
+            Bring it back
+          </Button>
+        )}
+        {open}
+      </Later>
+    </>
+  );
+}
+
+/** The questions about a page of work, with the same answers to press as on the page itself. */
+function AskedOnPage({ page, head, name, open, onDone, ...own }: WithHead & { page: string }) {
+  const { part, why } = useTalk(true);
+  return (
+    <>
+      <div className="review-text">
+        {head}
+        {part ? (
+          <part.WorkAsks page={page} onSent={(words) => onDone({ choice: "said", words }, name)}>
+            <Waiting why={undefined} />
+          </part.WorkAsks>
+        ) : (
+          why !== undefined && <p role="alert">This part of the app did not come. Load the page again.</p>
+        )}
+      </div>
+      <Later {...own} onDone={onDone} name={name}>
+        {open}
+      </Later>
     </>
   );
 }
@@ -472,7 +537,6 @@ function Together(own: WithHead & { group: Alike; who: string }) {
           <dd>No other page rests on these.</dd>
         </dl>
         {chosen.map((one) => <UnsearchedIn key={one.key} one={one} />)}
-        <p className="soft small">Yes means that people and agents can rely on each of these as it stands here.</p>
       </div>
       {isBack ? (
         <Answers>
@@ -530,6 +594,8 @@ function Wanted(own: WithHead & { says: string; who: string }) {
   const space = useSpace();
   const { tell } = useTelling();
   const question = oneWaiting(thing.id);
+  // One box that is not true can be why somebody says no.
+  const { part: talk } = useTalk(thing.is === "yes" && thing.one.kind === "result");
   const { value: newest, why, isFresh } = useAnswer<WaitingOne>(question);
   const [seen, setSeen] = useState(newest);
   /** The version of which all that a yes covers stands here. */
@@ -582,11 +648,13 @@ function Wanted(own: WithHead & { says: string; who: string }) {
           </p>
         )}
         <Whole key={value.version} one={value} onRead={(may, moved) => setMayBe(may ? { version: value.version, ...(moved && { moved }) } : undefined)}>
-          <Changes one={value} />
+          {/* What changed can be long, and that all of it is new is one line. */}
+          {value.before === undefined && <Changes one={value} />}
+          {value.kind === "result" && talk && <talk.UntrueOf draft={value.key} />}
+          {value.before !== undefined && <Changes one={value} />}
         </Whole>
         <Why one={value} />
         <UnsearchedIn one={value} />
-        {!value.trashed && !value.asks && <p className="soft small">Yes means that people and agents can rely on this text as it stands here.</p>}
         <p>{open}</p>
       </div>
       {isBack ? (
@@ -665,10 +733,13 @@ function Changes({ one }: { one: WaitingOne }) {
   );
 }
 
-function Why({ one: { reason, reaches = [], reaches_total, why, place, from = [], holds_up = [] } }: { one: WaitingOne }) {
+function Why({ one: { key, version, before, reason, reaches = [], reaches_total, why, place, from = [], holds_up = [] } }: { one: WaitingOne }) {
   const says = reasonOnce(reason, why);
+  const way = place ? [...parents(place), place] : [];
   const { link } = useGoing();
-  const called = useNames([...reaches.map(({ key }) => key), ...(place ? [place] : [])]);
+  const called = useNames([...reaches.map(({ key }) => key), ...way]);
+  // The text above asked for it already.
+  const { value: review } = useAnswer<Reviewed>(reviewOf(key, version, before));
   return (
     <dl className="why">
       {says && (
@@ -683,11 +754,11 @@ function Why({ one: { reason, reaches = [], reaches_total, why, place, from = []
         <>
           <dt>Goes to</dt>
           <dd>
-            <bdi>{called(place)}</bdi>
+            <bdi>{way.map(called).join(" / ")}</bdi>
           </dd>
         </>
       )}
-      <From all={from} />
+      <From all={fromElse(from, review)} />
       <dt>Touches</dt>
       <dd>
         {reaches_total === 0
@@ -726,7 +797,7 @@ function End({ done, left, more }: { done: readonly Done[]; left: number; more: 
   const { link } = useGoing();
   const day = link("/today");
   const count = (choice: Choice) => done.filter((one) => one.choice === choice).length;
-  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("said"), "answered"], [count("closed"), "resolved"], [count("later"), "put aside"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
+  const parts = ([[count("yes"), "yes"], [count("back"), "sent back"], [count("restored"), "brought back"], [count("said"), "answered"], [count("closed"), "resolved"], [count("later"), "put aside"], [left, "still open"]] as const).filter(([many]) => many > 0).map(([many, words]) => `${many} ${words}`);
   return (
     <section className="review-end">
       <Tile look={{ sign: "check", tone: "green" }} isLarge />

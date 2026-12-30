@@ -24,11 +24,20 @@ export function whereIs({ is, state, decide }: TaskLine): TaskIs {
   return "claimed" in state ? "in_work" : "waiting" in state ? "waits" : "dropped";
 }
 
+/** What it waits for, if that is no yes. */
+export const waitsWords = (line: TaskLine, asks: boolean): string | undefined => (line.thrown_away ? "Page in the trash" : asks && whereIs(line) === "waits" ? "Waits for an answer" : undefined);
+
 /** The same for its label, which also says that nobody was asked yet. */
 export const standsOf = (line: TaskLine): Standing => (line.writing && whereIs(line) === "to_do" ? "writing" : whereIs(line));
 
-/** Who does it, or `null` as long as nobody does. */
-export const doerOf = ({ state, for: who }: TaskLine): string | null => (typeof state === "object" && "claimed" in state ? state.claimed.by : (who ?? null));
+/** Who does it, or `null` as long as nobody does. If it waits or is over, that is whoever had it last. */
+export function doerOf(line: TaskLine): string | null {
+  const { state, for: who, held_by: last } = line;
+  if (typeof state === "object" && "claimed" in state) return state.claimed.by;
+  return (["waits", "done", "dropped"].includes(whereIs(line)) ? last : undefined) ?? who ?? null;
+}
+/** Whether it went on without anybody who took it, such as by hand. Then it is not true that nobody has it yet. */
+export const isUnnamed = (line: TaskLine): boolean => doerOf(line) === null && ["waits", "done"].includes(whereIs(line));
 export const doerName = (who: string | null, me: string): string => (who === null ? "Nobody yet" : who === me ? "You" : nameOf(who));
 
 function grouped<One, Name>(all: readonly One[], of: (one: One) => Name): [Name, One[]][] {
