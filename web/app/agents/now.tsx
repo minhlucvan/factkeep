@@ -13,7 +13,7 @@ import { worksFor } from "./turn.ts";
 const WORK: Look = { sign: "list", tone: "blue" };
 
 /** One that was let go can still hold a task, and then nobody else does it. */
-export function Now({ agent, works, isOut, next }: { agent: string; works: AtWork["agents"][number] | undefined; isOut: boolean; next: readonly TaskLine[] }) {
+export function Now({ agent, works, isOut, isQuiet, next }: { agent: string; works: AtWork["agents"][number] | undefined; isOut: boolean; isQuiet: boolean; next: readonly TaskLine[] }) {
   const { answers } = useSpace();
   const { value } = useAnswer<RunList>(GOING_ON);
   const runs = value?.runs ?? [];
@@ -43,7 +43,7 @@ export function Now({ agent, works, isOut, next }: { agent: string; works: AtWor
         <Row key={run} look={WORK} name={name} to={to} says={says} beside={at} />
       ))}
       {tasks.map(({ task, title }) => (
-        <TaskRow key={task} task={task} title={title} />
+        <TaskRow key={task} task={task} title={title} stands={isQuiet || isOut ? "not finished" : "now"} />
       ))}
       {next.map(({ key, title }) => (
         <Row key={key} look={LOOKS.tasks} name={plainTitle(title)} to={taskAddress(key)} beside="next" />
@@ -54,9 +54,9 @@ export function Now({ agent, works, isOut, next }: { agent: string; works: AtWor
 }
 
 /** Work of one step, and of a second one if a person has to say yes to it. */
-function TaskRow({ task, title }: { task: string; title: string }) {
+function TaskRow({ task, title, stands }: { task: string; title: string; stands: string }) {
   const { value } = useAnswer<TaskStory>(taskOf(task));
-  return <Row look={LOOKS.tasks} name={plainTitle(title)} to={taskAddress(task)} {...(value?.task.needs_yes && { beside: "step 1 of 2" })} />;
+  return <Row look={LOOKS.tasks} name={plainTitle(title)} to={taskAddress(task)} beside={value?.task.needs_yes ? `${stands}, step 1 of 2` : stands} />;
 }
 
 /** One of several things in a part. All of it can be pressed. */

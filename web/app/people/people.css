@@ -19,3 +19,9 @@
   gap: 8px;
   margin-inline-start: auto;
 }
+.all-computers {
+  margin-top: 16px;
+}
+.all-computers a {
+  color: inherit;
+}

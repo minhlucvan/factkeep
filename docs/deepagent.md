@@ -38,7 +38,7 @@ admin then looks through the space at once, and after that each morning at 06:00
 
 ### Another agent
 
-A researcher, a writer and a builder come with the program too. Press **Add another agent** on the page DeepAgent, or **New agent** on Members, and choose one: its page says what it reads, whether it may write, where it works and what it costs. **Add** brings its handbook in, and the page goes on with the same steps as for admin. In Terminal, `factkeep agent take researcher` does the same as **Add**.
+A researcher, a writer and a builder come with the program too. Press **New agent** on Members, and choose one: its page says what it reads, whether it may write, where it works and what it costs. **Add** brings its handbook in, and the page goes on with the same steps as for admin. In Terminal, `factkeep agent take researcher` does the same as **Add**.
 
 ### An agent or a plugin of your own
 
@@ -52,7 +52,7 @@ The marketplace also takes a folder from your computer. Press **Choose a folder*
 
 ## Write to it
 
-Open the agent below **DeepAgent**, and write in the field at the end of its **Overview**, or below **Inbox**.
+Open the agent under **Members**, and write in the field at the end of its **Overview**, or below **Inbox**.
 
 - **Send:** it reads your words when it is done with what it does now. If it does nothing, it starts and answers.
 - **Interrupt it:** this button is there only while the agent works. It stops what it does, reads your words now, and keeps its task.

@@ -8,7 +8,7 @@ import { Properties } from "../../design/properties.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, PageMenu, Star, Versions } from "../frame/index.tsx";
 import { harnessOf, journalOf, messagesOf, workOf } from "../questions.ts";
-import { isHalted, isOff, notYet, PAGES, pageAddressOf, placeAddress, standOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type TabId } from "../harness/index.ts";
+import { isHalted, isOff, notYet, PAGES, placeAddress, standOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type TabId } from "../harness/index.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
 import { lookOf, programOf } from "../looks.ts";
@@ -52,7 +52,7 @@ type Own = { one: One; line: Line; title: string; tab: TabId; query: URLSearchPa
 
 /** One agent that works in a window, which a person opens. */
 export function InWindow({ hasAdmin, ...own }: Own) {
-  return <Front {...own} state={<Standing one={own.one} hasAdmin={hasAdmin} />} way={[{ name: "Members", to: "/people" }]} />;
+  return <Front {...own} state={<Standing one={own.one} hasAdmin={hasAdmin} />} />;
 }
 
 /** One agent that a plugin runs. It also has a talk, limits, and a button that stops it. */
@@ -81,7 +81,7 @@ export function Run({ page, harnessed: listed, ...own }: Own & { page: BroughtPa
     <Front
       {...own}
       run={run}
-      way={[{ name: page.title, to: pageAddressOf(page) }]}
+      runs={page}
       state={
         <>
           <State stand={stand} />
@@ -124,7 +124,8 @@ export function Run({ page, harnessed: listed, ...own }: Own & { page: BroughtPa
 
 type Rest = {
   run?: Harnessed;
-  way: { name: string; to: string }[];
+  /** The page of the plugin that runs it, with its computers. */
+  runs?: BroughtPage;
   state: ReactNode;
   halting?: ReactNode;
   /** It was told to stop, so to give it work is not the first thing to do. */
@@ -139,7 +140,7 @@ type Rest = {
 };
 
 /** The page of every agent, however it runs. */
-function Front({ one, line, title, tab: wanted, query, run, way, state, halting, isQuiet = false, menu = [], button, unread = 0, inbox, outbox, write, children }: Omit<Own, "hasAdmin"> & Rest) {
+function Front({ one, line, title, tab: wanted, query, run, runs, state, halting, isQuiet = false, menu = [], button, unread = 0, inbox, outbox, write, children }: Omit<Own, "hasAdmin"> & Rest) {
   const { agent } = line;
   const { me } = useSpace();
   const { go, link } = useGoing();
@@ -172,7 +173,7 @@ function Front({ one, line, title, tab: wanted, query, run, way, state, halting,
     <Page
       {...useFace(line)}
       title={title}
-      way={way}
+      way={[{ name: "Members", to: "/people" }]}
       tools={
         <>
           <Star place={agent} />
@@ -185,6 +186,7 @@ function Front({ one, line, title, tab: wanted, query, run, way, state, halting,
           <h1 id="title">
             <bdi>{title}</bdi>
           </h1>
+          {!joins && <div className="deep-state soft">{state}</div>}
           {!joins && (
             <div className="acts">
               {halting}
@@ -198,7 +200,6 @@ function Front({ one, line, title, tab: wanted, query, run, way, state, halting,
       }
     >
       <div className="of-agent one-agent">
-        {!joins && <div className="deep-state soft">{state}</div>}
         {joins === "back" && <Back agent={agent} program={programOf(line)?.name} />}
         {joins === "start" && <Start line={line} program={programOf(line)?.name} />}
         <Properties all={propertiesOf(line)} />
@@ -233,7 +234,7 @@ function Front({ one, line, title, tab: wanted, query, run, way, state, halting,
             {tab === "journal" && <ItsJournal agent={agent} />}
             {tab === "settings" && (
               <>
-                <ItsSettings one={one} run={run} asked={asked} onTrial={decides && isIn ? () => place(ON_TRIAL) : undefined} />
+                <ItsSettings one={one} run={run} runs={runs} asked={asked} onTrial={decides && isIn ? () => place(ON_TRIAL) : undefined} />
                 {line.trial && !line.trial.decide && isIn && <Trial line={line} title={title} trial={line.trial} decides={decides} />}
               </>
             )}
@@ -247,9 +248,11 @@ function Front({ one, line, title, tab: wanted, query, run, way, state, halting,
 function Overview({ one, line, tasks, children }: { one: One; line: Line; tasks: NonNullable<ReturnType<typeof useTasks>["lines"]>; children: ReactNode }) {
   const { agent, job } = line;
   const { me } = useSpace();
+  const { link } = useGoing();
   const { value } = useAnswer<Journal>(journalOf(agent, null, ACTS));
   const made = madeIn(value?.entries ?? []).slice(0, LATELY);
   const [ask] = asksOf(tasks);
+  const to = ask && link(taskAddress(ask.line.key));
   const next = sorted(tasks).open.filter(({ state }) => state === "open").slice(0, NEXT);
   return (
     <>
@@ -259,11 +262,16 @@ function Overview({ one, line, tasks, children }: { one: One; line: Line; tasks:
         </p>
       )}
       {ask && (
-        <Note action={<To to={taskAddress(ask.line.key)}>{me.role === "read" ? "Read it" : "Answer"}</To>}>
-          It asks: <b><bdi>{ask.asks}</bdi></b>
-        </Note>
+        <div className="its-ask" role="note">
+          <span>
+            It asks: <b><bdi>{ask.asks}</bdi></b>
+          </span>
+          <a className={me.role === "read" ? "button line" : "button main"} href={to?.href} onClick={to?.onOpen}>
+            {me.role === "read" ? "Read it" : "Answer"}
+          </a>
+        </div>
       )}
-      <Now agent={agent} works={one.works} isOut={line.stands === "out"} next={next} />
+      <Now agent={agent} works={one.works} isOut={line.stands === "out"} isQuiet={line.quiet === true} next={next} />
       <LastAnswers agent={agent} mayAsk={me.role !== "read"} />
       {made.length > 0 && (
         <Part name="Lately">

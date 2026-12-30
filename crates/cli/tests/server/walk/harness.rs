@@ -78,20 +78,26 @@ fn a_plugin_brings_its_page_and_takes_it_along() {
     let title = "DeepAgent <script>window.ran=1</script>";
     assert_eq!(tab.run("document.querySelector('h1').textContent"), title);
     assert_eq!(tab.run("window.ran === undefined"), true, "a title ran as a script");
-    let side = format!(
-        "[...document.querySelectorAll('#side a')].filter((it) => it.pathname.endsWith('{PAGE}')).map((it) => it.textContent)"
+    // Members leads there, and the list at the side has no line of its own for a plugin.
+    let way = format!(
+        "[...document.querySelectorAll('#main a')].filter((it) => it.pathname.endsWith('{PAGE}')).map((it) => it.textContent)"
     );
-    assert_eq!(tab.run(&side), json!([title]));
+    let side = way.replace("#main", "#side");
+    assert_eq!(tab.run(&side), json!([]));
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(words.contains("factkeep runner allow plugins/dsh"), "{words}");
+    let there = format!("All computers of {title}");
+    tab.go("/people", &format!("{way}.length === 1"));
+    assert_eq!(tab.run(&way), json!([there]));
     // No other space has it.
     let (mut other, _) = Tab::in_a_new_space("Bakery");
     other.go(PAGE, &format!("{WORDS}.includes('No approved plugin brings this page.')"));
-    assert_eq!(other.run(&side), json!([]));
+    other.go("/people", "document.querySelector('.coll li')");
+    assert_eq!(other.run(&way), json!([]));
 
     judge(&tab, "plugins/dsh", 1, "refuse");
     tab.go(PAGE, &format!("{WORDS}.includes('No approved plugin brings this page.')"));
-    assert_eq!(tab.run(&side), json!([]));
+    tab.go("/people", &format!("document.querySelector('.coll li') && {way}.length === 0"));
     tab.ends_clean();
 }
 

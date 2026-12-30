@@ -50,11 +50,15 @@ Whoever may write SHALL get a page for a new agent with a name, a choice of the 
 - **THEN** they come to its page in the marketplace
 
 ### Requirement: The space of an agent is seen where one is inside
-The side list SHALL show the pages and folders below an agent while a person is at one of them. They MUST be ordinary pages.
+The side list SHALL show an agent below Members, with its pages and folders, while a person is at one of them. That is the same for an agent that a plugin runs. The pages MUST be ordinary pages.
 
 #### Scenario: A person opens a page of an agent
 - **WHEN** a person opens a page below `agents/keeper`
 - **THEN** the side list shows it below the name of the agent, and the way at the top leads back to the agent
+
+#### Scenario: An agent that a plugin runs
+- **WHEN** a person opens the page of an agent that a plugin runs
+- **THEN** it stands below Members like each other agent, and its settings and Members lead to the page of that plugin with its computers
 
 #### Scenario: A person makes a page there
 - **WHEN** a person makes a new page in the space of an agent

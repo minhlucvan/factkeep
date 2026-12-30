@@ -10,6 +10,8 @@ import { Views } from "../../design/views.tsx";
 import { isSilent } from "../coming.ts";
 import { Page, Waiting } from "../frame/index.tsx";
 import { lookOfAgent, LOOKS, programOf } from "../looks.ts";
+import { pageAddressOf, useHarnessed } from "../harness/index.ts";
+import { To } from "../link.tsx";
 import { MEMBERS } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, isAgent, MAY, nameOf, plainTitle, whyOf, wholeTime } from "../words.ts";
@@ -54,9 +56,20 @@ export function People({ isTable }: { isTable: boolean }) {
       ) : (
         <Waiting why={why} />
       )}
+        <Computers />
       </div>
     </Page>
   );
+}
+
+/** The computers that run agents for a plugin stand on the page that it brings. */
+function Computers() {
+  const { pages } = useHarnessed();
+  return pages.map((page) => (
+    <p key={pageAddressOf(page)} className="soft small all-computers">
+      <To to={pageAddressOf(page)}>All computers of {page.title}</To>
+    </p>
+  ));
 }
 
 /** What each of them is and may do, below each other, so that one can compare. */

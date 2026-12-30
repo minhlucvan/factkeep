@@ -94,8 +94,25 @@
   flex: none;
   font-size: 0.875rem;
 }
-.of-agent :is(p, .deep-state) > a:not(.button),
-.of-agent .deep-state span > a,
+.of-agent p > a:not(.button),
+.deep-state a,
+.of-agent .properties a:not(.button),
 .of-agent .soft a {
   color: var(--act);
+}
+.its-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.its-ask > span {
+  flex: 1 1 260px;
+}
+.its-more > summary {
+  color: var(--soft);
+  cursor: pointer;
 }

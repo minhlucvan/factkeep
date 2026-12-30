@@ -12,7 +12,7 @@ import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { nameOf, namesIn } from "../words.ts";
-import { isItsPage, ItsHandbook, shownAt, SideAgents, useHarnessed } from "../harness/index.ts";
+import { isItsPage, ItsHandbook, shownAt } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
@@ -76,7 +76,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
           </PlaceMenu>
           <h2>Team</h2>
           <Team to="/people" name="Members" look={LOOKS.people} />
-          <OfAgents />
+          <OfAgent />
           <Team to="/tasks" name="Tasks" look={LOOKS.tasks} isHere={isAtTasks} />
           <Team to="/journal" name="Journal" look={LOOKS.journal} />
         </div>
@@ -89,30 +89,23 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
   );
 }
 
-/** The agent that somebody is at stands below the members, with its own pages. One that a plugin runs stands with that plugin. */
-function OfAgents() {
+/** The agent that somebody is at stands below the members, with its own pages, however it runs. */
+function OfAgent() {
   const { place, link } = useGoing();
-  const { agents, isKnown } = useHarnessed();
   const within = agentIn(place.path, hereOf(place));
-  const isRun = agents.some(({ line }) => line.agent === within);
-  const isAlone = within !== undefined && isKnown && !isRun;
-  const { value } = useAnswer<Agents>(isAlone ? AGENTS : null);
+  const { value } = useAnswer<Agents>(within === undefined ? null : AGENTS);
   const line = value?.agents.find(({ agent }) => agent === within);
+  if (within === undefined || !line) return null;
   return (
-    <>
-      {isAlone && line && (
-        <ul>
-          <li>
-            <Row look={lookOfAgent(line)} name={nameOf(within)} depth={1} {...link(`/${within}`)} isHere={place.path === `/${within}` && !isItsPage(shownAt(place.query))} more={<NewIn agent={within} />} />
-            <ul key={within}>
-              <ItsHandbook line={line} depth={2} />
-              <Places place={within} depth={2} isWithin />
-            </ul>
-          </li>
+    <ul>
+      <li>
+        <Row look={lookOfAgent(line)} name={nameOf(within)} depth={1} {...link(`/${within}`)} isHere={place.path === `/${within}` && !isItsPage(shownAt(place.query))} more={<NewIn agent={within} />} />
+        <ul key={within}>
+          <ItsHandbook line={line} depth={2} />
+          <Places place={within} depth={2} isWithin />
         </ul>
-      )}
-      <SideAgents within={within} more={(agent) => <NewIn agent={agent} />} pagesOf={(agent, depth) => <Places key="own" place={agent} depth={depth} isWithin />} />
-    </>
+      </li>
+    </ul>
   );
 }
 
