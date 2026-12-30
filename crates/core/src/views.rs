@@ -11,6 +11,7 @@ mod results;
 mod rows;
 mod slots;
 mod source;
+mod text;
 
 use factkeep_contract::{Property, ViewFile, ViewWork, WorkHow};
 
@@ -26,6 +27,7 @@ pub use results::{ViewAdded, ViewGives, ViewGroup, ViewResult, view_results};
 pub use rows::{
     ViewCell, ViewLack, ViewLand, ViewReader, ViewRow, ViewRows, ViewThing, view_follows, view_rows,
 };
+pub use text::with_view_words;
 
 /// A kind or a place that a view can read, with what its pages have.
 #[derive(Clone, Copy, Debug)]
@@ -184,3 +186,5 @@ mod reading_tests;
 mod result_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_tests;

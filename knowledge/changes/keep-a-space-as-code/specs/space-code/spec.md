@@ -14,6 +14,16 @@
 - **WHEN** an agent gets the space again
 - **THEN** the new name stands in the file, and the comments in it are still there
 
+#### Scenario: A view after a rename
+- **GIVEN** a view that names a property, with comments in its file, and a person who gave the property another name since
+- **WHEN** an agent gets the space
+- **THEN** the file of the view has the new name, and every other byte of it is as it was written
+
+#### Scenario: A view that needs something that is gone
+- **WHEN** a view names a property that was taken off its kind
+- **THEN** its file keeps that word, and the answer names the line and what is gone
+- **AND** the word never means another property that took the name since
+
 #### Scenario: What the agent may not read
 - **WHEN** there is a kind in a place that the agent may not read
 - **THEN** it is neither in the files nor named in any answer

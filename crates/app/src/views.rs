@@ -9,13 +9,16 @@ use factkeep_contract::{
 };
 use factkeep_core::{
     Field, FieldValue, KnownPage, KnownPages, ViewFollow, ViewHistory, ViewLand, ViewReader, ViewResult,
-    ViewRows, ViewSource, ViewStep, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, follow_problem,
-    standard, view_faults, view_follows, view_results, view_rows, view_went, with_view_names,
+    ViewRows, ViewSource, ViewThen, ViewThing, ViewWent, ViewWorld, Worked, day_of, follow_problem, standard,
+    view_follows, view_results, view_rows, view_went, with_view_names,
 };
-use toml::de::{DeTable, DeValue};
 
 use crate::load::Wanted;
-use crate::{Error, Facts, Seen, View, from_toml};
+use crate::{Error, Facts, Seen, View};
+
+mod text;
+
+pub use text::{ViewText, view_from_text, view_text_now};
 
 /// All that one reader may read for views, at one moment.
 ///
@@ -311,14 +314,7 @@ impl ViewGround {
         text: &str,
         others: &dyn Fn(&str) -> Option<ViewFile>,
     ) -> Result<ViewFile, Vec<String>> {
-        let view: ViewFile = from_toml(text).map_err(|wrong| vec![wrong])?;
-        let faults = self.with_world(others, |world| view_faults(name, &view, world));
-        if faults.is_empty() {
-            return Ok(view);
-        }
-        let table = DeTable::parse(text).ok();
-        let line = |at: &[ViewStep]| table.as_ref().and_then(|table| line(text, table.get_ref(), at));
-        Err(faults.iter().map(|fault| fault.in_words(line)).collect())
+        self.with_world(others, |world| view_from_text(name, text, world))
     }
 
     /// What a view that is stored with these names reads and works out for this reader. One with `over` needs
@@ -408,25 +404,4 @@ impl ViewGround {
         let reader = ViewReader { me: opened.me, today: &self.today, this: opened.this, set: opened.set };
         ask(&land, &reader)
     }
-}
-
-/// The line of a place in the file, from 1. A word has the line where it is written.
-fn line(text: &str, table: &DeTable<'_>, at: &[ViewStep]) -> Option<usize> {
-    let mut start = None;
-    let mut here: Option<&DeValue<'_>> = None;
-    for step in at {
-        let (place, value) = match step {
-            ViewStep::Word(word) => {
-                let table = here.map_or(Some(table), DeValue::as_table)?;
-                let (key, value) = table.get_key_value(word.as_str())?;
-                (key.span().start, value)
-            }
-            ViewStep::At(number) => {
-                let value = here?.as_array()?.get(*number)?;
-                (value.span().start, value)
-            }
-        };
-        (start, here) = (Some(place), Some(value.get_ref()));
-    }
-    Some(1 + text.get(..start?)?.matches('\n').count())
 }

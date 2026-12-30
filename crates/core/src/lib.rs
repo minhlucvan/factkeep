@@ -166,7 +166,7 @@ pub use views::{
     ViewLack, ViewLand, ViewOtherUnit, ViewReader, ViewResult, ViewRow, ViewRows, ViewSource, ViewStep,
     ViewThen, ViewThing, ViewTold, ViewWent, ViewWorld, follow_problem, nesting_problem, part_problem,
     setting_problem, view_faults, view_follows, view_names, view_results, view_rows, view_went,
-    with_view_names,
+    with_view_names, with_view_words,
 };
 pub use walls::{Moved, Readers, Rights, Sight, Wall, Walls};
 pub use word_edits::{WordEdits, nearly, once};
