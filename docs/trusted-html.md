@@ -1,25 +1,53 @@
 # Trusted HTML
 
-A page or view in HTML can be a map, a drawing board or a tool that somebody already made. Its scripts stay off until a person says **Run it**. When they run, they run apart from Factkeep, at the author's risk. Factkeep does not check what a script does, and nobody can.
+A page or view in HTML can be a map, a drawing board or a tool that somebody already made. Its scripts stay off until a person runs that exact version, with **Run it** in its line. When they run, they run apart from Factkeep, at the author's risk. Factkeep does not check what a script does, and nobody can.
 
 ## What you see
 
-A page or view in HTML shows at once without its scripts, as before. Above it stands one line:
+A page or view in HTML shows at once without its scripts, as before. Above it stands one line: who made it, what its scripts are doing, who trusted them, and the buttons.
 
 > Penna made this page. Its scripts are off. **Run it**
 
-**Run it** asks once for each exact version:
+A view says `Penna made this view. Its scripts are off. **Run it**`. An HTML file that a person put in says `Ana put this page in. Its scripts are off. **Run it**`, or `You put this page in.` when you did.
+
+The line tells the state of the scripts of that exact version:
+
+- `Its scripts are off.` — nobody trusted this version for you, or for everybody who may read it.
+- `Its scripts run.` — they run for you now. The line also says who trusted them: `Ana trusted this for everybody.`, `You trusted this for everybody.`, or `You trusted this.`
+- `Its scripts are stopped.` — you pressed **Stop**. **Run it** in the line brings the frame back without another question, while the version is still trusted.
+- `Scripts are switched off here.` — whoever runs the server switched scripts off for this space, or the view is switched off. There is no **Run it**.
+- `... It is shown without scripts, forms or network.` — the app cannot read the trust of this version now. Nothing runs and there is no **Run it**.
+
+In a view of a past day whose scripts are off, the line adds `In a view of a past day, scripts run only if you trusted this version yourself.`
+
+**Stop** ends the frame on your screen and the line says `Its scripts are stopped.` It does not take trust away; **Take it back** in the line does that, and stands there while you have trust in this version. **Stop** is in the line while the scripts run.
+
+While a frame runs, the app asks the server about its trust every 1.5 seconds. A trust taken back, a view switched off or the server switch then stops the frame, and the line says `Its scripts are off.` or `Scripts are switched off here.` A read through the frame's bridge is refused at once when the trust is gone.
+
+When the scripts are off and there is a **Run it** in the line, it asks once for each exact version:
 
 > **Do you trust this page?**
-> It holds scripts that Penna wrote. Factkeep has not checked what they do.
 >
-> - It reads: Stock and Price of all Varieties, as far as you may read them
-> - It can reach: `cdn.example.org`. **What it reads could be sent there**
-> - It cannot get your login, or any other page
+> - It holds scripts that Ana wrote. Factkeep has not checked what they do.
+> - It reads nothing from the space.
+> - It can reach no other address.
+> - It cannot get your login, or any other page.
+> - It can look like something else, such as a login. Never type a password in it.
 >
 > Run it for me · Run it for everybody · See the script · No
 
-**Run it for everybody** stands there only for a person who may approve where the page or view stands. Then other people read who trusted it, and are not asked. **See the script** shows what will run. **No** leaves the scripts off.
+For a view, the title is **Do you trust this view?** and the reads are those of its `view.toml`, such as `It reads the title, Row and Variety of all Beds, as far as you may read them.` A view that reads nothing says `It reads nothing from the space.` The maker is named as the app names them: a person as `Ana`, and an agent by the short name of its key, such as `penna`. The line above capitalises that name, as in `Penna made this page.`
+
+The line about addresses is one of these:
+
+- `It can reach no other address.`
+- `It can reach https://cdn.example.org. What it reads could be sent there.`
+- `It can reach anywhere. It can send what it reads to anyone.`
+- `It can reach anywhere and https://cdn.example.org. It can send what it reads to anyone.`
+
+**Run it for everybody** stands there only for a person who may approve where the page or view stands, and never in a view of a past day. Then other people read `Ana trusted this for everybody.` and are not asked. **Run it for me** runs the scripts for you alone. **See the script** opens what will run: for a view, the file of its `html` look and the `.js` and `.mjs` files in its folder; for a page, its HTML. The button changes to **Hide the script**. **No** closes the question with the scripts left off. When you say yes, the app says `It runs for you.` or `It runs for everybody who may read it.`
+
+When scripts are switched off (by the server for this space, or with the view), the question says `Scripts are switched off here, so nothing will run.` and its buttons are dimmed. If neither way to run is offered, it says `Only a person who may read this can run its scripts.`
 
 **What a view in HTML reads is worked out with your rights.** Rows that are hidden from you are not there for its script either. A page in HTML has no named reads; a view in HTML has the reads of its `view.toml`.
 
@@ -27,15 +55,19 @@ A page or view in HTML shows at once without its scripts, as before. Above it st
 
 **Trust is a decision about scripts, not an approval of the page.** It is kept with the page, with a history, and every version has its own. A page can be trusted and still wait for a yes; an approved page can have its scripts off.
 
-- **For me.** Any person who may read the page or view can run it for themselves. Then it runs for that person alone, and for everybody else it stays without scripts.
-- **For everybody.** Only a person who may approve there can run it for everybody. Then it runs for all who may read it, and they see who trusted it.
+- **For me.** Any person who may read the page or view can run it for themselves, with **Run it for me**. Then it runs for that person alone, and for everybody else it stays without scripts.
+- **For everybody.** Only a person who may approve there can run it for everybody, with **Run it for everybody**. Then it runs for all who may read it, and they see who trusted it.
 - **An agent can never give trust,** by any door, whatever its key allows. A mandate does not cover it either.
-- **Whoever gave trust can take it back.** Taking back one person's trust stops it for that person; for everybody it stops when no person who may approve still trusts that version for everybody. If the person who trusted it for everybody may no longer approve there, their trust no longer counts.
-- **A view can also be switched off** everywhere on its own page. That stops its scripts too. Whoever runs the server can switch scripts off for all spaces or for one space at its start.
+- **Whoever gave trust can take it back** with **Take it back** in the line. It takes back your trust for everybody when that still counts, else your own; when you gave both, it stands there again for your own after it takes back the one for everybody. Your own trust taken back stops the scripts for you unless somebody else trusts that version for everybody. Your trust for everybody taken back stops them for everybody unless another person who may approve there still trusts that version for everybody. If the person who trusted it for everybody may no longer approve there, their trust no longer counts.
+- **A view can also be switched off** everywhere on its own page. That stops its scripts too; the line says `Scripts are switched off here.` Whoever runs the server can switch scripts off for all spaces or for one space at its start.
+
+When you take trust back, the app says `Your trust is taken back.` or, for a trust for everybody, `Your trust for everybody is taken back.`
+
+**Run it for me** is about scripts. It is not **Only for me**, which keeps a copy of a view on your own desk; see [Views](views.md#a-view-only-for-you). A personal copy of a view in HTML has limits of its own: see [Limits](#limits) below.
 
 **Trust is for one exact version.** Every file of a page or view is part of its version. A change to any of them makes a new version, and trust does not go along: the new version runs for nobody until a person trusts it. The old version keeps the trust it had.
 
-**In a past view,** asked as of a day or public by a day, scripts stay off unless you yourself trusted that exact version, for yourself or for everybody. Another person's trust for everybody does not count there.
+**In a past view,** asked as of a day or public by a day, scripts stay off unless you yourself trusted that exact version, for yourself or for everybody. Another person's trust for everybody does not count there. The line adds `In a view of a past day, scripts run only if you trusted this version yourself.` while its scripts are off, and the question does not offer **Run it for everybody**.
 
 ## What a script can do, and cannot
 
@@ -48,30 +80,31 @@ It can still look like another page, such as a login. **Never type a password or
 A view in HTML reads rows through the view bridge that Factkeep adds to a trusted view. `view.toml` lists its reads, each by a name. Inside the page:
 
 - `await factkeep.read("beds")` gives the fields and rows of the read named `beds`, worked out for whoever opened the view, at the exact trusted version. It gives only the fields that `view.toml` names, and says which page each row came from. A name that is not in `view.toml` gives the same "not found" error as a name that is not there.
-- `factkeep.on("beds", callback)` tells your script when the rows of that read change, so that it can read them again and draw them. Each read uses the rights of whoever looks and the exact version.
-- **Actions are not in 0.4.** A script can only read. It cannot change a page, make a task, ask Factkeep to act in your name, or ask for an action outside the frame.
+- `factkeep.on("beds", callback)` calls `callback` with the read when its rows change, and the callback gets the rows then, so it can draw them. The call returns a function that ends the watch. Each read uses the rights of whoever looks and the exact version.
+- **Actions are not in 0.4.** A script can only read. It cannot change a page, make a task, ask Factkeep to act in your name, or ask for an action outside the frame. The `factkeep` object in the frame has only `read` and `on`.
 
-The address of a running frame carries a ticket for that exact version and the person who opened it. Anybody who has that address while the server remembers it can read its named rows and files; do not pass it on. A page in HTML has no named reads and no `may_reach`; only a view has them.
+The address of a running frame carries a ticket for that exact version and the person who opened it. The frame's page itself needs a signed-in person who may read that version; the bridge and file addresses under it need only the ticket. While the server remembers the frame (the last 1,000 open frames), anybody who has that ticket can read its named rows and files as the person who opened it; do not pass it on. A page in HTML has no named reads and no `may_reach`; only a view has them.
 
 ### Only the addresses its view names
 
-A view says in `view.toml` which addresses its scripts may reach, in `may_reach`, such as `may_reach = ["https://cdn.example.org"]`. When it is missing or empty, the script reaches no other site. When it names an address, the script can load from and send to that address, and the question names each one with **What it reads could be sent there**.
+A view says in `view.toml` which addresses its scripts may reach, in `may_reach`, such as `may_reach = ["https://cdn.example.org"]`. When it is missing or empty, the question says `It can reach no other address.` and the script reaches no other site. When it names an address, the script can load from and send to that address, and the question says `It can reach <address>. What it reads could be sent there.` for each address that it names.
 
-`may_reach = ["anywhere"]` is allowed. The question then says that the script can send what it reads to anyone. Use it only when the view really needs the whole internet. **A library can be handed in with the view instead**, in the same folder, and then no address is needed.
+`may_reach = ["anywhere"]` is allowed. The question says `It can reach anywhere. It can send what it reads to anyone.` Use it only when the view really needs the whole internet. **A library can be handed in with the view instead**, in the same folder, and then no address is needed.
 
 ## Stop it, and switch scripts off
 
-- **Stop** in the line above a running frame ends it on your screen now. Opening the page again runs it again if the version is still trusted.
-- **Take trust back** on the page or view itself, or switch the view off, when you want it to stop for good. Then the next look shows it without scripts, and an open frame stops when it next asks for its rows or files.
-- **Whoever runs the server can switch scripts off for all spaces** with `factkeep server run --no-scripts`, or for one space with `factkeep server run --no-scripts-in SPACE`. `factkeep server new` takes the same options. The switches are read when the server starts; in those spaces no script runs, also where a person trusted it. The trust decisions stay, and count again for that exact version when the server starts without the switch.
+- **Stop** in the line above a running frame ends it on your screen now, and the line says `Its scripts are stopped.` **Run it** in the line brings it back without another question while the version is still trusted; opening the page again also runs it again. **Stop** does not take trust away.
+- **Take it back** in the line takes back the trust you gave; [Who may trust, and take it back](#who-may-trust-and-take-it-back) says what then stops. An open frame stops when its trust is gone: the app asks about it every 1.5 seconds and each bridge read is refused at once. When no trust remains for you, the next look shows it without scripts.
+- Switch the view off on its own page, or switch scripts off on the server, when you want it to stop everywhere. The line says `Scripts are switched off here.` and there is no **Run it**.
+- **Whoever runs the server can switch scripts off for all spaces** with `factkeep server run --no-scripts`, or for one space with `factkeep server run --no-scripts-in SPACE`, which may be said more than once. `factkeep server new` takes the same options. The switches are read when the server starts; in those spaces no script runs, also where a person trusted it. The trust decisions stay, and count again for that exact version when the server starts without the switch.
 
 ## For agents: an HTML view that brings its library
 
-**Agents never trust scripts and never approve a view.** You write the files and hand them in; a person reads them, approves the view, and presses **Run it**. A person can also take trust back, and whoever runs the server can switch scripts off.
+**Agents never trust scripts and never approve a view.** You write the files and hand them in; a person reads them, approves the view, and chooses **Run it for me** or **Run it for everybody**. A person can also take trust back with **Take it back**, and whoever runs the server can switch scripts off.
 
 1. **Make a folder for the view,** such as `bed-board`, with `view.toml`, `README.md`, the HTML file, and any JavaScript, CSS or library it uses. It is handed in as `views/NAME`. An `html` look names its file. The reads you will ask from JavaScript are the same `[read.NAME]` entries that a view has; only the fields you name there are given. Put your library in the folder too, so the view needs no address.
 2. **Try the file** with `view.try` until `view.toml` has no faults. It checks `view.toml`, not your scripts. Check the HTML and JavaScript in a browser yourself.
-3. **Hand in the folder** as an artifact at `views/NAME`, with `factkeep artifact put views/NAME FOLDER --title "Title"`. A task can push the same folder. `view.save` sends `view.toml` and `README.md`, not new HTML or script files; hand in the whole folder when the view has other files. Ask a person to open the view, say yes to its version, and press **Run it**.
+3. **Hand in the folder** as an artifact at `views/NAME`, with `factkeep artifact put views/NAME FOLDER --title "Title"`. A task can push the same folder. `view.save` sends `view.toml` and `README.md`, not new HTML or script files; hand in the whole folder when the view has other files. Ask a person to open the view, say yes to its version, and choose **Run it for me** or **Run it for everybody**.
 4. **Change it** by handing the folder in again with `--saw` the version you read. Any changed file is a new version, and the new version runs for nobody until a person trusts it again.
 
 **Rules for the script:**
@@ -173,7 +206,7 @@ END
 
 Hand the folder in with `factkeep artifact put views/bed-board bed-board --title "Where our beds are"`.
 
-A person then opens the view, approves its version, and presses **Run it**. Changing any of these files makes a new version, which needs a person's trust again.
+A person then opens the view, approves its version, and chooses **Run it for me** or **Run it for everybody**. Changing any of these files makes a new version, which needs a person's trust again.
 
 ## Limits
 
@@ -181,7 +214,8 @@ A person then opens the view, approves its version, and presses **Run it**. Chan
 - **With an address in `may_reach`, what the script reads can leave.** `may_reach = ["anywhere"]` lets it send what it reads to anyone; the question says so.
 - **No address is not proof that nothing gets out.** The frame is closed as far as browsers allow, but browsers have faults and nobody can prove that no data leaves.
 - **A script can be slow,** and can make the tab slow. Use **Stop** in its line.
-- **Not everybody can use it.** Keyboard use, screen readers, phones and the look are up to the author. A view that reads rows can still be shown as a table.
+- **Not everybody can use it.** Keyboard use, screen readers, phones and the look are up to the author. A view that reads rows can still be shown as a table with **Show as a table**.
+- **A view only for me does not keep its HTML.** **Only for me** keeps only `view.toml` and `README.md` on your desk, and no HTML, CSS, JavaScript or other files. The HTML look of a personal copy uses the view for all at the version number of the personal copy: that version may be missing, so the HTML look is missing, or it may be a different for-all version from the one the copy came from, so it shows another HTML. Your copy's own reads count for its other looks and its table, not for its HTML frame; the frame's HTML, its reads and its `may_reach` are the for-all version's. So **Yours** marks your copy, and its HTML look is not yours. See [Views](views.md#a-view-only-for-you).
 - **Agents and mandates cannot trust scripts.** Trust belongs to an exact version and to one person or everybody. A view switched off, a past view not trusted by you, or a server with scripts switched off runs no script.
 - **Actions, and scripts that change Factkeep, are not in 0.4.** Scripts can only read the rows their view names.
 - [Limits](limits.md#trusted-html) has the whole list, including what was not tried.
