@@ -31,7 +31,11 @@ export function Whole({ one, onRead, onHidden, children }: { one: WaitingOne; /*
   const files = review?.kind === "folder" && !trashed ? filesOf(review) : undefined;
   const isRead = isMade ? read.has("") : !files || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
   const isOld = review !== undefined && review.moved.length > 0;
-  const { value: page, why: whyNoPage } = useAnswer<Page>(isOld && !review.unreadable ? pageOf(key) : null);
+  const isLike = review !== undefined && !trashed && part?.isLikeFolder(review.text) === true;
+  const { value: here, why: whyNoPage } = useAnswer<Page>((isOld || isLike) && !review.unreadable ? pageOf(key) : null);
+  const page = isOld ? here : undefined;
+  /** Whether it is still open if the words beside it are only those of the program of a folder. */
+  const isAsking = isLike && !here && !whyNoPage;
   // The page can have gone on while this stood here. Its version says so.
   const old = isOld && page?.version === version && staysAsItIs(page) ? page : undefined;
   const below = old?.below ?? [];
@@ -41,7 +45,7 @@ export function Whole({ one, onRead, onHidden, children }: { one: WaitingOne; /*
   const [first, setFirst] = useState<string>();
   if (old && first === undefined) setFirst(now);
   const isSame = first === now;
-  const isAll = review !== undefined && part !== undefined && review.unreadable === undefined && isRead;
+  const isAll = review !== undefined && part !== undefined && review.unreadable === undefined && isRead && !isAsking;
   const may = isAll && !review.unchecked && (!isOld || (old !== undefined && isSame && isAllThere(below, compared)));
   useEffect(() => {
     onRead(may, old?.moved);
@@ -58,7 +62,7 @@ export function Whole({ one, onRead, onHidden, children }: { one: WaitingOne; /*
   const { CoversBox, coversOf, Marked, Warnings } = part;
   // That it came out of its own task is no news.
   const evidence = review.evidence.filter(({ source, quote }) => source !== one.task || quote);
-  const covers = coversOf({ ...besideWork(review, story?.line.own_page), evidence }, undefined, {}, called?.names);
+  const covers = coversOf({ ...besideWork(review, story?.line.own_page), evidence }, undefined, {}, called?.names, isAsking || (isLike && here?.version === version && part.isOnlyFolder(review.text, here.from_file)));
   const isNew = before === undefined;
   const told = withoutSaid(withoutTitle(review));
   const at = { name: key, version };

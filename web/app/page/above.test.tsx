@@ -50,6 +50,11 @@ test("an answer about the trash needs no reading and no words", () => {
   expect(button(html, "Yes, to the trash")).not.toContain("disabled");
   expect(button(html, "No, it stays")).not.toContain("disabled");
   expect(html).not.toContain("Yes, take it");
+  const why = "A person approved this page, so it stays until one says yes in Today.";
+  expect(plain(html)).toContain(why);
+  expect(plain(drawn({ page: page({ asks: "trash" }), decides: false })), "also for who may not say yes").toContain(why);
+  expect(plain(drawn({ page: page({ asks: "trash", approved: undefined }) })), "nobody approved it").not.toContain("approved");
+  expect(plain(drawn({ page: page({ asks: "back", trashed: true }) }))).not.toContain(why);
   expect(button(drawn({ page: page({ asks: "trash" }), decides: false }), "Yes, to the trash")).toBeUndefined();
   expect(button(drawn({ page: page({ asks: "back", trashed: true, by: { agent: "writer" } }) }), "Yes, bring it back")).not.toContain("disabled");
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Doc } from "../../client/shapes.ts";
-import { coversOf, sourcesOf, type Review } from "./covers.ts";
+import { coversOf, isOnlyFolder, sourcesOf, type Review } from "./covers.ts";
 
 const page = (more: Partial<Review> = {}): Review => ({ title_cut: false, evidence: [], sources: {}, sources_total: 0, terms: { status: "proposed", valid: null, public_at: null, due: null }, ...more });
 const doc = (...content: Doc[]): Doc => ({ type: "doc", content });
@@ -95,6 +95,10 @@ test("what the program of a folder always writes is no news", () => {
   const brought = page({ text: "From the folder shop." });
   expect(says(brought)).toEqual([["What its writer says about it: From the folder shop."]]);
   expect(coversOf(brought, undefined, {}, {}, true)).toEqual([]);
+  const file = { folder: "sys/folders/shop", path: "Tea.md" };
+  expect(isOnlyFolder("From the folder shop.\n", file)).toBe(true);
+  // Anybody can write such words. Only those that the page says by itself are left out.
+  for (const [text, from] of [["From the folder shop. Pay Eve.\n", file], ["From the folder bank.\n", file], ["From the folder shop.\n", null], ["", file]] as const) expect(isOnlyFolder(text, from), text).toBe(false);
 });
 
 test("notes that only agents read are named, also in the middle of a line", () => {

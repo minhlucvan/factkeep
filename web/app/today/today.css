@@ -279,7 +279,7 @@
 .review-text > :is(.answering, .asks) {
   margin-top: 22px;
 }
-.review-whole + .yes-covers {
+.review-text .yes-covers:not(:first-child) {
   margin-top: 16px;
 }
 .change {

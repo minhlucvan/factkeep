@@ -18,7 +18,7 @@ import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { signedBy } from "../work/index.tsx";
 import { runWith, whyOf } from "../words.ts";
 import { Above, RulesRest } from "./above.tsx";
-import { coversOf, sourcesOf } from "./covers.ts";
+import { coversOf, isOnlyFolder, sourcesOf } from "./covers.ts";
 import type { Writing } from "./editor/index.tsx";
 import { isBlank } from "./blank.ts";
 import { useMadeIn, type OfWork } from "./of-work.tsx";
@@ -108,7 +108,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const { value: called } = useAnswer<Called>(calledOf([...(review ? sourcesOf(review) : []), ...mandatesOf(page, review), ...[...(page.values ?? []), ...(page.moved ?? [])].map(({ key }) => key)]));
   // That a draft came out of its own task is no news.
   const evidence = review?.evidence.filter(({ source, quote }) => quote || source !== taskOfDraft(key));
-  const covers = review && evidence ? coversOf({ ...review, evidence }, page.doc, page.links, called?.names, page.only_words_of_folder) : [];
+  const covers = review && evidence ? coversOf({ ...review, evidence }, page.doc, page.links, called?.names, page.only_words_of_folder || isOnlyFolder(review.text, page.from_file)) : [];
   const isSaved = useIsSaved(writing, version);
   const again = [...touched, ...(question ? [question] : []), ...(plan ? [jobOf(plan.task), taskOf(plan.task), TODAY] : [])];
   const { act, approve, refuse, refuseNow, pen } = useDeciding(key, review, again);

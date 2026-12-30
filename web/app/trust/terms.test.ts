@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { MandateLine, MandateSays } from "../../client/shapes.ts";
-import { asTree, inGroups, limitsOf, changeOf, originOf, readTerm, termsOf } from "./terms.ts";
+import { asTree, inGroups, limitsOf, changeOf, originOf, readTerm, termsOf, wasIn } from "./terms.ts";
 
 const SAYS: MandateSays = { until: "2026-06-30", covers: { scope: "shop/market", from: ["agents/reader"] }, per_day: 20, sample: 5, corrections: { allowed: 2, of_last: 50 }, check: [{ rule: "moves-at-most", percent: 20 }, { rule: "new-only" }] };
 const said = (says: MandateSays) => termsOf(says).map(({ name, words }) => `${name}: ${words}`);
@@ -9,7 +9,7 @@ const line = (mandate: string, own: Partial<MandateLine> = {}): MandateLine => (
 
 test("each property is one line in plain words", () => {
   expect(said(SAYS)).toEqual([
-    "Where: shop/market",
+    "Where: Market",
     "Who: reader",
     "Until: 30 Jun 2026",
     "Changes a day: at most 20",
@@ -19,6 +19,17 @@ test("each property is one line in plain words", () => {
     "Pauses by itself: after 3 corrections among the last 50",
   ]);
   expect(said({ until: "2026-06-30", covers: { from: ["agents"] }, over_people: true }).slice(0, 2)).toEqual(["Where: everything here", "Who: all agents"]);
+});
+
+test("a place has its name, and leads there, and two with the same name are told apart", () => {
+  const where = (scope: string, called = {}) => termsOf({ ...SAYS, covers: { scope, from: ["agents"] } }, called)[0]!;
+  expect(where("notes/suppliers")).toMatchObject({ words: "Suppliers", held: "notes/suppliers", place: "notes/suppliers" });
+  expect(where("notes/suppliers", { "notes/suppliers": "Who we buy from" }).words).toBe("Who we buy from");
+  expect(termsOf({ until: "2026-06-30", covers: { from: ["agents"] } })[0]!.place).toBeUndefined();
+  expect(wasIn(where("notes/suppliers"), where("notes/suppliers"))).toBeUndefined();
+  expect(wasIn(where("notes/customers"), where("notes/suppliers"))).toBe("Suppliers");
+  // A yes to another place may never look like a yes to the same one.
+  expect(wasIn(where("old/suppliers"), where("notes/suppliers"))).toBe("Suppliers (notes/suppliers)");
 });
 
 test("what someone typed becomes the change, and nothing else goes along", () => {

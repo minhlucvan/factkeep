@@ -523,6 +523,23 @@ a.nav {
   color: inherit;
   text-decoration: none;
 }
+/* The name of an agent for programs is there for whoever is at the line, as the signs of a row at the side. */
+.v-line {
+  position: relative;
+}
+.v-line:has(> .ib) > .v {
+  padding-inline-end: 38px;
+}
+.v-line > .ib {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+}
+@media (hover: hover) {
+  .v-line:not(:hover, :focus-within) > .ib {
+    opacity: 0;
+  }
+}
 #hist > p {
   padding: 10px;
   font-size: 0.8125rem;
