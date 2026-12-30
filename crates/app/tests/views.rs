@@ -3,6 +3,9 @@
 
 mod common;
 
+#[path = "views/attacks.rs"]
+mod attacks;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

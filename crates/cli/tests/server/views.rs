@@ -1,5 +1,7 @@
 //! Views over the server: the guide, a try, a draft, the yes, the switch, and what each reader sees.
 
+mod attacks;
+
 use serde_json::{Map, Value, json};
 
 use crate::actions::act;

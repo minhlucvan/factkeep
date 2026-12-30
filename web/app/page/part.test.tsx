@@ -48,3 +48,14 @@ test("a page asks nothing about the place of a view, and first brings what draws
   expect(asked).toEqual([]);
   expect(words).toBe("Opening…");
 });
+
+// No name, no address and no button may differ, or a page tells that a view stands there which one may not see.
+test("a view that one may not see leaves the same page as one that is gone, down to the last tag", () => {
+  const closed = { why: new Refusal(404, { code: "not_found", message: "no" }) };
+  const acts = { up: () => undefined, down: () => undefined, off: () => undefined };
+  const gone = drawn(<PartOfPage part={{ ...PART, to: "/none" }} page="notes/may" links={{ "/none": { to: null, many: 0 } }} />, {}).html;
+  const writes = { change: () => true, move: () => true, off: () => undefined };
+  expect(drawn(<PartOfPage part={{ ...PART, to: "/none" }} page="notes/may" links={{ "/none": { to: null, many: 0 } }} acts={writes} />, {}).html).toBe(gone);
+  for (const more of [{}, { set: { below: "600" } }, { acts }, { isAlone: true }])
+    expect(drawn(<ViewOnPage view="views/low" on="notes/may" title="What to look at" {...more} />, closed).html).toBe(gone);
+});

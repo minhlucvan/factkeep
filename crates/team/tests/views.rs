@@ -3,6 +3,9 @@
 
 mod common;
 
+#[path = "views/attacks.rs"]
+mod attacks;
+
 use std::sync::Arc;
 
 use common::{World, agent, ana, block_on, in_a_file, key, made, nothing, who};
