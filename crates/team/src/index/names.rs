@@ -103,6 +103,12 @@ impl Names {
         let links = task.outputs.iter_mut().chain(&mut task.earlier);
         let links = links.chain(&mut task.tips.used).chain(&mut task.tips.learned);
         links.chain(task.drafts.iter_mut().filter_map(|draft| draft.stands.as_mut())).for_each(link);
+        if let Some(order) = &mut task.order {
+            link(&mut order.page);
+        }
+        if let Some(follows) = &mut task.follows {
+            page(&mut follows.page);
+        }
         if let Some(plan) = &mut task.plan {
             plan.page.iter_mut().for_each(page);
             plan.approved.iter_mut().for_each(|yes| link(&mut yes.page));

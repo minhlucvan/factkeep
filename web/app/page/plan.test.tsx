@@ -86,13 +86,14 @@ test("a question has its choices and a line for another answer, and who may not 
   const asks = (more: object = {}) => [{ number: 1, text: "How many trays?", choices: ["40", "60"], holds: [2], ...more }];
   const html = drawn(<Questions task="t" page={{ key: "people/rules/plan", version: 2 }} all={asks()} />);
   expect(plain(html)).toContain("|One question for you|");
-  expect(button(html, "40")).toBeDefined();
+  const choice = /<input type="radio"[^>]* value="40"/;
+  expect(html).toMatch(choice);
   expect(html).toContain('placeholder="Another answer, or @ to ask somebody"');
   const work = drawn(<Questions task="t" page={{ key: "people/rules/plan", version: 2 }} all={asks()} />, "work");
-  expect(button(work, "40")).toBeUndefined();
+  expect(work).not.toMatch(choice);
   expect(work).toContain('placeholder="@ asks somebody"');
   const answered = drawn(<Questions task="t" page={{ key: "people/rules/plan", version: 2 }} all={asks({ answer: { question: "", answer: "60", by: "people/ines", at: "" } })} />);
   expect(plain(answered)).toContain("|60|");
   expect(plain(answered)).toContain("Ines");
-  expect(button(answered, "40")).toBeUndefined();
+  expect(answered).not.toMatch(choice);
 });

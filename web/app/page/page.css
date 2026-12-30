@@ -1177,6 +1177,50 @@ main:has(> #pan) > :is(#bar, #news) {
   gap: 8px;
   margin: 8px 0 2px;
 }
+.answering {
+  margin: 0 0 22px;
+}
+.answering h2 {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+}
+.answering > .choices {
+  margin-top: 12px;
+}
+.prop > .value > .tag {
+  min-height: 0;
+  padding-block: 2px;
+  margin-block: 3px;
+}
+.answering label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.answering label input {
+  margin: 0 7px 0 0;
+  accent-color: var(--act);
+}
+.answering label:has(:checked) {
+  border-color: var(--act);
+}
+.answering label:has(:focus-visible) {
+  outline: 2px solid var(--act);
+  outline-offset: 1px;
+}
+/* What an agent saw for a box. */
+.seen {
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.8125rem;
+  user-select: none;
+}
+.seen.bad {
+  color: var(--bad);
+}
+.props:has(+ .props) {
+  margin-bottom: 0;
+}
 /* What there is to know about a step. It warns of nothing. */
 .beside-step {
   color: var(--soft);

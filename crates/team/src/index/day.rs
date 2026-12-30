@@ -75,8 +75,8 @@ impl Index {
 
     /// A proposal that something waits for, and that nobody decided on.
     fn undecided_of(&self, key: &Key) -> Option<NeedsYes> {
-        // Its job asks for the yes, or it is over.
-        if self.plans.contains_key(key) {
+        // Its job asks for the yes, or it is over. Whether a plan may go to the trash is asked here.
+        if self.plans.contains_key(key) && self.asks(key).is_none() {
             return None;
         }
         let draft = self.drafts.get(key)?;
@@ -184,7 +184,7 @@ impl Index {
     }
 
     /// What someone wants for a page and only a person decides.
-    fn asks(&self, key: &Key) -> Option<Asks> {
+    pub fn asks(&self, key: &Key) -> Option<Asks> {
         self.pages.get(key)?.asks
     }
 

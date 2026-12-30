@@ -1,11 +1,11 @@
 import { useState, type ReactElement } from "react";
 
-import type { Agents, Members, Places, TaskIs, TaskLine } from "../../client/shapes.ts";
+import type { Agents, Members, Places, TaskLine } from "../../client/shapes.ts";
 import { Menu, type MenuItem } from "../../design/menu.tsx";
 import { AGENTS, MEMBERS, placesIn } from "../questions.ts";
 import { useAnswer, useSpace } from "../using.tsx";
 import { isAgent, nameOf, placeName } from "../words.ts";
-import { movesOf, STANDS } from "./people.ts";
+import { movesOf, STANDS, type Standing } from "./people.ts";
 
 /** Whoever can do it: the people first, then the agents, and nobody in particular. */
 export function WhoMenu({ trigger, at, onChoose }: { trigger: ReactElement; at: string | null; onChoose: (who: string | null) => void }) {
@@ -30,9 +30,9 @@ export function PageOfMenu({ trigger, at, onChoose }: { trigger: ReactElement; a
 }
 
 /** Where it goes. What nobody can do by hand is not offered. */
-export function StateMenu({ trigger, line, onChoose }: { trigger: ReactElement; line: TaskLine; onChoose: (to: TaskIs) => void }) {
+export function StateMenu({ trigger, line, onChoose }: { trigger: ReactElement; line: TaskLine; onChoose: (to: Standing) => void }) {
   const { me } = useSpace();
   const moves = movesOf(line, me);
   if (!moves.length) return trigger;
-  return <Menu trigger={trigger} groups={[{ items: moves.map((to) => ({ id: to, name: to === "dropped" ? "Drop it" : STANDS[to].words, sign: to === "done" ? "check" : to === "dropped" ? "close" : "forward", isBad: to === "dropped" })) }]} onChoose={(id) => onChoose(id as TaskIs)} />;
+  return <Menu trigger={trigger} groups={[{ items: moves.map((to) => ({ id: to, name: to === "dropped" ? "Drop it" : to === "writing" ? "Take it back" : STANDS[to].words, sign: to === "done" ? "check" : to === "dropped" ? "close" : to === "writing" ? "back" : "forward", isBad: to === "dropped" })) }]} onChoose={(id) => onChoose(id as Standing)} />;
 }

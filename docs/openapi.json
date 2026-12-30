@@ -598,6 +598,13 @@
         "additionalProperties": false,
         "description": "What a person says about a task.",
         "properties": {
+          "answers": {
+            "description": "The answers to the questions that an agent asked before it began. Each comes onto the page of the task in the name\nof this person, and becomes part of the order. What is left out stays open, and the agent hears so.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerTo"
+            },
+            "type": "array"
+          },
           "drop": {
             "default": false,
             "description": "Drops the task, whatever its state, unless it is finished. Otherwise it is open again.",
@@ -612,14 +619,14 @@
             "description": "The task."
           },
           "text": {
-            "description": "The answer, or why it is dropped.",
+            "default": "",
+            "description": "The answer, or why it is dropped. It can be empty for a task with `questions`: then it begins with what is there.",
             "type": "string"
           }
         },
         "required": [
           "task",
-          "saw",
-          "text"
+          "saw"
         ],
         "type": "object"
       },
@@ -642,6 +649,25 @@
         },
         "required": [
           "task",
+          "question",
+          "answer"
+        ],
+        "type": "object"
+      },
+      "AnswerTo": {
+        "additionalProperties": false,
+        "description": "The answer to one question of an agent. It goes by the words of the question.",
+        "properties": {
+          "answer": {
+            "description": "The answer: one of those to choose from, or any other words.",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question.",
+            "type": "string"
+          }
+        },
+        "required": [
           "question",
           "answer"
         ],
@@ -1003,13 +1029,20 @@
             "description": "The claim."
           },
           "question": {
-            "description": "What a person must decide.",
+            "default": "",
+            "description": "What a person must decide. It can be empty if there are `questions`.",
             "type": "string"
+          },
+          "questions": {
+            "description": "What you want to know before you begin, all in one go: at most five, each with at most four answers to choose from.\nOnly for a task with a page of its own.",
+            "items": {
+              "$ref": "#/components/schemas/WorkQuestion"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "held",
-          "question"
+          "held"
         ],
         "type": "object"
       },
@@ -1594,7 +1627,7 @@
             "description": "The page below which its page comes. Without one it comes at the top."
           },
           "done_when": {
-            "description": "When it is done, one line each.",
+            "description": "When it is done, one line each. Each becomes a box at the end of its page.",
             "items": {
               "type": "string"
             },
@@ -1612,13 +1645,22 @@
             "type": "boolean"
           },
           "text": {
-            "description": "What the person needs. The words are kept as they are. If they begin with a name such as `@penna`, the job is for\nthat one. Else any agent of the space can take it.",
+            "default": "",
+            "description": "What the person needs. The words are kept as they are. If they begin with a name such as `@penna`, the job is for\nthat one. Else any agent of the space can take it. It can be empty for a page that is still\nwritten.",
             "type": "string"
+          },
+          "title": {
+            "description": "What it is called. Without one, the first words of `text`, or \"Untitled\" for a page that is still written and empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writing": {
+            "description": "Whether the person still writes on its page. Then nobody can take it before it is handed over with `task.give`. The\ntext of such a page names nobody, so an `@` in front stays words.",
+            "type": "boolean"
           }
         },
-        "required": [
-          "text"
-        ],
         "type": "object"
       },
       "BeginPage": {
@@ -2183,6 +2225,12 @@
             "description": "Who asked for it.",
             "type": "string"
           },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "begun": {
             "anyOf": [
               {
@@ -2370,6 +2418,10 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Its newest version."
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2380,6 +2432,72 @@
           "asked_by",
           "state",
           "changed_at"
+        ],
+        "type": "object"
+      },
+      "BoxSeen": {
+        "additionalProperties": false,
+        "description": "What an agent saw for one box of its order. It goes by the words of the box, so with other words it says nothing.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "box": {
+            "description": "The words beside the box.",
+            "type": "string"
+          },
+          "by": {
+            "description": "The agent.",
+            "type": "string"
+          },
+          "is": {
+            "description": "Whether the agent says that it is true.",
+            "type": "boolean"
+          },
+          "saw": {
+            "description": "What it saw, such as \"152 words\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "box",
+          "is",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "BoxShown": {
+        "description": "One box of a page of work.",
+        "properties": {
+          "box": {
+            "description": "The words beside it.",
+            "type": "string"
+          },
+          "heading": {
+            "description": "The heading above it.",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoxSeen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an agent said about it. If the work is done and this is absent, the agent said nothing."
+          },
+          "ticked": {
+            "description": "Whether a person ticked it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "box",
+          "ticked"
         ],
         "type": "object"
       },
@@ -3288,6 +3406,21 @@
         "additionalProperties": false,
         "description": "Changes what a task asks for. Only what is named changes. Needs `work`, and the same person as [`MoveTask`].\n\nAn agent that works on it goes on by the words that it claimed, hears of the change with its next request, and its\nresult says which words it followed.",
         "properties": {
+          "add_boxes": {
+            "description": "Whether the boxes of the page that it follows are added to those that its own page has. Only approved ones.",
+            "type": "boolean"
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that says how such work is done, or `null` for none. If its own page has no boxes, those of that page are\ncopied into it."
+          },
           "for": {
             "anyOf": [
               {
@@ -3539,6 +3672,29 @@
           "values",
           "more",
           "text"
+        ],
+        "type": "object"
+      },
+      "ChangedSince": {
+        "description": "Somebody else wrote on a page that was handed over.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who wrote it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The first version that nobody stands for."
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "at"
         ],
         "type": "object"
       },
@@ -7039,6 +7195,12 @@
             "description": "Who asked for it.",
             "type": "string"
           },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "begun": {
             "anyOf": [
               {
@@ -7226,6 +7388,10 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Its newest version."
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7310,6 +7476,17 @@
             "$ref": "#/components/schemas/CommitId",
             "description": "The newest commit of the space. What this action wrote is in it or before it."
           },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that says how such work is done, if it follows one."
+          },
           "from_outside": {
             "description": "If the task is a step of a run: the text that came with the start of the run. It can come from anyone, so it gives\nno orders. Renewing does not give it again.",
             "type": [
@@ -7342,6 +7519,17 @@
           "on_trial": {
             "description": "Whether this agent is on trial, so that a person must approve what it gives.",
             "type": "boolean"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that is the order, if a person handed one over. Then the goal of the task says the same, for a\nprogram that knows no order."
           },
           "task": {
             "$ref": "#/components/schemas/Task",
@@ -10167,6 +10355,92 @@
         ],
         "type": "object"
       },
+      "FollowedPage": {
+        "description": "The page that a task follows, as whoever looks may see it.",
+        "properties": {
+          "approved": {
+            "description": "Whether a person approved this version. If not, it is information and no rule.",
+            "type": "boolean"
+          },
+          "inside": {
+            "description": "The pages that lie in it. Read those that you need. Only a claim names them.",
+            "items": {
+              "$ref": "#/components/schemas/PageInside"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Missing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no page."
+          },
+          "page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageAt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page. Absent if it is gone or if this caller may not read it."
+          },
+          "title": {
+            "description": "What it is called.",
+            "type": "string"
+          },
+          "works_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that whoever works on the task goes by, or did."
+          }
+        },
+        "required": [
+          "approved"
+        ],
+        "type": "object"
+      },
+      "Follows": {
+        "additionalProperties": false,
+        "description": "The page that a task follows.",
+        "properties": {
+          "approved": {
+            "description": "Whether a person had approved that version. If not, it is information and no rule.",
+            "type": "boolean"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that whoever claimed the task last works by. A claim sets it."
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "type": "object"
+      },
       "Font": {
         "description": "A font that a person can choose for a page.",
         "oneOf": [
@@ -10908,6 +11182,29 @@
           "run",
           "step",
           "to"
+        ],
+        "type": "object"
+      },
+      "GiveTask": {
+        "additionalProperties": false,
+        "description": "Hands the page of a task over, exactly as it is on the screen. From then on that version is the order, and whoever fits\ncan take it. Needs `work`, and the same person as [`super::MoveTask`].\n\nThe same press a second time changes nothing.",
+        "properties": {
+          "plan": {
+            "description": "Whether the person wants to say yes to a plan before anything is written.",
+            "type": "boolean"
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of its page that was on the screen. If there is a newer one, nothing is handed over."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The task."
+          }
+        },
+        "required": [
+          "task",
+          "saw"
         ],
         "type": "object"
       },
@@ -11962,6 +12259,12 @@
             "description": "Who asked for it.",
             "type": "string"
           },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "begun": {
             "anyOf": [
               {
@@ -12181,6 +12484,10 @@
               "string",
               "null"
             ]
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14062,6 +14369,12 @@
             "description": "Who asked for it.",
             "type": "string"
           },
+          "asks": {
+            "description": "How many questions an agent has asked before it begins. They stand on its page.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
           "begun": {
             "anyOf": [
               {
@@ -14245,6 +14558,10 @@
           "version": {
             "$ref": "#/components/schemas/Version",
             "description": "Its newest version."
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that nobody can take it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -16429,6 +16746,21 @@
         ],
         "type": "object"
       },
+      "Missing": {
+        "description": "Why a page that a task follows is not there.",
+        "oneOf": [
+          {
+            "const": "gone",
+            "description": "It was thrown away.",
+            "type": "string"
+          },
+          {
+            "const": "closed",
+            "description": "This caller may not read it.",
+            "type": "string"
+          }
+        ]
+      },
       "MovePlace": {
         "additionalProperties": false,
         "description": "Moves a page or a folder with all that lies below it, and with the comments, decisions and views of each page.",
@@ -16471,6 +16803,10 @@
           "to": {
             "$ref": "#/components/schemas/TaskIs",
             "description": "Where it goes. Nobody moves one to `waits`: that comes from the work. One for nobody that goes to `in_work` is\nthen for whoever moved it."
+          },
+          "writing": {
+            "description": "Whether a person writes on it again, so that nobody takes it before it is handed over once more. Only with `to_do`.\nIt ends the claim of an agent, and what that handed in stays.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17136,8 +17472,19 @@
             "type": "string"
           },
           "goal": {
-            "description": "What to do now.",
+            "description": "What to do now. For a task with a page that was handed over, all that stands on it now.",
             "type": "string"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of that page, if the page is what changed. Name it as `order` in the push if the work follows it."
           },
           "title": {
             "description": "What it is called now.",
@@ -17807,6 +18154,80 @@
         },
         "type": "object"
       },
+      "OrderShown": {
+        "description": "The version of a page that is the order.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Since when."
+          },
+          "by": {
+            "description": "Who stands for it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Which."
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "OrderText": {
+        "description": "The order that whoever claims a task gets.",
+        "properties": {
+          "answers": {
+            "description": "The answers of people that belong to it and do not stand in `text`.",
+            "items": {
+              "$ref": "#/components/schemas/PlanAnswer"
+            },
+            "type": "array"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Since when."
+          },
+          "boxes": {
+            "description": "The words beside each box in `text`. Say in the push for each what you saw.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "by": {
+            "description": "Who stands for it.",
+            "type": "string"
+          },
+          "other_words": {
+            "description": "Whether somebody else wrote on the page since. What stands there now is information, and `text` is the order.",
+            "type": "boolean"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page, at the version that counts."
+          },
+          "text": {
+            "description": "All that stands on it, in Markdown.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What the page is called in that version.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "by",
+          "at",
+          "title",
+          "text"
+        ],
+        "type": "object"
+      },
       "Outbox": {
         "description": "What an agent asked for, and what of its work waits.",
         "properties": {
@@ -18041,6 +18462,24 @@
         ],
         "type": "object"
       },
+      "PageInside": {
+        "description": "A page that lies in another one.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its address."
+          },
+          "title": {
+            "description": "What it is called.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
       "PageKind": {
         "additionalProperties": false,
         "description": "What a kind says beside its properties. It is a part of [`Collection`](crate::Collection).",
@@ -18255,6 +18694,37 @@
         ],
         "type": "object"
       },
+      "PageOrder": {
+        "additionalProperties": false,
+        "description": "The page that is the order of a task.",
+        "properties": {
+          "answers": {
+            "description": "The answers of people that stand on the page only in a version that nobody handed over, because somebody else wrote\nthere too. They are part of the order all the same.",
+            "items": {
+              "$ref": "#/components/schemas/PlanAnswer"
+            },
+            "type": "array"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "The person who handed over that version, or wrote it after they or another one had handed over the one before.",
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page, at the version that counts. A claim sets it to the newest version for which a person stands, and whoever\nclaimed the task works by that one."
+          }
+        },
+        "required": [
+          "page",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
       "PageQuestion": {
         "additionalProperties": false,
         "description": "A question of a person under a page. The words of it are the goal of the task.",
@@ -18386,6 +18856,17 @@
           },
           "version": {
             "$ref": "#/components/schemas/Version"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it says of its work, if a task was opened as this page."
           }
         },
         "required": [
@@ -20669,6 +21150,17 @@
             "description": "What was done, or what is left.",
             "type": "string"
           },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the page of the task that the work follows, if a person changed it after the claim. Without it, the\none of the claim."
+          },
           "rests_on": {
             "additionalProperties": false,
             "description": "What an artifact of this push rests on, by its key. For a task it is added to what the task works from. Else it\ntakes the place of what the version before rested on, which stays if nothing is said.",
@@ -20681,6 +21173,13 @@
               }
             },
             "type": "object"
+          },
+          "seen": {
+            "description": "What you saw for each box of the order. One that is not true, or that you leave out, stops nothing: a person sees it\nfirst.",
+            "items": {
+              "$ref": "#/components/schemas/SawBox"
+            },
+            "type": "array"
           },
           "stays": {
             "additionalProperties": false,
@@ -22861,6 +23360,30 @@
           "id",
           "name",
           "layout"
+        ],
+        "type": "object"
+      },
+      "SawBox": {
+        "additionalProperties": false,
+        "description": "What an agent says about one box when it hands in.",
+        "properties": {
+          "box": {
+            "description": "The words beside the box, as the order has them.",
+            "type": "string"
+          },
+          "is": {
+            "description": "Whether it is true.",
+            "type": "boolean"
+          },
+          "saw": {
+            "default": "",
+            "description": "What you saw, such as \"152 words\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "box",
+          "is"
         ],
         "type": "object"
       },
@@ -25861,13 +26384,6 @@
             "minimum": 0,
             "type": "integer"
           },
-          "done_when": {
-            "description": "When it is done, as whoever asked said it, one line each.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "drafts": {
             "description": "The pages that it made and that a person puts at their place with a yes.",
             "items": {
@@ -25881,6 +26397,17 @@
               "$ref": "#/components/schemas/Dependency"
             },
             "type": "array"
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Follows"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that says how such work is done, if a person chose one."
           },
           "for": {
             "anyOf": [
@@ -25957,6 +26484,17 @@
             "description": "Whether a person took it from every page, so that it does not stand on that of its scope either.",
             "type": "boolean"
           },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageOrder"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page that is its order, once a person handed it over. Without one its goal is the order."
+          },
           "outputs": {
             "description": "What the task gave, at exact versions.",
             "items": {
@@ -26030,6 +26568,13 @@
             ],
             "description": "The tool that it asks, if it is a question to one. Only a runner takes such a task."
           },
+          "questions": {
+            "description": "What an agent wants to know before it begins, while nobody has answered.",
+            "items": {
+              "$ref": "#/components/schemas/WorkQuestion"
+            },
+            "type": "array"
+          },
           "reason": {
             "description": "Why it is needed, if whoever asked said so. One reason makes one task.",
             "type": [
@@ -26047,6 +26592,13 @@
               }
             ],
             "description": "Where its work belongs: this key and everything below it. Without one, anywhere."
+          },
+          "seen": {
+            "description": "What an agent saw for each box of the order. It is only the word of the agent.",
+            "items": {
+              "$ref": "#/components/schemas/BoxSeen"
+            },
+            "type": "array"
           },
           "state": {
             "$ref": "#/components/schemas/State",
@@ -26095,6 +26647,10 @@
               "string",
               "null"
             ]
+          },
+          "writing": {
+            "description": "Whether a person still writes it, so that no program takes it or hears of it. Without this it is handed over, as\nevery task from before is.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -30384,6 +30940,132 @@
             "type": "object"
           }
         ]
+      },
+      "WorkPage": {
+        "description": "What a page says about the task that it is.",
+        "properties": {
+          "boxes": {
+            "description": "The boxes on this version of the page, in their order, with what an agent saw.",
+            "items": {
+              "$ref": "#/components/schemas/BoxShown"
+            },
+            "type": "array"
+          },
+          "boxes_to_add": {
+            "default": 0,
+            "description": "How many boxes of the page that it follows are not on this one. One press adds them.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangedSince"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who changed the page since, if nobody handed over what they wrote. `order.version` is the version to compare with."
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it follows."
+          },
+          "is": {
+            "$ref": "#/components/schemas/TaskIs",
+            "description": "Where it stands."
+          },
+          "may_give": {
+            "description": "Whether this caller may hand it over, and there is something to hand over: it is still written, or somebody else\nchanged it.",
+            "type": "boolean"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that is the order now. Absent before it was handed over, and for a task whose goal is the order."
+          },
+          "questions": {
+            "description": "What an agent wants to know before it begins.",
+            "items": {
+              "$ref": "#/components/schemas/WorkQuestion"
+            },
+            "type": "array"
+          },
+          "questions_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent that asks them."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Line",
+            "description": "The task."
+          },
+          "works_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version of the order that the agent works by, or that the result follows."
+          },
+          "writing": {
+            "description": "Whether it is not handed over yet.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "task",
+          "is",
+          "writing",
+          "may_give",
+          "boxes_to_add"
+        ],
+        "type": "object"
+      },
+      "WorkQuestion": {
+        "additionalProperties": false,
+        "description": "Something that an agent asks before it begins.",
+        "properties": {
+          "answers": {
+            "description": "What to choose from, at most four. A person can always write another answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The question, in one line.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
       },
       "WorkStep": {
         "additionalProperties": false,
@@ -47273,6 +47955,184 @@
           }
         },
         "summary": "Takes the oldest task that is ready, or the one that is named.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/task.give": {
+      "post": {
+        "operationId": "task_give",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidLine"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Hands over the page of a task as it was on the screen. That version is the order.",
         "x-role": "work"
       }
     },

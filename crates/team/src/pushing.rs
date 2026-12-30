@@ -179,7 +179,8 @@ impl<S: Store> Team<S> {
         let empty = push.artifacts.is_empty()
             && push.facts.is_empty()
             && push.next.is_empty()
-            && push.used.is_empty();
+            && push.used.is_empty()
+            && push.seen.is_empty();
         if empty && !push.done {
             return wrong(
                 "the push is empty: give artifacts, facts or tasks, or say that the task is done".into(),
@@ -197,6 +198,9 @@ impl<S: Store> Team<S> {
         }
         if push.done && push.held.is_none() {
             return wrong("nothing can be done without a task: name the claim, or leave out `done`".into());
+        }
+        if (!push.seen.is_empty() || push.order.is_some()) && push.held.is_none() {
+            return wrong("`seen` and `order` are about a task: name the claim, or leave them out".into());
         }
         if !push.used.is_empty() && push.held.is_none() {
             return wrong("a tip is used for a task: name the claim, or leave out `used`".into());
@@ -302,6 +306,8 @@ impl<S: Store> Team<S> {
         let mut new_words = None;
         if let Some(holding) = &mut holding {
             self.follow_words(holding, push.words).await?;
+            self.follow_order(holding, push.order).await?;
+            self.note_seen(who, holding, &push.seen).await?;
         }
         if let Some(holding) = holding.as_ref().filter(|holding| holding.task.under.is_some()) {
             return Err(Error::Invalid(format!(
@@ -519,7 +525,7 @@ impl<S: Store> Team<S> {
                 task.state = State::Done;
                 writes.extend(holding.locks(None, self.now()));
             }
-            new_words = Self::new_words(&holding.task, holding.version);
+            new_words = self.words_since(&holding.key, &holding.task, holding.version).await?;
             // An artifact that a task locks can also be one of its outputs, but the facts of the locks never are.
             expected.extend(holding.expected());
             writes.push(Write::new(holding.key.clone(), holding.task.fact()));

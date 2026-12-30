@@ -18,7 +18,7 @@ import { Standing, useEveryone, type One } from "../people/index.tsx";
 import { AGENTS, AT_WORK, fileOf, GOING_ON, journalOf, keptSteps, startOf, stepsWith, taskOf, tipsOf, TODAY } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
 import { toPage } from "../heights.ts";
-import { GiveWork } from "../tasks/index.tsx";
+import { useNewWork } from "../new-work.ts";
 import { followed } from "../starting.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWatching } from "../using.tsx";
 import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
@@ -94,17 +94,16 @@ function usePlacingItems(line: Line, title: string, decides: boolean): (MenuItem
 function Tools({ line, title }: { line: Line; title: string }) {
   const { me } = useSpace();
   const button = useRef<HTMLButtonElement>(null);
-  const [isGiving, setGiving] = useState(false);
+  const begin = useNewWork();
   const decides = me.role === "approve" || me.role === "manage";
   const placing = usePlacingItems(line, title, decides);
-  const work: MenuItem & { does: () => void } = { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => setGiving(true) };
+  const work: MenuItem & { does: () => void } = { id: "work", name: "Give work", says: `To ${nameOf(line.agent)}`, sign: "people", isLeading: true, does: () => void begin({ who: line.agent }) };
   const more = decides && takesWork(line) ? [work, ...placing] : placing;
   return (
     <>
       <Star place={line.agent} />
       <Versions place={line.agent} addressOf={(version) => `/w/${line.agent}?v=${version}`} />
       {more.length ? <PageMenu button={button} more={more.map(({ does: _, ...item }) => item)} onMore={(id) => more.find((one) => one.id === id)?.does()} /> : <span className="ib" />}
-      <GiveWork agent={line.agent} at={() => button.current} isOpen={isGiving} onClose={() => setGiving(false)} />
     </>
   );
 }
@@ -213,14 +212,12 @@ const When = ({ at, place }: { at: string; place?: string }) => (
 );
 
 function Give({ agent }: { agent: string }) {
-  const button = useRef<HTMLButtonElement>(null);
-  const [isOpen, setOpen] = useState(false);
+  const begin = useNewWork();
   return (
     <div className="acts">
-      <button ref={button} type="button" className="line" aria-haspopup="dialog" aria-expanded={isOpen} onClick={() => setOpen(true)}>
+      <button type="button" className="line" onClick={() => void begin({ who: agent })}>
         Give it work
       </button>
-      <GiveWork agent={agent} at={() => button.current} isOpen={isOpen} onClose={() => setOpen(false)} />
     </div>
   );
 }

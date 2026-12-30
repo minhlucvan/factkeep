@@ -1,0 +1,50 @@
+import type { WorkPage } from "../client/handed.ts";
+import type { Doc, Me } from "../client/shapes.ts";
+import { askedIn, nameOf } from "./words.ts";
+
+/** What stands beside a box, and whether it is not as it should be. */
+export type SeenNote = { words: string; isBad: boolean };
+export type SeenNotes = ReadonlyMap<string, SeenNote>;
+
+/** The signs of the text are no words, and the server can have them where the page has none. */
+const simple = (words: string): string => words.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/\s+/g, " ").trim();
+
+/** Whether an agent handed something in, so that a box of which it said nothing is worth a word. */
+const isIn = ({ boxes = [], task }: WorkPage): boolean => boxes.some(({ seen }) => seen) || (task.state === "done" && !!task.decide?.length);
+
+/** What an agent saw, by the words of each box. They stand beside no other words. */
+export function seenIn(work: WorkPage | undefined): SeenNotes {
+  if (!work || !isIn(work)) return new Map();
+  return new Map((work.boxes ?? []).map(({ box, seen }): [string, SeenNote] => [simple(box), seen ? { words: [`${seen.is ? "" : "Not true: "}${seen.saw || (seen.is ? "It is true" : "")}`.replace(/: $/, ""), nameOf(seen.by)].join(", "), isBad: !seen.is } : { words: "Nothing said about it", isBad: true }]));
+}
+export const noteOn = (words: string, notes: SeenNotes): SeenNote | undefined => notes.get(simple(words));
+
+/** The boxes to look at first: those that are not true, and then those of which nobody said anything. A person who ticked one
+ * looked at it. */
+export function untrue(work: WorkPage): { box: string; says: string }[] {
+  const notes = seenIn(work);
+  const left = (work.boxes ?? []).filter(({ box, ticked }) => !ticked && noteOn(box, notes)?.isBad);
+  return left.toSorted((one, other) => Number(!one.seen) - Number(!other.seen)).map(({ box }) => ({ box: simple(box), says: noteOn(box, notes)!.words }));
+}
+
+/** The words of an item in a list, without those of the lists in it. */
+export const wordsOfItem = ({ content = [] }: Doc): string => saidIn(content[0] ?? { type: "" });
+const saidIn = ({ text = "", content = [] }: Doc): string => text + content.map(saidIn).join("");
+
+/** All that an agent wants to know. One that has no list asks with its own words. */
+export function asked({ questions = [], task }: Pick<WorkPage, "questions" | "task">): { text: string; choices?: string[] }[] {
+  if (questions.length) return questions.map(({ text, answers }) => ({ text, ...(answers?.length && { choices: answers }) }));
+  const words = askedIn(task);
+  return words === undefined ? [] : [{ text: words }];
+}
+
+export type Wants = "give" | "again" | "mine" | "result";
+/** What is to be done now, for the one line above the text. Mostly it is nothing, and then there is no line. */
+export function wants(work: WorkPage, me: Pick<Me, "name" | "role">): Wants | undefined {
+  const { task, is, writing, may_give, changed } = work;
+  if (is === "done" || is === "dropped" || task.state === "done") return task.state === "done" && (task.decide?.length || untrue(work).length) ? "result" : undefined;
+  if (me.role === "read") return undefined;
+  if (task.for === me.name) return "mine";
+  if (!may_give) return undefined;
+  return writing ? "give" : changed ? "again" : undefined;
+}

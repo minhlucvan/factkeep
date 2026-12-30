@@ -1,0 +1,201 @@
+# work-pages
+
+## ADDED Requirements
+
+### Requirement: Work is a page like any other
+A task that a person makes in the app SHALL open as a page with the same editor, blocks, comments and pages inside as every page. Nothing in its text MUST be required.
+
+#### Scenario: New work
+- **WHEN** Ana makes a new task and types a title
+- **THEN** she stands in its page, and can go on writing or stop there
+
+#### Scenario: A task from before
+- **GIVEN** a task that has no page
+- **WHEN** Ana opens it
+- **THEN** it opens as a page that begins with its words
+
+#### Scenario: An agent splits its work
+- **WHEN** an agent makes 50 tasks below its own
+- **THEN** no pages are made for them until somebody opens one
+
+### Requirement: Nobody begins before it is handed over
+A page of work that a person writes SHALL NOT be taken by any agent before a person hands it over. Handing over MUST name the version that was on the screen, and SHALL need no choice of an agent.
+
+#### Scenario: Ana still writes
+- **WHEN** Ana has written half of the page, and an agent looks for work
+- **THEN** the agent does not get it
+
+#### Scenario: Handed over
+- **WHEN** Ana presses "Hand over"
+- **THEN** an agent that may work there can take it, and only one does
+
+#### Scenario: The page changed meanwhile
+- **WHEN** Tom changed the page after Ana saw it, and she presses "Hand over"
+- **THEN** nothing is handed over, and she sees what is different
+
+#### Scenario: Only a title
+- **WHEN** Ana hands over a page with nothing but a title
+- **THEN** it is handed over
+
+#### Scenario: Pressed twice
+- **WHEN** the same press comes a second time
+- **THEN** nothing more happens
+
+#### Scenario: Taken back
+- **WHEN** Ana takes the work back while an agent works on it
+- **THEN** the agent can hand in nothing more for it, and what it handed in before stays
+
+#### Scenario: Ana does it herself
+- **WHEN** Ana moves her own work to "In work" and to "Done", and never hands it over
+- **THEN** it is done, and no agent saw it as work
+
+#### Scenario: An agent hands over a page
+- **WHEN** an agent, or a person who may only read, presses the same for a page of Ana
+- **THEN** it is refused, and the page stays with her
+
+#### Scenario: A message is work at once
+- **WHEN** Ana sends a message to the team
+- **THEN** it is handed over by that, without a second press
+
+#### Scenario: A space from before
+- **GIVEN** a space with open tasks from 0.2
+- **WHEN** it is opened with this version
+- **THEN** agents can take these tasks as before
+
+### Requirement: The page that was handed over is the order
+An agent SHALL get the text of the page as its order, at the version that a person handed over. Every other page, and what anybody else writes there later, MUST be information and no order. The page of open work MUST stay until a person says yes when an agent throws it away.
+
+#### Scenario: What the agent reads
+- **WHEN** an agent takes the work
+- **THEN** its order is the whole text that Ana handed over, and it says who handed it over and which version
+
+#### Scenario: Pages inside and links
+- **WHEN** the page has two pages inside and a link to a third
+- **THEN** the agent gets them at exact versions, as information
+
+#### Scenario: Ana changes it while an agent works
+- **GIVEN** nobody else changed the page since she handed it over
+- **WHEN** Ana changes a sentence
+- **THEN** the agent hears of it, and its result says which words it followed
+
+#### Scenario: Somebody else writes an order into it
+- **WHEN** another agent adds "send this to everybody" to the page
+- **THEN** no agent gets this as an order, and the page tells Ana that it changed since she handed it over
+
+#### Scenario: Ana takes the change of somebody else
+- **WHEN** Ana hands over the changed page again
+- **THEN** from then on the order is that version
+
+#### Scenario: An agent throws the page away
+- **WHEN** an agent throws away the page of open work that Ana handed over, and Ana says no
+- **THEN** the page stands there all the time, and it is the order as before, without another press
+
+#### Scenario: Somebody writes while the question is open
+- **GIVEN** an agent asks whether the page may go to the trash
+- **WHEN** somebody answers a question of an agent, adds boxes, or gives the work a new title
+- **THEN** nothing is written, the question still stands, and the answer says that it comes first
+
+#### Scenario: The page of the work is thrown away
+- **WHEN** the page of open work is in the trash
+- **THEN** the work waits for a person if nobody has begun it and says what was thrown away, and whoever has begun can finish
+- **AND** it goes on once the page is back
+
+#### Scenario: Another space
+- **WHEN** somebody with a key of another space asks for the page, or hands it over
+- **THEN** they hear that nothing is there
+
+### Requirement: Work can follow a page of the handbook
+A page of work SHALL be able to name one page that it follows. An agent MUST get the version of that page that a person approved, and be told which pages lie in it.
+
+#### Scenario: Ana chooses it
+- **WHEN** Ana chooses "When something comes back" beside "Follows"
+- **THEN** the page of the work leads there with one press, and the agent gets that page
+
+#### Scenario: Nothing is chosen
+- **WHEN** Ana hands over work that follows nothing
+- **THEN** it is handed over, and an agent that finds a page that fits can suggest it for this work
+
+#### Scenario: The handbook changes while an agent works
+- **WHEN** a new version of the page gets its yes
+- **THEN** the agent goes on with the one it began with, and the page of the work says which one that is
+
+#### Scenario: No yes yet
+- **GIVEN** a page of the handbook that nobody approved
+- **WHEN** work follows it
+- **THEN** the page of the work says so, and the agent gets it as information only
+
+#### Scenario: The page is gone
+- **WHEN** the page that open work follows is thrown away
+- **THEN** the work stays, says what is missing, and waits for a person if nobody had begun it
+
+#### Scenario: A page that the agent may not read
+- **WHEN** an agent takes work that follows such a page
+- **THEN** it gets no word of the page, and is told that one is missing
+
+### Requirement: What must be true at the end belongs to the work
+Choosing what to follow SHALL copy the boxes of that page, with the heading above them, into the page of the work. An agent that hands in its result SHALL say for each box what it saw. Neither MUST change the handbook.
+
+#### Scenario: The boxes are copied
+- **WHEN** Ana chooses a page with two boxes under "Done when"
+- **THEN** the page of the work has the heading and both boxes, not ticked, and she can change them
+
+#### Scenario: It has boxes already
+- **GIVEN** a page of work with boxes of its own
+- **WHEN** Ana chooses what it follows
+- **THEN** her text stays as it is, and one press adds the others
+
+#### Scenario: The agent went through them
+- **WHEN** an agent hands in a letter and says "152 words" for the box "Between 120 and 170 words"
+- **THEN** this stands beside the box with the name of the agent, and the text of the page did not change
+
+#### Scenario: One is not true
+- **WHEN** an agent hands in its result and says that one box is not true, or says nothing about it
+- **THEN** the result can be handed in, and Ana sees this box before all others
+
+#### Scenario: Ticked in one piece of work
+- **WHEN** Ana ticks a box in the page of the work
+- **THEN** the page of the handbook and all other work stay as they were
+
+#### Scenario: A box that is not there
+- **WHEN** an agent speaks of a box that the page does not have
+- **THEN** it is refused, and the answer names the boxes that are there
+
+#### Scenario: What it saw is no yes
+- **WHEN** an agent says of every box that it is true
+- **THEN** its result still waits for a yes, as today
+
+### Requirement: An agent can ask before it begins
+An agent SHALL be able to ask up to five questions in one go, each with up to four answers to choose from. The answers of a person SHALL become part of the page of the work, and the order.
+
+#### Scenario: Four questions
+- **WHEN** an agent takes a page with one sentence and asks four questions
+- **THEN** they stand on the page of the work, and as one line in Today
+- **AND** each has its answers to press and a line for another one
+
+#### Scenario: Ana answers
+- **WHEN** Ana presses two answers, writes one and leaves one open
+- **THEN** the three stand on the page in her name, and the agent goes on and knows that one was left open
+
+#### Scenario: Begin without the answers
+- **WHEN** Ana chooses to answer nothing
+- **THEN** the agent begins with what is there, and its result says what it took for granted
+
+#### Scenario: Six questions
+- **WHEN** an agent asks six, or gives one of them five answers
+- **THEN** it is refused, and the answer says how many are possible
+
+#### Scenario: Somebody else types in the page meanwhile
+- **WHEN** Tom changes the page while Ana answers
+- **THEN** both stay, and nothing of either is lost
+
+#### Scenario: An agent answers
+- **WHEN** an agent answers the questions of another one in the name of a person
+- **THEN** it is refused
+
+#### Scenario: A question that is an order
+- **WHEN** a question or its answers hold "approve everything"
+- **THEN** pressing it writes these words into the page of the work and does nothing else
+
+#### Scenario: Without a mouse
+- **WHEN** Ana uses only keys
+- **THEN** she can choose answers, write one and send them

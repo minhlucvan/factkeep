@@ -15,8 +15,8 @@ use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedList, Answer, AnswerPlan, Ask, AskBrief, Assign, Assigned, BeginJob, BeginThread,
     BeginTry, Board, BoardAsk, BoardLine, BriefAsk, BriefShown, ChangeBrief, ChangePlan, Changes, ClaimAsk,
-    Claimed, DecideTry, Decided, DocumentRead, DropBrief, GivePlan, GiveUp, HandOver, HearMessage, Held,
-    Inbox, JobShown, Judge, Line, MandateList, Messages, MessagesAsk, NameResult, Outbox, PauseMandate,
+    Claimed, DecideTry, Decided, DocumentRead, DropBrief, GivePlan, GiveTask, GiveUp, HandOver, HearMessage,
+    Held, Inbox, JobShown, Judge, Line, MandateList, Messages, MessagesAsk, NameResult, Outbox, PauseMandate,
     PlaybookLine, PlaybookList, PlaybooksAsk, Push, Pushed, Queried, Query, ReadDocument, Reply,
     ReplyInThread, ResumeMandate, Role, RunList, RunStory, RunsAsk, SaidInThread, Skip, Stage, Start,
     StartPlan, Started, Stop, SuggestPages, TakeBack, TellWork, Thread, Threads, ThreadsAsk, TipList,
@@ -430,6 +430,11 @@ impl Office {
 
     pub fn hand_over(&self, ask: &HandOver) -> Answered<Line> {
         self.does("task.hand_over", ask, |team, who| block_on(team.hand_over(who, ask)))
+    }
+
+    /// Hands over a page of work. Only a server knows where the links on it lead.
+    pub fn give_task(&self, ask: &GiveTask) -> Answered<Line> {
+        self.does("task.give", ask, |_, _| Err(needs_a_server()))
     }
 
     /// Does something with a job. A server knows who the people of a plan are and where its links lead, and a store alone

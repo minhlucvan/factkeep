@@ -145,14 +145,21 @@ impl<S: Store> Caller<'_, S> {
                 block_on(team.give_up(&me, &GiveUp { held, note: "No".into(), drop: drop_it })).map(drop)
             }
             (9, Some((me, held))) => {
-                block_on(team.ask(&me, &Ask { held, question: "Which?".into() })).map(drop)
+                block_on(team.ask(&me, &Ask { held, question: "Which?".into(), questions: Vec::new() }))
+                    .map(drop)
             }
             (10, _) => {
                 let stage = Some(if random.below(4) == 0 { Stage::Claimed } else { Stage::Waiting });
                 let board = block_on(team.board(&ana(), &BoardAsk { stage, ..BoardAsk::default() }))?;
                 let Some(first) = board.lines.first() else { return Ok(()) };
                 let (task, saw) = (first.line.key.clone(), first.line.version);
-                let answer = Answer { task, saw, text: "Yes".into(), drop: first.stage == Stage::Claimed };
+                let answer = Answer {
+                    task,
+                    saw,
+                    text: "Yes".into(),
+                    drop: first.stage == Stage::Claimed,
+                    answers: Vec::new(),
+                };
                 block_on(team.answer(&ana(), &answer)).map(drop)
             }
             // Someone writes to a key that a task may lock: in a push, or without one.

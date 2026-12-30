@@ -230,6 +230,8 @@ fn write(
         stays: BTreeMap::new(),
         next: Vec::new(),
         words: None,
+        order: None,
+        seen: Vec::new(),
         dry_run: false,
     };
     let made = block_on(caller.workspace.team.push(&caller.who, &push))?;

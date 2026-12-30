@@ -4,7 +4,7 @@
 mod common;
 
 use common::{World, agent, ana, block_on, done, key, made, nothing, who};
-use factkeep_contract::{Key, State, Store, Version};
+use factkeep_contract::{Act, Artifact, Asks, Key, State, Store, Version};
 use factkeep_core::Someone;
 use factkeep_team::Error;
 use factkeep_team::shapes::{
@@ -47,6 +47,11 @@ over_both! {
     another_agent_does_the_step
     an_ordinary_yes_is_refused
     the_job_is_dropped
+    an_agent_throws_the_plan_away
+    a_yes_to_the_plan_is_none_to_the_trash
+    no_new_plan_takes_the_question_off
+    the_plan_is_thrown_away
+    a_plan_without_a_yes_is_thrown_away
 }
 
 const WORDS: &str = "Our holiday rules are in nine files.\n\nMake *one* page of them.";
@@ -102,9 +107,8 @@ fn asks<S: Store>(world: &World<S>, text: &str, plan: bool) -> JobShown {
     let ask = BeginJob {
         text: text.into(),
         done_when: vec!["A new colleague finds the number of days".into()],
-        below: None,
-        inputs: Vec::new(),
         plan,
+        ..BeginJob::default()
     };
     block_on(world.team.begin_job(&ana(), &ask)).unwrap()
 }
@@ -401,7 +405,7 @@ fn ana_looks_at_noon<S: Store>(world: World<S>) {
     writes(&world, "writer", &task(0), "people/page-1");
     writes(&world, "checker", &task(1), "people/page-2");
     let held = world.claim_named(&agent("writer"), &task(2)).unwrap().held;
-    let ask = factkeep_team::shapes::Ask { held, question: "Which year?".into() };
+    let ask = factkeep_team::shapes::Ask { held, question: "Which year?".into(), questions: Vec::new() };
     block_on(world.team.ask(&agent("writer"), &ask)).unwrap();
     world.claim_named(&agent("checker"), &task(3)).unwrap();
 
@@ -449,7 +453,13 @@ fn a_line_that_points_nowhere<S: Store>(world: World<S>) {
         assert_eq!(plan.stops, [], "Ana reads it, and decides");
         let shown = start(&world, &ana(), &yes_to(&waits)).unwrap();
         assert_eq!(shown.tasks[0].line.is, Some(TaskIs::ToDo), "it waits for nothing that is not there");
-        let drop = Answer { task: shown.task.clone(), saw: shown.version, text: "Next.".into(), drop: true };
+        let drop = Answer {
+            task: shown.task.clone(),
+            saw: shown.version,
+            text: "Next.".into(),
+            drop: true,
+            answers: Vec::new(),
+        };
         block_on(world.team.answer(&ana(), &drop)).unwrap();
     }
     let twice = PLAN.replace("sick days.**", "holidays.**") + "   - After: Write the page about holidays\n";
@@ -629,13 +639,7 @@ fn ana_names_one<S: Store>(world: World<S>) {
     assert_eq!(asked.want, "@writer Make one page of them.", "her words are as she wrote them");
     assert!(world.claim(&agent("checker")).is_none());
     assert_eq!(world.claim(&agent("writer")).unwrap().held.task, asked.task);
-    let nobody = BeginJob {
-        text: "@nobody Make one page.".into(),
-        done_when: Vec::new(),
-        below: None,
-        inputs: Vec::new(),
-        plan: false,
-    };
+    let nobody = BeginJob { text: "@nobody Make one page.".into(), ..BeginJob::default() };
     refused(&world, || block_on(world.team.begin_job(&ana(), &nobody)));
 }
 
@@ -713,7 +717,12 @@ fn nobody_takes_it<S: Store>(world: World<S>) {
     let held = world.claim(&agent("writer")).unwrap().held;
     assert_eq!(held.task, asked.task, "it can still be taken");
     assert_eq!(lines(), []);
-    block_on(world.team.ask(&agent("writer"), &Ask { held, question: "Which year?".into() })).unwrap();
+    block_on(
+        world
+            .team
+            .ask(&agent("writer"), &Ask { held, question: "Which year?".into(), questions: Vec::new() }),
+    )
+    .unwrap();
     assert_eq!(lines().iter().map(|one| one.nobody_took).collect::<Vec<_>>(), [false]);
 }
 
@@ -749,9 +758,167 @@ fn an_ordinary_yes_is_refused<S: Store>(world: World<S>) {
 fn the_job_is_dropped<S: Store>(world: World<S>) {
     let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
     writes(&world, "writer", &shown.tasks[0].line.key, "people/holidays");
-    let drop = Answer { task: shown.task.clone(), saw: shown.version, text: "Not now.".into(), drop: true };
+    let drop = Answer {
+        task: shown.task.clone(),
+        saw: shown.version,
+        text: "Not now.".into(),
+        drop: true,
+        answers: Vec::new(),
+    };
     block_on(world.team.answer(&ana(), &drop)).unwrap();
     assert_eq!(world.state(&shown.tasks[0].line.key), State::Done, "what is done stays");
     assert!(matches!(world.state(&shown.tasks[1].line.key), State::Dropped(_)));
     assert!(world.claim(&agent("checker")).is_none(), "nobody works on for a job that is over");
+}
+
+/// Somebody puts the plan into the trash, or takes it out.
+fn throws<S: Store>(world: &World<S>, by: &Who, page: &Key, trashed: bool) {
+    let record = world.get(page.as_str()).unwrap();
+    let artifact = Artifact { trashed, ..Artifact::read(&record.fact).unwrap().unwrap() };
+    let made = Made { key: page.clone(), saw: Some(record.version), artifact: artifact.to_value() };
+    world.push(by, &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+}
+
+fn answers<S: Store>(world: &World<S>, page: &Key, act: Act) {
+    let judge = Judge {
+        key: page.clone(),
+        saw: world.get(page.as_str()).unwrap().version,
+        act,
+        text: String::new(),
+        at: None,
+        unmoved: Vec::new(),
+        place: None,
+        leave: false,
+    };
+    block_on(world.team.review(&ana(), &judge)).unwrap();
+}
+
+fn plan_page<S: Store>(world: &World<S>, page: &Key) -> Artifact {
+    Artifact::read(&world.get(page.as_str()).unwrap().fact).unwrap().unwrap()
+}
+
+/// What Today asks about the plan. A team that begins now asks the same.
+fn asks_about<S: Store>(world: &World<S>, page: &Key) -> Vec<(Wants, Option<Asks>)> {
+    let fresh =
+        factkeep_team::Team::new(std::sync::Arc::clone(&world.store), std::sync::Arc::clone(&world.clock));
+    let day = |team: &factkeep_team::Team<S>| {
+        let yes = block_on(team.whole_day(&ana(), &SeenBy::default())).unwrap().yes;
+        let about = yes.into_iter().filter(|one| one.what.key == *page);
+        about.map(|one| (one.kind, one.asks)).collect::<Vec<_>>()
+    };
+    let asked = day(&world.team);
+    assert_eq!(asked, day(&fresh));
+    asked
+}
+
+/// Scenario: task-plans: An agent throws the plan away
+fn an_agent_throws_the_plan_away<S: Store>(world: World<S>) {
+    let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
+    let page = shown.plan.as_ref().unwrap().page.key.clone();
+    let part = |world: &World<S>| block_on(world.team.job_of_page(&ana(), &page)).unwrap().unwrap();
+    throws(&world, &agent("checker"), &page, true);
+    let there = plan_page(&world, &page);
+    assert_eq!((there.trashed, there.asks), (false, Some(Asks::Trash)), "it stays until Ana says yes");
+    assert_eq!(asks_about(&world, &page), [(Wants::Page, Some(Asks::Trash))], "and she is asked, once");
+    let asked = job(&world, &shown.task);
+    assert!(!asked.plan.as_ref().unwrap().may_start && !part(&world).may_start);
+    let first = world.claim(&agent("writer")).unwrap().held;
+    assert_eq!(first.task, shown.tasks[0].line.key, "the tasks go on meanwhile");
+
+    answers(&world, &page, Act::Refuse);
+    let there = plan_page(&world, &page);
+    assert_eq!((there.trashed, there.asks), (false, None));
+    assert_eq!(asks_about(&world, &page), [], "the same words need no other yes");
+    let now = job(&world, &shown.task);
+    let plan = now.plan.as_ref().unwrap();
+    assert!(plan.page.version > plan.approved.as_ref().unwrap().page.version);
+    assert!(!plan.may_start && !part(&world).may_start);
+    let before = world.last();
+    assert_eq!(start(&world, &ana(), &yes_to(&now)).unwrap().tasks.len(), 3);
+    assert_eq!(world.last(), before, "the same yes again does nothing");
+    assert_eq!(world.claim(&agent("checker")).unwrap().held.task, shown.tasks[1].line.key);
+
+    // Other words still need one.
+    types(&world, &now, &PLAN.replace("one page of the files", "two pages of the files"));
+    assert_eq!(asks_about(&world, &page), [(Wants::Plan, None)]);
+    assert!(part(&world).may_start);
+}
+
+/// Scenario: task-plans: An agent throws the plan away
+fn a_yes_to_the_plan_is_none_to_the_trash<S: Store>(world: World<S>) {
+    let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
+    let page = shown.plan.as_ref().unwrap().page.key.clone();
+    throws(&world, &agent("checker"), &page, true);
+    let before = world.last();
+    let same = start(&world, &ana(), &yes_to(&job(&world, &shown.task)));
+    assert!(!plan_page(&world, &page).trashed, "starting the plan threw it away");
+    let error = same.unwrap_err().to_string();
+    assert!(error.contains("trash") && error.contains("answer that first"), "{error}");
+    assert_eq!(world.last(), before, "nothing was written");
+}
+
+/// Scenario: task-plans: An agent hands in a plan while the question is open
+fn no_new_plan_takes_the_question_off<S: Store>(world: World<S>) {
+    let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
+    let page = shown.plan.as_ref().unwrap().page.key.clone();
+    change(&world, &shown, "Please leave out the last step.");
+    let held = world.claim_named(&admin(), &shown.task).unwrap().held;
+    throws(&world, &agent("checker"), &page, true);
+    let hands_in = || {
+        let ask = GivePlan {
+            held: held.clone(),
+            text: PLAN.replace("one page", "two pages"),
+            saw: world.get(page.as_str()).map(|record| record.version),
+            answers: Vec::new(),
+            note: String::new(),
+        };
+        block_on(world.team.give_plan(&admin(), &ask, &around()))
+    };
+    let error = refused(&world, hands_in).to_string();
+    assert!(error.contains("trash") && error.contains("first"), "{error}");
+    assert_eq!(plan_page(&world, &page).asks, Some(Asks::Trash), "the question still stands");
+    answers(&world, &page, Act::Refuse);
+    hands_in().unwrap();
+}
+
+/// Scenario: task-plans: The plan is thrown away
+fn the_plan_is_thrown_away<S: Store>(world: World<S>) {
+    let shown = start(&world, &ana(), &yes_to(&planned(&world, PLAN))).unwrap();
+    let page = shown.plan.as_ref().unwrap().page.key.clone();
+    let begun = world.claim(&agent("writer")).unwrap().held;
+    throws(&world, &agent("checker"), &page, true);
+    answers(&world, &page, Act::Approve);
+    assert!(plan_page(&world, &page).trashed, "Ana said yes to the trash");
+
+    let second = &shown.tasks[1].line.key;
+    assert!(world.claim(&agent("checker")).is_none(), "nobody begins");
+    let named = world.claim_named(&agent("checker"), second).map(drop);
+    assert!(matches!(&named, Err(Error::NotReady { why, .. }) if why.contains("thrown away")), "{named:?}");
+    let asks = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap().questions;
+    let asked = asks.iter().find(|line| line.key == *second).unwrap();
+    assert!(matches!(&asked.state, State::Waiting(why) if why.contains("plan")), "{asked:?}");
+    let written = made("people/holidays", None, "Words");
+    world.push(&agent("writer"), &Push { artifacts: vec![written], ..done(&begun) }).unwrap();
+
+    let gone = job(&world, &shown.task);
+    assert!(!gone.plan.as_ref().unwrap().may_start);
+    refused(&world, || start(&world, &ana(), &yes_to(&gone)));
+
+    throws(&world, &ana(), &page, false);
+    assert_eq!(asks_about(&world, &page), [], "it says what Ana said yes to");
+    assert_eq!(world.claim(&agent("checker")).unwrap().held.task, *second);
+}
+
+/// Scenario: task-plans: The plan is thrown away
+fn a_plan_without_a_yes_is_thrown_away<S: Store>(world: World<S>) {
+    let waits = planned(&world, PLAN);
+    let page = waits.plan.as_ref().unwrap().page.key.clone();
+    throws(&world, &agent("checker"), &page, true);
+    assert!(plan_page(&world, &page).trashed, "nobody said yes to it, so it goes");
+    refused(&world, || start(&world, &ana(), &yes_to(&job(&world, &waits.task))));
+    let asks = block_on(world.team.today(&ana(), &SeenBy::default())).unwrap().questions;
+    let asked = asks.iter().find(|line| line.key == waits.task).unwrap();
+    assert!(matches!(&asked.state, State::Waiting(why) if why.contains("thrown away")), "{asked:?}");
+    throws(&world, &ana(), &page, false);
+    assert_eq!(start(&world, &ana(), &yes_to(&job(&world, &waits.task))).unwrap().tasks.len(), 3);
 }

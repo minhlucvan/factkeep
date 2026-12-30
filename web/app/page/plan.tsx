@@ -6,12 +6,10 @@ import { Button } from "../../design/button.tsx";
 import { Compared } from "../comparing/index.tsx";
 import { planSays, whyNotStart } from "../plans.ts";
 import { reviewOf, taskOf, TODAY } from "../questions.ts";
-import { useAnswer, useSpace, useTelling } from "../using.tsx";
-import { many, nameOf, whyOf } from "../words.ts";
+import { useAnswer } from "../using.tsx";
+import { nameOf } from "../words.ts";
 import { Box, Press } from "./above.tsx";
-import { Say } from "./say.tsx";
-import { threadsOf } from "./threads.ts";
-import { useWhom } from "./whom.ts";
+import { Answering } from "./answering.tsx";
 
 type LineOwn = { /** What the yes would do, and all that is unclear. */ says: readonly string[]; notes: readonly string[]; told?: readonly string[] | undefined; is: JobIs; version: number; approved?: PageJob["approved"] | undefined; plan: PlanShown | undefined; isCurrent: boolean; hasRead: boolean; news: Reviewed | undefined; isSending: boolean; onSeen: () => void; onStart: () => void; onLater: () => void };
 
@@ -86,67 +84,22 @@ export function PlanRest({ task, plan, me, told }: { task: string; plan: PlanSho
 
 /** What the agents need to know. Only the steps that need an answer wait for it. */
 export function Questions({ task, page, all }: { task: string; page: PageAt; all: readonly PlanQuestion[] }) {
-  if (!all.length) return null;
+  const open = all.filter(({ answer }) => !answer);
   return (
     <>
-      <h2>{all.length === 1 ? "One question for you" : `${many(all.length, "question")} for you`}</h2>
-      {all.map((one) => (
-        <div key={one.text} className="plan-question" role="group" aria-label={one.text}>
-          <p>{one.text}</p>
-          {one.answer ? (
+      {all.flatMap(({ text, answer }) =>
+        answer ? (
+          <div key={text} className="plan-question" role="group" aria-label={text}>
+            <p>{text}</p>
             <p>
-              <b>{one.answer.answer}</b> <span className="soft">{nameOf(one.answer.by)}</span>
+              <b>{answer.answer}</b> <span className="soft">{nameOf(answer.by)}</span>
             </p>
-          ) : (
-            <AnswerTo task={task} page={page} question={one} />
-          )}
-        </div>
-      ))}
-    </>
-  );
-}
-
-/** Whoever may approve answers. A line that names a person is a comment for that one, and no answer. */
-function AnswerTo({ task, page, question: { text, choices = [] } }: { task: string; page: PageAt; question: PlanQuestion }) {
-  const space = useSpace();
-  const { say, tell } = useTelling();
-  const { people } = useWhom();
-  const [isSending, setSending] = useState(false);
-  const { name: me, role } = space.me;
-  const decides = role === "approve" || role === "manage";
-  if (role === "read") return null;
-  const send = async (what: { path: string; body: object }, says: string): Promise<boolean> => {
-    if (isSending) return false;
-    setSending(true);
-    try {
-      await space.act(what.path, what.body, [jobOf(task), taskOf(task), TODAY, threadsOf(page.key)]);
-      say({ says });
-      return true;
-    } catch (error) {
-      tell(whyOf(error));
-      return false;
-    } finally {
-      setSending(false);
-    }
-  };
-  const onSend = async (words: string, mentions: string[]) => {
-    if (mentions.length) return send({ path: "/v1/do/thread.begin", body: { key: page.key, saw: page.version, text: `${words}\n“${text}”`, mentions } }, `${mentions.map(nameOf).join(" and ")} will see it in Today.`);
-    if (decides) return send(answer(task, text, words), "You answered it.");
-    tell("Only a person who may approve can answer. With @ you can ask one.");
-    return false;
-  };
-  return (
-    <>
-      {decides && choices.length > 0 && (
-        <div className="choices">
-          {choices.map((one) => (
-            <Button key={one} disabled={isSending} onClick={() => void send(answer(task, text, one), "You answered it.")}>
-              {one}
-            </Button>
-          ))}
-        </div>
+          </div>
+        ) : (
+          []
+        ),
       )}
-      <Say id={page.key} box={`answer to ${text}`} name={`Answer: ${text}`} hint={decides ? `${choices.length ? "Another" : "Your"} answer, or @ to ask somebody` : "@ asks somebody"} me={me} who={people} onSend={onSend} />
+      <Answering page={page} all={open} touched={[jobOf(task), taskOf(task), TODAY]} onAnswer={(answers) => answers.map((one) => answer(task, one.question, one.answer))} />
     </>
   );
 }

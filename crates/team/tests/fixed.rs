@@ -73,7 +73,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.decide_try(me, &ask)).map(drop)
         }
         OnlyPeople::Answer => {
-            let answer = Answer { task, saw: Version(1), text: why, drop: false };
+            let answer = Answer { task, saw: Version(1), text: why, drop: false, answers: Vec::new() };
             block_on(team.answer(me, &answer)).map(drop)
         }
         OnlyPeople::ResolveThread => {
@@ -85,8 +85,7 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
             block_on(team.ask_brief(me, &ask)).map(drop)
         }
         OnlyPeople::GiveJob => {
-            let ask =
-                BeginJob { text: why, done_when: Vec::new(), below: None, inputs: Vec::new(), plan: true };
+            let ask = BeginJob { text: why, plan: true, ..BeginJob::default() };
             block_on(team.begin_job(me, &ask)).map(drop)
         }
         OnlyPeople::StartPlan => {

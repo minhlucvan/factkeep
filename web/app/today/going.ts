@@ -85,6 +85,13 @@ export const allIsNew = (one: PageAt): string =>
  * words of its own do not hide that. */
 export const linksRead = (value: string | undefined): string | undefined => (value === undefined ? undefined : withTitles(value, {}));
 
+/** Why somebody has to say yes before the page goes to the trash or comes back. `before` is the version that a person approved.
+ * Without one, only a page that was handed over as work asks for that. */
+export const trashAsked = ({ asks, before }: Pick<WaitingOne, "asks" | "before">): string =>
+  asks === "back"
+    ? "A person put this page into the trash. With a yes it comes back, and with a no it stays there."
+    : `A person ${before === undefined ? "handed this page over as work" : "approved this page"}. With a yes it goes to the trash, and with a no it stays.`;
+
 /** The value of a property as its page shows it, with its unit. */
 export function valueRead(value: string | undefined, { type, unit }: { type?: string; unit?: string }): string | undefined {
   if (type === "check" && (value === "true" || value === "false")) return value === "true" ? "Yes" : "No";

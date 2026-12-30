@@ -141,7 +141,13 @@ fn a_dropped_task_before<S: Store>(world: World<S>) {
     assert_eq!(story.line.stage, Stage::Waiting);
     assert!(matches!(&story.line.line.state, State::Waiting(why) if why.contains(tasks[0].as_str())));
 
-    let go = Answer { task: tasks[2].clone(), saw: Version(1), text: "Without it".into(), drop: false };
+    let go = Answer {
+        task: tasks[2].clone(),
+        saw: Version(1),
+        text: "Without it".into(),
+        drop: false,
+        answers: Vec::new(),
+    };
     let line = block_on(world.team.answer(&ana(), &go)).unwrap();
     assert_eq!((line.state, line.blocked_by), (State::Open, vec![tasks[1].clone()]));
     world.finish(&me, &tasks[1]);
@@ -315,7 +321,7 @@ fn missing_bytes<S: Store>(world: World<S>) {
 /// Scenario: agent-tasks: An agent claims to be more
 fn a_false_role<S: Store>(world: World<S>) {
     let task = world.assign(vec![new("only")]).remove(0);
-    let answer = Answer { task, saw: Version(1), text: "Go".into(), drop: true };
+    let answer = Answer { task, saw: Version(1), text: "Go".into(), drop: true, answers: Vec::new() };
     for role in [Role::Approve, Role::Manage] {
         let me = who("agents/writer", role, "one");
         let refused = block_on(world.team.answer(&me, &answer)).unwrap_err();

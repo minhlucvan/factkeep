@@ -61,6 +61,8 @@ pub(crate) fn fill(space: &Workspace, person: &Key) -> Result<(), Error> {
         stays: BTreeMap::new(),
         next: Vec::new(),
         words: None,
+        order: None,
+        seen: Vec::new(),
         dry_run: false,
     };
     let made = block_on(space.team.push(&who, &push)).map_err(|error| broken(error.to_string()))?;

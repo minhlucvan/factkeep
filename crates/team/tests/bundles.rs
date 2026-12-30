@@ -34,6 +34,7 @@ over_both! {
     an_answer_has_its_place
     a_tool_that_two_need_runs_once
     a_change_asks_once
+    a_page_that_is_still_written_asks_nothing
     what_happened_meanwhile_asks_for_the_newest
     an_approval_asks
     a_trigger_is_not_started_by_its_own_work
@@ -496,7 +497,13 @@ fn a_person_who_drops_a_part_ends_the_question<S: Store>(world: World<S>) {
     let asked = shop.ask_for(&ana(), "report").unwrap();
     let part = asked.blocked_by[0].clone();
     let saw = shop.world.get(part.as_str()).unwrap().version;
-    let answer = factkeep_team::shapes::Answer { task: part, saw, text: "Not needed".into(), drop: true };
+    let answer = factkeep_team::shapes::Answer {
+        task: part,
+        saw,
+        text: "Not needed".into(),
+        drop: true,
+        answers: Vec::new(),
+    };
     block_on(shop.world.team.answer(&ana(), &answer)).unwrap();
     let over = shop.look(&asked.task);
     assert!(over.stage == Stage::Dropped && over.why.as_ref().unwrap().contains("Not needed"), "{over:?}");
@@ -640,6 +647,31 @@ fn a_change_asks_once<S: Store>(world: World<S>) {
     assert_eq!(shop.look(&task).answer.unwrap().report, "Less will be sold");
     let reader = who("agents/reader", Role::Read, "one");
     assert!(matches!(block_on(shop.world.team.trigger(&reader, &ask)), Err(Error::Forbidden { .. })));
+}
+
+/// Scenario: work-pages: Ana still writes
+fn a_page_that_is_still_written_asks_nothing<S: Store>(world: World<S>) {
+    use factkeep_team::shapes::{Around, BeginJob, GiveTask};
+    let shop = shop(world);
+    shop.price("tea", 4);
+    let shop = shop.with(PRICE_MOVED);
+    let page = made("shop/prices/coffee", None, "What we ask for coffee");
+    shop.world.push(&ana(), &Push { artifacts: vec![page], ..nothing(None) }).unwrap();
+    assert_eq!(shop.fire().asked.len(), 1);
+    let (text, below) = ("What does sugar cost?".into(), Some(key("shop/prices/coffee")));
+    let ask = BeginJob { text, below, writing: true, ..BeginJob::default() };
+    let job = block_on(shop.world.team.begin_job(&ana(), &ask)).unwrap();
+    let own = job.page.unwrap().key;
+    let types = |saw: u64, words: &str| {
+        let made = made(own.as_str(), Some(saw), words);
+        shop.world.push(&ana(), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+    };
+    types(1, "What does brown sugar cost?");
+    assert_eq!(shop.fire(), Triggered::default(), "nobody hears of what she still writes");
+    let give = GiveTask { task: job.task, saw: Version(2), plan: false };
+    block_on(shop.world.team.give_task(&ana(), &give, &Around::default())).unwrap();
+    types(2, "What does white sugar cost?");
+    assert_eq!(shop.fire().asked.len(), 1, "from then on it is a page like any other");
 }
 
 /// Scenario: plugin-bundles: The runner was off

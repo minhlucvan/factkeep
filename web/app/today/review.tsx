@@ -18,7 +18,7 @@ import { useNames, Written } from "../tasks/index.tsx";
 import { UnsearchedIn } from "../unsearched.tsx";
 import { useAnswer, useGoing, useSpace, useMedia, useTelling, useWords } from "../using.tsx";
 import { calledAs, daysAgo, sentence, whyOf, wholeTime } from "../words.ts";
-import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing } from "./going.ts";
+import { allIsNew, countOf, DID, isElsewhere, laterDays, nextOf, oldAlready, reasonOnce, valueRead, yesesOf, type Choice, type OneThing, trashAsked } from "./going.ts";
 import { useRowOf } from "./thing.ts";
 import { Whole, type Moved } from "./whole.tsx";
 
@@ -637,7 +637,7 @@ function Note({ label, hint, words, type, onSend, isFirst = false }: { label: st
 /** What stands there now, and what would stand there. */
 function Changes({ one }: { one: WaitingOne }) {
   const { before, changes = [], more, trashed, asks } = one;
-  if (asks) return <p className="review-ask">{asks === "trash" ? "A person approved this page. With a yes it goes to the trash, and with a no it stays." : "A person put this page into the trash. With a yes it comes back, and with a no it stays there."}</p>;
+  if (asks) return <p className="review-ask">{trashAsked(one)}</p>;
   if (trashed) return <p className="review-ask">With a yes it stays in the trash.</p>;
   if (before === undefined) return <p className="review-ask">{allIsNew(one)}</p>;
   if (!changes.length) return null;

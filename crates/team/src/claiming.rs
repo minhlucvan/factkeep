@@ -3,18 +3,24 @@
 use std::collections::{BTreeMap, HashSet};
 
 use factkeep_contract::{
-    Applied, Artifact, Claim, Dependency, Expected, Holder, Input, Key, Lock, Record, Review, State, Status,
-    Store, StoreError, Task, Timestamp, Version, Write,
+    Applied, Artifact, Claim, Dependency, Expected, Holder, Input, Key, Lock, PlanAnswer, Record, Review,
+    State, Status, Store, StoreError, Task, Timestamp, Version, WorkQuestion, Write,
 };
 use factkeep_core::{
-    Approval, LONGEST_CLAIM, OnlyPeople, Turn, applied, approval, artifacts, holds, inputs, pages, turn,
+    Approval, LONGEST_CLAIM, OnlyPeople, Turn, applied, approval, artifacts, as_words, holds, inputs, pages,
+    put_below, turn,
 };
 
 use crate::asking::{LONGEST_TEXT, is_agent, too_long};
-use crate::index::{by_a_person, cannot_be_read, is_lately};
+use crate::by_hand::written;
+use crate::handing::{with_words, words_of};
+use crate::index::{OWN_PLAN_AWAY, by_a_person, cannot_be_read, is_lately};
 use crate::members::only_answers;
 use crate::planning::plan_waits;
-use crate::shapes::{Answer, Ask, ClaimAsk, Claimed, GiveUp, Given, Held, Line, Role, Who};
+use crate::shapes::{
+    Answer, AnswerTo, Ask, ClaimAsk, Claimed, FollowedPage, GiveUp, Given, Held, Line, Missing, OrderText,
+    Role, Who,
+};
 use crate::steps::{First, noes, refused, wanted as wanted_by, way_out, with_noes};
 use crate::team::{ROUNDS, Team, is_ours};
 use crate::{Error, Moved};
@@ -22,6 +28,11 @@ use crate::{Error, Moved};
 const MINUTES: u32 = 30;
 /// How many of the oldest tasks one round tries, before it looks again.
 const CHOICES: usize = 50;
+/// So many things an agent can ask in one go, with so many answers each to choose from.
+const MOST_QUESTIONS: usize = 5;
+const MOST_ANSWERS: usize = 4;
+/// The most characters of a question, and of an answer to choose.
+const LONGEST_LINE: usize = 300;
 
 /// The approved version of an agent, and what must not have moved so that it still is.
 #[derive(Default)]
@@ -126,6 +137,11 @@ impl<S: Store> Team<S> {
         if let Some(other) = task.agent.as_ref().filter(|agent| **agent != who.name) {
             return Err(not_ready(format!("it is for `{other}`: claim another one")));
         }
+        if task.writing && task.state == State::Open {
+            return Err(not_ready(
+                "its page is still written, and nobody has handed it over: claim another one".into(),
+            ));
+        }
         if let Some(step) = task.step.as_ref().filter(|_| self.is_free(&task)) {
             if step.is_yes {
                 return Err(not_ready("it is the yes of a person, who signs it: claim another one".into()));
@@ -178,6 +194,9 @@ impl<S: Store> Team<S> {
                 task.inputs.push(Input { key, version: None, newest: false });
             }
         }
+        if self.is_free(&task) {
+            self.takes_pages_inside(who, &mut task);
+        }
         let from_outside = self.said_at_start(&task).await?;
         let lock_keys: Vec<Key> = task.locks.iter().map(Lock::key).collect();
         let wanted = task.after.iter().chain(&lock_keys).chain(task.inputs.iter().map(|input| &input.key));
@@ -215,16 +234,20 @@ impl<S: Store> Team<S> {
                     None => None,
                 };
                 let comments = self.beside_the_plan(who, &task).await;
+                let order = self.order_of_claim(key, &task).await?;
+                let follows = self.follows_of_claim(who, key, &task).await?;
                 return Ok(Some(Claimed {
                     held: Held { task: key.clone(), claim: version },
-                    new_words: Self::new_words(&task, version),
-                    task,
+                    new_words: self.words_since(key, &task, version).await?,
+                    task: as_ordered(task, order.as_ref(), follows.as_ref()),
                     tips,
                     instructions,
                     from_outside,
                     on_trial: self.is_on_trial(who),
                     trying: self.trying(who).filter(|_| !runner),
                     comments,
+                    order,
+                    follows,
                 }));
             }
             (Turn::Held, State::Claimed(claim)) => {
@@ -254,6 +277,10 @@ impl<S: Store> Team<S> {
             (Turn::Over | Turn::Held, _) => return Err(not_ready("it is over: claim another one".into())),
         }
 
+        // What it needs can have gone to the trash. Whoever has begun can finish, and nobody begins.
+        if let Some(why) = self.index().task_lacks(&task) {
+            return Err(not_ready(why.into()));
+        }
         // The tool sees the status of a fact, but nothing may rest on one that is known to be false.
         let is_false = |key: &Key| {
             let status = known.get(key).map(|record| record.fact.status);
@@ -289,6 +316,18 @@ impl<S: Store> Team<S> {
         }
         let newest = known.values().map(|record| (record.key.clone(), record.version)).collect();
         task.inputs = inputs(&task.inputs, &given, &newest);
+        // Whoever claims it goes by the newest version for which a person stands, and by the approved handbook of now.
+        let or_not_ready = |error: Error| match error {
+            Error::Invalid(why) => not_ready(why),
+            error => error,
+        };
+        let order = self.order_now(&task).await.map_err(or_not_ready)?;
+        let order = order.map(|now| {
+            task.order = Some(now.order.clone());
+            now.in_words()
+        });
+        let (follows, still_follows) = self.take_follows(who, &mut task).await.map_err(or_not_ready)?;
+        task.seen.clear();
         task.tries += 1;
         task.given.clear();
         (task.begun, task.by_words) = (None, None);
@@ -316,11 +355,16 @@ impl<S: Store> Team<S> {
             .chain(same)
             .filter(|page| !agent.expected.iter().any(|one| one.key == page.key));
         expected.extend(unmoved);
+        for page in still_follows {
+            if !expected.iter().any(|one| one.key == page.key) {
+                expected.push(page);
+            }
+        }
         let done = self.commit(who, writes, expected).await?;
         let comments = if done.is_some() { self.beside_the_plan(who, &task).await } else { Vec::new() };
         Ok(done.map(|done| Claimed {
             held: Held { task: key.clone(), claim: done.versions[0] },
-            task,
+            task: as_ordered(task, order.as_ref(), follows.as_ref()),
             tips,
             instructions,
             from_outside,
@@ -328,6 +372,8 @@ impl<S: Store> Team<S> {
             new_words: None,
             trying: self.trying(who).filter(|_| !runner),
             comments,
+            order,
+            follows,
         }))
     }
 
@@ -388,7 +434,7 @@ impl<S: Store> Team<S> {
             let holding = self.held(who, held).await?;
             only_answers(who, place, &holding.task)?;
             if let Some((version, holding)) = self.set_until(who, holding, minutes).await? {
-                let new_words = Self::new_words(&holding.task, version);
+                let new_words = self.words_since(&holding.key, &holding.task, version).await?;
                 let held = Held { task: holding.key, claim: version };
                 return Ok(Claimed {
                     held,
@@ -400,6 +446,8 @@ impl<S: Store> Team<S> {
                     new_words,
                     trying: None,
                     comments: Vec::new(),
+                    order: None,
+                    follows: None,
                 });
             }
         }
@@ -425,8 +473,31 @@ impl<S: Store> Team<S> {
     /// Ends a claim with a question for a person. Needs `work`.
     pub async fn ask(&self, who: &Who, ask: &Ask) -> Result<Line, Error> {
         self.may_work(who, "asking about a task").await?;
-        let question = needed(&ask.question, "the question")?;
-        self.end(who, &ask.held, |task| task.state = State::Waiting(question.clone())).await
+        if ask.questions.is_empty() {
+            let question = needed(&ask.question, "the question")?;
+            return self
+                .end(who, &ask.held, |task| {
+                    task.state = State::Waiting(question.clone());
+                    task.questions.clear();
+                })
+                .await;
+        }
+        check_questions(&ask.questions)?;
+        too_long(&ask.question, "the question")?;
+        let (_, task) = self.read_task(&ask.held.task).await?;
+        if task.order.is_none() || task.planned.is_some() {
+            return Err(Error::Invalid(format!(
+                "`{}` has no page where answers could stand: ask one thing, with `question` alone",
+                ask.held.task
+            )));
+        }
+        // Also in words, for whoever reads only why it waits.
+        let why = in_words(&ask.question, &ask.questions);
+        self.end(who, &ask.held, |task| {
+            task.state = State::Waiting(why.clone());
+            task.questions.clone_from(&ask.questions);
+        })
+        .await
     }
 
     /// Ends a claim without a result. A question to a tool is then over. Needs `work`.
@@ -457,13 +528,25 @@ impl<S: Store> Team<S> {
     /// Answers for a task that waits, or drops any task that is not finished. Needs `approve`.
     pub async fn answer(&self, who: &Who, answer: &Answer) -> Result<Line, Error> {
         self.may(who, Role::Approve, OnlyPeople::Answer.words())?;
-        let text = needed(&answer.text, "the answer")?;
         for _ in 0..ROUNDS {
             let (version, mut task) = self.read_task(&answer.task).await?;
             if version != answer.saw {
                 let moved = Moved { key: answer.task.clone(), saw: Some(answer.saw), now: Some(version) };
                 return Err(Error::Conflict(vec![moved]));
             }
+            if !answer.drop && !task.questions.is_empty() && matches!(task.state, State::Waiting(_)) {
+                if self.answer_all(who, answer, version, task).await? {
+                    return self.line(&answer.task).await;
+                }
+                continue;
+            }
+            if !answer.answers.is_empty() {
+                return Err(Error::Invalid(format!(
+                    "`{}` has no open questions to choose from: say what you mean in `text`, or look at it again",
+                    answer.task
+                )));
+            }
+            let text = needed(&answer.text, "the answer")?;
             let wanted = task.after.iter().cloned().chain(task.locks.iter().map(Lock::key));
             let pages =
                 task.scope.iter().flat_map(pages).flat_map(|page| [Review::decision_key(&page), page]);
@@ -487,6 +570,10 @@ impl<S: Store> Team<S> {
                 first = first.waits_for_work_only(&before);
             }
             if !answer.drop && plan_waits(&task) {
+                let plan = task.plan.as_ref().and_then(|plan| plan.page.as_ref());
+                if plan.is_some_and(|page| self.index().is_trashed(page)) {
+                    return Err(Error::Invalid(format!("an answer does not help here: {OWN_PLAN_AWAY}")));
+                }
                 return Err(Error::Invalid(format!(
                     "the plan of `{}` waits for a yes: start it with `plan.start`, or say with `plan.change` what should \
                      be different",
@@ -494,6 +581,7 @@ impl<S: Store> Team<S> {
                 )));
             }
             let before = first.states;
+            let lacks = self.index().task_lacks(&task);
             let states = task.after.iter().map(|key| (key, before.get(key)));
             let why = match turn(&answer.task, &task.state, task.tries, states, [], self.now()) {
                 Turn::Over => {
@@ -506,6 +594,9 @@ impl<S: Store> Team<S> {
                 Turn::Person(why) => with_noes(why, noes(&task)),
                 _ if !first.stuck.is_empty() => {
                     let why = way_out(&first.stuck, task.outputs.is_empty()).unwrap_or_default();
+                    return Err(Error::Invalid(format!("an answer does not help here: {why}")));
+                }
+                Turn::Ready if let Some(why) = lacks => {
                     return Err(Error::Invalid(format!("an answer does not help here: {why}")));
                 }
                 _ if let Some(why) = self.for_nobody(&task) => {
@@ -544,6 +635,97 @@ impl<S: Store> Team<S> {
             }
         }
         Err(Error::Busy)
+    }
+
+    /// Writes the answers of a person on the page of a task, below what stands there, and lets the task go on. What they
+    /// left open the agent hears of. `false` means that something moved.
+    async fn answer_all(
+        &self,
+        who: &Who,
+        answer: &Answer,
+        version: Version,
+        mut task: Task,
+    ) -> Result<bool, Error> {
+        let now = self.now();
+        let mut said: Vec<PlanAnswer> = Vec::new();
+        let mut lines = Vec::new();
+        for AnswerTo { question, answer: words } in &answer.answers {
+            let asked = task.questions.iter().find(|one| one.text.trim() == question.trim());
+            let Some(asked) = asked else {
+                return Err(Error::Invalid(format!(
+                    "`{}` does not ask “{question}”: name a question by its words",
+                    answer.task
+                )));
+            };
+            if said.iter().any(|one| one.question == asked.text) {
+                return Err(Error::Invalid(format!("“{question}” has two answers here: send one")));
+            }
+            let words = needed(words, &format!("the answer to “{question}”"))?;
+            let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+            // The words of an agent stay words, whatever they hold. Those of the person are written as they typed them.
+            let is_chosen = asked.answers.iter().any(|one| one.trim() == words);
+            let shown = if is_chosen { as_words(&words) } else { words.clone() };
+            lines.push(format!("**{}** {shown}", as_words(&asked.text)));
+            let by = who.name.to_string();
+            said.push(PlanAnswer { question: asked.text.clone(), answer: words, by, at: now });
+        }
+        if !answer.text.trim().is_empty() {
+            let words = needed(&answer.text, "the answer")?;
+            lines.push(words.clone());
+            let question = "What else?".into();
+            said.push(PlanAnswer { question, answer: words, by: who.name.to_string(), at: now });
+        }
+        let is_answered = |asked: &&WorkQuestion| said.iter().any(|one| one.question == asked.text);
+        let left = task.questions.iter().filter(|asked| !is_answered(asked)).map(|asked| asked.text.as_str());
+        let left: Vec<&str> = left.collect();
+        let mut note = vec![task.note.clone()];
+        note.extend(
+            said.iter().map(|one| format!("{}\n{} answered: {}", one.question, who.name, one.answer)),
+        );
+        if !left.is_empty() {
+            note.push(format!(
+                "{} left open: {} Begin with what is there, and say in the note what you took for granted.",
+                who.name,
+                left.join(" ")
+            ));
+        }
+        note.retain(|part| !part.is_empty());
+
+        let (mut writes, mut expected) = (Vec::new(), Vec::new());
+        let before = self.order_now(&task).await?;
+        if let Some(before) = before.filter(|_| !said.is_empty()) {
+            let own = before.order.page.key.clone();
+            let page = self.newest([own.clone()].into()).await?.remove(&own);
+            let page = page.filter(|page| !Artifact::is_trashed(&page.fact));
+            let mut fact = None;
+            if let Some(page) = &page
+                && let Some((_, text)) = words_of(page)
+            {
+                let text = put_below(&text, &lines.join("\n\n"));
+                fact = with_words(page, None, Some(text))?.map(|fact| (fact, page.version));
+            }
+            let mut order = before.order;
+            match &fact {
+                // All that stands there is the order of this same person, so the page with the answers is the order now.
+                Some((_, was)) if before.other.is_none() && order.by == who.name.as_str() => {
+                    order.page.version = Version(was.0 + 1);
+                    order.at = now;
+                }
+                // An answer counts by itself. It neither carries what somebody else wrote there, nor takes the order of
+                // another person into this name.
+                _ => order.answers.extend(said),
+            }
+            task.order = Some(order);
+            if let Some((fact, was)) = fact {
+                writes.push(Write::new(own.clone(), fact));
+                expected.push(Expected { key: own, version: Some(was) });
+            }
+        }
+        task.note = the_end(note.join("\n\n"));
+        task.questions.clear();
+        (task.state, task.tries) = (State::Open, 0);
+        let holding = Holding { key: answer.task.clone(), version, task, locks: Vec::new() };
+        Ok(self.write_beside(who, writes, expected, written(&holding)).await?.is_some())
     }
 
     /// Reads a task that the caller says it holds, and refuses if it does not.
@@ -654,6 +836,67 @@ impl<S: Store> Team<S> {
         ];
         Ok(WorkingAs { version, expected })
     }
+}
+
+/// The task as whoever claims it reads it: its goal says the same as its order, for programs that know no order. If they
+/// may not read what it follows, they hear no word of that, not even the address.
+fn as_ordered(mut task: Task, order: Option<&OrderText>, follows: Option<&FollowedPage>) -> Task {
+    if let Some(order) = order {
+        task.goal.clone_from(&order.text);
+        for PlanAnswer { question, answer, .. } in &order.answers {
+            task.goal += &format!("\n\n{question}\n{answer}");
+        }
+        if task.goal.trim().is_empty() {
+            task.goal.clone_from(&order.title);
+        }
+    }
+    if follows.is_some_and(|follows| follows.missing == Some(Missing::Closed)) {
+        task.follows = None;
+    }
+    task
+}
+
+/// Refuses questions that nobody can answer with a press.
+fn check_questions(all: &[WorkQuestion]) -> Result<(), Error> {
+    let wrong = |what: String| Err(Error::Invalid(what));
+    if all.len() > MOST_QUESTIONS {
+        return wrong(format!(
+            "there are {} questions, and at most {MOST_QUESTIONS} are possible: ask those that change what you do",
+            all.len()
+        ));
+    }
+    for (at, WorkQuestion { text, answers }) in all.iter().enumerate() {
+        if answers.len() > MOST_ANSWERS {
+            return wrong(format!(
+                "a question has at most {MOST_ANSWERS} answers to choose from: a person can write any other one"
+            ));
+        }
+        let is_line = |one: &String| {
+            !one.trim().is_empty()
+                && one.chars().count() <= LONGEST_LINE
+                && !one.chars().any(char::is_control)
+        };
+        if !is_line(text) || !answers.iter().all(is_line) {
+            return wrong(format!(
+                "each question and each answer is one line of 1 to {LONGEST_LINE} characters"
+            ));
+        }
+        if all[..at].iter().any(|one| one.text.trim() == text.trim()) {
+            return wrong(format!("“{text}” is asked twice: keep one"));
+        }
+    }
+    Ok(())
+}
+
+/// The questions for whoever knows no list of them.
+fn in_words(first: &str, all: &[WorkQuestion]) -> String {
+    let one = |(at, WorkQuestion { text, answers }): (usize, &WorkQuestion)| {
+        let choices = if answers.is_empty() { String::new() } else { format!(" ({})", answers.join(" / ")) };
+        format!("{}. {text}{choices}", at + 1)
+    };
+    let lines = all.iter().enumerate().map(one);
+    let first = Some(first.trim().to_owned()).filter(|first| !first.is_empty());
+    first.into_iter().chain(lines).collect::<Vec<_>>().join("\n")
 }
 
 pub(crate) fn is_mine(claim: &Claim, who: &Who) -> bool {

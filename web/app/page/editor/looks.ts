@@ -5,6 +5,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { hiddenIn } from "../../../client/plain.ts";
 import type { Doc } from "../../../client/shapes.ts";
+import { noteOn, wordsOfItem, type SeenNotes } from "../../handed.ts";
 import { isReadLine, stepItems, stepsIn, stepsNamed } from "../../plans.ts";
 import { around } from "./acts.ts";
 import type { Spot } from "./menu.tsx";
@@ -23,16 +24,21 @@ const emptyIn = ($at: ResolvedPos): string | undefined => {
 /** What there is to know about each step of a plan. It is drawn beside the text, and nobody can write in it. */
 export type Beside = readonly (readonly string[])[];
 const NOTHING: Doc = { type: "" };
-function noteBeside(notes: readonly string[]): HTMLElement {
+function noteBeside(notes: readonly string[], drawnAs = "beside-step"): HTMLElement {
   const note = document.createElement("p");
-  note.setAttribute("class", "beside-step");
+  note.setAttribute("class", drawnAs);
   note.contentEditable = "false";
   note.textContent = notes.join(" ");
   return note;
 }
 
+/** What an agent saw for a box. It is no part of the text, which is the order. */
+function seenBeside({ words, isBad }: { words: string; isBad: boolean }): HTMLElement {
+  return noteBeside([words], isBad ? "seen bad" : "seen");
+}
+
 /** What the page draws beside its own parts, as the design does: which lists are to-dos, and what an empty part says. */
-export function looks(state: EditorState, writes: boolean, moved: ReadonlySet<number> = new Set(), isPlan = false, beside: Beside = []): Decoration[] {
+export function looks(state: EditorState, writes: boolean, moved: ReadonlySet<number> = new Set(), isPlan = false, beside: Beside = [], seen: SeenNotes = new Map()): Decoration[] {
   const {
     doc,
     selection: { $from },
@@ -53,6 +59,10 @@ export function looks(state: EditorState, writes: boolean, moved: ReadonlySet<nu
   }
   doc.descendants((node, at) => {
     if (node.type.name === "bulletList" && node.firstChild?.attrs["done"] !== null) all.push(Decoration.node(at, at + node.nodeSize, { "data-type": "taskList" }));
+    if (seen.size && node.type.name === "listItem" && node.attrs["done"] !== null) {
+      const note = noteOn(wordsOfItem(node.toJSON() as Doc), seen);
+      if (note) all.push(Decoration.widget(at + 1 + (node.firstChild?.nodeSize ?? 0), () => seenBeside(note), { side: -1, ignoreSelection: true, key: `seen ${note.words}` }));
+    }
     if (steps && node.type.name === "paragraph") {
       const line = node.textBetween(0, node.content.size, " ", " ");
       if (isReadLine(line)) {
@@ -85,7 +95,7 @@ export function placeOfSlash(view: EditorView, from: number): Spot {
   return element && element !== view.dom && element.tagName === "SPAN" ? element.getBoundingClientRect() : view.coordsAtPos(from);
 }
 
-export const drawn = (writes: () => boolean, moved: () => ReadonlySet<number>, isPlan: () => boolean, beside: () => Beside): Plugin => new Plugin({ props: { decorations: (state) => DecorationSet.create(state.doc, looks(state, writes(), moved(), isPlan(), beside())) } });
+export const drawn = (writes: () => boolean, moved: () => ReadonlySet<number>, isPlan: () => boolean, beside: () => Beside, seen: () => SeenNotes): Plugin => new Plugin({ props: { decorations: (state) => DecorationSet.create(state.doc, looks(state, writes(), moved(), isPlan(), beside(), seen())) } });
 
 /** An item of a list. A to-do has a box, which is no text: only a press ticks it, or the key for it. */
 export const itemView: NodeViewRenderer = ({ node, editor, getPos }) => {

@@ -17,6 +17,7 @@ mod error;
 pub mod files;
 mod folders;
 mod following;
+mod handing;
 mod harness;
 mod index;
 mod journal;

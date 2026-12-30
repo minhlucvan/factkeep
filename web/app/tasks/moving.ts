@@ -3,7 +3,7 @@ import { pageAddress } from "../journal/index.tsx";
 import { myTasks, taskOf, TODAY } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { dayId, plainTitle, whyOf } from "../words.ts";
-import { STANDS, whereIs } from "./people.ts";
+import { STANDS, whereIs, type Standing } from "./people.ts";
 
 export type TaskChange = Omit<ChangeTask, "task" | "saw">;
 
@@ -19,9 +19,9 @@ export function useTaskActs(lists: readonly string[] = []) {
   const sendTake = (ask: TakeForDay) => space.act<{ undo: TakeForDay }>("/v1/do/today.take", ask, touched(ask.task));
   const failed = (error: unknown) => tell(whyOf(error));
   return {
-    move: async (line: TaskLine, to: TaskIs) => {
+    move: async (line: TaskLine, to: Standing) => {
       try {
-        const { undo } = await sendMove({ task: line.key, saw: line.version, to });
+        const { undo } = await sendMove({ task: line.key, saw: line.version, ...(to === "writing" ? { to: "to_do", writing: true } : { to }) });
         say({ says: `${plainTitle(line.title)}: ${STANDS[to].words}.`, ...(undo && { undo: () => void sendMove(undo).catch(failed) }) });
       } catch (error) {
         failed(error);

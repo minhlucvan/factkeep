@@ -9,7 +9,8 @@ use axum::response::Response;
 use factkeep_contract::{FactId, Key, Version};
 use factkeep_review::{FileShown, Form, Home, Saved};
 use factkeep_team::shapes::{
-    DocumentRead, FileLooked, LookAtFile, Outbox, PageOfJob, ReadDocument, ValueAsk, ValueStory, address,
+    DocumentRead, FileLooked, LookAtFile, Outbox, PageOfJob, ReadDocument, ValueAsk, ValueStory, WorkPage,
+    address,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -216,6 +217,9 @@ pub(crate) struct PageRead {
     /// The job that it belongs to, if it is the page of one or its plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     job: Option<PageOfJob>,
+    /// What it says of its work, if a task was opened as this page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    work: Option<WorkPage>,
     /// What a person needs to judge this version.
     review: Compared,
 }
@@ -262,7 +266,8 @@ pub(crate) async fn page(
             };
             let review = named(caller, review)?;
             let job = block_on(caller.workspace.team.job_of_page(&caller.who, &stands.key))?;
-            return Ok(PageRead { page: stands, version, newest, text, job, review });
+            let work = block_on(caller.workspace.team.page_of_work(&caller.who, &stands.key))?;
+            return Ok(PageRead { page: stands, version, newest, text, job, work, review });
         }
         Err(Refused::busy("many people change this page at this moment: read it again"))
     })

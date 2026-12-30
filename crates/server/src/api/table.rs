@@ -21,8 +21,8 @@ use factkeep_team::shapes::{
     ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind, ChangedMandate,
     ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk, DecidePage,
     DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow, FollowableAsk,
-    Followed, Framed, GivePlan, GiveStep, GiveUp, HandOver, HarnessAgents, HarnessAsk, HearMessage, Inbox,
-    JobAsk, JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
+    Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandOver, HarnessAgents, HarnessAsk, HearMessage,
+    Inbox, JobAsk, JobShown, KeepAnswer, KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk,
     MandateList, Messages, MessagesAsk, MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk,
     NameResult, OpenTask, OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine,
     PlaybookList, PlaybooksAsk, PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query,
@@ -1989,6 +1989,18 @@ pub(crate) const ROUTES: &[Route] = &[
             "task_move",
             "Begins, finishes, opens again or drops a task by hand.",
             || post(work::move_task),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        rule: Some(OnlyPeople::MoveTask),
+        takes: json::<GiveTask>(),
+        gives: json::<Did<Line>>(),
+        ..Route::action(
+            "/v1/do/task.give",
+            "task_give",
+            "Hands over the page of a task as it was on the screen. That version is the order.",
+            || post(actions::jobs::hand_in_page),
         )
     },
     Route {

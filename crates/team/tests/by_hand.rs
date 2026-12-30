@@ -189,7 +189,7 @@ fn nobody_moves_to_waits<S: Store>(world: World<S>) {
     refused(&world, "comes from the work", || go(&world, &tom(), &task, TaskIs::Waits));
     let asked = world.assign(vec![new("ask")]).remove(0);
     let held = world.claim(&agent("any")).unwrap().held;
-    let ask = factkeep_team::shapes::Ask { held, question: "Which month?".into() };
+    let ask = factkeep_team::shapes::Ask { held, question: "Which month?".into(), questions: Vec::new() };
     block_on(world.team.ask(&agent("any"), &ask)).unwrap();
     refused(&world, "answer", || go(&world, &ana(), &asked, TaskIs::Done));
     // What an agent gave and nobody read is decided, not moved.

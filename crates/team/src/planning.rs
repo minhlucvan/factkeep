@@ -6,21 +6,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, Body, Closed, Dependency, Expected, Fact, Handed, Input, Key, Kind, Plan, PlanAnswer, PlanYes,
-    Planned, Record, State, Status, Store, Task, Timestamp, Version, Write,
+    Artifact, Body, Closed, Dependency, Expected, Fact, Handed, Input, Key, Kind, PageOrder, Plan,
+    PlanAnswer, PlanYes, Planned, Record, State, Status, Store, Task, Timestamp, Version, Write,
 };
 use factkeep_core::{
-    MOST_TRIES, OldStep, OnlyPeople, PlanDoubt, PlanRead, has_power, holds, read_plan, same_plan_words,
-    same_steps,
+    MOST_TRIES, OldStep, OnlyPeople, PlanDoubt, PlanRead, as_words, has_power, holds, put_below, read_plan,
+    same_plan_words, same_steps, ticks,
 };
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::asking::{count, is_agent, only_as_planned};
+use crate::asking::{a_title, count, is_agent, only_as_planned, too_long};
 use crate::briefing::named;
 use crate::by_hand::{keep_the_claim, name_for};
 use crate::claiming::{Holding, needed, the_end};
 use crate::following::words;
+use crate::handing::{no_question_open, with_words, words_of};
 use crate::index::Index;
 use crate::members::is_an_agent;
 use crate::placing::is_draft;
@@ -88,6 +89,8 @@ struct PlanNow {
     /// The agents that a yes lets in.
     agents: Vec<Dependency>,
     seal: String,
+    /// Whether a person said yes to the words that stand there now.
+    is_approved: bool,
 }
 
 impl PlanNow {
@@ -158,6 +161,13 @@ fn how_far(task: &Task, index: &Index, now: Timestamp) -> JobIs {
     }
 }
 
+/// Whether the newest version of a page has the same title and words as this one.
+pub(crate) fn still_says(versions: &[Record], then: Version) -> bool {
+    let Some(newest) = versions.last() else { return false };
+    let then = versions.iter().find(|record| record.version == then).and_then(words_of);
+    then.is_some() && then == words_of(newest)
+}
+
 /// Whether the yes of this caller could count for the plan of this job.
 fn may_start(who: &Who, task: &Task) -> bool {
     !is_agent(who) && role(who) >= Role::Approve && !is_over(&task.state)
@@ -179,13 +189,22 @@ impl<S: Store> Team<S> {
     pub async fn begin_job(&self, who: &Who, ask: &BeginJob) -> Result<JobShown, Error> {
         self.may_as_a_person(who, OnlyPeople::GiveJob)?;
         self.may_work(who, "giving a job").await?;
-        needed(&ask.text, "the message")?;
+        if ask.writing {
+            too_long(&ask.text, "the text")?;
+        } else {
+            needed(&ask.text, "the message")?;
+        }
         self.refresh().await?;
-        let (agent, rest) = for_whom(&ask.text)?;
+        // What stands on a page is no message to anybody, so a name in front stays a word there.
+        let (agent, rest) = if ask.writing { (None, ask.text.as_str()) } else { for_whom(&ask.text)? };
         if let Some(agent) = &agent {
             self.is_here(agent).await?;
         }
-        let title = in_a_line(rest);
+        let title = match &ask.title {
+            Some(title) => a_title(title)?,
+            None => in_a_line(rest),
+        };
+        let title = if title.is_empty() && ask.writing { "Untitled".into() } else { title };
         if title.is_empty() {
             return Err(Error::Invalid("there is only a name: say what you need".into()));
         }
@@ -196,12 +215,18 @@ impl<S: Store> Team<S> {
         }
         let done_when = ask.done_when.iter().map(|line| needed(line, "a line that says when it is done"));
         let done_when = done_when.collect::<Result<Vec<_>, _>>()?;
+        let text = if done_when.is_empty() {
+            ask.text.clone()
+        } else {
+            put_below(&ask.text, &boxes(done_when.iter().map(String::as_str)))
+        };
         let below = ask.below.as_ref().map(|below| self.a_page_for(who, below)).transpose()?;
         let inputs: BTreeSet<Key> =
             ask.inputs.iter().map(|input| self.a_fact_for(who, input)).collect::<Result<_, _>>()?;
         let new = NewTask {
             title: title.clone(),
-            goal: ask.text.clone(),
+            // A page that begins empty has no words yet, and every task needs some.
+            goal: if ask.text.trim().is_empty() { title.clone() } else { ask.text.clone() },
             agent,
             page: below.clone(),
             inputs: inputs.into_iter().map(|key| Input { key, version: None, newest: false }).collect(),
@@ -217,7 +242,15 @@ impl<S: Store> Team<S> {
             let own = self.a_place(below.as_ref(), &name, None).await?;
             let Some(mut write) = making.writes.pop() else { return Err(Error::Busy) };
             let Some(mut task) = Task::read(&write.fact) else { return Err(Error::Busy) };
-            task.done_when.clone_from(&done_when);
+            task.goal.clone_from(&ask.text);
+            task.writing = ask.writing;
+            // Sending a message hands it over, with the page that comes from it.
+            task.order = (!ask.writing).then(|| PageOrder {
+                page: Dependency::new(own.clone(), Version(1)),
+                by: who.name.to_string(),
+                at: self.now(),
+                answers: Vec::new(),
+            });
             task.plan = Some(Plan { first: ask.plan, ..Plan::default() });
             task.own_page = Some(own.clone());
             task.inputs.push(Input { key: own.clone(), version: None, newest: true });
@@ -225,7 +258,7 @@ impl<S: Store> Team<S> {
             let job = write.key.clone();
             making.expected.retain(|one| one.key != job);
             making.expected.push(Expected { key: own.clone(), version: None });
-            let page = vec![Write::new(own, a_page(&title, &ask.text))];
+            let page = vec![Write::new(own, a_page(&title, &text))];
             let itself = Expected { key: job.clone(), version: None };
             if self.write_beside(who, page, making.expected, (write, itself)).await?.is_some() {
                 return self.job_now(who, &job, &Around::default()).await;
@@ -266,11 +299,14 @@ impl<S: Store> Team<S> {
             if now != ask.saw {
                 return Err(Error::Conflict(vec![Moved { key: page, saw: ask.saw, now }]));
             }
+            if let Some(there) = &there {
+                no_question_open(there)?;
+            }
             let known = there.as_ref().and_then(|record| Artifact::read(&record.fact)?.ok());
             let fact = match known {
                 Some(known) => {
                     let body = Body::Markdown(ask.text.clone());
-                    let new = Artifact { body, trashed: false, asks: None, ..known };
+                    let new = Artifact { body, trashed: false, ..known };
                     Fact::new(new.to_value(), Kind::Asserted, Status::Proposed)
                 }
                 None => a_page(&in_a_line(&format!("Plan: {}", task.title)), &ask.text),
@@ -434,8 +470,9 @@ impl<S: Store> Team<S> {
             let Some(now) = self.plan_now(&job, around).await? else { return Err(no_plan(&job.key)) };
             let page = Dependency::new(now.page.key.clone(), ask.saw);
             let approved = job.task.plan.as_ref().and_then(|plan| plan.approved.as_ref());
-            // The same yes again.
-            if approved.is_some_and(|yes| yes.page == page) {
+            // The same yes again, also to a later version that says the same.
+            let is_known = now.is_approved && now.read.stops.is_empty() && now.page.version == ask.saw;
+            if is_known || approved.is_some_and(|yes| yes.page == page) {
                 return self.job_now(who, &job.key, around).await;
             }
             not_over(&job.key, &job.task)?;
@@ -569,8 +606,21 @@ impl<S: Store> Team<S> {
             expected.extend(unmoved);
         }
 
-        if task.done_when.is_empty() {
-            task.done_when.clone_from(&now.read.done_when);
+        // What must be true stands on the page of the job. If nobody wrote it there, it comes from the plan, because the
+        // yes is about that too.
+        if let Some(own) = task.own_page.clone().filter(|_| !now.read.done_when.is_empty()) {
+            let there = self.newest([own.clone()].into()).await?.remove(&own);
+            let text = there.as_ref().and_then(words_of).map(|(_, text)| text);
+            if let (Some(there), Some(text)) = (there, text)
+                && ticks(&text).is_empty()
+            {
+                let lines: Vec<String> = now.read.done_when.iter().map(|line| as_words(line)).collect();
+                let text = put_below(&text, &boxes(lines.iter().map(String::as_str)));
+                if let Some(fact) = with_words(&there, None, Some(text))? {
+                    writes.push(Write::new(own.clone(), fact));
+                    expected.push(Expected { key: own, version: Some(there.version) });
+                }
+            }
         }
         task.asked += count(begins.len());
         task.after = steps.clone().filter_map(|at| keys.get(&at).cloned()).collect();
@@ -807,6 +857,7 @@ impl<S: Store> Team<S> {
         let job = self.a_job(who, key).await?;
         self.look_up_decisions().await?;
         let plan = self.plan_now(&job, around).await?;
+        let done_when = self.boxes_of(&job.task).await?;
         let now = self.now();
         let Job { key, version, task } = job;
         let index = self.index();
@@ -839,7 +890,6 @@ impl<S: Store> Team<S> {
         let approved = task.plan.as_ref().and_then(|plan| plan.approved.clone());
         let answers = task.plan.as_ref().map(|plan| plan.answers.as_slice()).unwrap_or_default();
         let plan = plan.map(|plan| {
-            let is_approved = approved.as_ref().is_some_and(|yes| yes.page.version == plan.page.version);
             let unsure = |all: &[PlanDoubt]| -> Vec<UnsureStep> {
                 let one = |one: &PlanDoubt| UnsureStep {
                     step: one.step.map_or(0, |step| step + 1),
@@ -871,7 +921,7 @@ impl<S: Store> Team<S> {
                 agents: plan.agents.clone(),
                 unsure: unsure(&plan.read.unsure),
                 stops: unsure(&plan.read.stops),
-                may_start: may_say_yes && !is_approved && plan.read.stops.is_empty(),
+                may_start: may_say_yes && !plan.is_approved && plan.read.stops.is_empty(),
             }
         });
         let page = task.own_page.as_ref().and_then(|own| Some(at(own, index.newest(own)?)));
@@ -881,7 +931,7 @@ impl<S: Store> Team<S> {
             version,
             title: task.title,
             want: task.goal,
-            done_when: task.done_when,
+            done_when,
             asked_by: task.asked_by,
             agent: task.agent,
             handed: task.handed,
@@ -906,11 +956,15 @@ impl<S: Store> Team<S> {
         };
         let Some((job, part)) = found else { return Ok(None) };
         let (_, task) = self.read_task(&job).await?;
-        let index = self.index();
         let approved = task.plan.as_ref().and_then(|plan| plan.approved.clone());
-        let plan = task.plan.as_ref().and_then(|plan| plan.page.as_ref());
-        let newest = plan.and_then(|plan| index.newest(plan));
-        let is_new = newest.is_some_and(|now| approved.as_ref().is_none_or(|yes| yes.page.version != now));
+        let versions = match task.plan.as_ref().and_then(|plan| plan.page.as_ref()) {
+            Some(plan) => self.history(std::slice::from_ref(plan)).await?.concat(),
+            None => Vec::new(),
+        };
+        let stays = |page: &Record| !Artifact::is_trashed(&page.fact) && Artifact::asks(&page.fact).is_none();
+        let is_new = versions.last().is_some_and(stays)
+            && !approved.as_ref().is_some_and(|yes| still_says(&versions, yes.page.version));
+        let index = self.index();
         Ok(Some(PageOfJob {
             title: task.title.clone(),
             part,
@@ -940,6 +994,14 @@ impl<S: Store> Team<S> {
         Ok(())
     }
 
+    /// What must be true at the end of a job, as the boxes on its page say it.
+    async fn boxes_of(&self, job: &Task) -> Result<Vec<String>, Error> {
+        let Some(own) = &job.own_page else { return Ok(Vec::new()) };
+        let page = self.newest([own.clone()].into()).await?.remove(own);
+        let text = page.as_ref().and_then(words_of).map(|(_, text)| text).unwrap_or_default();
+        Ok(ticks(&text).into_iter().map(|one| one.words).collect())
+    }
+
     /// Reads the plan of a job from its page, and what a yes would do. `None` if there is none yet.
     async fn plan_now(&self, job: &Job, around: &Around) -> Result<Option<PlanNow>, Error> {
         let Some(plan) = &job.task.plan else { return Ok(None) };
@@ -950,6 +1012,7 @@ impl<S: Store> Team<S> {
         // Whoever wrote the plan did not have to say where a step writes. Then it is the place of the job, and a person
         // sees that before they say yes. A person who does a step needs no place.
         let own = job.task.own_page.as_ref();
+        let has_boxes = !self.boxes_of(&job.task).await?.is_empty();
         let has_no_place = |step: &factkeep_core::PlannedStep| step.writes.is_empty() && step.who.is_none();
         let read = |record: &Record| -> Result<PlanRead, String> {
             let text = words(record).map_err(|error| error.to_string())?;
@@ -968,7 +1031,7 @@ impl<S: Store> Team<S> {
                         .into();
                 read.unsure.push(PlanDoubt { step: Some(at), why });
             }
-            if read.done_when.is_empty() && job.task.done_when.is_empty() {
+            if read.done_when.is_empty() && !has_boxes {
                 let why = "I found nothing that says when the job is done".into();
                 read.unsure.push(PlanDoubt { step: None, why });
             }
@@ -979,6 +1042,18 @@ impl<S: Store> Team<S> {
             stops: vec![PlanDoubt { step: None, why }],
             ..PlanRead::default()
         });
+
+        // A yes to the plan is none to the trash, and what lies there starts nothing.
+        let away = if Artifact::is_trashed(&page.fact) {
+            Some("the plan is in the trash: bring it back first")
+        } else if Artifact::asks(&page.fact).is_some() {
+            Some(
+                "somebody asks whether the plan may go to the trash: answer that first, in Today or on its page",
+            )
+        } else {
+            None
+        };
+        now.stops.extend(away.map(|why| PlanDoubt { step: None, why: why.into() }));
 
         let mut olds = Vec::new();
         if let Some(yes) = &plan.approved {
@@ -996,7 +1071,8 @@ impl<S: Store> Team<S> {
         }
         let same = same_steps(&now.steps, &olds.iter().map(Old::as_step).collect::<Vec<_>>());
         let names = names(&now, &same, &olds);
-        let is_approved = plan.approved.as_ref().is_some_and(|yes| yes.page.version == page.version);
+        // A no to the trash writes the same words again.
+        let is_approved = plan.approved.as_ref().is_some_and(|yes| still_says(&versions, yes.page.version));
         let will = same.iter().enumerate().map(|(at, old)| {
             let Some(old) = old.map(|old| &olds[old]) else { return PlanWill::Begin };
             match &old.task.state {
@@ -1020,7 +1096,7 @@ impl<S: Store> Team<S> {
             }
         }
         let seal = seal(&page, &now, &agents);
-        Ok(Some(PlanNow { page, before, read: now, names, same, will, olds, agents, seal }))
+        Ok(Some(PlanNow { page, before, read: now, names, same, will, olds, agents, seal, is_approved }))
     }
 
     /// Those of these agents that a yes lets in, each with its newest handbook, and why others stay out.
@@ -1120,6 +1196,12 @@ fn a_page(title: &str, text: &str) -> Fact {
         asks: None,
     };
     Fact::new(page.to_value(), Kind::Asserted, Status::Proposed)
+}
+
+/// These lines as boxes, none ticked.
+fn boxes<'a>(lines: impl Iterator<Item = &'a str>) -> String {
+    let one = |line: &str| format!("- [ ] {}\n", line.split_whitespace().collect::<Vec<_>>().join(" "));
+    lines.map(one).collect()
 }
 
 /// The nearest place that holds all of these, whose rules count for the work. None if they have nothing in common.
