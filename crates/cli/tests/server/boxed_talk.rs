@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::boxed::{HARNESS, World, model_that};
+use super::boxed::{ALL_THREE, HARNESS, PREPARES, World, model_that};
 use super::client::{everything, said};
 use super::commands::err;
 
@@ -35,15 +35,19 @@ impl Drop for Running {
 /// A world in which the agent has an approved page that says what runs it.
 fn with_page(act: &str) -> World {
     let world = World::ready(act);
+    give_page(&world, NAME);
+    world
+}
+
+fn give_page(world: &World, name: &str) {
     world.settings(TAKES);
     let place = world.shop.asks.work.join("analyst");
     fs::create_dir_all(&place).unwrap();
     fs::write(place.join("AGENTS.md"), "# Analyst\n").unwrap();
     fs::write(place.join("agent.toml"), "runs = \"plugins/box\"\n").unwrap();
-    world.shop.asks.json(&["artifact", "put", NAME, "analyst"]);
-    let ask = json!({"key": NAME, "saw": 1, "act": "approve", "text": "Read"});
+    world.shop.asks.json(&["artifact", "put", name, "analyst"]);
+    let ask = json!({"key": name, "saw": 1, "act": "approve", "text": "Read"});
     world.shop.server.post(&world.shop.ana, "/v1/team/review", &ask).is(200);
-    world
 }
 
 fn write(world: &World, says: &Value) {
@@ -124,6 +128,43 @@ fn an_agent_answers_and_remembers_the_talk() {
     // Without anything that waits, nothing starts.
     world.run();
     assert_eq!(prompts(&world).len(), 2);
+}
+
+/// Scenario: agent-wall: The admin prepares an agent behind its wall
+/// Scenario: agent-wall: The admin moves a page behind its wall
+/// Scenario: agent-wall: A mandate is only tried
+#[test]
+fn an_admin_prepares_an_agent_and_moves_only_what_nobody_approved() {
+    let world = World::ready_for("agents/admin", ALL_THREE, PREPARES);
+    give_page(&world, "agents/admin");
+    let server = &world.shop.server;
+    for key in ["inbox/oven", "inbox/rules"] {
+        let page = json!({"_artifact": {"title": key, "body": {"markdown": "Clean it on Friday."}}});
+        let made = json!({"artifacts": [{"key": key, "artifact": page}]});
+        server.post(&world.shop.planner, "/v1/team/push", &made).is(200);
+    }
+    let yes = json!({"key": "inbox/rules", "saw": 1, "act": "approve"});
+    server.post(&world.shop.ana, "/v1/team/review", &yes).is(200);
+    let ana = [("Authorization", &*format!("Bearer {}", world.shop.ana)), ("x-factkeep-protocol", "1")];
+    let read = |path: &str| server.ask("GET", path, &ana, b"").is(200).json();
+    let mandates = read("/v1/mandates");
+    let asked = json!({"agent": "agents/admin", "says": {"words": {"text": "Tidy up.", "now": false}}});
+    server.post(&world.shop.ana, "/v1/do/message.write", &asked).is(200);
+
+    let (ran, said) = world.run();
+    assert_eq!(ran["answered"], 1, "{ran} {said}");
+    let calls = world.seen("calls");
+    assert_eq!(calls["kept"], json!([201, 201]), "{calls}");
+    assert_eq!((&calls["agent"][0], &calls["open"][0]), (&json!(200), &json!(200)), "{calls}");
+    for what in ["approved", "both", "decide"] {
+        assert_eq!(calls[what], 403, "{what}: {calls}");
+    }
+    assert_eq!(read("/v1/page?key=agents/reader")["review"]["standing"], "waiting");
+    assert_eq!(read("/v1/page?key=inbox/oven")["key"], "guides/oven", "its old address leads there");
+    assert_eq!(read("/v1/page?key=inbox/rules")["key"], "inbox/rules");
+    assert_eq!(calls["tried"][0], 200, "{calls}");
+    assert!(calls["tried"][1].as_str().unwrap().contains("in_words"), "{calls}");
+    assert_eq!(read("/v1/mandates")["mandates"], mandates["mandates"], "it was only tried");
 }
 
 /// Scenario: agent-sessions: The session cannot come back

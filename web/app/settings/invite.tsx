@@ -1,16 +1,17 @@
 import { useState } from "react";
 
-import type { KeyMade, Offered } from "../../client/shapes.ts";
+import type { KeyMade } from "../../client/shapes.ts";
 import { Box } from "../../design/box.tsx";
 import { Button } from "../../design/button.tsx";
 import { Setting } from "../../design/controls.tsx";
 import { Dialog } from "../../design/dialog.tsx";
 import { Secret } from "../../design/secret.tsx";
 import { ADMIN, keyOfPerson, useEveryone, type One } from "../people/index.tsx";
-import { AGENTS, AT_WORK, MEMBERS, OFFERED, TODAY } from "../questions.ts";
+import { AT_WORK, MEMBERS, TODAY } from "../questions.ts";
 import { agentLine } from "./lines.ts";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { useSpace, useTelling } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
+import { Way } from "./way.tsx";
 
 /** Someone new, whoever it is, in one window: a person, an agent that is still to be described, or one that is there. */
 export function Invite({ onClose }: { onClose: () => void }) {
@@ -33,13 +34,13 @@ export function Invite({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog name="Invite" isOpen onOpen={onClose}>
-      <Invites all={all} isManager={isManager} mayApprove={me.role === "approve" || isManager} onClose={onClose} onAsk={setAsks} onCopy={() => void copy()} />
+      <Invites all={all} isManager={isManager} mayApprove={me.role === "approve" || isManager} mayAdd={me.role !== "read"} onClose={onClose} onAsk={setAsks} onCopy={() => void copy()} />
     </Dialog>
   );
 }
 
 /** The ways to come in. One that this person cannot take, or that does not work now, is not there. */
-export function Invites({ all, isManager, mayApprove = false, onClose, onAsk, onCopy }: { all: readonly One[] | undefined; isManager: boolean; mayApprove?: boolean; onClose: () => void; onAsk: (who: "person" | "agent") => void; onCopy: () => void }) {
+export function Invites({ all, isManager, mayApprove = false, mayAdd = true, onClose, onAsk, onCopy }: { all: readonly One[] | undefined; isManager: boolean; mayApprove?: boolean; mayAdd?: boolean; onClose: () => void; onAsk: (who: "person" | "agent") => void; onCopy: () => void }) {
   const admin = all?.find(({ name }) => name === ADMIN)?.line;
   const canPrepare = mayApprove && admin?.approved && admin.stands !== "out";
   // Behind its wall it can hand in texts and no folder, and a handbook is a folder.
@@ -53,7 +54,13 @@ export function Invites({ all, isManager, mayApprove = false, onClose, onAsk, on
           </Button>
         </Setting>
       )}
-      {canPrepare && <Offers onClose={onClose} />}
+      {mayAdd && (
+        <Setting name="A ready agent" says="A researcher, a writer or a builder. You read its handbook before it begins.">
+          <Way to="/marketplace" onGo={onClose}>
+            Open the marketplace
+          </Way>
+        </Setting>
+      )}
       {canPrepare && !isAlone && (
         <Setting name="An agent" says="Say what it is for. You read its handbook before it begins.">
           <Button onClick={() => onAsk("agent")}>Describe it</Button>
@@ -64,31 +71,6 @@ export function Invites({ all, isManager, mayApprove = false, onClose, onAsk, on
       </Setting>
     </>
   );
-}
-
-/** The agents that come with the program. admin came with the space. Whoever takes one reads its handbook next. */
-function Offers({ onClose }: { onClose: () => void }) {
-  const space = useSpace();
-  const { all } = useEveryone();
-  const { tell } = useTelling();
-  const { go } = useGoing();
-  const offers = useAnswer<Offered>(OFFERED).value?.offers ?? [];
-  const take = async (offer: string) => {
-    try {
-      const { key } = await space.act<{ key: string }>("/v1/do/offer.take", { offer, name: offer }, [AT_WORK, AGENTS, TODAY]);
-      onClose();
-      go(`/w/${key}`);
-    } catch (error) {
-      tell(whyOf(error));
-    }
-  };
-  return offers
-    .filter(({ name }) => `agents/${name}` !== ADMIN && !all?.some((one) => one.name === `agents/${name}`))
-    .map(({ name, about }) => (
-      <Setting key={name} name={`A ${name}`} says={`${about}.`}>
-        <Button onClick={() => void take(name)}>Read its handbook</Button>
-      </Setting>
-    ));
 }
 
 function NewAgent({ onClose, hasAdmin }: { onClose: () => void; hasAdmin: boolean }) {

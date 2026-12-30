@@ -54,6 +54,9 @@ pub(crate) fn go(server: &Arc<Server>, caller: &Caller, ask: &MovePlace) -> Resu
     few(pages.len())?;
     let covers = |pages: &[Key]| block_on(caller.workspace.team.mandates_over(&caller.who, pages));
     let then = covers(&pages)?;
+    if caller.key.is_agent() {
+        same_mandates(key, &then, &covers(&there(&pages, key, to)?)?)?;
+    }
     let facts = Facts::new(caller.store(), server.clock().clone());
     let moved = block_on(facts.rename(key, to, true, false))?;
     // It is written by then, so what goes wrong from here must not look like a refusal of it.
@@ -88,6 +91,29 @@ pub(crate) fn go(server: &Arc<Server>, caller: &Caller, ask: &MovePlace) -> Resu
             Vec::new()
         }),
     })
+}
+
+/// Where these pages would stand after the move.
+fn there(pages: &[Key], from: &Key, to: &Key) -> Result<Vec<Key>, Refused> {
+    let at = |page: &Key| {
+        let rest = page.as_str().strip_prefix(from.as_str()).unwrap_or_default();
+        Key::parse(&format!("{to}{rest}")).map_err(|error| Refused::invalid(error.to_string()))
+    };
+    pages.iter().map(at).collect()
+}
+
+/// What agents may do with a page without a yes changes with the mandates over it. So an agent moves nothing under another
+/// one or out from under one: a person does, and is told of it.
+fn same_mandates(key: &Key, then: &BTreeSet<Key>, now: &BTreeSet<Key>) -> Result<(), Refused> {
+    let other: Vec<String> = then.symmetric_difference(now).map(|mandate| format!("`{mandate}`")).collect();
+    if other.is_empty() {
+        return Ok(());
+    }
+    let help = format!(
+        "other mandates would work for `{key}` there, so only a person can move it: {}",
+        other.join(", ")
+    );
+    Err(Refused::new(StatusCode::FORBIDDEN, "forbidden", help))
 }
 
 /// The tasks that are not over and belong at this address or below it.

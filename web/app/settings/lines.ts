@@ -1,5 +1,5 @@
-import type { PluginAsked, PluginLine, PluginTrigger } from "../../client/shapes.ts";
-import { placeName, wayName } from "../words.ts";
+import type { PluginAsked, PluginLine } from "../../client/shapes.ts";
+import { placeName } from "../words.ts";
 
 /** What a person pastes into a terminal to bring a computer in. It names the space, because a computer logs in to one. */
 export const loginLine = (origin: string, space: string): string => `factkeep login ${origin}/s/${space}`;
@@ -31,12 +31,6 @@ export function pluginCard({ key, versions, problem }: PluginLine): PluginCard {
     isOn: on !== undefined,
     waits: waiting?.version,
   };
-}
-
-/** When it asks by itself. */
-export function whenAsks({ on, at, scope }: PluginTrigger): string {
-  if (on === "time") return `Every day at ${at} UTC`;
-  return on === "changed" ? `When something changes in ${wayName(scope ?? "")}` : `When a person says yes to something in ${wayName(scope ?? "")}`;
 }
 
 /** How a question to it ended. */

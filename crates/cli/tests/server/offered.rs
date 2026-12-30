@@ -240,3 +240,34 @@ fn what_somebody_laid_beside_the_handbook_is_named_before_the_yes() {
     let refused = begin(&space, &space.key, "agents/scout", &json!(4)).is(400).json();
     assert!(refused["message"].as_str().unwrap().contains("plugins/ours"), "{refused}");
 }
+
+/// Scenario: marketplace: A plugin is added
+/// Scenario: marketplace: A plugin that is there already
+#[test]
+fn a_plugin_that_is_added_waits_for_its_own_yes() {
+    let (space, _someone) = begun();
+    let offers = space.server.with(&space.key, "GET", "/v1/offers", b"").is(200).json();
+    let keys: Vec<_> = offers["plugins"].as_array().unwrap().iter().map(|one| one["key"].clone()).collect();
+    assert_eq!(keys, ["plugins/dsh", "plugins/care"]);
+    let writes: Vec<_> =
+        offers["offers"].as_array().unwrap().iter().map(|one| one["writes"].clone()).collect();
+    assert_eq!(writes, [true, false, true, true]);
+
+    let take = |ask: Value| space.server.post(&space.key, "/v1/do/offer.take", &ask);
+    take(json!({"offer": "plugins/care", "name": "mine"})).refused(400, "invalid");
+    assert_eq!(take(json!({"offer": "plugins/care"})).is(200).json()["key"], "plugins/care");
+    let plugins =
+        || space.server.with(&space.key, "GET", "/v1/plugins", b"").is(200).json()["plugins"].clone();
+    assert_eq!(plugins()[0]["versions"][0]["state"], "waiting");
+    let asked = json!({"tool": "plugins/care/round", "question": "What needs care?"});
+    let early = space.server.post(&space.key, "/v1/do/tool.ask", &asked);
+    assert!(early.status >= 400, "it was asked before a yes: {}", early.text());
+
+    take(json!({"offer": "plugins/care"})).refused(409, "exists");
+    assert_eq!(plugins()[0]["versions"].as_array().unwrap().len(), 1);
+    approve(&space, "plugins/care", 1).is(200);
+    space.server.post(&space.key, "/v1/do/tool.ask", &asked).is(200);
+
+    // An agent without another name has the one of its offer.
+    assert_eq!(take(json!({"offer": "writer"})).is(200).json()["key"], "agents/writer");
+}

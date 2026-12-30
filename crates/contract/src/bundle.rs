@@ -82,8 +82,9 @@ pub struct Harness {
 impl Harness {
     /// All that a harness can ask for: the name, the method and the address. None of them approves, refuses or gives a right.
     /// `page.trash` takes a page away for everybody. An approved one stays until a person says yes to that, unless a mandate
-    /// allows it there.
-    pub const CALLS: [(&str, &str, &str); 15] = [
+    /// allows it there. `mandate.try` only reads. An address that ends with `{sha}` takes the hash of a file there and
+    /// nothing else.
+    pub const CALLS: [(&str, &str, &str); 18] = [
         ("me", "GET", "/v1/me"),
         ("page", "GET", "/v1/page"),
         ("waiting", "GET", "/v1/waiting"),
@@ -99,6 +100,9 @@ impl Harness {
         ("page.trash", "POST", "/v1/do/page.trash"),
         ("page.restore", "POST", "/v1/do/page.restore"),
         ("page.comment", "POST", "/v1/do/page.comment"),
+        ("place.move", "POST", "/v1/do/place.move"),
+        ("mandate.try", "POST", "/v1/ask/mandate"),
+        ("file.keep", "PUT", "/v1/files/{sha}"),
     ];
     /// The one agent that gets them.
     pub const OFFICE: &str = "agents/admin";

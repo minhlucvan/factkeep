@@ -156,9 +156,12 @@ fn four_answers_make_a_mac_ready() {
         assert!(shown.contains(part), "no `{part}`: {shown}");
     }
     let calls = mac.calls();
-    for part in
-        ["npm ci --ignore-scripts", "--registry=https://registry.npmjs.org/", "launchctl bootstrap gui/"]
-    {
+    for part in [
+        "npm ci --ignore-scripts",
+        "--no-update-notifier",
+        "--registry=https://registry.npmjs.org/",
+        "launchctl bootstrap gui/",
+    ] {
         assert!(calls.contains(part), "no `{part}`: {calls}");
     }
     let settings = fs::read_to_string(mac.settings()).unwrap();

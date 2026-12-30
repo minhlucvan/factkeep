@@ -117,7 +117,7 @@ fn world_to(
         facts: Forward::new(&facts_at, |_| true, vec![("authorization", LOGIN.into())]).unwrap(),
         port,
         model_name: "small".into(),
-        calls: vec!["page".into(), "page.trash".into()],
+        calls: vec!["page".into(), "page.trash".into(), "file.keep".into()],
         limit,
         most_written: 100,
         used: place.path().join("used.json"),
@@ -249,10 +249,41 @@ fn only_the_calls_that_it_has_go_on() {
         "GET /v1/page;a",
         "POST /v1/do/page.decide",
         "POST /v1/do/place.move",
+        "POST /v1/ask/mandate",
         "POST /v1/store/commit",
     ] {
         let answer = world.call(line, NOTHING, NOTHING);
         assert!(answer.starts_with("HTTP/1.1 403"), "{line}: {answer}");
+    }
+    assert!(world.facts.try_recv().is_err());
+}
+
+/// Scenario: agent-wall: An address that only looks like that of a file
+#[test]
+fn a_file_goes_on_only_under_its_hash() {
+    let world = world(1000, NOTHING);
+    let sha = "0a".repeat(32);
+    let line = format!("PUT /v1/files/{sha}");
+    assert!(world.call(&line, NOTHING, "its bytes").ends_with("facts"));
+    let got = next(&world.facts);
+    assert!(got.starts_with(&line) && got.contains(LOGIN) && got.ends_with("its bytes"), "{got}");
+    for end in [
+        String::new(),
+        sha[..63].into(),
+        format!("{sha}0"),
+        sha.to_uppercase(),
+        format!("{sha}/"),
+        format!("{sha}/../../do/page.decide"),
+        format!("../do/{sha}"),
+        "%30a".repeat(16),
+        "{sha}".into(),
+    ] {
+        let answer = world.call(&format!("PUT /v1/files/{end}"), NOTHING, "x");
+        assert!(answer.starts_with("HTTP/1.1 403"), "{end}: {answer}");
+    }
+    for method in ["GET", "POST", "DELETE"] {
+        let answer = world.call(&format!("{method} /v1/files/{sha}"), NOTHING, NOTHING);
+        assert!(answer.starts_with("HTTP/1.1 403"), "{method}: {answer}");
     }
     assert!(world.facts.try_recv().is_err());
 }

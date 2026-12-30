@@ -38,7 +38,13 @@ admin then looks through the space at once, and after that each morning at 06:00
 
 ### Another agent
 
-A researcher, a writer and a builder come with the program too. Take one under **Invite**, or with `factkeep agent take researcher`, and read its handbook. Then open its address with `?setup` at the end, such as `/agents/researcher?setup`: the steps are the same.
+A researcher, a writer and a builder come with the program too. Press **Add another agent** on the page DeepAgent, or **Open the marketplace** under **Invite**, and choose one: its page says what it reads, whether it may write, where it works and what it costs. **Add** brings its handbook in, and the page goes on with the same steps as for admin. In Terminal, `factkeep agent take researcher` does the same as **Add**.
+
+### An agent or a plugin of your own
+
+The marketplace also takes a folder from your computer. Press **Choose a folder**. A folder with `AGENTS.md` at its top is an agent, and one with `plugin.toml` is a plugin. It comes in under the name of the folder and waits for your yes, so read it first. Hidden files and `node_modules` stay on your computer, and at most 200 files come in.
+
+**Nobody checked such a folder for you.** Factkeep looks only for what looks like a key or a password in it.
 
 ### By hand
 
@@ -50,6 +56,8 @@ Open the agent below **DeepAgent**, and write in the field below **Inbox**.
 
 - **Send:** it reads your words when it is done with what it does now. If it does nothing, it starts and answers.
 - **Interrupt it:** this button is there only while the agent works. It stops what it does, reads your words now, and keeps its task.
+
+**Overview** shows what admin found in its last round. **Look again now** asks for another one, which costs tokens like each round. **When it starts** says at what time it looks by itself.
 
 **Inbox** has what people wrote to it, and what became of each message. **Outbox** has its answers.
 

@@ -112,10 +112,12 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/accept-by-mandate/proposal|accept-by-mandate]]
+- [[changes/add-from-a-marketplace/proposal|add-from-a-marketplace]]
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-sources/proposal|add-sources]]
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
+- [[changes/bring-an-agent-back/proposal|bring-an-agent-back]]
 - [[changes/build-apps-in-a-space/proposal|build-apps-in-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
 - [[changes/decide-in-today/proposal|decide-in-today]]
@@ -134,6 +136,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/keep-one-tree/proposal|keep-one-tree]]
 - [[changes/learn-tips/proposal|learn-tips]]
 - [[changes/let-a-kind-act/proposal|let-a-kind-act]]
+- [[changes/let-admin-prepare-and-move/proposal|let-admin-prepare-and-move]]
 - [[changes/look-at-files-in-the-app/proposal|look-at-files-in-the-app]]
 - [[changes/make-kinds-of-pages/proposal|make-kinds-of-pages]]
 - [[changes/make-pages-people-can-use/proposal|make-pages-people-can-use]]

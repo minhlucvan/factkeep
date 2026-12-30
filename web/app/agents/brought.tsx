@@ -1,6 +1,7 @@
 import { Paste } from "../../design/paste.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
+import { To } from "../link.tsx";
 import { LOOKS } from "../looks.ts";
 import { harnessOf } from "../questions.ts";
 import { useGoing, useSpace } from "../using.tsx";
@@ -28,7 +29,9 @@ function Agents({ page: { bundle, title }, all }: { page: BroughtPage; all: read
   const isRun = all.some(({ heard_at }) => heard_at !== undefined);
   return (
     <div className="of-agent">
-      <p className="soft">Agents that work on their own, on a computer that you chose</p>
+      <p className="soft">
+        Agents that work on their own, on a computer that you chose. <To to="/marketplace">Add another agent</To>
+      </p>
       {all.length > 0 && (
         <table className="deep-table" aria-label={title}>
           <thead>

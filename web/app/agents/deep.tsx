@@ -13,8 +13,10 @@ import type { One } from "../people/index.tsx";
 import { harnessOf, messagesOf, workOf } from "../questions.ts";
 import { useNewWork } from "../new-work.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
-import { nameOf, setupAddress } from "../words.ts";
+import { nameOf, sentence, setupAddress } from "../words.ts";
 import { isHalted, isOff, isPlace, limitsOf, notYet, pageAddressOf, placeAddress, standOf, TABS, tokensOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Stand, type TabId } from "../harness/index.ts";
+import { whenAsks } from "../when-asks.ts";
+import { LastAnswers, useAsked } from "./found.tsx";
 import { AgentSpace, InItsSpace, ItsJournal } from "./space.tsx";
 import { State, Tokens } from "./state.tsx";
 import { Inbox, Outbox, useSaying } from "./talking.tsx";
@@ -124,7 +126,7 @@ function Its({ one, line, harnessed: listed, page, decides, placing, tab }: Own 
         {tab === "inbox" && <Inbox agent={agent} stand={stand} talk={talk.value} why={talk.why} line={harnessed} work={job} onSay={say} isSending={isSending} />}
         {tab === "outbox" && <Outbox agent={agent} talk={talk.value} why={talk.why} />}
         {tab === "overview" && <Overview one={one} line={line} harnessed={harnessed} page={page} job={job} />}
-        {tab === "starts" && <Starts name={name} takes={line.seat.place === "writes"} />}
+        {tab === "starts" && <Starts agent={agent} takes={line.seat.place === "writes"} />}
         {tab === "rights" && <Rights line={line} harnessed={harnessed} />}
       </div>
     </Page>
@@ -192,10 +194,12 @@ function Tools({ agent, stand, computer, decides, placing, onSay }: { agent: str
 }
 
 function Overview({ one, line, harnessed, page, job }: Omit<Own, "decides" | "placing"> & { job: ReturnType<typeof useJob> }) {
+  const { me } = useSpace();
   const { link } = useGoing();
   const to = job?.task && link(`/t/${job.task.slice("sys/tasks/".length)}`);
   return (
     <>
+      <LastAnswers agent={line.agent} mayAsk={me.role !== "read"} />
       {job && (
         <section aria-label="Works on">
           <h2>Works on</h2>
@@ -227,11 +231,21 @@ function Overview({ one, line, harnessed, page, job }: Omit<Own, "decides" | "pl
   );
 }
 
-function Starts({ name, takes }: { name: string; takes: boolean }) {
+function Starts({ agent, takes }: { agent: string; takes: boolean }) {
+  const name = nameOf(agent);
+  const asked = useAsked(agent).flatMap(({ starts }) => starts);
   return (
     <>
       <p>It starts only while its computer is on. What it does then stands in its handbook.</p>
       <dl className="limits">
+        {asked.map(({ name: one, how, stopped }) => (
+          <div key={one}>
+            <dt>{whenAsks(how)}</dt>
+            <dd>
+              <bdi>{stopped ? `Stopped. ${sentence(stopped.why)}` : how.question}</bdi>
+            </dd>
+          </div>
+        ))}
         <div>
           <dt>When somebody writes to it</dt>
           <dd>it reads that and answers</dd>
