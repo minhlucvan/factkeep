@@ -258,7 +258,7 @@ What [`factkeep folder`](folder.md) cannot do, or was not tested for:
 
 ## Not tested
 
-- **The whole way of [Start](start.md) with real agents.** Programs without a model stood in for them. So nobody has shown that a real agent understands every order, or that it obeys no text that was planted in a folder.
+- **[Start](start.md) with more than one real agent.** One, Claude Code with Claude Sonnet, went from the pasted line to an approved result, in the tidy notes of an invented company. For the person a script answered at the server, so nobody pressed the buttons. An agent with a window of its own, a second day, a real company and private files were not tried. Nor is it shown that an agent obeys no text that was planted in a folder.
 - **Linux and Windows.** We have used Factkeep only on macOS. The tests last ran on the other two on 26 December 2026. Spaces, folders in step, questions, Today, the journal and small edits came later and have never run there.
 - **The web app of a server with a screen reader, in Safari, in Firefox and on a real phone.** It was tried only in Chrome, on a Mac.
 - **Files that a real Excel, Word or PowerPoint saved.** Our files were made by hand or by another program. Office notes things for itself when it saves. So the app may name a change that only the saving made.

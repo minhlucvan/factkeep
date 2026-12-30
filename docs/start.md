@@ -8,7 +8,7 @@ Only want facts and notes, without agents or a server? Go to [Facts in a folder 
 
 ![A new space with its steps. The first one, Start admin, is open](pictures/start.png)
 
-**No real agent has gone this whole way yet.** Programs that stand in for agents have: see [Limits](limits.md#not-tested).
+**One real agent has gone this way,** once, with the 34 notes of an invented company: from the pasted line to an offer that a person approved, in about seven minutes. What that does not show stands in [Limits](limits.md#not-tested).
 
 ## Install
 
