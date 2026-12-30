@@ -132,11 +132,16 @@ pub fn with_closed(
 /// `now` is how [`checked_kinds`](super::checked_kinds) gave it to them, and `stands` is all that is stored.
 #[must_use]
 pub fn kept_of_kind(now: &Collection, stands: &Collection, may_read: impl Fn(&Key) -> bool) -> HandedKind {
-    let _ = (now, may_read);
+    let mut properties = now.properties.clone();
+    // The type of what is closed says something of it too.
+    properties.iter_mut().filter(|one| is_closed_sum(one)).for_each(|one| one.kind = None);
+    let closed = stands.kind.works.iter().enumerate().filter(|(_, who)| !may_read(who));
     HandedKind {
-        properties: stands.properties.clone(),
-        does: stands.kind.does.clone(),
-        ..HandedKind::default()
+        properties,
+        does: now.kind.does.clone(),
+        checks: now.kind.checks.clone(),
+        works: now.kind.works.clone(),
+        closed_works: closed.map(|(at, _)| at).collect(),
     }
 }
 
@@ -144,15 +149,68 @@ pub fn kept_of_kind(now: &Collection, stands: &Collection, may_read: impl Fn(&Ke
 /// stands where nothing is stored, because then it was made from another version.
 #[must_use]
 pub fn filled(handed: &HandedKind, stands: &Collection) -> Option<Collection> {
-    let _ = (handed, stands);
-    None
+    let HandedKind { properties, does, checks, works, closed_works } = handed;
+    let (mut properties, mut does, mut works) = (properties.clone(), does.clone(), works.clone());
+    for one in &mut properties {
+        let (to, from) = (leads_to_closed(one), is_closed_sum(one));
+        if !to && !from {
+            continue;
+        }
+        let old = stands.properties.iter().find(|old| old.id == one.id)?;
+        if to {
+            one.to = Some(old.to.clone()?);
+        }
+        if from {
+            one.from = Some(old.from.clone()?);
+            one.kind = old.kind;
+        }
+    }
+    for one in does.iter_mut().filter(|one| is_for_closed(one)) {
+        let mut old = stands.kind.does.iter().find(|old| old.id == one.id)?.clone();
+        whom_mut(one)?.clone_from(whom_mut(&mut old)?);
+    }
+    let marks: Vec<&mut Key> = works.iter_mut().filter(|who| is_mark(who)).collect();
+    if marks.len() != closed_works.len() {
+        return None;
+    }
+    for (mark, at) in marks.into_iter().zip(closed_works) {
+        mark.clone_from(stands.kind.works.get(*at)?);
+    }
+    let kind = PageKind { does, checks: checks.clone(), works, ..stands.kind.clone() };
+    Some(Collection { properties, kind, ..stands.clone() })
 }
 
 /// Whether something differs between two states of a kind that is closed to this reader. Then they cannot say yes to it.
 #[must_use]
 pub fn changes_closed(before: &Collection, after: &Collection, may_read: impl Fn(&Key) -> bool) -> bool {
-    let _ = (before, after, may_read);
-    false
+    closed_in(before, &may_read) != closed_in(after, &may_read)
+}
+
+/// All that is closed in a kind, each with the place where it stands.
+#[derive(PartialEq)]
+struct ClosedIn<'a> {
+    to: BTreeMap<&'a str, (&'a Pointer, bool)>,
+    from: BTreeMap<&'a str, (&'a FromPages, bool)>,
+    whom: BTreeMap<&'a str, &'a Key>,
+    works: Vec<&'a Key>,
+}
+
+fn closed_in<'a>(one: &'a Collection, may_read: &dyn Fn(&Key) -> bool) -> ClosedIn<'a> {
+    let to = one.properties.iter().filter_map(|one| Some((one.id.as_str(), (one.to.as_ref()?, one.removed))));
+    let from =
+        one.properties.iter().filter_map(|one| Some((one.id.as_str(), (one.from.as_ref()?, one.removed))));
+    let whom = one.kind.does.iter().filter_map(|one| match &one.rule.as_ref()?.then {
+        Then::Task { whom: Some(Whom::Is(key)), .. } | Then::Tell { whom: Whom::Is(key), .. } => {
+            Some((one.id.as_str(), key))
+        }
+        _ => None,
+    });
+    ClosedIn {
+        to: to.filter(|(_, (to, _))| !may_read(&to.key)).collect(),
+        from: from.filter(|(_, (from, _))| !may_read(&from.kind.key)).collect(),
+        whom: whom.filter(|(_, key)| !may_read(key)).collect(),
+        works: one.kind.works.iter().filter(|key| !may_read(key)).collect(),
+    }
 }
 
 /// The files of one kind, to say where something is wrong.
