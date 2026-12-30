@@ -114,7 +114,59 @@ In Chrome, with the screens of this branch over the program 0.2.0: resting on a 
 
 ## 2.2 to 2.5: written on 30 December 2026, and nothing of it is compiled yet
 
+**On 31 December 2026 it is compiled and its unit tests are green; the packed-app tests are still not run.** See the section at the end.
+
 The tests in `desktop/tests/packed.rs` and in the modules of `desktop/src` were written with the code, so **there is no red run of them yet**. They and the code wait for the turn to build. Known before that:
 
 - A notice cannot open its page yet, and Quit in the Dock ends the app without a way back. Both need an object of the system that calls our code, and Rust calls that unsafe code, which `desktop/Cargo.toml` forbids. Until the owner decides, a click on a notice should only bring the app to the front, and Quit in the Dock asks whether the server shall go on alone.
 - The chosen folder gives the new space its name. It does not come in by itself: that goes on with the steps of a new space, where an agent suggests what comes in and a person says yes.
+
+## 2.1 to 2.5 and 3.1: compiled and tested on 31 December 2026
+
+Worktree `rel-desktop` on `release/desktop-verify`, base `release/0.4.0` = `530d467a`; commit `ee8e6619`. Cargo 1.99.0, rustc 1.99.0, macOS. Shared target `join/target` with `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`; no `desktop/target` was made.
+
+### What had to be fixed
+
+1. **The lock was stale.** `cargo test --manifest-path desktop/Cargo.toml --locked` stopped at once:
+
+```text
+    Updating crates.io index
+error: cannot update the lock file `desktop/Cargo.lock` because --locked was passed to prevent this
+```
+
+`desktop/Cargo.lock` still named the root package `0.0.0` and listed only `serde_json`, `tauri` and `tauri-build`; the macOS `objc2`/`block2` dependencies were missing (and `objc2-core-video` with them). Regenerating the lock (`cargo test` once without `--locked`) added them and set the version to `0.4.0`; all `--locked --offline` runs below then pass. `--locked` now holds for `cargo xtask verify`, which runs it offline.
+
+2. **A borrow after a move.** `desktop/src/server.rs:127` used `log` after line 110 moved it into `Self` when a server already held the folder. Fixed by cloning the path at the move (`log: log.clone()`); no check was weakened.
+
+### Commands and results
+
+All commands run from the worktree root, with the environment above.
+
+| Command | Result |
+| --- | --- |
+| `cargo test --manifest-path desktop/Cargo.toml --locked` | **8 passed, 0 failed**; 13 ignored (`needs the packed app`): `test result: ok. 8 passed; 0 failed; 0 ignored` and `test result: ok. 0 passed; 0 failed; 13 ignored` |
+| `cargo clippy --manifest-path desktop/Cargo.toml --all-targets --locked -- -D warnings` | exit 0 |
+| `cargo clippy --manifest-path desktop/Cargo.toml --all-targets --all-features --locked -- -D warnings` | exit 0 |
+| `cargo test --manifest-path desktop/Cargo.toml --all-features --locked --offline` | **8 passed, 0 failed**, 13 ignored |
+| `cargo fmt --manifest-path desktop/Cargo.toml --check` | exit 0 |
+| `cargo test --manifest-path desktop/Cargo.toml --quiet --locked --offline` (what `xtask` runs) | **8 passed, 0 failed**, 13 ignored |
+| `cargo clippy --quiet --manifest-path desktop/Cargo.toml --locked --offline --all-targets --all-features -- -D warnings` | exit 0 |
+| `cargo xtask check` | all 17 checks `ok`; `ok    desktop      does not prove: what the shell does by itself. The walks of the packed app try a call from a page` |
+| `cargo test --quiet --locked --offline -p xtask desktop::` | 2 passed, 0 failed |
+| `cargo test -p factkeep-server window::` | **1 passed**, 0 failed (170 filtered) |
+| `cargo test -p factkeep --test server window::` | **6 passed**, 0 failed (1113 filtered) |
+
+The 8 desktop unit tests: `server::tests::a_start_is_read_only_when_it_is_whole`, `server::tests::a_lock_names_the_program_and_the_port`, `window::tests::only_the_own_server_is_shown`, `window::tests::a_window_comes_back_only_where_a_screen_is`, `window::tests::the_name_of_a_folder_stays_one_word_of_the_link`, `news::tests::a_notice_names_who_asks_and_never_the_page`, `news::tests::all_who_are_at_work_are_named`, `line::tests::an_answer_is_read_whole`.
+
+`cargo test -p factkeep --test server window::` prints a linker warning (`ld: __eh_frame section too large (max 16MB) ...`) and still exits 0; it is not from these changes.
+
+### Not run
+
+- **The 13 packed-app tests in `desktop/tests/packed.rs`** (the scenarios of 2.2–2.5): they need `FACTKEEP_APP` from `desktop/pack.sh --trial`, which builds `--release` and runs `codesign`, and they start the app GUI. Release/signing artifacts and GUI runs were out of scope, so they compile and are skipped as ignored. Thus the packed scenarios for server start/watch/stop, the window, menu/quit/notices and first start, and the real 0.3.0 server in both orders, are still unverified.
+- **Full `cargo xtask verify` end to end** on this branch (it also runs workspace-wide tests and OpenSpec, which needs `node_modules`): only its desktop guard (`cargo xtask check`) and its desktop fmt/clippy/test steps were run. The "computer without the packages of Tauri says not run" branch was read in `xtask/src/desktop.rs`, not exercised.
+- **3.3 two hours of use**, owner trials, signing, updates and any release build — not run.
+- The `desktop/` check still prints its blind spot: the walks of the packed app are not run here.
+
+### Disk
+
+The shared `join/target` grew from 7.7 GB to 9.1 GB (about 1.4 GB, mostly Tauri dependencies; no `desktop/target`). Free space on the volume fell from 8.7 GiB to 375 MiB while other worktrees also built in the same period; build work stopped when free space became tight. The one crate downloaded was `objc2-core-video v0.3.2`.
