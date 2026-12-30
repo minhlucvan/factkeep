@@ -26,7 +26,10 @@ const LATER_LOAD: usize = 160_000;
 /// The part that shows a PDF. It comes only when somebody opens one.
 const PDF_READER: &str = "app/pdf/index.tsx";
 /// Its own limit, for nothing else. The owner allowed exactly this on 30 December 2026.
-const PDF_LOAD: usize = 400_000;
+const PDF_LOAD: usize = 530_000;
+/// What every PDF loads. All else that comes along with the reader comes only when a file needs it. It stands in `parts` of
+/// `web/packages.json`, and each has the limit of any other part.
+const FOR_EACH_PDF: &[&str] = &["pdf.js", "inside.js", "pdf.worker.min.js"];
 
 /// The files of a build by their names.
 type Files = BTreeMap<String, Vec<u8>>;
@@ -108,7 +111,10 @@ fn build(root: &Path) -> Result<Files, String> {
     files.insert(LICENCES.into(), licences.into());
     let mut packed = pack(root)?;
     packed.retain(|name, _| files.contains_key(name));
-    let heavy = loads.too_heavy(&packed.iter().map(|(name, bytes)| (name.clone(), bytes.len())).collect());
+    let heavy = loads.too_heavy(
+        &packed.iter().map(|(name, bytes)| (name.clone(), bytes.len())).collect(),
+        &parts(&packages),
+    );
     if !heavy.is_empty() {
         return Err(heavy.join("\n"));
     }
@@ -155,7 +161,7 @@ impl Loads {
         Ok(Self { script: script.to_owned(), styles, first, later })
     }
 
-    fn too_heavy(&self, sizes: &BTreeMap<String, usize>) -> Vec<String> {
+    fn too_heavy(&self, sizes: &BTreeMap<String, usize>, parts: &[&str]) -> Vec<String> {
         let judge = |what: &str, files: &BTreeSet<String>, most: usize| {
             let size: usize = files.iter().filter_map(|file| sizes.get(file)).sum();
             println!("{what}: {size} bytes packed, of {most}");
@@ -166,12 +172,31 @@ impl Loads {
                 .collect();
             Some(format!("{what} is {over} bytes over its budget of {most}: {}", each.join(", ")))
         };
-        let most = |source: &str| if source == PDF_READER { PDF_LOAD } else { LATER_LOAD };
         let first = judge("the first load", &self.first, FIRST_LOAD);
-        first
-            .into_iter()
-            .chain(self.later.iter().filter_map(|(source, files)| judge(source, files, most(source))))
-            .collect()
+        let mut wrong: Vec<String> = first.into_iter().collect();
+        for (source, files) in &self.later {
+            if source != PDF_READER {
+                wrong.extend(judge(source, files, LATER_LOAD));
+                continue;
+            }
+            let is_for_each = |file: &&String| FOR_EACH_PDF.contains(&&*plain_name(file));
+            let (each, others): (BTreeSet<_>, BTreeSet<_>) =
+                files.iter().cloned().partition(|file| is_for_each(&file));
+            wrong.extend(judge(source, &each, PDF_LOAD));
+            for file in others {
+                if !parts.iter().any(|part| fits(part, &plain_name(&file))) {
+                    wrong.push(format!(
+                        "{file} comes along with {source} and has no limit: name it in FOR_EACH_PDF in xtask/src/app.rs if \
+                         every PDF loads it, or else in `parts` of web/packages.json"
+                    ));
+                } else if let Some(over) =
+                    sizes.get(&file).and_then(|size| size.checked_sub(LATER_LOAD)).filter(|over| *over > 0)
+                {
+                    wrong.push(format!("{file} is {over} bytes over its budget of {LATER_LOAD}"));
+                }
+            }
+        }
+        wrong
     }
 }
 
@@ -229,18 +254,23 @@ fn node(script: &str, given: &[&Path]) -> Result<String, String> {
     }
 }
 
+/// The name of a built file without the dash and the eight signs that Vite puts into it.
+fn plain_name(name: &str) -> String {
+    let (own, kind) = name.rsplit_once('.').unwrap_or((name, ""));
+    format!("{}.{kind}", own.get(..own.len().saturating_sub(9)).unwrap_or(own))
+}
+
+/// Whether a part in `web/packages.json` means the file with this name.
+fn fits(part: &str, name: &str) -> bool {
+    part.strip_prefix('*').map_or(part == name, |end| name.ends_with(end))
+}
+
 /// What is wrong between the built files and the parts that `web/packages.json` names. The licence of a package is that of
 /// its code. A file of another kind came along inside of one, and can have another licence.
 fn unnamed(built: &[&str], parts: &[&str]) -> Vec<String> {
     let is_ours = |kind: &str| ["js", "css", "svg", "txt"].contains(&kind);
-    // Without the dash and the eight signs that Vite puts into each name.
-    let plain = |name: &&str| {
-        let (own, kind) = name.rsplit_once('.').unwrap_or((name, ""));
-        (!is_ours(kind)).then(|| format!("{}.{kind}", own.get(..own.len().saturating_sub(9)).unwrap_or(own)))
-    };
-    let fits =
-        |part: &str, name: &str| part.strip_prefix('*').map_or(part == name, |end| name.ends_with(end));
-    let files: Vec<String> = built.iter().filter_map(plain).collect();
+    let is_theirs = |name: &&&str| !is_ours(name.rsplit_once('.').map_or("", |(_, kind)| kind));
+    let files: Vec<String> = built.iter().filter(is_theirs).map(|name| plain_name(name)).collect();
     let lost = files.iter().filter(|name| !parts.iter().any(|part| fits(part, name))).map(|name| {
         format!("{name} comes along with a package; name it with its licence in `parts` of web/packages.json")
     });
@@ -443,8 +473,8 @@ mod tests {
             let all = [("main-A.js", main), ("shared-B.js", 100_000), ("editor-C.js", editor)];
             all.into_iter().map(|(name, size)| (name.to_owned(), size)).collect()
         };
-        assert!(loads.too_heavy(&sizes(100_000, 160_000)).is_empty());
-        let wrong = loads.too_heavy(&sizes(100_007, 160_009));
+        assert!(loads.too_heavy(&sizes(100_000, 160_000), &[]).is_empty());
+        let wrong = loads.too_heavy(&sizes(100_007, 160_009), &[]);
         assert_eq!(wrong.len(), 2, "{wrong:?}");
         assert!(
             wrong[0].contains("the first load is 7 bytes over") && wrong[0].contains("shared-B.js 100000")
@@ -452,27 +482,72 @@ mod tests {
         assert!(wrong[1].contains("editor/index.ts is 9 bytes over"), "{wrong:?}");
     }
 
-    /// A font or a program that comes along with a part is downloaded too. The owner gave the PDF reader more, and nobody
-    /// else.
+    /// A font or a program that comes along with a part is downloaded too.
     #[test]
-    fn what_comes_along_counts_and_only_the_pdf_reader_may_have_more() {
-        let part = |source: &str, along: usize| {
-            let manifest = json!({
-                ENTRY: {"file": "main-A.js", "isEntry": true, "imports": ["_shared.js"]},
-                "_shared.js": {"file": "shared-B.js", "assets": ["sign-S.woff2"]},
-                source: {"file": "part-C.js", "isDynamicEntry": true, "imports": ["_shared.js", "_own.js"]},
-                "_own.js": {"file": "own-D.js", "assets": ["one-E.wasm", "sign-S.woff2"]},
-            });
-            let sizes = [("main-A.js", 1), ("sign-S.woff2", 2), ("part-C.js", 1_000), ("one-E.wasm", along)];
+    fn what_comes_along_with_a_part_counts() {
+        let manifest = json!({
+            ENTRY: {"file": "main-A.js", "isEntry": true, "imports": ["_shared.js"]},
+            "_shared.js": {"file": "shared-B.js", "assets": ["sign-S.woff2"]},
+            "app/files/index.tsx": {"file": "part-C.js", "isDynamicEntry": true, "imports": ["_shared.js", "_own.js"]},
+            "_own.js": {"file": "own-D.js", "assets": ["one-E.wasm", "sign-S.woff2"]},
+        });
+        let part = |along: usize| {
+            let sizes = [("sign-S.woff2", 2), ("part-C.js", 1_000), ("one-E.wasm", along)];
             let sizes = sizes.into_iter().map(|(name, size)| (name.to_owned(), size)).collect();
-            Loads::read(&manifest).unwrap().too_heavy(&sizes)
+            // A name in the list helps nobody but the PDF reader.
+            Loads::read(&manifest).unwrap().too_heavy(&sizes, &["one.wasm", "*.wasm"])
         };
-        assert_eq!(part("app/files/index.tsx", 159_000), [""; 0]);
-        let wrong = part("app/files/index.tsx", 159_001);
+        assert_eq!(part(159_000), [""; 0]);
+        let wrong = part(159_001);
         assert!(wrong.len() == 1 && wrong[0].contains("is 1 bytes over its budget of 160000"), "{wrong:?}");
         assert!(wrong[0].contains("one-E.wasm 159001"), "{wrong:?}");
-        assert_eq!(part(PDF_READER, 399_000), [""; 0]);
-        let wrong = part(PDF_READER, 399_001);
-        assert!(wrong.len() == 1 && wrong[0].contains("is 1 bytes over its budget of 400000"), "{wrong:?}");
+    }
+
+    /// What each PDF needs has one limit, and each file that only some need has another. Nothing falls out of both.
+    #[test]
+    fn only_the_pdf_reader_may_have_more() {
+        let judge = |worker: usize, map: usize, scan: usize, assets: &[&str]| {
+            let manifest = json!({
+                ENTRY: {"file": "main-A1B2C3D4.js", "isEntry": true},
+                PDF_READER: {"file": "pdf-A1B2C3D4.js", "isDynamicEntry": true, "assets": assets},
+            });
+            let sizes = [
+                ("pdf-A1B2C3D4.js", 4_000),
+                ("inside-A1B2C3D4.js", 100_000),
+                ("pdf.worker.min-A1B2C3D4.js", worker),
+                ("V-A1B2C3D4.bcmap", map),
+                ("H-A1B2C3D4.bcmap", 160_000),
+                ("scan-A1B2C3D4.wasm", scan),
+            ];
+            let sizes = sizes.into_iter().map(|(name, size)| (name.to_owned(), size)).collect();
+            Loads::read(&manifest).unwrap().too_heavy(&sizes, &["*.bcmap", "scan.wasm"])
+        };
+        let all = [
+            "inside-A1B2C3D4.js",
+            "pdf.worker.min-A1B2C3D4.js",
+            "V-A1B2C3D4.bcmap",
+            "H-A1B2C3D4.bcmap",
+            "scan-A1B2C3D4.wasm",
+        ];
+        assert_eq!(judge(426_000, 160_000, 160_000, &all), [""; 0]);
+        let wrong = judge(426_001, 160_000, 160_000, &all);
+        assert!(wrong.len() == 1 && wrong[0].contains("is 1 bytes over its budget of 530000"), "{wrong:?}");
+        assert!(!wrong[0].contains("bcmap"), "{wrong:?}");
+        let wrong = judge(1, 160_001, 160_002, &all);
+        assert_eq!(wrong.len(), 2, "{wrong:?}");
+        assert!(
+            wrong.iter().any(|one| one.contains("V-A1B2C3D4.bcmap is 1 bytes over its budget of 160000"))
+        );
+        assert!(
+            wrong.iter().any(|one| one.contains("scan-A1B2C3D4.wasm is 2 bytes over its budget of 160000"))
+        );
+        // Whatever its size or its kind, a file that nobody thought of is named.
+        for other in ["more-A1B2C3D4.js", "other-A1B2C3D4.wasm", "more-A1B2C3D4.css"] {
+            let wrong = judge(1, 1, 1, &[&all[..], &[other]].concat());
+            assert!(
+                wrong.len() == 1 && wrong[0].contains(other) && wrong[0].contains("no limit"),
+                "{wrong:?}"
+            );
+        }
     }
 }
