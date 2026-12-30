@@ -13,7 +13,7 @@ use factkeep_review::{
 };
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    KindOfPage, KindProperty, LedHere, LockedPage, Made, Push, Role, Unfit, ValueWaits,
+    KindOfPage, KindProperty, LedHere, LockedPage, Made, PageOfJob, Push, Role, Unfit, ValueWaits,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -41,12 +41,14 @@ pub(crate) const TRIES: usize = 20;
 const AT_ONCE: u64 = 10 * 60_000;
 
 /// The page at one version, or the newest one.
-pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<Opened, Refused> {
+pub(crate) fn open(server: &Server, caller: &Caller, query: &str) -> Result<InApp, Refused> {
     let key = field(query, "key").unwrap_or_default();
     let key = Key::parse(&key).map_err(|error| Refused::invalid(error.to_string()))?;
     let version = field(query, "version").map(|version| version.parse().map(Version));
     let version = version.transpose().map_err(|_| Refused::invalid("`version` is a number"))?;
-    opened(server, caller, &key, version)
+    let page = opened(server, caller, &key, version)?;
+    let job = block_on(caller.workspace.team.job_of_page(&caller.who, &page.shown.key))?;
+    Ok(InApp { page, job })
 }
 
 pub(crate) fn opened(
@@ -127,6 +129,16 @@ pub(crate) fn with_text(
 ) -> Result<(String, Opened), Refused> {
     let (_, text) = page(at(&history(caller, key)?, version)?)?;
     Ok((text, opened(server, caller, key, Some(version))?))
+}
+
+/// A page as the app opens it: with what it is for the work, in one answer.
+#[derive(Serialize)]
+pub(crate) struct InApp {
+    #[serde(flatten)]
+    page: Opened,
+    /// The job that it belongs to, if it is the page of one or its plan.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    job: Option<PageOfJob>,
 }
 
 /// A page in Markdown, open to be read and changed.
