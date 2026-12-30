@@ -950,6 +950,7 @@ fn with_scope(office: &Office, claimed: Claimed, scope: &str, pages: &[(&str, bo
     };
     task.applies = pages.iter().map(page).collect();
     Claimed {
+        comments: Vec::new(),
         held: office.set_task(&task),
         task,
         tips: vec![],
@@ -1084,6 +1085,7 @@ fn with_tips(office: &Office, claimed: Claimed, names: &[&str]) -> Claimed {
     task.tips.given = tips.iter().map(kept).collect();
     task.tips.more = 4;
     Claimed {
+        comments: Vec::new(),
         held: office.set_task(&task),
         task,
         tips,

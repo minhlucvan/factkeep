@@ -346,7 +346,7 @@ impl<S: Store> Team<S> {
                 None => String::new(),
             };
             let wish = Beside {
-                about: Some(ask.saw).filter(|_| ask.thread.is_none()),
+                about: ask.thread.is_none().then_some(ask.saw),
                 to: ask.thread.clone(),
                 text: text.clone(),
                 at: ask.at.clone(),
@@ -561,7 +561,7 @@ impl<S: Store> Team<S> {
             expected.push(Expected { key: old.key.clone(), version: Some(old.version) });
         }
         for old in now.goes() {
-            let mut all = self.index().parts_of(&old.key);
+            let mut all = self.index().split_from(&old.key);
             all.insert(old.key.clone());
             let why = format!("{} approved a plan without this step", called(who.name.as_str()));
             let (dropped, unmoved) = self.dropping(all, &why).await?;
@@ -706,7 +706,7 @@ impl<S: Store> Team<S> {
             return Ok(Default::default());
         }
         self.refresh().await?;
-        let parts = self.index().parts_of(key);
+        let parts = self.index().split_from(key);
         self.dropping(parts, &format!("the job was dropped: {why}")).await
     }
 
@@ -724,7 +724,7 @@ impl<S: Store> Team<S> {
 
     /// Holds what the work on a step asked for to the new places of that step.
     async fn within(&self, step: &Key, places: &[Key]) -> Result<(Vec<Write>, Vec<Expected>), Error> {
-        let parts = self.index().parts_of(step);
+        let parts = self.index().split_from(step);
         let (mut writes, mut expected) = (Vec::new(), Vec::new());
         for (key, record) in self.newest(parts).await? {
             let Some(mut task) = self.task_in(&record).filter(|task| !is_over(&task.state)) else { continue };

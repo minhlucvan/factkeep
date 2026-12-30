@@ -306,7 +306,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "For a task you hold: `renew` it, `ask` a person what you cannot decide, `give_up`, `reply` to a question on a page, `send_back` work to an earlier `step`, or `comment`. Only `renew` and `comment` keep it.",
+      "description": "For a task you hold: `renew`, `ask` a person, `give_up`, `hand_over` to `names`, `plan`, `reply` on a page, `send_back` to an earlier `step`, `comment`. Only `renew` and `comment` keep it.",
       "inputSchema": {
         "properties": {
           "do": {
@@ -317,7 +317,9 @@
               "reply",
               "send_back",
               "suggest",
-              "comment"
+              "comment",
+              "plan",
+              "hand_over"
             ]
           },
           "held": {
