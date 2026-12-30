@@ -210,6 +210,8 @@ impl World<'_> {
             ("POST", "/v1/team/trigger", json!({"bundles": {}}), 200),
             ("POST", "/v1/team/queried", json!({"task": task}), 400),
             ("POST", "/api/chain", json!({"task": task}), 200),
+            // There is no page in HTML here, so there is nothing to open in a frame.
+            ("POST", "/api/frame", json!({"key": report, "version": 1}), 400),
             // It opens a page, and what it saves is only proposed, as with a push.
             ("GET", &page, Value::Null, 200),
             ("GET", "/api/pages", Value::Null, 200),

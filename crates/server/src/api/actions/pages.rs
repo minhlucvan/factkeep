@@ -7,7 +7,6 @@ use std::sync::Arc;
 use axum::Extension;
 use axum::extract::{Request, State};
 use factkeep_contract::{Act, Key, Version, views_of};
-use factkeep_review::Asked;
 use factkeep_team::shapes::{
     CommentPage, CommentedPage, ConfirmedPage, DecidePage, Decided, DecidedPage, Edit, EditedPage, Framed,
     Judge, LockedPage, PageAt, Push, SavePage, SavedPage, SeenAsk, SetLook, SetProperty, SettleComment,
@@ -21,6 +20,7 @@ use crate::api::reads::named::{named_or_today, there, there_or_today, to_change,
 use crate::caller::Caller;
 use crate::collection::{SetField, put_field};
 use crate::editor::{self, Now, Saved, Turned, is_page};
+use crate::frame::{self, OpenAsk};
 use crate::inside::{FileSaved, SaveFile, save as save_file};
 use crate::refused::Refused;
 use crate::routes::Answered;
@@ -296,15 +296,14 @@ pub(crate) async fn show(
     Extension(caller): Asker,
     request: Request,
 ) -> Answered<Did<Framed>> {
-    act_as(&server, &caller, request, |caller, ShowPage { id, key, version, path }| {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ShowPage { id, key, version, path }| {
         let key = there(caller, id.as_ref(), key.as_ref())?.key;
-        let body = json!({"key": key, "version": version, "path": path}).to_string();
-        let ask = Asked { post: true, path: "/api/frame", query: "", body: body.as_bytes() };
-        let answer = block_on(app::desk(caller).answer(ask));
-        if answer.status >= 400 {
-            return Err(app::of_page(&answer));
-        }
-        let said: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+        // The same opener as `/api/frame`, so the address it gives is one the server knows and its trust counts.
+        let ask = OpenAsk { key, version, path, past: false, as_of: None, public_by: None };
+        let answer = frame::open(&own, caller, &app::desk(caller), ask)?;
+        let said: Value = serde_json::from_slice(&answer.body)
+            .map_err(|_| Refused::broken("a frame came without its address"))?;
         let frame =
             said["frame"].as_str().ok_or_else(|| Refused::broken("a frame came without its address"))?;
         Ok(Framed { frame: frame.to_owned() })
