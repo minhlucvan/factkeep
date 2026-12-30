@@ -59,3 +59,34 @@ The side list SHALL show the pages and folders below an agent while a person is 
 #### Scenario: A person makes a page there
 - **WHEN** a person makes a new page in the space of an agent
 - **THEN** it lies below the agent, and opens in the editor like each page
+
+### Requirement: Every agent has the same front page
+The page of an agent SHALL have the same parts, however the agent runs: how it stands, the one thing to do next, and the tabs Overview, Inbox, Outbox, Tasks, Journal and Settings. A part of the overview with nothing in it MUST NOT be shown. A tab MUST NOT be shown if this space holds nothing for it.
+
+#### Scenario: An agent that a runner starts
+- **WHEN** a person opens the page of an agent that a plugin runs
+- **THEN** all six tabs are there, and Overview is open
+
+#### Scenario: An agent in a window
+- **GIVEN** an agent that works in a window, to which nobody can write messages
+- **WHEN** a person opens its page
+- **THEN** it has the same page without Inbox, Outbox and the line to write to it
+
+#### Scenario: The one thing to do next
+- **WHEN** an agent was never started, was not heard for long, was let go, or is here
+- **THEN** its page offers to start it, to bring it back, to take it back, or to give it work, and only one of these
+
+#### Scenario: It asks something
+- **GIVEN** a task of the agent that waits for the answer of a person
+- **THEN** its overview shows the question first, with the way to answer it
+
+### Requirement: The handbook is a page of the agent
+The handbook of an agent SHALL be the first of its own pages, with each skill and what it learned as pages below it. The names of the files MUST NOT be needed to find them. What the agent learned MUST NOT wait for a yes, and a change of the handbook or a skill MUST wait for one.
+
+#### Scenario: A person looks for a skill
+- **WHEN** a person opens the handbook of an agent
+- **THEN** they find each skill by its name, there and in the side list below the agent
+
+#### Scenario: An address of before
+- **WHEN** a person opens an address of the page as it was in 0.3.0, such as that of its rights or its space
+- **THEN** they come to the part where that stands now

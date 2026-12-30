@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { Reviewed, TipLine } from "../../client/shapes.ts";
-import { knowledgeOf, skillsIn, tipFrom } from "./folder.ts";
+import { skillsIn } from "../harness/index.ts";
+import { knowledgeOf, tipFrom } from "./folder.ts";
 
 const folder = (...paths: string[]) => ({ kind: "folder", blocks: [{ shape: "table", text: "", marks: [], heading: null, columns: ["File", "Size"], rows: paths.map((path) => [path, "1 KB"]) }] }) as unknown as Reviewed;
 const tip = (key: string, by: string, reach: TipLine["reach"] = "shadow") => ({ key, by, reach }) as TipLine;

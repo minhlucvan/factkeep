@@ -11,7 +11,7 @@ import { useCover } from "../page/cover-menu.tsx";
 import { IconMenu } from "../page/icon-menu.tsx";
 import { AGENTS } from "../questions.ts";
 import { useSpace, useTelling } from "../using.tsx";
-import { nameOf, whyOf } from "../words.ts";
+import { whyOf } from "../words.ts";
 
 type Line = Agents["agents"][number];
 /** What `Page` takes of it. */
@@ -63,10 +63,9 @@ export function useFaceOf(now: Face, look: Look, program: Program | undefined, o
 }
 
 /** What stands below the name of each agent, in the same words. */
-export function propertiesOf(line: Pick<Line, "seat" | "program">, owner: string | null | undefined): Property[] {
+export function propertiesOf(line: Pick<Line, "seat" | "program">): Property[] {
   const program = programOf(line);
   return [
     ...(program ? [{ id: "with", name: "With", sign: "chip" as const, value: <span className="with"><Sign name={program.sign} /> <bdi>{program.name}</bdi></span> }] : []),
-    ...(owner ? [{ id: "owner", name: "Looked after by", sign: "person" as const, value: <bdi>{nameOf(owner)}</bdi> }] : []),
   ];
 }

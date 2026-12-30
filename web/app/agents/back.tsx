@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import type { AgentCopies, AgentCopy, WayBack } from "../../client/shapes.ts";
+import type { AgentCopies, AgentCopy, StartText, WayBack } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Paste } from "../../design/paste.tsx";
+import { Waiting } from "../frame/index.tsx";
 import { useAskingAgain } from "../harness/index.ts";
 import { To } from "../link.tsx";
-import { AGENTS, AT_WORK, copiesOf } from "../questions.ts";
+import { AGENTS, AT_WORK, copiesOf, startOf } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, nameOf, plainTitle, whyOf } from "../words.ts";
 import "./back.css";
@@ -19,9 +20,17 @@ export const needsOne = (copies: readonly AgentCopy[]): boolean => copies.length
 /** Where a window is, as far as one knows. */
 export function whereOf({ nameless, computer, owner }: AgentCopy): string {
   const at = computer ?? (owner && `a computer of ${nameOf(owner)}`);
-  if (nameless) return at ? `Every window without a name on ${at}` : "Every window without a name";
+  if (nameless) return at ? `Every other window on ${at}` : "Every other window";
   return at ? `On ${at}` : "A window";
 }
+
+const pasteInto = (program: string | undefined): string => `Paste this into a new ${program ? `${program} window` : "window of your program"}`;
+const WaitsForIt = () => (
+  <span className="soft">
+    <i className="light waits" aria-hidden="true" />
+    Waits for it
+  </span>
+);
 
 const taskTo = (task: string): string => `/t/${task.replace(/^sys\/tasks\//, "")}`;
 
@@ -81,23 +90,21 @@ export function Joining({ way, name, program, isOver, onAgain, onClose }: { way:
       </>
     );
   }
-  const { holds } = way.copy;
+  const [first, ...more] = way.copy.holds;
   return (
     <>
       <p>
-        <b>{`Paste this into a new ${program ? `${program} window` : "window of your program"}`}</b>
+        <b>{pasteInto(program)}</b>
       </p>
+      {way.copy.nameless && <p>{whereOf(way.copy)} then writes nothing more as {name}.</p>}
       <Paste text={way.text} name={`The text for ${name}`} to={program ?? "your program"} />
       <div className="waits-for">
-        <span className="soft">
-          <i />
-          Waits for it
-        </span>
+        <WaitsForIt />
         {not}
       </div>
       <p className="soft">
-        It comes with its whole space{holds.length > 0 && ", "}
-        <InTheMiddle holds={holds} />. What it did not save here stays in the old window.
+        It comes with its whole space{first && <> and what it began: <To to={taskTo(first.task)}>{plainTitle(first.title)}</To></>}
+        {more.length > 0 && ` and ${more.length} more`}. What it did not save here stays in the old window.
       </p>
     </>
   );
@@ -173,21 +180,32 @@ export function Back({ agent, program }: { agent: string; program: string | unde
   );
 }
 
-/** What a silent agent had begun, and the way to bring it back. */
-export function Away({ agent }: { agent: string }) {
+/** The first window of an agent, or one more beside it. */
+export function Start({ line: { agent, heard_at }, program }: { line: { agent: string; heard_at?: string }; program: string | undefined }) {
   const { go } = useGoing();
-  const { value } = useAnswer<AgentCopies>(copiesOf(agent));
-  const copies = value?.copies ?? [];
-  if (!copies.some(({ may_replace: may }) => may)) return null;
-  const holds = copies.flatMap((copy) => copy.holds);
+  const { say } = useTelling();
+  const name = nameOf(agent);
+  const { value, why } = useAnswer<StartText>(startOf(agent));
+  const isFirst = useRef(heard_at === undefined);
+  useAskingAgain(isFirst.current ? [AGENTS] : [], LOOK_AGAIN);
+  const isHere = isFirst.current && heard_at !== undefined;
+  useEffect(() => {
+    if (!isHere) return;
+    say({ says: `${name} is here` });
+    go(`/${agent}`, "instead");
+  }, [isHere]);
   return (
-    <div className="away">
-      <span className="soft">
-        <InTheMiddle holds={holds} />
-      </span>
-      <Button kind="main" onClick={() => go(`/${agent}?back`)}>
-        Bring it back
-      </Button>
-    </div>
+    <section className="back" aria-label="Start it">
+      <p>
+        <b>{pasteInto(program)}</b>
+      </p>
+      {value ? <Paste text={value.text} name={`The text for ${name}`} to={program ?? "your program"} /> : <Waiting why={why} />}
+      <div className="waits-for">
+        {isFirst.current && <WaitsForIt />}
+        <Button kind="quiet" onClick={() => go(`/${agent}`, "instead")}>
+          Not now
+        </Button>
+      </div>
+    </section>
   );
 }

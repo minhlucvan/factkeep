@@ -17,6 +17,8 @@ const way: WayBack = { word: "7f3a", text: "Join the space “Tea” as writer."
 test("the line comes with what goes along, and with what can still be in the old window", () => {
   const words = drawn(<Joining way={way} name="writer" program="Claude Code" isOver={false} onAgain={() => undefined} onClose={() => undefined} />);
   for (const part of ["Paste this into a new Claude Code window", "Join the space “Tea” as writer.", "Waits for it", "Offer for Gull Point", "What it did not save here stays in the old window", "Not now"]) expect(words).toContain(part);
+  // Windows without a name cannot be told apart, so all of them stop. That is said before anybody pastes the line.
+  expect(drawn(<Joining way={{ ...way, copy: copy({ nameless: true, computer: "desk" }) }} name="writer" program={undefined} isOver={false} onAgain={() => undefined} onClose={() => undefined} />)).toContain("Every other window on desk then writes nothing more as writer.");
   const over = drawn(<Joining way={way} name="writer" program={undefined} isOver onAgain={() => undefined} onClose={() => undefined} />);
   expect(over).toContain("This line no longer works");
   expect(over).not.toContain("Join the space");
@@ -27,7 +29,7 @@ test("the line comes with what goes along, and with what can still be in the old
 test("with two windows a person chooses, and reads when each was last heard and what it holds", () => {
   const nameless = copy({ instance: "cli-2", nameless: true, computer: "desk", holds: [] });
   const words = drawn(<Choice copies={[copy(), nameless]} onChoose={() => undefined} />);
-  for (const part of ["On laptop", "last heard yesterday", "in the middle of", "Offer for Gull Point", "Every window without a name on desk"]) expect(words).toContain(part);
+  for (const part of ["On laptop", "last heard yesterday", "in the middle of", "Offer for Gull Point", "Every other window on desk"]) expect(words).toContain(part);
   expect(words).not.toMatch(/closed|works/);
   expect(whereOf(copy({ computer: undefined, owner: undefined } as never))).toBe("A window");
   expect(needsOne([copy()])).toBe(false);

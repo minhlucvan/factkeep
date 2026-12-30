@@ -12,7 +12,7 @@ import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
 import { nameOf, namesIn } from "../words.ts";
-import { SideAgents, useHarnessed } from "../harness/index.ts";
+import { isItsPage, ItsHandbook, shownAt, SideAgents, useHarnessed } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
@@ -103,8 +103,11 @@ function OfAgents() {
       {isAlone && line && (
         <ul>
           <li>
-            <Row look={lookOfAgent(line)} name={nameOf(within)} depth={1} {...link(`/${within}`)} isHere={place.path === `/${within}`} more={<NewIn agent={within} />} />
-            <Places key={within} place={within} depth={2} />
+            <Row look={lookOfAgent(line)} name={nameOf(within)} depth={1} {...link(`/${within}`)} isHere={place.path === `/${within}` && !isItsPage(shownAt(place.query))} more={<NewIn agent={within} />} />
+            <ul key={within}>
+              <ItsHandbook line={line} depth={2} />
+              <Places place={within} depth={2} isWithin />
+            </ul>
           </li>
         </ul>
       )}

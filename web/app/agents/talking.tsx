@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 
-import type { Messages, Saying, Work } from "../../client/shapes.ts";
+import type { Messages, Saying, Uses, Work } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Waiting } from "../frame/index.tsx";
@@ -69,7 +69,7 @@ export function Inbox({ agent, stand, talk, why, line, work, onSay, isSending }:
       ) : (
         <p className="soft">Nobody wrote to it yet.</p>
       )}
-      {me.role !== "read" && <Write agent={agent} stand={stand} isSpent={tokensOf(line.work.uses).isSpent} onSay={onSay} isSending={isSending} />}
+      {me.role !== "read" && <Write agent={agent} stand={stand} uses={line.work.uses} onSay={onSay} isSending={isSending} />}
       {work && <Live work={line.work} name={work.name} />}
     </>
   );
@@ -163,7 +163,7 @@ export function Outbox({ agent, talk, why }: Omit<Own, "stand">) {
   );
 }
 
-function Write({ agent, stand, isSpent, onSay, isSending }: { agent: string; stand: Stand; isSpent: boolean; onSay: (says: Saying) => Promise<boolean>; isSending: boolean }) {
+export function Write({ agent, stand, uses, onSay, isSending }: { agent: string; stand: Stand; uses: Uses | undefined; onSay: (says: Saying) => Promise<boolean>; isSending: boolean }) {
   const [words, type] = useWords(agent, "message");
   const name = nameOf(agent);
   if (isOff(stand))
@@ -175,7 +175,7 @@ function Write({ agent, stand, isSpent, onSay, isSending }: { agent: string; sta
   const send = async (now: boolean) => {
     if (words.trim() && (await onSay({ words: { text: words.trim(), ...(now && { now }) } }))) type("");
   };
-  const says = isSpent
+  const says = tokensOf(uses).isSpent
     ? "It has no tokens left today, so it reads this tomorrow."
     : stand.is === "work"
       ? "It reads this when its turn is over."

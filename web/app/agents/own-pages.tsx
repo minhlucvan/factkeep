@@ -1,0 +1,220 @@
+import { useState } from "react";
+
+import type { Agents, TextFile, Tips } from "../../client/shapes.ts";
+import { Button } from "../../design/button.tsx";
+import { Label } from "../../design/label.tsx";
+import { Note } from "../../design/note.tsx";
+import { Table } from "../../design/table.tsx";
+import { Tile } from "../../design/tile.tsx";
+import { Page, Waiting } from "../frame/index.tsx";
+import { PAGES, placeAddress, skillAddress, skillsIn, useFolder, versionOf, type PageId } from "../harness/index.ts";
+import { To } from "../link.tsx";
+import { LOOKS } from "../looks.ts";
+import { useAll } from "../parts.ts";
+import { fileOf, tipsOf } from "../questions.ts";
+import { Reading } from "../reading/index.tsx";
+import { Grows } from "../tasks/index.tsx";
+import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
+import { nameOf, whyOf } from "../words.ts";
+import { knowledgeOf, tipFrom } from "./folder.ts";
+
+type Line = Agents["agents"][number];
+
+/** The pages of an agent that come out of its folder: its handbook, each skill, and what it learned. */
+export function ItsPage({ line, title, at, query }: { line: Line; title: string; at: PageId; query: URLSearchParams }) {
+  const { agent } = line;
+  const folder = useFolder(line);
+  const id = at === "skill" ? query.get("skill") : null;
+  const skill = skillsIn(folder.value).find((one) => one.id === id);
+  const top = [{ name: "Members", to: "/people" }, { name: title, to: `/${agent}` }];
+  const { look, name } = PAGES[at];
+  return (
+    <Page look={look} title={skill?.name ?? name} way={at === "handbook" ? top : [...top, { name: PAGES.handbook.name, to: placeAddress(agent, "handbook") }]} isWide={at === "learned"}>
+      <div className="of-agent">
+        {at !== "learned" && <Newer line={line} />}
+        {at === "learned" ? (
+          <Learned agent={agent} />
+        ) : at === "skill" ? (
+          skill ? <File line={line} path={skill.path} title={skill.name} /> : folder.value ? <p role="alert">This agent has no such skill.</p> : <Waiting why={folder.why} />
+        ) : (
+          <>
+            <Handbook line={line} title={title} />
+            <Below line={line} />
+          </>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+function File({ line, path, title }: { line: Line; path: string; title: string }) {
+  const { value, why } = useAnswer<TextFile>(fileOf(line.agent, versionOf(line) ?? 0, path));
+  return value ? <Reading file={value} without={title} /> : <Waiting why={why} />;
+}
+
+/** What it is for. What counts is read here, and what waits is read where a person decides on it. */
+export function Handbook({ line, title }: { line: Line; title: string }) {
+  return (
+    <section aria-label="Handbook">
+      {versionOf(line) === undefined ? (
+        <p className="soft">It has no handbook. An agent with a login and no folder was made by hand.</p>
+      ) : (
+        <div className="handbook">
+          <File line={line} path="AGENTS.md" title={title} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The pages below the handbook. */
+function Below({ line }: { line: Line }) {
+  const { agent } = line;
+  const version = versionOf(line);
+  const all = skillsIn(useFolder(line).value);
+  const { values } = useAll<TextFile>(all.map(({ path }) => fileOf(agent, version ?? 0, path)));
+  const texts = new Map(values.map((file) => [file.path, file]));
+  return (
+    <section aria-label="Pages">
+      <h2>Pages</h2>
+      <ul className="its-space">
+        {all.map(({ path, id, name }) => (
+          <li key={id}>
+            <To to={skillAddress(agent, id)}>
+              <Tile look={LOOKS.skills} />
+              <span>{name}</span>
+              <small>
+                <bdi>{aboutIn(texts.get(path))}</bdi>
+              </small>
+            </To>
+          </li>
+        ))}
+        <li>
+          <To to={placeAddress(agent, "learned")}>
+            <Tile look={PAGES.learned.look} />
+            <span>{PAGES.learned.name}</span>
+          </To>
+        </li>
+      </ul>
+      {version !== undefined && (
+        <p>
+          <To to={`/w/${agent}?v=${version}`}>All files of its folder</To>
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** A version of the folder that waits. The approved words go on to count. */
+export function Newer({ line: { agent, approved, waits, stands } }: { line: Line }) {
+  const { me } = useSpace();
+  const { href, onOpen } = useGoing().link(`/w/${agent}`);
+  if (waits === undefined || stands === "out") return null;
+  return (
+    <Note
+      action={
+        <a className="button line" href={href} onClick={onOpen}>
+          {me.role === "approve" || me.role === "manage" ? "Read it and decide" : "Read it"}
+        </a>
+      }
+    >
+      {approved === undefined ? "Nobody said yes to this agent yet. Is its handbook right?" : "A new version of its handbook or its skills waits for a yes. Until then the old one counts."}
+    </Note>
+  );
+}
+
+/** What a skill says of itself: its own line for that, or else its first sentence. */
+function aboutIn(file: TextFile | undefined): string {
+  const all = file?.blocks ?? [];
+  const said = all.map(({ text }) => /(?:^|\n)description:\s*(.+)/.exec(text)?.[1]).find(Boolean);
+  return said?.replace(/^["']|["']$/g, "") ?? all.find(({ shape, text }) => shape === "paragraph" && text && !/^name:/.test(text))?.text.split(/(?<=[.!?])\s/)[0] ?? "";
+}
+
+function useKnowledge(agent: string) {
+  const { value, why } = useAnswer<Tips>(tipsOf(""));
+  return { tips: value && knowledgeOf(value.tips, agent), why };
+}
+
+/** What it learned, and what people wrote for it. */
+function Learned({ agent }: { agent: string }) {
+  const { me } = useSpace();
+  const { link } = useGoing();
+  const { tips, why } = useKnowledge(agent);
+  const { go } = useGoing();
+  const [isOpen, setOpen] = useState(false);
+  const name = nameOf(agent);
+  return (
+    <>
+      {me.role !== "read" && (isOpen ? <Teach agent={agent} onClose={() => setOpen(false)} /> : <div className="acts"><Button onClick={() => setOpen(true)}>New</Button></div>)}
+      {!tips ? (
+        <Waiting why={why} />
+      ) : tips.length ? (
+        <Table
+          name="Knowledge"
+          first="Name"
+          columns={[
+            { id: "when", name: "When", sign: "text" },
+            { id: "helped", name: "Helped", sign: "number" },
+            { id: "by", name: "From", sign: "person" },
+            { id: "gets", name: "Who gets it", sign: "people" },
+          ]}
+          rows={tips.map(({ key, version, tip, helped, judged, by, reach }) => ({
+            id: `/w/${key}?v=${version}`,
+            look: LOOKS.knowledge,
+            name: <bdi>{tip.title}</bdi>,
+            href: link(`/w/${key}?v=${version}`).href,
+            cells: {
+              when: <bdi>{tip.when}</bdi>,
+              helped: judged ? `${helped} of ${judged}` : "Not judged yet",
+              by: by && <bdi>{by === me.name ? "You" : nameOf(by)}</bdi>,
+              gets: <Label tone={reach === "proven" && !key.startsWith(`${agent}/`) ? "green" : "grey"}>{reach === "proven" && !key.startsWith(`${agent}/`) ? "Every agent" : `Only ${name}`}</Label>,
+            },
+          }))}
+          onOpen={(to, event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            go(to);
+          }}
+        />
+      ) : (
+        <p className="soft">Nothing yet.</p>
+      )}
+    </>
+  );
+}
+
+/** A person writes plain words, and no form. */
+function Teach({ agent, onClose }: { agent: string; onClose: () => void }) {
+  const space = useSpace();
+  const { say, tell } = useTelling();
+  const [words, type] = useWords(agent, "knowledge");
+  const [isSending, setSending] = useState(false);
+  const name = nameOf(agent);
+  const save = async () => {
+    setSending(true);
+    try {
+      const { key, tip } = tipFrom(agent, words, space.me.name);
+      await space.act("/v1/team/push", { artifacts: [{ key, artifact: { _tip: tip } }] }, [tipsOf("")]);
+      type("");
+      say({ says: `${name} gets this with its next task.` });
+      onClose();
+    } catch (error) {
+      tell(whyOf(error));
+    }
+    setSending(false);
+  };
+  return (
+    <div className="write">
+      <Grows label={`What should ${name} know?`} hint={`What should ${name} know? The first line is the title.`} words={words} type={type} autoFocus maxLength={2_000} />
+      <div className="acts">
+        <small className="soft">Only {name} gets this, with every task from now on.</small>
+        <Button kind="quiet" onClick={onClose}>
+          Leave it
+        </Button>
+        <Button kind="main" disabled={isSending || !words.trim()} onClick={() => void save()}>
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+}

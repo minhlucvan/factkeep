@@ -1,25 +1,31 @@
 import { LOOKS } from "../looks.ts";
 
-/** What lies in the folder of an agent. The folder itself has the handbook as its text. */
-export const PLACES = [
-  { id: "space", name: "Space", look: LOOKS.agent },
-  { id: "tasks", name: "Tasks", look: LOOKS.tasks },
-  { id: "skills", name: "Skills", look: LOOKS.skills },
-  { id: "knowledge", name: "Knowledge", look: LOOKS.knowledge },
-  { id: "drafts", name: "Drafts", look: LOOKS.drafts },
-  { id: "journal", name: "Journal", look: LOOKS.journal },
-] as const;
-export type PlaceId = (typeof PLACES)[number]["id"];
-export const isPlace = (word: string | null): word is PlaceId => PLACES.some(({ id }) => id === word);
-
 /** What one reads about an agent on its own page. */
 export const TABS = [
+  { id: "overview", name: "Overview" },
   { id: "inbox", name: "Inbox" },
   { id: "outbox", name: "Outbox" },
-  { id: "overview", name: "Overview" },
-  { id: "starts", name: "When it starts" },
-  { id: "rights", name: "Rights" },
+  { id: "tasks", name: "Tasks" },
+  { id: "journal", name: "Journal" },
+  { id: "settings", name: "Settings" },
 ] as const;
 export type TabId = (typeof TABS)[number]["id"];
 
-export const placeAddress = (agent: string, at: PlaceId | TabId, more: Readonly<Record<string, string>> = {}): string => (at === "inbox" ? `/${agent}` : `/${agent}?${new URLSearchParams({ at, ...more })}`);
+/** Its own pages that come out of its folder. A skill also has its name in the address. */
+export const PAGES = { handbook: { name: "Handbook", look: LOOKS.handbook }, skill: { name: "Skill", look: LOOKS.skills }, learned: { name: "What I learned", look: LOOKS.knowledge } } as const;
+export type PageId = keyof typeof PAGES;
+
+/** Where the parts of 0.3.0 stand now. Somebody can have kept their address. */
+const BEFORE: Readonly<Record<string, TabId | PageId>> = { space: "overview", drafts: "tasks", skills: "handbook", knowledge: "learned", starts: "settings", rights: "settings" };
+
+/** What an address shows of an agent. */
+export function shownAt(query: URLSearchParams): TabId | PageId {
+  const at = query.get("at") ?? "";
+  if (at === "skills" && query.has("skill")) return "skill";
+  if (Object.hasOwn(PAGES, at)) return at as PageId;
+  return TABS.find(({ id }) => id === at)?.id ?? (Object.hasOwn(BEFORE, at) ? BEFORE[at]! : "overview");
+}
+export const isItsPage = (at: TabId | PageId): at is PageId => Object.hasOwn(PAGES, at);
+
+export const placeAddress = (agent: string, at: TabId | PageId, more: Readonly<Record<string, string>> = {}): string => (at === "overview" ? `/${agent}` : `/${agent}?${new URLSearchParams({ at, ...more })}`);
+export const skillAddress = (agent: string, skill: string): string => placeAddress(agent, "skill", { skill });

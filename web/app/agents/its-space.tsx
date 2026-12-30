@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { Places } from "../../client/shapes.ts";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
@@ -11,17 +13,17 @@ import { namesIn } from "../words.ts";
 import "./its-space.css";
 
 /** The pages below an agent. They are pages as all others, and everybody in the space can read them. */
-export function ItsSpace({ agent }: { agent: string }) {
+export function ItsSpace({ agent, children }: { agent: string; children?: ReactNode }) {
   const { value } = useAnswer<Places>(placesIn(agent));
   const newPage = useNewPage();
   const places = value?.places ?? [];
-  if (!value || (!places.length && !newPage)) return null;
   const nameOf = namesIn(places);
-  const more = value.total - places.length;
+  const more = (value?.total ?? 0) - places.length;
   return (
-    <section aria-label="Its space">
-      <h2>Its space</h2>
+    <section aria-label="Its pages">
+      <h2>Its pages</h2>
       <ul className="its-space">
+        {children}
         {places.map(({ key, page, below }) => (
           <li key={key}>
             <To to={addressOf(key, page)}>
