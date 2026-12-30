@@ -46,7 +46,8 @@ const HELD: &[(&str, &str)] = &[
     ),
     ("minimumReleaseAge: 10080", "a harmful version is mostly found in its first seven days"),
 ];
-const IN_THE_APP: &[&str] = &["Apache-2.0", "BSD-3-Clause", "ISC", "MIT"];
+/// The owner allowed BSD-2-Clause on 30 December 2026, for `openjpeg.wasm`, which draws the JPEG 2000 pictures of a PDF.
+const IN_THE_APP: &[&str] = &["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT"];
 /// A tool that we only run may also have this one. It asks for the source from whoever passes the tool on.
 const FOR_BUILDERS: &[&str] = &["MPL-2.0"];
 
@@ -1120,6 +1121,7 @@ snapshots:
         };
         let part = r#"{"file": "a.wasm", "licence": "Apache-2.0 AND BSD-3-Clause", "texts": ["LICENSE_A"]}"#;
         assert_eq!(with(part), [""; 0]);
+        assert_eq!(with(&part.replace("Apache-2.0 AND BSD-3-Clause", "BSD-2-Clause")), [""; 0]);
         for other in ["GPL-3.0", "Apache-2.0 AND GPL-3.0"] {
             let found = with(&part.replace("Apache-2.0 AND BSD-3-Clause", other));
             assert!(

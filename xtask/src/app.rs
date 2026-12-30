@@ -23,6 +23,10 @@ const ENTRY: &str = "app/main.tsx";
 const FIRST_LOAD: usize = 200_000;
 /// The same for a part that comes later, such as the editor.
 const LATER_LOAD: usize = 160_000;
+/// The part that shows a PDF. It comes only when somebody opens one.
+const PDF_READER: &str = "app/pdf/index.tsx";
+/// Its own limit, for nothing else. The owner allowed exactly this on 30 December 2026.
+const PDF_LOAD: usize = 400_000;
 
 /// The files of a build by their names.
 type Files = BTreeMap<String, Vec<u8>>;
@@ -162,15 +166,16 @@ impl Loads {
                 .collect();
             Some(format!("{what} is {over} bytes over its budget of {most}: {}", each.join(", ")))
         };
+        let most = |source: &str| if source == PDF_READER { PDF_LOAD } else { LATER_LOAD };
         let first = judge("the first load", &self.first, FIRST_LOAD);
         first
             .into_iter()
-            .chain(self.later.iter().filter_map(|(source, files)| judge(source, files, LATER_LOAD)))
+            .chain(self.later.iter().filter_map(|(source, files)| judge(source, files, most(source))))
             .collect()
     }
 }
 
-/// A file with everything that it needs at once.
+/// A file with everything that it needs at once, and with all that came along with it, such as a font or a worker.
 fn together(manifest: &Value, source: &str, styles: &mut BTreeSet<String>) -> BTreeSet<String> {
     let (mut found, mut next, mut seen) = (BTreeSet::new(), vec![source], BTreeSet::new());
     while let Some(source) = next.pop() {
@@ -182,6 +187,7 @@ fn together(manifest: &Value, source: &str, styles: &mut BTreeSet<String>) -> BT
         found.extend(manifest[source]["file"].as_str().map(str::to_owned));
         styles.extend(texts("css").map(str::to_owned));
         found.extend(texts("css").map(str::to_owned));
+        found.extend(texts("assets").map(str::to_owned));
         next.extend(texts("imports"));
     }
     found
@@ -444,5 +450,29 @@ mod tests {
             wrong[0].contains("the first load is 7 bytes over") && wrong[0].contains("shared-B.js 100000")
         );
         assert!(wrong[1].contains("editor/index.ts is 9 bytes over"), "{wrong:?}");
+    }
+
+    /// A font or a program that comes along with a part is downloaded too. The owner gave the PDF reader more, and nobody
+    /// else.
+    #[test]
+    fn what_comes_along_counts_and_only_the_pdf_reader_may_have_more() {
+        let part = |source: &str, along: usize| {
+            let manifest = json!({
+                ENTRY: {"file": "main-A.js", "isEntry": true, "imports": ["_shared.js"]},
+                "_shared.js": {"file": "shared-B.js", "assets": ["sign-S.woff2"]},
+                source: {"file": "part-C.js", "isDynamicEntry": true, "imports": ["_shared.js", "_own.js"]},
+                "_own.js": {"file": "own-D.js", "assets": ["one-E.wasm", "sign-S.woff2"]},
+            });
+            let sizes = [("main-A.js", 1), ("sign-S.woff2", 2), ("part-C.js", 1_000), ("one-E.wasm", along)];
+            let sizes = sizes.into_iter().map(|(name, size)| (name.to_owned(), size)).collect();
+            Loads::read(&manifest).unwrap().too_heavy(&sizes)
+        };
+        assert_eq!(part("app/files/index.tsx", 159_000), [""; 0]);
+        let wrong = part("app/files/index.tsx", 159_001);
+        assert!(wrong.len() == 1 && wrong[0].contains("is 1 bytes over its budget of 160000"), "{wrong:?}");
+        assert!(wrong[0].contains("one-E.wasm 159001"), "{wrong:?}");
+        assert_eq!(part(PDF_READER, 399_000), [""; 0]);
+        let wrong = part(PDF_READER, 399_001);
+        assert!(wrong.len() == 1 && wrong[0].contains("is 1 bytes over its budget of 400000"), "{wrong:?}");
     }
 }
