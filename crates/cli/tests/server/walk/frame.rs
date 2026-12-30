@@ -320,6 +320,7 @@ fn the_keyboard_never_gets_lost() {
         "Members",
         "Tasks",
         "Journal",
+        "Marketplace",
         "Trash",
         "AAna",
         "Settings",
@@ -805,6 +806,8 @@ fn each_word_can_be_read() {
             ("/agents/admin?setup", "document.querySelector('.set-up-agent .paste')"),
             ("/agents/admin?setup=window", "document.querySelector('.set-up-agent .paste')"),
             ("/agents/admin?setup=read", "document.querySelector('.set-up-agent .words')"),
+            ("/marketplace", "document.querySelectorAll('.wares > li').length === 6"),
+            ("/marketplace?see=agents/researcher", "document.querySelector('.ware .button.main')"),
             ("/people", "document.querySelectorAll('#main .lst > li').length > 5"),
             ("/pages?find=shop", "document.querySelectorAll('#main .lst > li').length > 2"),
         ] {

@@ -22,6 +22,7 @@ mod holding;
 mod journey;
 mod kinds;
 mod mandates;
+mod market;
 mod news;
 mod parts;
 mod reading;
