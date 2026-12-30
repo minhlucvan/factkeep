@@ -18,7 +18,7 @@ export async function until(what, find, time = 30000) {
 
 /** All that the script may do as an agent, beside reading. Not `work.tell`, and no message that says "stopped": those are the words of a runner. */
 const notes = { fernhill };
-const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'question.reply', 'brief.suggest'].map(act => '/v1/do/' + act);
+const AGENT_MAY = ['page.set', 'page.save', 'task.claim', 'task.hand_in', 'question.reply', 'brief.suggest', 'task.ask', 'plan.give'].map(act => '/v1/do/' + act);
 
 export class World {
   constructor({ dir, program, port, team = 'fernhill' }) {
@@ -53,6 +53,7 @@ export class World {
   async newest(key) { const page = await this.page(key); return { version: page.version ?? page.now?.version, shown: page.shown }; }
 
   read(file) { return fs.readFileSync(path.join(this.company, file), 'utf8'); }
+  writeBytes(file, bytes) { fs.writeFileSync(path.join(this.company, file), bytes); }
   write(file, text) { const to = path.join(this.company, file); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }
   run(args, input, more) { return execFileSync(this.program, args, { cwd: this.company, env: this.env(more), input, encoding: 'utf8' }); }
 
