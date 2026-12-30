@@ -197,8 +197,7 @@ pub(crate) struct ReadOnly(Arc<Told>);
 
 /// Whether something is a space that somebody handed in as files.
 pub(crate) fn is_handed_in(key: &Key) -> bool {
-    let _ = is_within(key.as_str(), HandIn::SCOPE);
-    false
+    is_within(key.as_str(), HandIn::SCOPE)
 }
 
 /// The same error without the words of what was handed in.

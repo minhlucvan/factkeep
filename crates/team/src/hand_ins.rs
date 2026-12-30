@@ -58,9 +58,6 @@ impl<S: Store> Team<S> {
         ask: &HandInSpace,
         may_see: impl Fn(&Key) -> bool,
     ) -> Result<HandedIn, Error> {
-        if true {
-            return Err(Error::Invalid("nobody wrote this yet".into()));
-        }
         self.may_work(who, "handing in a space").await?;
         if looks_like_a_key(&ask.title) {
             let help = "the title has something that looks like a key or a password: take it out";
@@ -97,9 +94,6 @@ impl<S: Store> Team<S> {
 
     /// The hand-ins that wait, as far as this reader may read them. Needs `read`.
     pub async fn hand_ins(&self, who: &Who, may_see: impl Fn(&Key) -> bool) -> Result<HandIns, Error> {
-        if true {
-            return Err(Error::Invalid("nobody wrote this yet".into()));
-        }
         self.may(who, Role::Read, "looking at what was handed in")?;
         self.refresh().await?;
         let keys = self.all_below(HandIn::SCOPE).await?;
@@ -132,9 +126,6 @@ impl<S: Store> Team<S> {
         key: &Key,
         may_see: impl Fn(&Key) -> bool,
     ) -> Result<HandInShown, Error> {
-        if true {
-            return Err(Error::Invalid("nobody wrote this yet".into()));
-        }
         self.may(who, Role::Read, "looking at what was handed in")?;
         self.refresh().await?;
         let found = self.find_hand_in(key).await?;
@@ -144,9 +135,6 @@ impl<S: Store> Team<S> {
 
     /// Takes back a hand-in that waits. Only whoever handed it in may.
     pub async fn withdraw_hand_in(&self, who: &Who, ask: &WithdrawHandIn) -> Result<Dependency, Error> {
-        if true {
-            return Err(Error::Invalid("nobody wrote this yet".into()));
-        }
         self.may_work(who, "taking back what was handed in").await?;
         for _ in 0..ROUNDS {
             let found = self.find_waiting(&ask.hand_in).await?;
@@ -171,9 +159,6 @@ impl<S: Store> Team<S> {
         ask: &DecideHandIn,
         may_see: impl Fn(&Key) -> bool,
     ) -> Result<Dependency, Error> {
-        if true {
-            return Err(Error::Invalid("nobody wrote this yet".into()));
-        }
         self.may(who, Role::Approve, OnlyPeople::Decide.words())?;
         too_long(&ask.text, "the text")?;
         let text = ask.text.trim().to_owned();

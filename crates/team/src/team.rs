@@ -447,7 +447,7 @@ impl<S: Store> Team<S> {
         let more = news.records.len() + news.unreadable.len() >= limit;
         // The Today of a person is for them alone, so nobody hears of it here, not even that it is broken. What was handed
         // in is read only as far as the rights of a reader go.
-        let is_shut = |key: &Key| is_today(key) || is_below(key, HandIn::SCOPE) && false;
+        let is_shut = |key: &Key| is_today(key) || is_below(key, HandIn::SCOPE);
         let unreadable = news.unreadable.into_iter().filter(|one| !is_shut(&one.key)).collect();
         let shown = news.records.into_iter().filter(|record| {
             ![Lock::SCOPE, Marks::SCOPE, Tally::SCOPE].iter().any(|place| is_below(&record.key, place))
