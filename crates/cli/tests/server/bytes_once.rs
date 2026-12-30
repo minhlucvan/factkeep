@@ -2,7 +2,7 @@
 //! at that moment.
 
 use std::collections::BTreeSet;
-use std::io::Write;
+use std::io::{Read as _, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::thread;
@@ -672,4 +672,36 @@ fn a_full_server_uses_no_address_up() {
     }
     office.send(&all[4], &large).is(200);
     assert_eq!(office.version("offers/4"), 1);
+}
+
+/// What is left of a body is never read as the next request, also if the line stays open.
+#[test]
+fn the_rest_of_a_refused_body_is_no_request() {
+    let office = Office::new();
+    let hidden = "GET /v1/hidden HTTP/1.1\r\nHost: x\r\n\r\n";
+    for (length, is_chunked) in [(1, false), (1, true), (200_000, false), (200_000, true)] {
+        let body = hidden.repeat(length);
+        let size = if is_chunked {
+            "Transfer-Encoding: chunked".into()
+        } else {
+            format!("Content-Length: {}", body.len())
+        };
+        let head =
+            format!("PUT {BYTES} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer fb_none\r\n{size}\r\n\r\n");
+        let body = if is_chunked { format!("{:x}\r\n{body}\r\n0\r\n\r\n", body.len()) } else { body };
+        let mut line = office.server.connect();
+        line.write_all(head.as_bytes()).unwrap();
+        // The refusal comes before the body does.
+        thread::sleep(Duration::from_millis(200));
+        // It may close the line while the rest still comes.
+        let _ = line.write_all(body.as_bytes());
+        let _ = line.write_all(b"GET /v1/last HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+        let mut answers = Vec::new();
+        let _ = line.read_to_end(&mut answers);
+        let answers = String::from_utf8_lossy(&answers);
+        let count = answers.matches("HTTP/1.1 ").count();
+        println!("{} bytes, chunked {is_chunked}: {count} answers", body.len());
+        assert!((1..=2).contains(&count), "{length} {is_chunked}: {answers}");
+        assert!(answers.starts_with("HTTP/1.1 404") && answers.contains("not_open"), "{answers}");
+    }
 }

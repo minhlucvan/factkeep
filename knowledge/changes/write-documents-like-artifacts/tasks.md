@@ -10,9 +10,9 @@
 - [x] 2.1 HTTP and the command line. Test: `cargo test -p factkeep --test server documents::`
 - [x] 2.2 MCP, below the limit of 10,000 characters, with the guide. Test: `cargo test -p factkeep --test server tools::`
 - [x] 2.3 The address for bytes. Test: `cargo test -p factkeep --test server bytes_once::` and `cargo test -p factkeep-server --lib bytes::`. **Stop:** somebody else tries to misuse it
-- [ ] 2.3a Half of the uploads at most for one person. Written, never compiled. Test: `cargo test -p factkeep-server --lib bytes::` and `cargo test -p factkeep --test server bytes_once::`
-- [ ] 2.3b Four findings of the review of 56258ad4: a task that came later, names of key files, the clock on the wall, the name in the log. Written, never compiled. Test: as 2.3a, and `cargo test -p factkeep-core --test folder`
-- [ ] 2.3c Try with a real connection what becomes of the rest of a body after an early refusal, if the line stays open. Measure the memory with four files near 64 MB at once
+- [x] 2.3a Half of the uploads at most for one person. Test: `cargo test -p factkeep-server --lib bytes::` and `cargo test -p factkeep --test server bytes_once::`
+- [x] 2.3b Four findings of the review of 56258ad4: a task that came later, names of key files, the clock on the wall, the name in the log. Test: as 2.3a, and `cargo test -p factkeep-core --test folder`
+- [x] 2.3c Try with a real connection what becomes of the rest of a body after an early refusal, if the line stays open. Measure the memory with four files near 64 MB at once
 - [ ] 2.4 Putting a file in with the browser
 - [ ] 3.1 Ten jobs, done by the same agent with our calls and with Claude artifacts: a report, five edits, a page of three files, a workbook, a conflict. Count right results, calls and tokens. The owner allows the cost first
 - [ ] 3.2 Everything. Test: `cargo xtask verify`
