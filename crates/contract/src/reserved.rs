@@ -28,8 +28,12 @@ pub(crate) const MESSAGE: &str = "_message";
 pub(crate) const HAND_IN: &str = "_hand_in";
 pub(crate) const VIEW: &str = "_view";
 pub(crate) const VIEW_SWITCH: &str = "_view_switch";
+/// Whether the scripts of one version run, for whom, and who said so.
+pub(crate) const TRUST: &str = "_script_trust";
 /// The place of all that is kept of views beside their files.
 pub(crate) const VIEWS_KEPT: &str = "sys/views";
+/// The place of every decision about the scripts of a version.
+pub(crate) const TRUSTS: &str = "sys/trusts";
 /// The place of every review.
 pub(crate) const REVIEWS: &str = "sys/reviews";
 /// The one key that says what an edge is a copy of. There is no place below it.
@@ -62,6 +66,7 @@ const VALUES: &[&str] = &[
     HAND_IN,
     VIEW,
     VIEW_SWITCH,
+    TRUST,
 ];
 /// The places below `sys/` that a fact may be in. A new one is one more line here.
 const PLACES: &[&str] = &[
@@ -79,6 +84,7 @@ const PLACES: &[&str] = &[
     Message::SCOPE,
     HandIn::SCOPE,
     VIEWS_KEPT,
+    TRUSTS,
     TODAY,
 ];
 

@@ -24,6 +24,7 @@ use crate::{Error, Moved, approved_version, own_today};
 mod answering;
 mod drawing;
 mod guide;
+mod trusting;
 
 /// What the view says.
 const FILE: &str = "view.toml";

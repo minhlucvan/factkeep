@@ -6,7 +6,10 @@ use std::time::Duration;
 use axum::Extension;
 use axum::extract::{RawQuery, Request, State};
 use factkeep_team::Error;
-use factkeep_team::shapes::{AskView, AskViewGuide, ShownView, TriedView, TryView, ViewGuide, ViewList};
+use factkeep_team::shapes::{
+    AskView, AskViewGuide, ScriptTrustAsk, ScriptTrustShown, ShownView, TriedView, TryView, ViewGuide,
+    ViewList,
+};
 use pollster::block_on;
 
 use crate::Server;
@@ -51,6 +54,19 @@ pub(crate) async fn answer(
 ) -> Answered<ShownView> {
     let ask = unknown::content(request.into_body()).await?;
     Ok(Json(answered(&server, &caller, ask).await?))
+}
+
+/// What the scripts of one page or view version are trusted for, and what it reads and may reach.
+pub(crate) async fn script_trust(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<ScriptTrustShown> {
+    let ask: ScriptTrustAsk = crate::api::reads::asked::asked(query.0.as_deref().unwrap_or_default())?;
+    let off = server.scripts_off(&caller.key.workspace);
+    let work =
+        move |caller: &Caller| Ok(block_on(caller.workspace.team.script_trust(&caller.who, &ask, off))?);
+    Ok(Json(caller.run(&server, work).await?))
 }
 
 pub(crate) async fn try_it(

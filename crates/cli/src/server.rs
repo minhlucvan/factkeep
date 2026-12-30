@@ -88,8 +88,18 @@ pub fn run(command: ServerCommand, clock: Clock) -> Result<Said, Error> {
 }
 
 fn run_it(folder: Folder, serve: &Serve, begin: bool) -> Result<Said, Error> {
-    let Serve { listen, behind_tls_proxy, max_file, .. } = *serve;
-    run_server(folder, Options { listen, behind_tls_proxy, most_file: max_file * 1024 * 1024, begin })?;
+    let Serve { listen, behind_tls_proxy, max_file, no_scripts, no_scripts_in, .. } = serve;
+    run_server(
+        folder,
+        Options {
+            listen: *listen,
+            behind_tls_proxy: *behind_tls_proxy,
+            most_file: *max_file * 1024 * 1024,
+            begin,
+            no_scripts: *no_scripts,
+            no_scripts_in: no_scripts_in.clone(),
+        },
+    )?;
     Ok(Said::new(String::new(), Value::Null))
 }
 

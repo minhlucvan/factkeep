@@ -29,7 +29,7 @@ pub struct Request {
 
 pub struct Response {
     pub status: u16,
-    pub headers: Vec<(&'static str, &'static str)>,
+    pub headers: Vec<(&'static str, String)>,
     pub body: Vec<u8>,
 }
 

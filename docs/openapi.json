@@ -8769,6 +8769,104 @@
         ],
         "type": "object"
       },
+      "DidScriptTrustShown": {
+        "description": "What an action did.",
+        "properties": {
+          "can": {
+            "$ref": "#/components/schemas/ScriptTrustCan",
+            "description": "Who may trust this version, for themselves and for everybody."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "decisions": {
+            "description": "The decisions about this version, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/ScriptTrustLine"
+            },
+            "type": "array"
+          },
+          "everybody": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptTrustBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gave trust for everybody, if somebody did."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page or view."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScriptKind",
+            "description": "Whether it is a page in HTML or a view."
+          },
+          "made_by": {
+            "description": "Who wrote this version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "may_reach": {
+            "description": "The addresses that its scripts may reach, or `anywhere`. Empty when there is none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "description": "Whether the viewer gave trust for this version, for themselves or for everybody.",
+            "type": "boolean"
+          },
+          "mine_for_everybody": {
+            "description": "Whether the viewer gave trust for this version for everybody.",
+            "type": "boolean"
+          },
+          "reads": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ViewRead"
+            },
+            "description": "What a view reads, by its names in `view.toml`. Empty for a page in HTML.",
+            "type": "object"
+          },
+          "runs": {
+            "description": "Whether the scripts run for this viewer now.",
+            "type": "boolean"
+          },
+          "scripts_off": {
+            "description": "Whether whoever runs the server switched scripts off for this space or for all.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was asked about."
+          }
+        },
+        "required": [
+          "commit",
+          "key",
+          "version",
+          "title",
+          "kind",
+          "may_reach",
+          "scripts_off",
+          "can",
+          "mine",
+          "mine_for_everybody",
+          "runs"
+        ],
+        "type": "object"
+      },
       "DidStarted": {
         "description": "What an action did.",
         "properties": {
@@ -10060,6 +10158,26 @@
               "name"
             ],
             "type": "object"
+          }
+        ]
+      },
+      "Every": {
+        "description": "How far two days of a chart over time are apart.",
+        "oneOf": [
+          {
+            "const": "day",
+            "description": "Each day.",
+            "type": "string"
+          },
+          {
+            "const": "week",
+            "description": "The end of each week, a Sunday.",
+            "type": "string"
+          },
+          {
+            "const": "month",
+            "description": "The end of each month.",
+            "type": "string"
           }
         ]
       },
@@ -15901,6 +16019,11 @@
           {
             "const": "view",
             "description": "Another view.",
+            "type": "string"
+          },
+          {
+            "const": "html",
+            "description": "A page in HTML from a file of the view.",
             "type": "string"
           }
         ]
@@ -22695,6 +22818,26 @@
         ],
         "type": "object"
       },
+      "ReadFrom": {
+        "description": "What a read takes that is no page.",
+        "oneOf": [
+          {
+            "const": "tasks",
+            "description": "Things to do.",
+            "type": "string"
+          },
+          {
+            "const": "journal",
+            "description": "What was done, by whom and when.",
+            "type": "string"
+          },
+          {
+            "const": "facts",
+            "description": "Facts below a place, each with its value and its day.",
+            "type": "string"
+          }
+        ]
+      },
       "ReadSteps": {
         "additionalProperties": false,
         "description": "Reads the steps of a page from its words. They wait for a yes then. Needs `work`.",
@@ -24873,6 +25016,183 @@
           }
         ]
       },
+      "ScriptKind": {
+        "description": "What a page in HTML is: a page, or a view in HTML.",
+        "oneOf": [
+          {
+            "const": "page",
+            "description": "A page in HTML.",
+            "type": "string"
+          },
+          {
+            "const": "view",
+            "description": "A view with an `html` look.",
+            "type": "string"
+          }
+        ]
+      },
+      "ScriptTrustBy": {
+        "description": "Who trusted this version for everybody, and when.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The person who gave the trust."
+          }
+        },
+        "required": [
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "ScriptTrustCan": {
+        "description": "Who may give trust in this version.",
+        "properties": {
+          "everybody": {
+            "description": "Whether this person may trust it for everybody.",
+            "type": "boolean"
+          },
+          "me": {
+            "description": "Whether this person may trust it for themselves.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "me",
+          "everybody"
+        ],
+        "type": "object"
+      },
+      "ScriptTrustLine": {
+        "description": "One decision about the scripts of a version.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When it was written."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Who gave or took back trust."
+          },
+          "for": {
+            "$ref": "#/components/schemas/TrustFor",
+            "description": "For whom."
+          },
+          "trusted": {
+            "description": "Whether it gives trust or takes it back.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version it is about."
+          }
+        },
+        "required": [
+          "version",
+          "by",
+          "for",
+          "trusted",
+          "at"
+        ],
+        "type": "object"
+      },
+      "ScriptTrustShown": {
+        "description": "The trust that one person looks at, and what it lets run.",
+        "properties": {
+          "can": {
+            "$ref": "#/components/schemas/ScriptTrustCan",
+            "description": "Who may trust this version, for themselves and for everybody."
+          },
+          "decisions": {
+            "description": "The decisions about this version, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/ScriptTrustLine"
+            },
+            "type": "array"
+          },
+          "everybody": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptTrustBy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who gave trust for everybody, if somebody did."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page or view."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ScriptKind",
+            "description": "Whether it is a page in HTML or a view."
+          },
+          "made_by": {
+            "description": "Who wrote this version.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "may_reach": {
+            "description": "The addresses that its scripts may reach, or `anywhere`. Empty when there is none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "description": "Whether the viewer gave trust for this version, for themselves or for everybody.",
+            "type": "boolean"
+          },
+          "mine_for_everybody": {
+            "description": "Whether the viewer gave trust for this version for everybody.",
+            "type": "boolean"
+          },
+          "reads": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ViewRead"
+            },
+            "description": "What a view reads, by its names in `view.toml`. Empty for a page in HTML.",
+            "type": "object"
+          },
+          "runs": {
+            "description": "Whether the scripts run for this viewer now.",
+            "type": "boolean"
+          },
+          "scripts_off": {
+            "description": "Whether whoever runs the server switched scripts off for this space or for all.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that was asked about."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "kind",
+          "may_reach",
+          "scripts_off",
+          "can",
+          "mine",
+          "mine_for_everybody",
+          "runs"
+        ],
+        "type": "object"
+      },
       "Seat": {
         "additionalProperties": false,
         "description": "What the file `agent.toml` in the folder of an agent says beside its handbook. An agent without that file writes, and\nneeds a window.\n\nOnly the version of the folder that a person approved counts.",
@@ -25276,6 +25596,13 @@
               "$ref": "#/components/schemas/ShownColumn"
             },
             "type": "array"
+          },
+          "file": {
+            "description": "The file of an `html` look.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "groups": {
             "description": "Each column of a board in its order, also one that is empty. `group` of a row is a place in this list.",
@@ -30067,6 +30394,21 @@
         ],
         "type": "object"
       },
+      "TrustFor": {
+        "description": "For whom a person trusts the scripts of one version.",
+        "oneOf": [
+          {
+            "const": "me",
+            "description": "Only the person who gave it.",
+            "type": "string"
+          },
+          {
+            "const": "everybody",
+            "description": "Everybody who may read the page.",
+            "type": "string"
+          }
+        ]
+      },
       "TrustPart": {
         "description": "A list, or a part of one.",
         "properties": {
@@ -30135,6 +30477,35 @@
           "approvers",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "TrustSet": {
+        "additionalProperties": false,
+        "description": "Gives or takes back trust in the scripts of one version. Only a person can.",
+        "properties": {
+          "for": {
+            "$ref": "#/components/schemas/TrustFor",
+            "description": "For whom: only me, or everybody who may read."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The page or view whose scripts are trusted."
+          },
+          "trusted": {
+            "description": "Whether this gives trust, or takes it back.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The exact version that is trusted or taken back."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "for",
+          "trusted"
         ],
         "type": "object"
       },
@@ -31584,6 +31955,49 @@
         ],
         "type": "object"
       },
+      "ViewAsk": {
+        "additionalProperties": false,
+        "description": "A condition: one property is as wanted, or `any` of several is.",
+        "properties": {
+          "any": {
+            "description": "At least one of these holds. Then nothing else stands here.",
+            "items": {
+              "$ref": "#/components/schemas/ViewAsk"
+            },
+            "type": "array"
+          },
+          "property": {
+            "description": "The property, by the word that people read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Test"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What must hold."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Given"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is compared with. It can be something that the view knows, such as `{below}`, `{this}` or `{today+30}`."
+          }
+        },
+        "type": "object"
+      },
       "ViewGuide": {
         "description": "What there is to build a view with, for whoever asks. It names only kinds that they may read.",
         "properties": {
@@ -31746,6 +32160,121 @@
           "views",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "ViewOver": {
+        "additionalProperties": false,
+        "description": "The days on which a read looks at its pages.",
+        "properties": {
+          "every": {
+            "$ref": "#/components/schemas/Every",
+            "description": "How far the days are apart."
+          },
+          "last": {
+            "$ref": "#/components/schemas/Given",
+            "description": "How many days, such as `12` or `\"{months}\"`. The last one is today, and each one before it is the end of a day, a\nweek or a month."
+          }
+        },
+        "required": [
+          "every",
+          "last"
+        ],
+        "type": "object"
+      },
+      "ViewRead": {
+        "additionalProperties": false,
+        "description": "One read. It names where the rows come from: a kind, a place, both of these, `from`, or another read.",
+        "properties": {
+          "below": {
+            "description": "Only what stands below this place. `/` is the whole space.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "description": "What it gives of each row, by the words that people read. It gives nothing else.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadFrom"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Something else than pages."
+          },
+          "kind": {
+            "description": "Pages of this kind, such as `variety`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "only": {
+            "description": "Which rows. All of these must hold.",
+            "items": {
+              "$ref": "#/components/schemas/ViewAsk"
+            },
+            "type": "array"
+          },
+          "over": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewOver"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How these pages went over time. Then a row is one page on one day, and `page.day` is that day."
+          },
+          "read": {
+            "description": "The rows of another read of this view.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewSort"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The order."
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "type": "object"
+      },
+      "ViewSort": {
+        "additionalProperties": false,
+        "description": "The order of a read.",
+        "properties": {
+          "down": {
+            "description": "Whether the largest comes first.",
+            "type": "boolean"
+          },
+          "property": {
+            "description": "The property, by the word that people read.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "property"
         ],
         "type": "object"
       },
@@ -54390,6 +54919,158 @@
         "x-role": "work"
       }
     },
+    "/v1/do/trust.set": {
+      "post": {
+        "operationId": "trust_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrustSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidScriptTrustShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Trusts the scripts of one version for me or for everybody, or takes that back. Only a person can.",
+        "x-role": "read"
+      }
+    },
     "/v1/do/value.take": {
       "post": {
         "operationId": "value_take",
@@ -65449,6 +66130,178 @@
           }
         },
         "summary": "Lists the policies of a space, those that wait for a yes, and what always needs a person.",
+        "x-role": "read"
+      }
+    },
+    "/v1/trust/script": {
+      "get": {
+        "operationId": "script_trust",
+        "parameters": [
+          {
+            "description": "Whether this is an as-of view, where only the viewer's own trust runs scripts.",
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The page or view whose scripts are asked about.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": "The version. Without it, the newest version that stands there.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScriptTrustShown"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `behind`, `busy`.",
+            "x-codes": [
+              "behind",
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what the scripts of one page or view version are trusted for, and what it reads and may reach.",
         "x-role": "read"
       }
     },

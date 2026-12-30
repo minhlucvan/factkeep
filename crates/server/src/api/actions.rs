@@ -65,7 +65,7 @@ where
 }
 
 /// The same for work that is not of the team: it needs to know the whole caller, and says itself how it refuses.
-async fn act_as<A, T>(
+pub(crate) async fn act_as<A, T>(
     server: &Arc<Server>,
     caller: &Caller,
     request: Request,

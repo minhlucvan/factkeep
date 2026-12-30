@@ -27,6 +27,16 @@ pub fn built(name: &str, takes_packed: bool) -> Option<Answer> {
     Some(if takes_packed && is_smaller { answer.packed(*packed) } else { answer })
 }
 
+/// The built script whose name begins with this, such as `frame-client` or `frame-client-abc1234`. `None` if there is none.
+#[must_use]
+pub fn built_named(prefix: &str) -> Option<&'static str> {
+    FILES.iter().find_map(|(name, ..)| {
+        let stem = name.strip_suffix(".js")?;
+        (stem == prefix || stem.strip_prefix(prefix).is_some_and(|rest| rest.starts_with('-')))
+            .then_some(*name)
+    })
+}
+
 /// A page of the app. `folder` is the address that has the built files, such as `/built/`, and `about` is what the
 /// script finds in the page: names and values.
 #[must_use]
@@ -84,22 +94,16 @@ mod tests {
                 _ => "image/svg+xml",
             };
             assert!(kind.starts_with(wanted), "{name}: {kind}");
-            assert_eq!(
-                (answer.body.as_slice(), header(&answer, "Content-Encoding")),
-                (*bytes, None),
-                "{name}"
-            );
+            assert_eq!(answer.body.as_slice(), *bytes, "{name}");
+            assert_eq!(header(&answer, "Content-Encoding"), None, "{name}");
             let answer = built(name, true).unwrap();
-            assert_eq!(header(&answer, "Content-Type"), Some(kind), "{name}");
+            assert_eq!(header(&answer, "Content-Type").as_deref(), Some(kind.as_str()), "{name}");
             assert!(packed.starts_with(&[0x1f, 0x8b]), "{name}");
             // Whoever takes packed files never gets the larger of the two.
             let (sent, is_packed) =
                 if packed.len() < bytes.len() { (*packed, Some("gzip")) } else { (*bytes, None) };
-            assert_eq!(
-                (answer.body.as_slice(), header(&answer, "Content-Encoding")),
-                (sent, is_packed),
-                "{name}"
-            );
+            assert_eq!(answer.body.as_slice(), sent, "{name}");
+            assert_eq!(header(&answer, "Content-Encoding").as_deref(), is_packed, "{name}");
             // A file that is worth a request of its own is worth packing. The maps of letters are packed in their own way.
             let is_dense = name.ends_with(".bcmap");
             assert!(is_packed.is_some() || is_dense || bytes.len() < 200, "{name}");
@@ -117,7 +121,7 @@ mod tests {
             assert_eq!(kept.contains("immutable"), *name != "licences.txt", "{name}: {kept}");
             assert_eq!(kept == "no-store", !has_mark(name), "{name}: {kept}");
         }
-        assert_eq!(header(&built_page("Tea", "/built/", &[]), "Cache-Control"), Some("no-store"));
+        assert_eq!(header(&built_page("Tea", "/built/", &[]), "Cache-Control").as_deref(), Some("no-store"));
         assert!(has_mark("main-CMcGutQ5.css") && has_mark("main-Dr-GSSN9.js"));
         assert!(!has_mark("licences.txt") && !has_mark("main-Dr.js") && !has_mark("main.js"));
     }
@@ -128,7 +132,7 @@ mod tests {
         own.len() > 9 && own.as_bytes()[own.len() - 9] == b'-'
     }
 
-    fn header(answer: &Answer, wanted: &str) -> Option<&'static str> {
+    fn header(answer: &Answer, wanted: &str) -> Option<String> {
         answer.headers().into_iter().find(|(name, _)| *name == wanted).map(|(_, value)| value)
     }
 

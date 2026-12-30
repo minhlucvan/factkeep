@@ -29,8 +29,10 @@ use std::thread::JoinHandle;
 use factkeep_contract::{Author, MAX_NAME, Store};
 
 pub use act::Checked;
-pub use api::{Answer, Asked, Saved, field};
-pub use built::{built, built_page};
+pub use api::{
+    Answer, Asked, FrameSource, Saved, closed_frame, field, frame_policy, frame_source, open_frame,
+};
+pub use built::{built, built_named, built_page};
 pub use desk::{Desk, NamesItsPage, ReadMandate, Refusal, Room};
 pub use editor::{from_editor, to_editor};
 pub use factkeep_core::{

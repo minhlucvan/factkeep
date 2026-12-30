@@ -60,7 +60,7 @@ pub struct Answer {
     /// The address that has the bytes, if they are too many to send from here. The status is then 303.
     pub location: Option<String>,
     media: &'static str,
-    policy: &'static str,
+    policy: String,
     download: bool,
     /// Its name says what is in it, so a browser never has to ask again.
     kept: bool,
@@ -68,13 +68,13 @@ pub struct Answer {
 }
 
 impl Answer {
-    pub(crate) fn new(media: &'static str, policy: &'static str, body: impl Into<Vec<u8>>) -> Self {
+    pub(crate) fn new(media: &'static str, policy: impl Into<String>, body: impl Into<Vec<u8>>) -> Self {
         Self {
             status: 200,
             body: body.into(),
             location: None,
             media,
-            policy,
+            policy: policy.into(),
             download: false,
             kept: false,
             packed: false,
@@ -138,23 +138,26 @@ impl Answer {
     }
 
     /// Every header but the length and the location.
-    pub fn headers(&self) -> Vec<(&'static str, &'static str)> {
+    pub fn headers(&self) -> Vec<(&'static str, String)> {
         let mut headers = vec![
-            ("Content-Type", self.media),
-            ("Content-Security-Policy", self.policy),
-            ("X-Content-Type-Options", "nosniff"),
-            ("Referrer-Policy", "no-referrer"),
+            ("Content-Type", self.media.to_owned()),
+            ("Content-Security-Policy", self.policy.clone()),
+            ("X-Content-Type-Options", "nosniff".to_owned()),
+            ("Referrer-Policy", "no-referrer".to_owned()),
             // The page and all data are never on the disk of a computer that others use too.
-            ("Cache-Control", if self.kept { "public, max-age=31536000, immutable" } else { "no-store" }),
-            ("Cross-Origin-Opener-Policy", "same-origin"),
-            ("Cross-Origin-Resource-Policy", "same-origin"),
-            ("X-DNS-Prefetch-Control", "off"),
+            (
+                "Cache-Control",
+                if self.kept { "public, max-age=31536000, immutable" } else { "no-store" }.to_owned(),
+            ),
+            ("Cross-Origin-Opener-Policy", "same-origin".to_owned()),
+            ("Cross-Origin-Resource-Policy", "same-origin".to_owned()),
+            ("X-DNS-Prefetch-Control", "off".to_owned()),
         ];
         if self.packed {
-            headers.push(("Content-Encoding", "gzip"));
+            headers.push(("Content-Encoding", "gzip".to_owned()));
         }
         if self.download {
-            headers.push(("Content-Disposition", "attachment"));
+            headers.push(("Content-Disposition", "attachment".to_owned()));
         }
         headers
     }
@@ -167,6 +170,11 @@ impl From<Refusal> for Answer {
 }
 
 impl<S: Store> Desk<S> {
+    /// Makes an address for a frame of one version, and remembers it until the oldest is forgotten.
+    pub fn frame_ticket(&self, key: Key, version: Version, path: Option<String>) -> Result<String, Refusal> {
+        self.ticket((key, version, path)).map_err(|error| Refusal::new(500, error.to_string()))
+    }
+
     /// What a version holds, to save. Without a version it is the newest.
     pub async fn saved(&self, key: &Key, version: Option<Version>, part: Saved) -> Result<Answer, Refusal> {
         content(self, key, version, part).await
@@ -277,10 +285,49 @@ pub fn field(query: &str, name: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-/// An agent-made page or drawing, with the rules that close it in.
-async fn frame<S: Store>(desk: &Desk<S>, (key, version, path): &Framed) -> Result<Answer, Refusal> {
+/// What a frame shows: a page in HTML, or a drawing wrapped so that it cannot run.
+#[derive(Debug)]
+pub enum FrameSource {
+    /// A page in HTML, as it was written.
+    Page(String),
+    /// An image wrapped in a closed page, so nothing of it can run.
+    Drawing(String),
+}
+
+/// The policy of a frame. Untrusted pages are closed. A trusted page runs scripts, but never has the origin of the app.
+#[must_use]
+pub fn frame_policy(trusted: bool, may_reach: &[String]) -> String {
+    if !trusted {
+        return CLOSED.to_owned();
+    }
+    let sources: Vec<String> = may_reach
+        .iter()
+        .map(|address| if address == "anywhere" { "*".to_owned() } else { address.clone() })
+        .collect();
+    let reach = sources.join(" ");
+    let with = |base: &str| if reach.is_empty() { base.to_owned() } else { format!("{base} {reach}") };
+    let connect = if reach.is_empty() { "'self'".to_owned() } else { format!("'self' {reach}") };
+    format!(
+        "sandbox allow-scripts; default-src 'none'; script-src {}; style-src {}; img-src {}; font-src {}; \
+         media-src {}; connect-src {connect}; worker-src 'none'; object-src 'none'; frame-src 'none'; \
+         base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+        with("'self' 'unsafe-inline'"),
+        with("'self' 'unsafe-inline'"),
+        with("'self' data: blob:"),
+        with("'self' data:"),
+        with("'self'"),
+    )
+}
+
+/// What one exact version shows in a frame, before trust is decided.
+pub async fn frame_source<S: Store>(
+    desk: &Desk<S>,
+    key: &Key,
+    version: Version,
+    path: Option<&str>,
+) -> Result<FrameSource, Refusal> {
     let reviewed = desk.one(key, &mut Bad::new()).await?;
-    let record = at_version(&reviewed.versions, *version)?;
+    let record = at_version(&reviewed.versions, version)?;
     let body = match path {
         Some(path) => Body::File(alone(record, path)?),
         None => read(&record.fact).map_err(|problem| Refusal::new(400, problem))?.body,
@@ -289,9 +336,9 @@ async fn frame<S: Store>(desk: &Desk<S>, (key, version, path): &Framed) -> Resul
         Body::File(file) if file.media == "text/html" => {
             let bytes = desk.room.files.read(&file)?;
             let html = String::from_utf8(bytes).map_err(|_| Refusal::new(400, "this page is not text"))?;
-            Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER))
+            Ok(FrameSource::Page(html))
         }
-        Body::Html(html) => Ok(Answer::new(HTML, CLOSED, without_links(html) + POINTER)),
+        Body::Html(html) => Ok(FrameSource::Page(html)),
         // Inside an image nothing can load or run, whatever the drawing holds.
         Body::File(file) if file.media == files::SVG => {
             let bytes = STANDARD.encode(desk.room.files.read(&file)?);
@@ -299,10 +346,34 @@ async fn frame<S: Store>(desk: &Desk<S>, (key, version, path): &Framed) -> Resul
                 "<!doctype html><img src=\"data:{};base64,{bytes}\" alt=\"\" style=\"max-width:100%\">",
                 files::SVG
             );
-            Ok(Answer::new(HTML, CLOSED, image))
+            Ok(FrameSource::Drawing(image))
         }
         _ => Err(Refusal::new(400, "this is not a page")),
     }
+}
+
+/// A frame whose scripts are off.
+#[must_use]
+pub fn closed_frame(source: FrameSource) -> Answer {
+    match source {
+        FrameSource::Page(html) => Answer::new(HTML, CLOSED, without_links(html) + POINTER),
+        FrameSource::Drawing(html) => Answer::new(HTML, CLOSED, html),
+    }
+}
+
+/// A trusted frame: scripts may run, and only the addresses in `may_reach` may be reached.
+#[must_use]
+pub fn open_frame(source: FrameSource, may_reach: &[String]) -> Answer {
+    match source {
+        FrameSource::Page(html) => Answer::new(HTML, frame_policy(true, may_reach), html),
+        FrameSource::Drawing(html) => Answer::new(HTML, CLOSED, html),
+    }
+}
+
+/// An agent-made page or drawing, with the rules that close it in.
+async fn frame<S: Store>(desk: &Desk<S>, (key, version, path): &Framed) -> Result<Answer, Refusal> {
+    let source = frame_source(desk, key, *version, path.as_deref()).await?;
+    Ok(closed_frame(source))
 }
 
 /// The policy already stops what a `link` tag could load. It does not stop a browser from connecting to another
@@ -382,7 +453,7 @@ mod tests {
         let sum = STANDARD.encode(Sha256::digest(script));
         assert!(READER.contains(&format!("'sha256-{sum}'")), "the script is now {sum}");
         let headers = answer.headers();
-        let policy = headers.iter().find(|(name, _)| *name == "Content-Security-Policy").unwrap().1;
+        let policy = headers.iter().find(|(name, _)| *name == "Content-Security-Policy").unwrap().1.as_str();
         assert_eq!(policy, READER);
         assert!(policy.starts_with("sandbox allow-scripts; default-src 'none';"), "{policy}");
         // With its own address it would have the login of the person. Any of the others leads out.

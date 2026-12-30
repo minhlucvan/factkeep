@@ -177,7 +177,27 @@ impl<'a> Check<'a> {
         for (name, work) in &view.work {
             self.work(work, &top.word("work").word(name));
         }
+        self.may_reach(&top.word("may_reach"));
         self.looks(&view.show, &top.word("show"));
+    }
+
+    /// The addresses in `may_reach` are origins that a content policy can allow, or `anywhere`.
+    fn may_reach(&mut self, at: &Place) {
+        for (number, address) in self.view.may_reach.iter().enumerate() {
+            let here = at.at(number);
+            if address == "anywhere" {
+                continue;
+            }
+            let rest = address.strip_prefix("https://").or_else(|| address.strip_prefix("http://"));
+            let plain = |byte: u8| byte.is_ascii_alphanumeric() || b".-:[]".contains(&byte);
+            let is_host = rest.is_some_and(|rest| {
+                !rest.is_empty() && rest.bytes().all(plain) && rest.split('.').any(|part| !part.is_empty())
+            });
+            if !is_host {
+                let says = "each address in `may_reach` is `anywhere` or an address such as `https://cdn.example.org`";
+                self.wrong(&here, says);
+            }
+        }
     }
 
     /// Reads, works and settings are called by one word each, so one word is one thing.

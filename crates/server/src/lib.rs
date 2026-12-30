@@ -20,6 +20,7 @@ mod faces;
 mod favourites;
 mod files;
 mod folder;
+mod frame;
 mod graph;
 mod heard;
 mod holds;
@@ -111,6 +112,10 @@ pub(crate) struct Server {
     mcp: mcp::Slot,
     /// The most bytes that a file may have.
     most_file: u64,
+    /// Whether scripts are switched off, for all spaces or for some.
+    scripts: Scripts,
+    /// The frames that are open, by the random secret in their address.
+    bridges: frame::Bridges,
     /// Where the bytes of one file can come in once.
     addresses: Arc<Addresses>,
     /// What agents with a harness do right now.
@@ -122,6 +127,11 @@ pub(crate) struct Server {
 impl Server {
     fn clock(&self) -> &Clock {
         self.folder.clock()
+    }
+
+    /// Whether whoever runs the server switched scripts off for this space.
+    fn scripts_off(&self, workspace: &str) -> bool {
+        self.scripts.off(workspace)
     }
 
     /// Does work that may wait for the disk, on a thread that may wait. It is finished even if the client leaves.
@@ -159,5 +169,18 @@ impl Server {
         kept::name_pages(self.folder.keys(), name, &*workspace.store)?;
         *place = Some(Arc::clone(&workspace));
         Ok(workspace)
+    }
+}
+
+/// Which spaces have scripts switched off by whoever runs the server.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Scripts {
+    all: bool,
+    spaces: std::collections::BTreeSet<String>,
+}
+
+impl Scripts {
+    pub(crate) fn off(&self, workspace: &str) -> bool {
+        self.all || self.spaces.contains(workspace)
     }
 }

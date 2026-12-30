@@ -25,8 +25,8 @@ use crate::refused::Refused;
 use crate::routes::Json;
 use crate::space::{Named, place, split};
 use crate::{
-    Server, app, app_keys, asking, body, collection, comparing, editor, favourites, holds, join, listing,
-    login, start, texts, trash,
+    Server, app, app_keys, asking, body, collection, comparing, editor, favourites, frame, holds, join,
+    listing, login, start, texts, trash,
 };
 
 /// The addresses that the app draws, out of `web/`. One that ends with `/` is all that is below it. The app reads this list
@@ -295,8 +295,12 @@ fn data(
     sent: &[u8],
 ) -> Result<Answer, Refused> {
     let desk = app::desk(caller);
+    if !post && path.starts_with("/frame/") {
+        return frame::document(server, caller, &desk, path);
+    }
     let found = match (post, path) {
         (true, "/api/chain") => app::chain(caller, read(sent)?),
+        (true, "/api/frame") => return frame::open(server, caller, &desk, read(sent)?),
         (true, "/api/decide" | "/api/comment") => {
             let answer = app::review(caller, &desk, Asked { post, path, query, body: sent })?;
             if path == "/api/decide" && answer.status < 400 {
@@ -380,7 +384,9 @@ pub(crate) fn send(answer: Answer) -> Response {
     for (name, value) in headers {
         let name = HeaderName::from_bytes(name.as_bytes());
         if let Ok(name) = name {
-            response.headers_mut().insert(name, HeaderValue::from_static(value));
+            if let Ok(value) = HeaderValue::from_str(&value) {
+                response.headers_mut().insert(name, value);
+            }
         }
     }
     if let Some(location) = answer.location.and_then(|location| location.parse().ok()) {

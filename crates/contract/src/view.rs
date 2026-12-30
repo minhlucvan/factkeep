@@ -36,6 +36,9 @@ pub struct ViewFile {
     pub work: BTreeMap<String, ViewWork>,
     /// What people see, from the top down.
     pub show: Vec<Show>,
+    /// The addresses that the scripts of this view may reach. Nothing if it is missing. `"anywhere"` means any address.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub may_reach: Vec<String>,
 }
 
 /// Something that a person can turn.
@@ -264,6 +267,9 @@ pub struct Show {
     /// Words of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// The file of an `html` look, such as `index.html`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
     /// The name of another view.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<String>,
@@ -305,6 +311,8 @@ pub enum Look {
     Stack,
     /// Another view.
     View,
+    /// A page in HTML from a file of the view.
+    Html,
 }
 
 impl Look {
@@ -325,6 +333,7 @@ impl Look {
             Self::Columns => "columns",
             Self::Stack => "stack",
             Self::View => "view",
+            Self::Html => "html",
         }
     }
 }

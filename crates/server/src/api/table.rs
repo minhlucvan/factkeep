@@ -28,13 +28,13 @@ use factkeep_team::shapes::{
     PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk,
     PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadDocument, ReadFrom,
     ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
-    SaidInThread, SavePage, SaveView, SavedPage, SavedView, SeenAsk, SendBack, SetLook, SetMember,
-    SetProperty, SettleComment, ShowPage, ShownView, Sign, Skip, Start, StartPlan, Started, StepDone,
-    StillRight, Stop, SuggestPages, SwitchView, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread,
-    Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList, TrashPlace, TriedView, TriggerAsk, Triggered,
-    TryMandate, TryView, TurnPage, TurnThread, TurnedPage, TurnedPlace, Under, UndoMandate, Undone, ValueAsk,
-    ValueStory, ViewGuide, ViewList, Waiting, WaitingAsk, WasPutAside, WasTakenForDay, Way, WayAsk,
-    WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage,
+    SaidInThread, SavePage, SaveView, SavedPage, SavedView, ScriptTrustAsk, ScriptTrustShown, SeenAsk,
+    SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, ShownView, Sign, Skip, Start,
+    StartPlan, Started, StepDone, StillRight, Stop, SuggestPages, SwitchView, TakeBack, TakeForDay, TakeSet,
+    TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList, TrashPlace,
+    TriedView, TriggerAsk, Triggered, TrustSet, TryMandate, TryView, TurnPage, TurnThread, TurnedPage,
+    TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, ViewGuide, ViewList, Waiting, WaitingAsk,
+    WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -75,7 +75,7 @@ use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
 use crate::trash::{ThrownPages, TrashAsk};
 use crate::trust::Trust;
-use crate::{Server, bytes, join, mcp, page, routes, space};
+use crate::{Server, bytes, frame, join, mcp, page, routes, space};
 
 /// The status for whoever has the answer already.
 pub(crate) const UNCHANGED: u16 = 304;
@@ -227,6 +227,39 @@ impl Route {
 }
 
 pub(crate) const ROUTES: &[Route] = &[
+    Route {
+        needs: Needs::Nothing,
+        gives: Holds::Other,
+        ..Route::new(
+            "GET",
+            "/frame/{ticket}/bridge/read",
+            "frame_bridge_read",
+            "Reads one named read of a trusted frame's view, without a login. The ticket is the only secret.",
+            || get(frame::bridge_read),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        gives: Holds::Other,
+        ..Route::new(
+            "GET",
+            "/frame/{ticket}/bridge/on",
+            "frame_bridge_on",
+            "Says whether the rows of a named read changed since a token, without a login.",
+            || get(frame::bridge_on),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        gives: Holds::Other,
+        ..Route::new(
+            "GET",
+            "/frame/{ticket}/file/{*path}",
+            "frame_file",
+            "Serves a file of a trusted frame's exact version, without a login. The ticket is the only secret.",
+            || get(frame::frame_file),
+        )
+    },
     Route {
         needs: Needs::Nothing,
         gives: json::<routes::Health>(),
@@ -843,6 +876,17 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read("/v1/views", "views", "Lists the views that you may read, by title.", || {
             get(read_views::list)
         })
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<ScriptTrustAsk>),
+        gives: json::<ScriptTrustShown>(),
+        refuses: &[(404, "not_found"), (503, "behind")],
+        ..Route::read(
+            "/v1/trust/script",
+            "script_trust",
+            "Says what the scripts of one page or view version are trusted for, and what it reads and may reach.",
+            || get(read_views::script_trust),
+        )
     },
     Route {
         asks: Some(SchemaGenerator::subschema_for::<AskViewGuide>),
@@ -2105,6 +2149,18 @@ pub(crate) const ROUTES: &[Route] = &[
             "view_switch",
             "Switches a view off everywhere, or on again. No version is lost.",
             || post(actions::views::switch),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<TrustSet>(),
+        gives: json::<Did<ScriptTrustShown>>(),
+        refuses: &[(403, "forbidden"), (404, "not_found")],
+        ..Route::action(
+            "/v1/do/trust.set",
+            "trust_set",
+            "Trusts the scripts of one version for me or for everybody, or takes that back. Only a person can.",
+            || post(actions::views::trust),
         )
     },
     Route {
