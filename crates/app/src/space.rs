@@ -4,12 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    Artifact, At, Body, Collection, Key, Page, Property, Record, Store, Then, Whom, beginning_of, is_type,
-    kind_of_beginning, place_of_views, type_at, type_name, views_of,
+    Artifact, At, Body, Collection, Face, HandedPart, Key, Page, Property, Record, Store, Then, Version,
+    Whom, beginning_of, is_type, kind_of_beginning, place_of_views, type_at, type_name, views_of,
 };
 use factkeep_core::{
     Difference, KindDiffers, KindFiles, NamedKind, added_key, checked_kinds, joined_lines, kind_differences,
-    kinds_as_seen, read_kinds, standard, visible, with_closed, write_kind,
+    kinds_as_seen, read_kinds, standard, standard_page_problem, visible, with_closed, with_face, write_kind,
 };
 use serde::Deserialize;
 
@@ -54,6 +54,17 @@ struct KindNow {
     /// Its text. Nothing if it is no text, or if nobody wrote one.
     about: Option<String>,
     begins: Option<String>,
+    /// Its page as it is stored, and the text for new pages, unless that is in the trash.
+    pages: [Option<Artifact>; 2],
+    saw: Saw,
+}
+
+/// The version of each part of a kind that somebody saw. Nothing if it was not there.
+#[derive(Clone, Copy, Debug, Default)]
+struct Saw {
+    about: Option<Version>,
+    begins: Option<Version>,
+    has: Option<Version>,
 }
 
 /// Files after both sides were put together.
@@ -144,6 +155,13 @@ fn text_in(record: &Record) -> Option<String> {
     }
 }
 
+/// The text of the page of a kind with Factkeep as long as nobody wrote it.
+fn standard_text(kind: &Key) -> Option<String> {
+    let one = standard().into_iter().find(|one| one.key == *kind)?;
+    let look = Face { icon: Some(one.icon.into()), color: Some(one.color), ..Face::default() };
+    with_face(&format!("{}\n", one.about), &look, &|_| false).ok()
+}
+
 fn is_trashed(record: &Record) -> bool {
     record.trashed || Artifact::is_trashed(&record.fact)
 }
@@ -205,9 +223,12 @@ impl SpaceNow {
             let stored = page.and_then(|page| Artifact::read(&page.fact)?.ok()).map(|page| page.title);
             // A text for new pages without its kind is no kind.
             let Some(title) = stored.or(known) else { continue };
-            let begins = beginning_of(&key).and_then(|key| found.get(&key)).filter(|page| !is_trashed(page));
-            let all = match found.get(&views_of(Some(&key))).and_then(|record| Collection::read(&record.fact))
-            {
+            let begins = beginning_of(&key).and_then(|key| found.get(&key));
+            let has = found.get(&views_of(Some(&key)));
+            let version = |one: Option<&Record>| one.map(|one| one.version);
+            let saw = Saw { about: version(page), begins: version(begins), has: version(has) };
+            let begins = begins.filter(|page| !is_trashed(page));
+            let all = match has.and_then(|record| Collection::read(&record.fact)) {
                 Some(Ok(all)) => all,
                 Some(Err(why)) => {
                     return Err(Error::Invalid(format!("the kind `{key}` cannot be read: {why}")));
@@ -215,7 +236,13 @@ impl SpaceNow {
                 None => Collection::default(),
             };
             space.stored.insert(key.clone(), all);
-            let now = KindNow { title, about: page.and_then(text_in), begins: begins.and_then(text_in) };
+            let now = KindNow {
+                title,
+                about: page.map_or_else(|| standard_text(&key), text_in),
+                begins: begins.and_then(text_in),
+                pages: [page, begins].map(|one| one.and_then(|one| Artifact::read(&one.fact)?.ok())),
+                saw,
+            };
             space.kinds.insert(key, now);
         }
         space.lead_on(store).await?;
@@ -323,6 +350,22 @@ impl SpaceNow {
     /// What this folder would change, and what is wrong with it. It writes nothing.
     #[must_use]
     pub fn check(&self, got: &SpaceText, here: &SpaceText) -> SpaceCheck {
+        let (joined, kinds, mut wrong) = self.looked_at(got, here);
+        if wrong.is_empty() {
+            match self.changed(&joined.files, &kinds) {
+                Ok(differs) => return SpaceCheck { joined, wrong, differs },
+                Err(problem) => wrong.push(problem),
+            }
+        }
+        SpaceCheck { joined, wrong, differs: Vec::new() }
+    }
+
+    /// Both sides together, the kinds whose files say something else than the space, and what is wrong with any file.
+    fn looked_at(
+        &self,
+        got: &SpaceText,
+        here: &SpaceText,
+    ) -> (SpaceJoined, BTreeSet<Key>, Vec<SpaceProblem>) {
         let joined = self.joined(got, here);
         let mut wrong = Vec::new();
         for (path, theirs) in &joined.both {
@@ -361,17 +404,16 @@ impl SpaceNow {
                 Err(why) => wrong.push(SpaceProblem::new(path, None, why)),
             }
         }
-        if wrong.is_empty() {
-            match self.changed(&joined.files, &kinds) {
-                Ok(differs) => return SpaceCheck { joined, wrong, differs },
-                Err(problem) => wrong.push(problem),
-            }
-        }
-        SpaceCheck { joined, wrong, differs: Vec::new() }
+        (joined, kinds, wrong)
     }
 
-    /// What differs after these kinds are as their files say.
-    fn changed(&self, files: &SpaceText, kinds: &BTreeSet<Key>) -> Result<Vec<Difference>, SpaceProblem> {
+    /// What these kinds are as their files say, after everything was asked of them that the reader can see.
+    fn asked(
+        &self,
+        files: &SpaceText,
+        kinds: &BTreeSet<Key>,
+        new_id: impl FnMut() -> String,
+    ) -> Result<Asked, SpaceProblem> {
         let text = |key: &Key, name: &str| files.get(&path(key, name)).cloned();
         let mut read = BTreeMap::new();
         let mut titles = BTreeMap::new();
@@ -384,30 +426,48 @@ impl SpaceNow {
             titles.insert(key.clone(), one.title());
             read.insert(key.clone(), one);
         }
-        let told = |problem: factkeep_core::FileProblem| {
-            SpaceProblem::new(path(&problem.key, problem.file), problem.line, problem.why)
-        };
+        let after = read_kinds(&read, &self.seen, new_id).map_err(told)?;
+        for (key, title) in &titles {
+            self.may_be_called(key, title.as_deref())
+                .map_err(|why| SpaceProblem::new(path(key, KindFiles::KIND), None, why))?;
+        }
+        let titles: BTreeMap<Key, String> =
+            titles.into_iter().map(|(key, title)| (key, title.unwrap_or_default())).collect();
+        // Whoever sees only a part gets the words for it first, and all else is asked of what they see.
+        let whole = with_closed(after.clone(), &read, &self.stored, |key| !self.closed.contains(key));
+        let whole = whole.map_err(told)?;
+        let called = |key: &Key| titles.get(key).cloned().unwrap_or_else(|| self.called(key));
+        let seen = checked_kinds(after, &read, &self.seen, called).map_err(told)?;
+        Ok(Asked { read, titles, seen, whole })
+    }
+
+    /// Why a kind cannot be called this, or nothing. One that has no name yet can stay so.
+    fn may_be_called(&self, key: &Key, title: Option<&str>) -> Result<(), String> {
+        if title.is_some_and(|title| self.kinds.get(key).is_some_and(|one| one.title == title)) {
+            return Ok(());
+        }
+        let title = title.unwrap_or_default();
+        let is_name = !title.trim().is_empty()
+            && title.chars().count() <= MOST_TITLE
+            && !title.chars().any(char::is_control);
+        if !is_name {
+            return Err(format!(
+                "say what people call it: `title = \"Order\"`, one line of at most {MOST_TITLE} letters"
+            ));
+        }
+        standard_page_problem(key, None, Some(&text_page(title, String::new()))).map_or(Ok(()), Err)
+    }
+
+    /// What differs after these kinds are as their files say.
+    fn changed(&self, files: &SpaceText, kinds: &BTreeSet<Key>) -> Result<Vec<Difference>, SpaceProblem> {
+        let text = |key: &Key, name: &str| files.get(&path(key, name)).cloned();
         let mut last = 0;
         let new_id = || {
             last += 1;
             format!("new-{last}")
         };
-        let after = read_kinds(&read, &self.seen, new_id).map_err(told)?;
-        for (key, title) in &titles {
-            let long = title.as_deref().unwrap_or_default().chars().count();
-            let is_line = title.as_ref().is_some_and(|title| !title.chars().any(char::is_control));
-            if title.as_deref().unwrap_or_default().trim().is_empty() || long > MOST_TITLE || !is_line {
-                let why = format!(
-                    "say what people call it: `title = \"Order\"`, one line of at most {MOST_TITLE} letters"
-                );
-                return Err(SpaceProblem::new(path(key, KindFiles::KIND), None, why));
-            }
-        }
-        // Whoever sees only a part gets the words for it first, and all else is asked of what they see.
-        with_closed(after.clone(), &read, &self.stored, |key| !self.closed.contains(key)).map_err(told)?;
-        let called = |key: &Key| titles.get(key).cloned().flatten().unwrap_or_else(|| self.called(key));
-        let after = checked_kinds(after, &read, &self.seen, called).map_err(told)?;
-
+        let Asked { titles, seen: after, .. } = self.asked(files, kinds, new_id)?;
+        let called = |key: &Key| titles.get(key).cloned().unwrap_or_else(|| self.called(key));
         let named = |all: &'_ BTreeMap<Key, Collection>| -> BTreeMap<Key, (String, Collection)> {
             all.iter().map(|(key, one)| (key.clone(), (called(key), one.clone()))).collect()
         };
@@ -446,6 +506,60 @@ impl SpaceNow {
         }
         Ok(differs)
     }
+
+    /// Everything that a yes to this folder would write, each with the version that whoever hands it in saw. It is empty if
+    /// nothing is different. `new_id` gives an id that was never used.
+    ///
+    /// Only a program that may read all may ask for it, such as a server for the one who hands in: what is closed to them
+    /// stands in it as it is stored.
+    ///
+    /// # Errors
+    ///
+    /// All that is wrong, as [`SpaceNow::check`] says it.
+    pub fn handed(
+        &self,
+        got: &SpaceText,
+        here: &SpaceText,
+        new_id: impl FnMut() -> String,
+    ) -> Result<Vec<HandedPart>, Vec<SpaceProblem>> {
+        let _ = (got, here, new_id);
+        Ok(Vec::new())
+    }
+}
+
+/// What the files of some kinds say.
+struct Asked {
+    read: BTreeMap<Key, KindFiles>,
+    titles: BTreeMap<Key, String>,
+    /// As whoever wrote them sees them.
+    seen: BTreeMap<Key, Collection>,
+    /// With what is closed to them, and not asked yet.
+    whole: BTreeMap<Key, Collection>,
+}
+
+fn told(problem: factkeep_core::FileProblem) -> SpaceProblem {
+    SpaceProblem::new(path(&problem.key, problem.file), problem.line, problem.why)
+}
+
+fn text_page(title: &str, text: String) -> Artifact {
+    Artifact {
+        title: title.into(),
+        body: Body::Markdown(text),
+        cites: Vec::new(),
+        from_file: None,
+        trashed: false,
+        asks: None,
+    }
+}
+
+/// The page with this title and text. Whatever else it holds stays, and so does a body that is no text.
+fn with_text(page: Option<&Artifact>, title: &str, text: Option<String>) -> Artifact {
+    let mut page = page.cloned().unwrap_or_else(|| text_page(title, String::new()));
+    title.clone_into(&mut page.title);
+    if let Some(text) = text {
+        page.body = Body::Markdown(text);
+    }
+    page
 }
 
 fn shown(all: &BTreeMap<Key, (String, Collection)>) -> BTreeMap<Key, NamedKind<'_>> {

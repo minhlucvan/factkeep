@@ -4,7 +4,8 @@
 mod common;
 
 use common::{World, block_on, key};
-use factkeep_app::{SpaceCheck, SpaceNow, SpaceText, both_sides, space_file};
+use factkeep_app::{SpaceCheck, SpaceNow, SpaceProblem, SpaceText, both_sides, space_file};
+use factkeep_contract::{Artifact, Body, Collection, Fact, HandedPart, Kind, Status, Version};
 use serde_json::{Value, json};
 
 fn page(title: &str, text: &str) -> Value {
@@ -270,4 +271,136 @@ fn a_reader_who_does_not_see_all() {
     let check = space.check(&files, &here);
     assert!(check.wrong[0].why.contains("closed to you") && check.differs.is_empty(), "{:?}", check.wrong);
     assert!(!format!("{:?}", check.wrong).contains("atch"), "{:?}", check.wrong);
+}
+
+fn handed(
+    space: &SpaceNow,
+    files: &SpaceText,
+    here: &SpaceText,
+) -> Result<Vec<HandedPart>, Vec<SpaceProblem>> {
+    let mut last = 0;
+    space.handed(files, here, || {
+        last += 1;
+        format!("id-{last}")
+    })
+}
+
+fn wants(parts: &[HandedPart]) -> Vec<(&str, Option<Version>)> {
+    parts.iter().map(|one| (one.key.as_str(), one.saw)).collect()
+}
+
+fn as_fact(part: &HandedPart) -> Fact {
+    Fact::new(part.now.clone(), Kind::Derived, Status::Proposed)
+}
+
+fn text(part: &HandedPart) -> (String, String) {
+    let page = Artifact::read(&as_fact(part)).unwrap().unwrap();
+    let Body::Markdown(text) = page.body else { panic!("{part:?}") };
+    (page.title, text)
+}
+
+/// Scenario: space-code: There and back
+/// Scenario: space-code: The yes
+#[test]
+fn a_hand_in_has_only_what_is_different() {
+    let world = nursery();
+    let files = got(&world);
+    assert_eq!(handed(&now(&world), &files, &files).unwrap(), []);
+    let mut here = files.clone();
+    edit(&mut here, KIND, "max = 100", "max = 80");
+    here.insert("types/variety/begins.md".into(), "## Where it stands\n".into());
+    here.insert(
+        "types/order/kind.toml".into(),
+        "title = \"Order\"\n\n[[property]]\nname = \"Variety\"\ntype = \"page\"\nto = \"types/variety\"\n"
+            .into(),
+    );
+    let before = world.everything();
+    let parts = handed(&now(&world), &files, &here).unwrap();
+    // Nobody wrote anything yet.
+    assert_eq!(world.everything(), before);
+    let one = Some(Version(1));
+    assert_eq!(
+        wants(&parts),
+        [
+            ("types/order", None),
+            ("types/order/collection.views", None),
+            ("types/variety/begins", one),
+            ("types/variety/collection.views", one),
+        ]
+    );
+    assert_eq!(text(&parts[0]), ("Order".into(), String::new()));
+    assert_eq!(text(&parts[2]), ("Variety".into(), "## Where it stands\n".into()));
+    let has = Collection::read(&as_fact(&parts[1])).unwrap().unwrap();
+    assert_eq!(has.properties[0].id, "id-1");
+    // What the file does not say, such as the ids, is as it was.
+    let has = Collection::read(&as_fact(&parts[3])).unwrap().unwrap();
+    assert_eq!((has.properties[0].id.as_str(), has.kind.does[0].id.as_str()), ("p-1", "s-1"));
+    assert_eq!(has.properties[0].max.as_ref().and_then(serde_json::Number::as_u64), Some(80));
+}
+
+/// Scenario: space-code: A file on the page of a kind
+#[test]
+fn a_new_text_keeps_the_rest_of_the_page() {
+    let world = nursery();
+    let files = got(&world);
+    let mut here = files.clone();
+    edit(&mut here, "types/variety/README.md", "What we grow.", "What we grow and sell.");
+    let parts = handed(&now(&world), &files, &here).unwrap();
+    assert_eq!(wants(&parts), [("types/variety", Some(Version(1)))]);
+    let (title, text) = text(&parts[0]);
+    assert_eq!(title, "Variety");
+    assert!(text.contains("icon: 🌱") && text.contains("![A leaf](/files/leaf.png)"), "{text}");
+}
+
+/// Scenario: space-code: One part does not fit
+#[test]
+fn nothing_is_handed_in_if_one_part_is_wrong() {
+    let world = nursery();
+    let files = got(&world);
+    let mut here = files.clone();
+    edit(&mut here, KIND, "max = 100", "max = 80");
+    // Its sum names something that batches would no longer have.
+    edit(&mut here, "types/batch/kind.toml", "field = \"kept\"", "field = \"left\"");
+    let wrong = handed(&now(&world), &files, &here).unwrap_err();
+    assert_eq!(wrong.len(), 1);
+    assert_eq!(wrong[0].file, KIND, "{wrong:?}");
+}
+
+/// Scenario: space-code: Something closed inside a kind that the agent may read
+#[test]
+fn what_is_closed_is_handed_in_as_it_is_stored() {
+    let world = nursery();
+    let closed = |key: &factkeep_contract::Key| ["types/batch", "people/ana"].contains(&key.as_str());
+    let space = block_on(SpaceNow::read(world.store(), closed)).unwrap();
+    let files = space.files(&SpaceText::new());
+    let mut here = files.clone();
+    edit(&mut here, KIND, "max = 100", "max = 80");
+    let parts = handed(&space, &files, &here).unwrap();
+    assert_eq!(wants(&parts), [("types/variety/collection.views", Some(Version(1)))]);
+    let has = Collection::read(&as_fact(&parts[0])).unwrap().unwrap();
+    let stood = Collection::read(&world.seen("types/variety/collection.views").record.fact).unwrap().unwrap();
+    assert_eq!(has.properties[3], stood.properties[3]);
+    assert_eq!(has.kind.does, stood.kind.does);
+    // A folder at an address that is taken by something closed does not say what is there.
+    here.insert("types/batch/kind.toml".into(), "title = \"Mine\"\n".into());
+    let wrong = handed(&space, &files, &here).unwrap_err();
+    assert!(wrong[0].why.contains("another name") && !wrong[0].why.contains("Batch"), "{wrong:?}");
+}
+
+/// Scenario: space-code: One part does not fit
+#[test]
+fn a_kind_of_factkeep_keeps_its_name() {
+    let world = nursery();
+    let files = got(&world);
+    let mut here = files.clone();
+    here.insert("types/task/kind.toml".into(), "title = \"Errand\"\n".into());
+    let wrong = handed(&now(&world), &files, &here).unwrap_err();
+    assert!(wrong[0].why.contains("keeps its name"), "{wrong:?}");
+    // The first change writes its page too, with the text and the sign that it comes with.
+    let mine = "title = \"Task\"\n\n[[property]]\nname = \"Hours\"\ntype = \"number\"\n";
+    here.insert("types/task/kind.toml".into(), mine.into());
+    let parts = handed(&now(&world), &files, &here).unwrap();
+    assert_eq!(wants(&parts), [("types/task", None), ("types/task/collection.views", None)]);
+    let (title, text) = text(&parts[0]);
+    assert!(title == "Task" && text.contains("icon:"), "{text}");
 }

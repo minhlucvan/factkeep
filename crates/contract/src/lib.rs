@@ -16,6 +16,7 @@ mod edge;
 mod face;
 mod fact;
 mod folder;
+mod hand_in;
 mod key;
 mod looked;
 mod mandate;
@@ -62,6 +63,7 @@ pub use edge::Edge;
 pub use face::{Color, Cover, Face};
 pub use fact::{Dependency, Evidence, Fact, Kind, Period, Record, Status, Version};
 pub use folder::{Folder, FromFile, HeldBack, HeldFor, LeftOut, Part};
+pub use hand_in::{HandIn, HandedPart};
 pub use key::{InvalidKey, Key};
 pub use looked::{
     FileLook, InSearch, InTable, LookedArea, LookedCell, LookedChange, LookedKind, LookedParagraph,
