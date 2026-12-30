@@ -10,6 +10,7 @@ mod briefing;
 mod by_hand;
 mod claiming;
 mod control;
+mod correcting;
 mod day;
 mod differing;
 mod editing;

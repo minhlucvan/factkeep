@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use crate::actions::act;
 use crate::client::{Folder, Server};
 use crate::commands::{Someone, person};
+use crate::people::sign_in;
 use crate::reads::look;
 
 const WORDS: &str = "Our holiday rules are in nine files. Make one page of them.";
@@ -233,7 +234,10 @@ fn a_real_file_comes_with_the_work() {
     office.server.post(&office.ana, "/v1/team/push", &json!({"artifacts": [page]})).is(200);
     let renewed = writer.run_in(&folder, &["renew"]);
     let told = String::from_utf8(renewed.stdout).unwrap();
-    assert!(told.contains("Read [the list]") && told.contains("factkeep artifact get KEY"), "{told}");
+    assert!(
+        told.contains("Read [the list]") && told.contains("factkeep artifact get KEY --into scratch/NAME.md"),
+        "{told}"
+    );
     for name in ["later", "note"] {
         writer.json(&["artifact", "get", &format!("{own}/{name}")]);
     }
@@ -268,7 +272,10 @@ fn what_does_not_come_along_is_said() {
     let said = std::fs::read_to_string(writer.work.join("job/TASK.md")).unwrap();
     let line =
         said.lines().find(|line| line.contains("more pages lie in")).unwrap_or_else(|| panic!("{said}"));
-    assert!(line.starts_with("3 more") && line.contains("factkeep artifact get KEY"), "{line}");
+    assert!(
+        line.starts_with("3 more") && line.contains("factkeep artifact get KEY --into scratch/NAME.md"),
+        "{line}"
+    );
     for name in ["p20", "p21", "p22"] {
         assert!(line.contains(&format!("`{own}/{name}`")), "{line}");
     }
@@ -326,6 +333,48 @@ fn a_folder_gives_the_result_a_name_of_its_own() {
         let now = office.server.with(&office.ana, "GET", &format!("/v1/page?key={own}"), b"").is(200).json();
         assert!(order["version"].is_u64() && now["version"] == order["version"], "{now}");
     }
+}
+
+/// Scenario: work-pages: An agent sees its own mistake
+/// Scenario: work-pages: A person has decided
+#[test]
+fn an_agent_corrects_its_letter_from_the_same_folder() {
+    let office = office();
+    let own = a_letter(&office);
+    let writer = Someone::logged_in(&office.server, &office.writer);
+    writer.json(&["pull", "--into", "job"]);
+    let folder = writer.work.join("job");
+    let said = std::fs::read_to_string(folder.join("TASK.md")).unwrap();
+    assert!(said.contains("push the same file again, as long as no person has decided"), "{said}");
+    assert!(said.contains("`[[KEY]]`"), "{said}");
+    let file = folder.join(format!("outputs/{own}/result.md"));
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "# Dear custommer\n").unwrap();
+    let sent = writer.run_in(&folder, &["push", "--done", "--note", "The day is open"]);
+    let sent = String::from_utf8(sent.stdout).unwrap();
+    assert!(sent.contains("push again, as long as no person has decided"), "{sent}");
+    let line = |office: &Office| {
+        let ask = format!("/v1/page?key={own}");
+        office.server.with(&office.ana, "GET", &ask, b"").is(200).json()["work"]["task"].clone()
+    };
+    let text = format!("# Dear customer\n\nSee [the page](inputs/{own}.md).\n");
+    std::fs::write(&file, text).unwrap();
+    writer.json_in(&folder, &["push"]);
+    let waits = line(&office)["decide"].clone();
+    assert_eq!((waits.as_array().unwrap().len(), &waits[0]["version"]), (1, &json!(2)), "{waits}");
+    let yes = json!({"key": waits[0]["key"], "saw": 2, "act": "approve"});
+    office.server.post(&office.ana, "/v1/team/review", &yes).is(200);
+    let cookie = sign_in(&office.server, &office.ana);
+    let ask = format!("/api/page?key={own}/result");
+    let links = office.server.ask("GET", &ask, &[("Cookie", &cookie)], b"").is(200).json()["links"].clone();
+    assert_eq!(links[format!("/{own}.md")]["to"], json!(own), "a link to a file leads to its page: {links}");
+    std::fs::write(&file, "# Dear customers\n").unwrap();
+    let refused = writer.refused_in(&folder, &["push"]).to_string();
+    let way = refused.split('`').find(|part| part.starts_with("factkeep thread begin")).unwrap().to_owned();
+    assert!(refused.contains("decided") && way.contains(&format!("{own}/result@1")), "{refused}");
+    // What it names works, so the word reaches the person.
+    let at = format!("{own}/result@1");
+    writer.json(&["thread", "begin", &at, "It says customer, and there are many"]);
 }
 
 /// Scenario: work-pages: A result in the place of its order
@@ -428,6 +477,11 @@ fn the_folder_says_what_to_ask_first() {
     let at = |words: &str| said.find(words).unwrap_or_else(|| panic!("{words} is not in {said}"));
     assert!(at(WORDS) < at("- What must not happen") && at("- What must not happen") < at("## Each box"));
     assert!(said.contains("factkeep ask --questions"), "{said}");
+    let missing = "What the result needs and stands nowhere, ask with them, and not in the note.";
+    assert!(said.contains(missing) && said.contains("Ask at most five"), "{said}");
+    ana.json(&["job", "begin", WORDS]);
+    let claimed = office.server.tool(&office.admin, "claim", &json!({})).unwrap().to_string();
+    assert!(claimed.contains("What the result needs and stands nowhere, ask with them"), "{claimed}");
 }
 
 /// Scenario: task-plans: A plan that nobody asked for

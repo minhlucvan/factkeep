@@ -299,9 +299,17 @@ impl<S: Store> Team<S> {
         from: Option<&Recipe>,
         unmoved: &[Expected],
     ) -> Result<Option<Pushed>, Error> {
-        let mut holding = match &push.held {
-            Some(held) => Some(self.held(who, held).await?),
-            None => None,
+        let corrects;
+        let (mut holding, push) = match &push.held {
+            None => (None, push),
+            Some(held) => match self.held(who, held).await {
+                Err(lost @ Error::Lost { .. }) => {
+                    let (holding, push) = self.corrects(who, held, push).await?.ok_or(lost)?;
+                    corrects = push;
+                    (Some(holding), &corrects)
+                }
+                holding => (Some(holding?), push),
+            },
         };
         let mut new_words = None;
         if let Some(holding) = &mut holding {

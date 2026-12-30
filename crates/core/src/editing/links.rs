@@ -274,8 +274,33 @@ fn ends(path: &str, with: &str) -> bool {
     path.strip_suffix(with).is_some_and(|before| before.is_empty() || before.ends_with('/'))
 }
 
+/// The text with other addresses in its Markdown links, for each that `to` knows a better one. All else stays as it is
+/// written, also what looks like a link in code.
+pub fn led_on(text: &str, to: impl Fn(&str) -> Option<String>) -> String {
+    let from =
+        parts(text).into_iter().filter(|part| matches!(part.kind, Kind::Front(_))).map(|part| part.at.end);
+    let from = from.max().unwrap_or_default();
+    let (mut made, mut end) = (String::new(), 0);
+    for (event, at) in parser(&text[from..]).into_offset_iter() {
+        let Event::Start(Tag::Link { link_type: LinkType::Inline, dest_url, .. }) = event else { continue };
+        let Some(new) = to(&dest_url) else { continue };
+        // The words of a link can hold the same signs, so the last ones begin the address.
+        let at = at.start + from..at.end + from;
+        let Some(open) = text[at.clone()].rfind("](") else { continue };
+        let start = at.start + open + 2;
+        let start = start + usize::from(text[start..].starts_with('<'));
+        // An address that is written with signs of its own is not looked for.
+        if text[start..].starts_with(&*dest_url) {
+            made += &text[end..start];
+            made += &new;
+            end = start + dest_url.len();
+        }
+    }
+    made + &text[end..]
+}
+
 /// A path from the folder of a page, from the top. `None` if it leads outside.
-fn joined(from: &str, path: &str) -> Option<String> {
+pub fn path_beside(from: &str, path: &str) -> Option<String> {
     let start = if path.starts_with('/') { "" } else { folder(from) };
     let mut names: Vec<&str> = start.split('/').filter(|name| !name.is_empty()).collect();
     for name in path.split('/') {
@@ -345,7 +370,7 @@ impl Link {
     pub fn wanted(&self, from: &Names) -> BTreeSet<String> {
         if self.is_beside {
             let pages = std::iter::once(&from.key).chain(from.file.as_ref().map(|(_, file)| file));
-            let paths = pages.filter_map(|page| joined(&page.exact, &self.path));
+            let paths = pages.filter_map(|page| path_beside(&page.exact, &self.path));
             return paths.map(|path| last_two(&Name::new(&path).folded).to_owned()).collect();
         }
         let name = Name::new(&self.path);
@@ -360,11 +385,10 @@ impl Link {
         }
         let ranks: Vec<Option<usize>> = if self.is_beside {
             // Two files of one folder say where they lie. Of others only the place in the space is known.
-            let place = joined(&from.key.exact, &self.path).map(|path| Name::new(&path));
-            let file = from
-                .file
-                .as_ref()
-                .map(|(rule, file)| (rule, joined(&file.exact, &self.path).map(|path| Name::new(&path))));
+            let place = path_beside(&from.key.exact, &self.path).map(|path| Name::new(&path));
+            let file = from.file.as_ref().map(|(rule, file)| {
+                (rule, path_beside(&file.exact, &self.path).map(|path| Name::new(&path)))
+            });
             let rank = |names: &Names| match (&file, &names.file) {
                 (Some((rule, path)), Some((other, file))) if *rule == other => path.as_ref()?.same(file),
                 _ => place.as_ref()?.same(&names.key),

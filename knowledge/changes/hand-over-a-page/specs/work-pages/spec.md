@@ -186,6 +186,33 @@ A push for work MUST NOT write the page that is the order of that work. For a st
 - **THEN** the letter stands below the page of the work, and one press there opens it, as before the yes
 - **AND** the page of the work has the words that she handed over
 
+### Requirement: An agent corrects its own result until somebody decides
+After a task has ended, whoever handed in a result SHALL be able to hand in the same page again, as long as nobody decided about it. The new version takes the place of the one that waits, and the task stays finished. No other change MUST come with it. For a step of a plan or a run, or an answer to a question, a correction is a new task, because others may have gone on from it.
+
+#### Scenario: An agent sees its own mistake
+- **GIVEN** a letter that waits for a yes
+- **WHEN** the agent that wrote it corrects the file and pushes again
+- **THEN** one letter waits, in its new version, and the note of the work says in one line which version it was before
+- **AND** a yes to the old version is refused, and that version stays in the history
+
+#### Scenario: A person has decided
+- **GIVEN** a letter to which Ana said yes
+- **WHEN** the agent that wrote it pushes a correction
+- **THEN** nothing is written, and it hears how to say under the letter what is wrong
+
+#### Scenario: A correction brings nothing else
+- **WHEN** a push after the end has another page, a fact or a task, or comes from another agent or another copy of the same one
+- **THEN** nothing is written
+
+### Requirement: A link in a result leads to a page
+A link in a result to a file that came into the folder from a page SHALL lead to that page. An address that the folder does not know MUST stay as it is written, and so does the file of the agent.
+
+#### Scenario: A link to a file of the folder
+- **GIVEN** a folder with a page as a file in `inputs/`
+- **WHEN** a result has a Markdown link to that file, or to the key of its page
+- **THEN** on the page of the result the link leads to that page
+- **AND** each other address, and what looks like a link in code, stays as it is
+
 ### Requirement: Work can follow a page of the handbook
 A page of work SHALL be able to name one page that it follows. An agent MUST get the version of that page that a person approved, and be told which pages lie in it.
 
@@ -257,6 +284,11 @@ An agent SHALL be able to ask up to five questions in one go, each with up to fo
 #### Scenario: What it asks first
 - **WHEN** an agent takes a page of work
 - **THEN** it is told to look for the answers itself, and to ask first what it did not find of these: why it is wanted and for whom, an earlier one that went well and one that did not, what must not happen, and how one sees that it is good
+- **AND** it is told to ask with them what the result needs and stands nowhere
+
+#### Scenario: A job named like a question
+- **WHEN** an agent takes a job with the title "Ten questions"
+- **THEN** its order tells it to hand in as always, and names the one command by which it knows a question under a page
 
 #### Scenario: Ana answers
 - **WHEN** Ana presses two answers, writes one and leaves one open

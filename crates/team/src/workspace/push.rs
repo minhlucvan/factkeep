@@ -5,6 +5,7 @@ use factkeep_contract::{
     Artifact, Body, Bytes, Dependency, Drafted, Fact, File, FileRef, Key, Kind, Record, State, Status, Task,
     Version, Write, path_problem,
 };
+use factkeep_core::{led_on, path_beside};
 use serde_json::{Map, Value, json};
 
 use super::disk::Disk;
@@ -177,11 +178,13 @@ impl Workspace {
             new_words: None,
             finished: self.list.finished,
         };
-        if self.list.finished && !look.is_empty() {
-            let first = look.found().next().map_or("what a JSON file has", |found| &*found.path);
+        // Only a result that it handed in can be corrected, and the server knows whether that still waits.
+        let in_json = !(look.facts.is_empty() && look.next.is_empty() && look.learned.is_empty());
+        if self.list.finished && (in_json || !look.new.is_empty()) {
+            let first = look.new.first().map_or("what a JSON file has", |found| &*found.path);
             return Err(Stopped::Folder(format!(
                 "the task is finished, so `{first}` cannot be sent with it: ask for a new task, or use \
-                 `factkeep artifact put`"
+                 `factkeep artifact put`. Only a result that you handed in can still be corrected"
             )));
         }
         let (waiting, looked_at) = self.asides()?;
@@ -191,7 +194,7 @@ impl Workspace {
         self.list.asides.clear();
         self.list.looked_at.extend(looked_at);
         let only_words = look.is_empty() && !done;
-        if self.list.finished || only_words && (note.is_empty() || before.is_some()) {
+        if self.list.finished && look.is_empty() || only_words && (note.is_empty() || before.is_some()) {
             self.disk.save(&self.list)?;
             return Ok(sent);
         }
@@ -226,7 +229,7 @@ impl Workspace {
         sent.written.extend(pushed.written);
         sent.tasks = pushed.tasks;
         sent.new_words = pushed.new_words;
-        sent.finished = done;
+        sent.finished = self.list.finished;
         Ok(sent)
     }
 
@@ -259,6 +262,20 @@ impl Workspace {
     pub(super) fn recover(&mut self, desk: &dyn Desk) -> Result<Option<Vec<Dependency>>, Stopped> {
         let Some(sending) = self.list.sending.clone() else { return Ok(None) };
         let Held { task, claim } = self.list.held.clone();
+        if self.list.finished {
+            // Only this folder corrects what it gave, so the versions that were sent tell whether they arrived.
+            let now = desk.records(&[(task, None)])?.pop().flatten().and_then(|now| Task::read(&now.fact));
+            let gave = now.map(|now| now.outputs).unwrap_or_default();
+            let sent = sending.entries.iter().map(|one| Dependency::new(one.key.clone(), one.version));
+            let sent: Vec<_> = sent.collect();
+            if sent.iter().all(|one| gave.contains(one)) {
+                self.settle(sending, &sent, None)?;
+                return Ok(Some(sent));
+            }
+            self.list.sending = None;
+            self.disk.save(&self.list)?;
+            return Ok(None);
+        }
         let next = Version(claim.0 + 1);
         let records = desk.records(&[(task.clone(), Some(claim)), (task.clone(), Some(next))])?;
         let read = |record: &Option<Record>| -> Option<Task> {
@@ -578,7 +595,12 @@ impl Workspace {
             let saw = self.saw(&found.key);
             let all = self.list.inputs.iter().chain(&self.list.outputs);
             let old = all.filter(|entry| entry.key == found.key).max_by_key(|entry| entry.version);
-            let body = body(&self.disk, found)?;
+            let mut body = body(&self.disk, found)?;
+            if let Body::Markdown(text) = &mut body
+                && is_in(&found.path, "outputs")
+            {
+                *text = led_on(text, |to| self.page_at(&found.path, to));
+            }
             let named = old.map(|old| old.title.clone()).filter(|title| !title.is_empty());
             let last = found.key.as_str().rsplit('/').next().unwrap_or_default().to_owned();
             let title = named
@@ -626,7 +648,20 @@ impl Workspace {
             seen: if done { look.seen.clone() } else { Vec::new() },
             dry_run: false,
         };
-        Ok((push, Sending { entries, told, done }))
+        Ok((push, Sending { entries, told, done: done || self.list.finished }))
+    }
+
+    /// The address of the page that a link to a file of `inputs/` means. The file is only in this folder, and the page
+    /// is where people read. `None` for all else, which stays as it is written.
+    fn page_at(&self, from: &str, to: &str) -> Option<String> {
+        let (path, place) = to.find('#').map_or((to, ""), |at| to.split_at(at));
+        // From the file, as Markdown means it, or from the folder of the task, as an agent sees it.
+        let beside = path_beside(from, path);
+        let key = path.trim_start_matches('/');
+        let is_it = |one: &&Entry| {
+            beside.as_deref() == Some(&*one.path) || path == one.path || key == one.key.as_str()
+        };
+        self.list.inputs.iter().find(is_it).map(|one| format!("/{}.md{place}", one.key))
     }
 }
 

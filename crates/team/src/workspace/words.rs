@@ -194,6 +194,10 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, brought: &Brought<'_>, ha
             "You are on trial, so what you hand in waits for the yes of a person."
         };
         text += " If they refuse it, the task is open again with their words.\n";
+        if task.step.is_none() && task.planned.is_none() && task.question.is_none() {
+            text += "\nRead your result once more before you end. You see a mistake of your own after that? Correct its file, \
+                     and push the same file again, as long as no person has decided.\n";
+        }
         if task.step.is_none() && task.question.is_none() {
             text += "\nA new page is a draft until then. Give it the name of the place where it should stand, and the yes \
                      puts it there.\n";
@@ -205,7 +209,8 @@ pub(super) fn in_words(task: &Task, claimed: &Claimed, brought: &Brought<'_>, ha
     text + "\n## How to give it back\n\n"
         + &format!(
             "- Write each result into `outputs/`. The path is its name: `outputs/{reports}/{result}.md` becomes \
-        `{reports_key}/{result}`. What you keep for yourself goes into `scratch/`. Use only a-z, 0-9, `.`, `_` and `-`.\n\
+        `{reports_key}/{result}`. Link to another page with `[[KEY]]`. What you keep for yourself goes into \
+        `scratch/`. Use only a-z, 0-9, `.`, `_` and `-`.\n\
         - A folder that ends in `.folder` is one result with several files, such as `outputs/{site}/`.\n\
         - To change an artifact you were given, change its file in `inputs/`{but}.\n\
         - Facts go into `facts.json`, such as `[{{\"key\": \"{team_key}/spend\", \"set\": {{\"value\": 5, \"kind\": \"extracted\", \
@@ -368,7 +373,8 @@ const ASK_FIRST: &str = "\n## Before you begin\n\nRead the order, what it follow
      - What must not happen\n\
      - How one sees that it is good\n\n\
      Smaller questions come after. Ask at most five, all in one go, and nothing that stands somewhere or that would change \
-     nothing. Write them into `scratch/questions.json`, such as `[{\"text\": \"Who signs it?\", \"answers\": [\"Ana\", \"The \
+     nothing. What the result needs and stands nowhere, ask with them, and not in the note. \
+     Write them into `scratch/questions.json`, such as `[{\"text\": \"Who signs it?\", \"answers\": [\"Ana\", \"The \
      shop\"]}]`, and run `factkeep ask --questions scratch/questions.json`. That ends your turn.\n\n\
      Ask once. If it says below what was answered or left open, begin. What you take for granted, say in the note when you \
      end. If your handbook or the page that this follows wants it differently, do as it says there.\n";
@@ -395,7 +401,8 @@ fn what_it_follows(claimed: &Claimed) -> String {
         )
     };
     if !follows.inside.is_empty() {
-        text += "\nThese pages lie in it. Read those that you need with `factkeep artifact get KEY`:\n\n";
+        text += "\nThese pages lie in it. Read those that you need with `factkeep artifact get KEY --into \
+                 scratch/NAME.md`:\n\n";
         for PageInside { key, title } in &follows.inside {
             text += &format!("- `{key}`: {}\n", as_words(title));
         }
@@ -414,7 +421,8 @@ fn what_is_not_here(claimed: &Claimed, too_large: &[TooLarge]) -> String {
         };
         let lie = if *more == 1 { "1 more page lies".into() } else { format!("{more} more pages lie") };
         text += &format!(
-            "\n{lie} in `{page}` and did not come along: {}{others}. Get one with `factkeep artifact get KEY`.\n",
+            "\n{lie} in `{page}` and did not come along: {}{others}. Get one with `factkeep artifact get KEY --into \
+             scratch/NAME.md`.\n",
             names.join(", ")
         );
     }
@@ -540,7 +548,8 @@ pub(super) fn page_in_words(record: Record, page: &Applied) -> Result<String, St
         Some(text) => heading + &quoted(&text),
         None => {
             format!(
-                "{heading}This page is no text. Read it with `factkeep artifact get {key}@{}`.\n",
+                "{heading}This page is no text. Read it with `factkeep artifact get {key}@{} --into \
+                 scratch/NAME`.\n",
                 version.0
             )
         }
