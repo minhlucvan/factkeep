@@ -5,8 +5,7 @@
 //! what no file says, such as where a card stands or what was taken off, stays as it is there. A file holds no ids. It names
 //! a property by its word in the pages, so the same folder can be given to another space, also as a plugin.
 //!
-//! What this gives is not checked as a whole yet. Whoever stores it asks [`settled`](crate::settled),
-//! [`kind_rule_problem`](crate::kind_rule_problem) and [`Collection::clash`] first, as for a change in the app.
+//! What [`read_kinds`] gives is not checked as a whole yet. Whoever stores it asks [`checked_kinds`] first.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -15,13 +14,18 @@ use factkeep_contract::{Collection, Key, Property};
 
 use crate::page_kinds::{standard, with_standard};
 
+mod checking;
+mod closed;
 mod differing;
 mod keeping;
 mod reading;
 mod writing;
 
+pub use checking::checked_kinds;
+pub use closed::{CLOSED, kinds_as_seen, with_closed};
 pub use differing::{Difference, Differs, NamedKind, kind_differences};
 pub use reading::read_kinds;
+use reading::title_in;
 pub use writing::write_kind;
 
 /// The text of the two files of a kind.
@@ -39,6 +43,12 @@ impl KindFiles {
     pub const KIND: &str = "kind.toml";
     /// The file with what a kind does and what must hold.
     pub const RULES: &str = "rules.toml";
+
+    /// What people call the kind, if its file says it.
+    #[must_use]
+    pub fn title(&self) -> Option<String> {
+        title_in(&self.kind)
+    }
 }
 
 /// What is wrong with a file of a kind.

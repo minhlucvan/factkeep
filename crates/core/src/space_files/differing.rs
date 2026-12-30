@@ -7,6 +7,7 @@ use factkeep_contract::{
     Sentence, Test,
 };
 
+use super::closed::{CLOSED, is_mark};
 use super::whole;
 use crate::formula::{added_in_words, formula_in_words};
 use crate::kind_rules::kind_rule_in_words;
@@ -60,6 +61,7 @@ pub fn kind_differences(
     after: &BTreeMap<Key, NamedKind<'_>>,
     called: impl Fn(&Key) -> String,
 ) -> Vec<Difference> {
+    let called = |key: &Key| if is_mark(key) { CLOSED.to_owned() } else { called(key) };
     let keys: BTreeSet<&Key> = before.keys().chain(after.keys()).collect();
     let mut all = Vec::new();
     for key in keys {
@@ -342,6 +344,9 @@ impl Told<'_> {
 
     /// What is added up, also of which pages.
     fn added(&self, from: &FromPages, kinds: &BTreeMap<Key, NamedKind<'_>>) -> String {
+        if is_mark(&from.kind.key) {
+            return CLOSED.to_owned();
+        }
         let has = kinds.get(&from.kind.key).map(|one| whole(&from.kind.key, &one.all.properties));
         let has = has.unwrap_or_default();
         let all = added_in_words(from, &self.kind(&from.kind.key), &has);

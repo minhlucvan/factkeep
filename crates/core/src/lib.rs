@@ -130,7 +130,8 @@ pub use scopes::{HOW_WE_WORK, applied, outside, pages};
 pub use shape::{Misfit, misfits, shape_problem};
 pub use sources::{Newest, Sources};
 pub use space_files::{
-    Difference, Differs, FileProblem, KindFiles, NamedKind, kind_differences, read_kinds, write_kind,
+    CLOSED, Difference, Differs, FileProblem, KindFiles, NamedKind, checked_kinds, kind_differences,
+    kinds_as_seen, read_kinds, with_closed, write_kind,
 };
 pub use staleness::{stale, stale_through};
 pub use steps::{

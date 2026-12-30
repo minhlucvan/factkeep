@@ -8,6 +8,7 @@ use factkeep_contract::{
 };
 use toml_edit::{Document, Item, TableLike, Value as Written};
 
+use super::closed::{CLOSED, closed_sum, mark};
 use super::writing::test_word;
 use super::{FileProblem, KindFiles, all_whole, whole};
 use crate::formula::formula_in_words;
@@ -91,6 +92,52 @@ pub fn read_kinds(
         kinds.insert(key.clone(), Collection { properties, kind, ..old.clone() });
     }
     Ok(kinds)
+}
+
+/// Where something stands in a file.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Place<'a> {
+    /// In the file, and nobody knows where.
+    Nowhere,
+    /// A word above all parts.
+    Top(&'a str),
+    /// The property with this word, and a word in it. Without that word it is where the property begins.
+    Property(&'a str, &'a str),
+    /// The part with this name and number, from 0, and a word in it.
+    Nth(&'a str, usize, &'a str),
+}
+
+/// Where that begins in the text. Nothing if it is not there.
+pub(super) fn place_in(text: &str, place: &Place<'_>) -> Option<usize> {
+    let document = parsed(text).ok()?;
+    let (row, word) = match *place {
+        Place::Nowhere => return None,
+        Place::Top(word) => return root(&document).get(word).and_then(begins),
+        Place::Property(wanted, word) => {
+            let all = rows(&document, "property").ok()?;
+            (all.into_iter().find(|row| field(*row).is_ok_and(|field| field == wanted))?, word)
+        }
+        Place::Nth(part, at, word) => (*rows(&document, part).ok()?.get(at)?, word),
+    };
+    row.get(word).and_then(begins).or(row.at)
+}
+
+/// A problem at this place in one of the files.
+pub(super) fn problem_at(
+    key: &Key,
+    files: &KindFiles,
+    file: &'static str,
+    place: Place<'_>,
+    why: String,
+) -> FileProblem {
+    let text = if file == KindFiles::KIND { &files.kind } else { &files.rules };
+    problem(key, file, text, place_in(text, &place), why)
+}
+
+/// What people call the kind, if this file says it.
+pub(super) fn title_in(text: &str) -> Option<String> {
+    let document = parsed(text).ok()?;
+    root(&document).text("title").ok()?.map(str::to_owned)
 }
 
 fn problem(key: &Key, file: &'static str, text: &str, at: Option<usize>, why: String) -> FileProblem {
@@ -194,6 +241,11 @@ impl<'a> Row<'a> {
         let Some(text) = self.text(name)? else { return Ok(None) };
         let help = |error| (self.get(name).and_then(begins), format!("`{name}` is no address: {error}"));
         Key::parse(text).map(Some).map_err(help)
+    }
+
+    /// The same, or that it is closed to whoever got the file.
+    fn seen_key(self, name: &str) -> Read<Option<Key>> {
+        if self.text(name)? == Some(CLOSED) { Ok(Some(mark())) } else { self.key(name) }
     }
 
     fn number(self, name: &str) -> Read<Option<Value>> {
@@ -305,7 +357,8 @@ fn properties(
     old: &Collection,
     new_id: &mut impl FnMut() -> String,
 ) -> Read<Vec<Property>> {
-    root(document).knows(&["works", "property"])?;
+    root(document).knows(&["title", "works", "property"])?;
+    root(document).text("title")?;
     let rows = rows(document, "property")?;
     let mut words = Vec::new();
     for row in &rows {
@@ -357,7 +410,7 @@ fn property(
             .number(name)?
             .and_then(|number| if let Value::Number(one) = number { Some(one) } else { None }))
     };
-    let (name, to) = (row.text("name")?, row.key("to")?);
+    let (name, to) = (row.text("name")?, row.seen_key("to")?);
     Ok(Property {
         id,
         // A name that is only the word says nothing, unless it stood there.
@@ -417,6 +470,9 @@ fn works(document: &Document<&str>) -> Read<Vec<Key>> {
     let key = |one: &Written| {
         let at = one.span().map(|span| span.start);
         let text = one.as_str().ok_or_else(|| (at, "`works` is a list of texts".to_owned()))?;
+        if text == CLOSED {
+            return Ok(mark());
+        }
         Key::parse(text).map_err(|error| (at, format!("`works` has no address there: {error}")))
     };
     root(document).list("works")?.into_iter().map(key).collect()
@@ -436,10 +492,14 @@ fn worked_out(
         let field = field(row)?;
         let Some(at) = read.iter().position(|one| !one.removed && one.field == field) else { continue };
         let was = old.properties.iter().find(|one| one.id == read[at].id);
-        let from =
-            row.inner("from")?.map(|from| from_pages(from, was.and_then(|one| one.from.as_ref()), all));
+        let from = if row.get("from").and_then(Item::as_str) == Some(CLOSED) {
+            Some(closed_sum())
+        } else {
+            let before = was.and_then(|one| one.from.as_ref());
+            row.inner("from")?.map(|from| from_pages(from, before, all)).transpose()?
+        };
         let one = &mut read[at];
-        one.from = from.transpose()?;
+        one.from = from;
         if let Some(text) = one.formula.take() {
             let stored = was.and_then(|one| one.formula.as_deref());
             one.formula = Some(stored_formula(text, stored, &before, &now));
@@ -699,7 +759,7 @@ fn then_of(row: Row<'_>, properties: &[Property]) -> Read<Then> {
     row.knows(&["task", "tell", "for"])?;
     let whom = match row.get("for") {
         None => None,
-        Some(item) if item.as_str().is_some() => row.key("for")?.map(Whom::Is),
+        Some(item) if item.as_str().is_some() => row.seen_key("for")?.map(Whom::Is),
         Some(item) => {
             let help = "`for` is somebody, such as \"people/ana\", or { property = \"owner\" }";
             let inner = Row::of(item).ok_or_else(|| (begins(item), help.to_owned()))?;

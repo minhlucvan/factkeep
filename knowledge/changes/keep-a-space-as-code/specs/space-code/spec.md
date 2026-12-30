@@ -26,12 +26,43 @@
 
 #### Scenario: Somebody edits the closed line
 - **WHEN** an agent changes the line that is closed to it, or takes it out
-- **THEN** the hand-in is refused with the file and the line, the closed part is neither changed nor deleted, and the answer does not say what it is
+- **THEN** the hand-in is refused with the file and the line, or with the name of the property or the rule if the line is gone
+- **AND** the closed part is neither changed nor deleted, and the answer does not say what it is
 
 #### Scenario: Comments of another agent
 - **GIVEN** an agent wrote comments into its folder and handed in
 - **WHEN** another agent gets the space for the first time
 - **THEN** the files say the same without these comments, and the first folder still has them
+
+### Requirement: What is not in the folder stays
+A file or a folder that is missing SHALL change nothing. A hand-in MUST NOT put a kind into the trash: a person does that in the app.
+
+#### Scenario: A folder is gone
+- **GIVEN** an agent got the space and deleted the folder of a kind, or only got a part of it
+- **WHEN** it hands in
+- **THEN** the kind stays with its rules and pages, nobody is asked about the trash, and the answer says that this folder is not here
+
+#### Scenario: A kind in the trash
+- **GIVEN** a person put a kind into the trash after the agent got the space
+- **WHEN** the agent hands in a change of it
+- **THEN** it is refused, it stays in the trash, and the answer says that a person can bring it back
+
+#### Scenario: A file on the page of a kind
+- **GIVEN** a person put a picture or a workbook on the page of a kind
+- **WHEN** an agent changes the text of its `README.md` and leaves the line of that file
+- **THEN** the file is still there and opens as before, and its bytes were never in the folder
+
+### Requirement: Work is not in the files
+The files of a space SHALL say how it is built, and never what is being done. A page of work, its plan, its questions and answers MUST NOT be in them, and a hand-in MUST NOT change them.
+
+#### Scenario: Pages are asked for
+- **GIVEN** a page that a person handed over, with an answer on it, and a page of the handbook that it follows
+- **WHEN** an agent gets the space with its pages
+- **THEN** the page of the handbook is there, the page of work is not, and the answer says how many pages of work were left out
+
+#### Scenario: How new work begins changes
+- **WHEN** a yes counts for a new `begins.md`
+- **THEN** pages that are there stay as they are, also one that is not handed over yet
 
 ### Requirement: One hand-in is one change
 A hand-in SHALL be stored as one commit, and nothing of it MUST count before a person who may approve all of it says yes to exactly this commit.

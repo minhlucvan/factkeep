@@ -1,4 +1,4 @@
-use factkeep_contract::{AddUp, Choice, FieldKind, Means, Test};
+use factkeep_contract::{AddUp, Choice, FieldKind, Means, Test, When};
 use serde_json::json;
 
 use super::*;
@@ -60,7 +60,7 @@ fn nursery() -> Kinds {
 }
 
 fn written(kinds: &Kinds) -> BTreeMap<Key, KindFiles> {
-    kinds.keys().map(|key| (key.clone(), write_kind(key, kinds, None).unwrap())).collect()
+    kinds.keys().map(|key| (key.clone(), write_kind(key, None, kinds, None).unwrap())).collect()
 }
 
 fn ids() -> impl FnMut() -> String {
@@ -98,7 +98,7 @@ fn what_nobody_changed_is_the_same() {
     let files = written(&kinds);
     assert_eq!(read_kinds(&files, &kinds, ids()).unwrap(), kinds);
     for (key, before) in &files {
-        assert_eq!(write_kind(key, &kinds, Some(before)).as_ref(), Some(before));
+        assert_eq!(write_kind(key, None, &kinds, Some(before)).as_ref(), Some(before));
     }
 }
 
@@ -490,7 +490,7 @@ fn after(change: impl FnOnce(&mut Collection)) -> (String, Kinds) {
     let mut kinds = nursery();
     let at = key("types/variety");
     change(kinds.get_mut(&at).unwrap());
-    let files = write_kind(&at, &kinds, Some(&commented())).unwrap();
+    let files = write_kind(&at, None, &kinds, Some(&commented())).unwrap();
     let mut all = written(&kinds);
     all.insert(at, files.clone());
     assert_eq!(read_kinds(&all, &kinds, ids()).unwrap(), kinds, "{}", files.kind);
@@ -591,7 +591,7 @@ fn a_file_that_is_only_a_comment_keeps_it() {
     let kinds = nursery();
     let at = key("types/variety");
     let before = KindFiles { rules: "# Nothing yet\n".into(), ..commented() };
-    let files = write_kind(&at, &kinds, Some(&before)).unwrap();
+    let files = write_kind(&at, None, &kinds, Some(&before)).unwrap();
     assert!(files.rules.starts_with("# Nothing yet\n\n[[rule]]\n"), "{}", files.rules);
     assert_eq!(files.kind, COMMENTED);
 }
@@ -602,9 +602,9 @@ fn a_file_with_the_line_ends_of_windows_can_be_changed() {
     let at = key("types/variety");
     let text = COMMENTED.replace('\n', "\r\n");
     let before = KindFiles { kind: text.clone(), ..commented() };
-    assert_eq!(write_kind(&at, &kinds, Some(&before)).unwrap().kind, text);
+    assert_eq!(write_kind(&at, None, &kinds, Some(&before)).unwrap().kind, text);
     kinds.get_mut(&at).unwrap().properties[0].unit = Some("kg".into());
-    let now = write_kind(&at, &kinds, Some(&before)).unwrap();
+    let now = write_kind(&at, None, &kinds, Some(&before)).unwrap();
     assert_eq!(comments(&now.kind), comments(COMMENTED));
     let mut all = written(&kinds);
     all.insert(at, now);
@@ -738,7 +738,7 @@ fn random_kinds_come_back_and_keep_their_comments() {
             text.insert_str(place, &format!("# note {number}\n"));
         }
         let before = KindFiles { kind: text, rules: files[&at].rules.clone() };
-        assert_eq!(write_kind(&at, &kinds, Some(&before)).as_ref(), Some(&before), "{seed}");
+        assert_eq!(write_kind(&at, None, &kinds, Some(&before)).as_ref(), Some(&before), "{seed}");
         let live: Vec<usize> =
             (0..one.properties.len()).filter(|place| !one.properties[*place].removed).collect();
         let mut now = one.clone();
@@ -763,7 +763,7 @@ fn random_kinds_come_back_and_keep_their_comments() {
         }
         let kinds: Kinds =
             [(at.clone(), now), (key("types/other"), kinds[&key("types/other")].clone())].into();
-        let after = write_kind(&at, &kinds, Some(&before)).unwrap();
+        let after = write_kind(&at, None, &kinds, Some(&before)).unwrap();
         let notes = after.kind.lines().filter(|line| line.starts_with("# note ")).count();
         assert_eq!(notes, parts, "{seed}: {}", after.kind);
         let mut all = written(&kinds);
@@ -796,11 +796,279 @@ fn a_broken_file_is_refused_and_never_a_crash() {
         if let Err(problem) = read_kinds(&broken, &kinds, ids()) {
             assert!(!problem.why.is_empty());
         }
-        let anew = write_kind(&at, &kinds, Some(&both)).unwrap();
+        let anew = write_kind(&at, None, &kinds, Some(&both)).unwrap();
         let mut all = files.clone();
         all.insert(at.clone(), anew);
         assert_eq!(read_kinds(&all, &kinds, ids()).unwrap(), kinds, "{both:?}");
     }
+}
+
+// What is closed to whoever reads
+
+/// The nursery for somebody who may read neither the batches nor who Ana and Penna are.
+fn some_closed(address: &Key) -> bool {
+    !["types/batch", "people/ana", "agents/penna"].contains(&address.as_str())
+}
+
+fn seen() -> (Kinds, BTreeMap<Key, KindFiles>) {
+    let seen = kinds_as_seen(&nursery(), some_closed);
+    let files = written(&seen);
+    (seen, files)
+}
+
+/// What is stored after these words changed in a file of somebody who does not see all.
+fn handed_in(file: &str, from: &str, to: &str) -> Result<Collection, FileProblem> {
+    let (seen, mut files) = seen();
+    let variety = key("types/variety");
+    let both = files.get_mut(&variety).unwrap();
+    let text = if file == KindFiles::KIND { &mut both.kind } else { &mut both.rules };
+    assert_eq!(text.matches(from).count(), 1, "{from} in\n{text}");
+    *text = text.replace(from, to);
+    let read = read_kinds(&files, &seen, ids())?;
+    let mut all = with_closed(read, &files, &nursery(), some_closed)?;
+    Ok(all.remove(&variety).unwrap())
+}
+
+/// Scenario: space-code: What the agent may not read
+/// Scenario: space-code: Something closed inside a kind that the agent may read
+#[test]
+fn what_is_closed_is_named_in_the_same_words() {
+    let (_, files) = seen();
+    assert_eq!(files.keys().map(Key::as_str).collect::<Vec<_>>(), ["types/variety"]);
+    let both = &files[&key("types/variety")];
+    for line in
+        ["works = [\"something here is closed to you\"]", "from = \"something here is closed to you\""]
+    {
+        assert!(both.kind.lines().any(|one| one == line), "{line} in\n{}", both.kind);
+    }
+    assert!(both.rules.contains("for = \"something here is closed to you\" }"), "{}", both.rules);
+    for word in ["batch\"", "people/", "agents/", "sys/", "weight", "Ready", "sum"] {
+        assert!(!both.kind.contains(word) && !both.rules.contains(word), "{word} in {both:?}");
+    }
+}
+
+/// Scenario: space-code: Something closed inside a kind that the agent may read
+#[test]
+fn what_is_closed_stays_when_the_rest_changes() {
+    let after = handed_in(KindFiles::KIND, "max = 100", "max = 90").unwrap();
+    let mut wanted = variety();
+    wanted.properties[2].max = Some(90.into());
+    assert_eq!(after, wanted);
+    // Another name for the property, and another place for the rule.
+    let after = handed_in(KindFiles::KIND, "name = \"Batches\"", "name = \"All batches\"").unwrap();
+    assert_eq!(after.properties[5].from, variety().properties[5].from);
+    let after = handed_in(KindFiles::RULES, "quiet_days = 30", "quiet_days = 60").unwrap();
+    assert_eq!(
+        after.kind.does[2].rule.as_ref().unwrap().then,
+        variety().kind.does[2].rule.as_ref().unwrap().then
+    );
+}
+
+/// Scenario: space-code: Somebody edits the closed line
+#[test]
+fn a_closed_line_is_neither_edited_nor_taken_out() {
+    let closed = "\"something here is closed to you\"";
+    let whole = format!("name = \"Batches\"\nfield = \"batches\"\nunit = \"g\"\nfrom = {closed}\n");
+    let rule = format!("then = {{ tell = \"Nobody looked at it\", for = {closed} }}");
+    let tell = "says = \"Tell Ana about quiet ones\"\n";
+    let (_, files) = seen();
+    let both = &files[&key("types/variety")];
+    let line = |text: &str, part: &str| Some(text.lines().position(|line| line.contains(part)).unwrap() + 1);
+    let from = line(&both.kind, "from = ");
+    let then = line(&both.rules, "Nobody looked");
+    let cases = [
+        (KindFiles::KIND, format!("works = [{closed}]"), "works = []".into(), Some(1), "works"),
+        (KindFiles::KIND, format!("works = [{closed}]\n"), String::new(), None, "works"),
+        (
+            KindFiles::KIND,
+            format!("works = [{closed}]"),
+            format!("works = [{closed}, {closed}]"),
+            Some(1),
+            "works",
+        ),
+        (
+            KindFiles::KIND,
+            format!("from = {closed}"),
+            "formula = \"Stock\"".into(),
+            from.map(|at| at - 4),
+            "Batches",
+        ),
+        (KindFiles::KIND, format!("[[property]]\n{whole}"), String::new(), None, "Batches"),
+        // Nothing closed stood here.
+        (
+            KindFiles::KIND,
+            "type = \"who\"".into(),
+            format!("type = \"page\"\nto = {closed}"),
+            from.map(|at| at + 6),
+            "to",
+        ),
+        (
+            KindFiles::RULES,
+            rule.clone(),
+            "then = { tell = \"Nobody looked at it\", for = \"people/ben\" }".into(),
+            then,
+            "quiet ones",
+        ),
+        (
+            KindFiles::RULES,
+            format!("[[rule]]\n{tell}when = {{ quiet_days = 30 }}\n{rule}\n"),
+            String::new(),
+            None,
+            "quiet ones",
+        ),
+        (
+            KindFiles::RULES,
+            format!("{tell}when = {{ quiet_days = 30 }}\n{rule}"),
+            tell.into(),
+            then.map(|at| at - 3),
+            "quiet ones",
+        ),
+    ];
+    for (file, from, to, line, part) in cases {
+        let problem = handed_in(file, &from, &to).unwrap_err();
+        assert_eq!((problem.file, problem.line), (file, line), "{from} -> {to}: {problem}");
+        assert!(problem.why.contains(part), "{part} in {problem}");
+        for word in ["types/batch", "Batch.", "ana", "penna", "sys/"] {
+            assert!(!problem.to_string().contains(word), "{word} in {problem}");
+        }
+    }
+}
+
+#[test]
+fn whoever_reads_all_sees_nothing_closed() {
+    let kinds = nursery();
+    assert_eq!(kinds_as_seen(&kinds, |_| true), kinds);
+    assert_eq!(with_closed(kinds.clone(), &written(&kinds), &kinds, |_| true).unwrap(), kinds);
+}
+
+// The title
+
+#[test]
+fn the_title_stands_first_and_changes_alone() {
+    let (kinds, at) = (nursery(), key("types/variety"));
+    let first = write_kind(&at, Some("Variety"), &kinds, None).unwrap();
+    assert!(first.kind.starts_with("title = \"Variety\"\nworks = "), "{}", first.kind);
+    assert_eq!(first.title().as_deref(), Some("Variety"));
+    let before = KindFiles { kind: format!("# Ours\n\n{}", first.kind), ..first };
+    assert_eq!(write_kind(&at, Some("Variety"), &kinds, Some(&before)).as_ref(), Some(&before));
+    let after = write_kind(&at, Some("Sort \"a\""), &kinds, Some(&before)).unwrap();
+    assert_eq!(after.title().as_deref(), Some("Sort \"a\""));
+    assert!(after.kind.starts_with("# Ours\n\ntitle = "), "{}", after.kind);
+    let read = read_kinds(&[(at.clone(), after)].into(), &kinds, ids()).unwrap();
+    assert_eq!(read[&at], kinds[&at]);
+    let wrong = KindFiles { kind: "title = 3".into(), rules: String::new() };
+    assert_eq!(read_kinds(&[(at, wrong)].into(), &kinds, ids()).unwrap_err().line, Some(1));
+}
+
+// All kinds together
+
+/// What would be stored after these changes of the files.
+fn checked(changes: &[(&str, &str, &str, &str)]) -> Result<Kinds, FileProblem> {
+    let kinds = nursery();
+    let mut files = written(&kinds);
+    for (kind, file, from, to) in changes {
+        let both = files.get_mut(&key(kind)).unwrap();
+        let text = if *file == KindFiles::KIND { &mut both.kind } else { &mut both.rules };
+        assert_eq!(text.matches(from).count(), 1, "{from} in\n{text}");
+        *text = text.replace(from, to);
+    }
+    let read = read_kinds(&files, &kinds, ids()).unwrap();
+    checked_kinds(read, &files, &kinds, |key| key.to_string())
+}
+
+const GRAMS: &str = "field = \"weight\"\ntype = \"number\"\nunit = \"g\"";
+
+#[test]
+fn what_nobody_changed_passes_as_it_is() {
+    assert_eq!(checked(&[]).unwrap(), nursery());
+}
+
+#[test]
+fn a_new_formula_gets_its_type_and_its_unit() {
+    let double =
+        ("types/variety", "kind.toml", "formula = \"Stock * Germination / 100\"", "formula = \"Stock * 2\"");
+    let after = checked(&[double]).unwrap();
+    let good = &after[&key("types/variety")].properties[3];
+    assert_eq!(
+        (good.formula.as_deref(), good.kind, good.unit.as_deref()),
+        (Some("{p-1} * 2"), Some(FieldKind::Number), Some("g"))
+    );
+}
+
+/// One of them alone is refused, and both together fit.
+#[test]
+fn two_kinds_change_together() {
+    let batch = ("types/batch", "kind.toml", GRAMS, "field = \"weight\"\ntype = \"number\"\nunit = \"kg\"");
+    let sum = (
+        "types/variety",
+        "kind.toml",
+        "field = \"batches\"\nunit = \"g\"",
+        "field = \"batches\"\nunit = \"kg\"",
+    );
+    assert!(checked(&[batch]).unwrap_err().why.contains("change both together"));
+    let problem = checked(&[sum]).unwrap_err();
+    assert_eq!(problem.key, key("types/variety"));
+    assert!(problem.line.is_some() && problem.why.contains("Batches"), "{problem}");
+    let after = checked(&[batch, sum]).unwrap();
+    assert_eq!(after[&key("types/variety")].properties[5].unit.as_deref(), Some("kg"));
+}
+
+/// Scenario: space-code: One part does not fit
+#[test]
+fn what_does_not_fit_is_told_with_its_line() {
+    let variety = "types/variety";
+    let cases = [
+        (
+            "kind.toml",
+            "formula = \"Stock * Germination / 100\"",
+            "formula = \"Stock + Germination\"",
+            "[[property]]\nname = \"Good\"",
+            "Good",
+        ),
+        (
+            "kind.toml",
+            "type = \"who\"",
+            "type = \"who\"\nmeans = \"amount\"",
+            "[[property]]\nname = \"Looks after it\"",
+            "amount",
+        ),
+        (
+            "rules.toml",
+            "becomes = \"under\", value = \"100\"",
+            "becomes = \"under\", value = \"few\"",
+            "[[rule]]\nsays = \"When little is left",
+            "few",
+        ),
+        (
+            "rules.toml",
+            "holds = \"Germination <= 100\"",
+            "holds = \"Germination\"",
+            "[[check]]\nsays = \"Germination is at most",
+            "yes or no",
+        ),
+    ];
+    for (file, from, to, stands_at, says) in cases {
+        let problem = checked(&[(variety, file, from, to)]).unwrap_err();
+        let files = &written(&nursery())[&key(variety)];
+        let text = if file == "kind.toml" { &files.kind } else { &files.rules };
+        let first = text[..text.find(stands_at).unwrap()].matches('\n').count() + 1;
+        let line = problem.line.unwrap();
+        assert_eq!(problem.file, file);
+        assert!((first..first + 5).contains(&line) && problem.why.contains(says), "{first}: {problem}");
+    }
+}
+
+/// Nobody who does not see the batches can be told that something of theirs does not fit.
+#[test]
+fn a_closed_sum_is_no_fault() {
+    let (seen, mut files) = seen();
+    let text = &mut files.get_mut(&key("types/variety")).unwrap().kind;
+    *text = text.replace("formula = \"Stock * Germination / 100\"", "formula = \"Stock + Batches\"");
+    let read = read_kinds(&files, &seen, ids()).unwrap();
+    let after = checked_kinds(read, &files, &seen, |key| key.to_string()).unwrap();
+    assert_eq!(after[&key("types/variety")].properties[3].formula.as_deref(), Some("{p-1} + {p-5}"));
+    let all = with_closed(after, &files, &nursery(), some_closed).unwrap();
+    assert_eq!(all[&key("types/variety")].properties[5], variety().properties[5]);
 }
 
 // What differs
@@ -840,6 +1108,21 @@ fn one_line(change: impl FnOnce(&mut Collection)) -> (String, bool) {
 #[test]
 fn nothing_differs_if_nobody_changed_anything() {
     assert_eq!(differences(|_| {}), []);
+}
+
+#[test]
+fn what_is_closed_is_told_as_closed() {
+    let before = kinds_as_seen(&nursery(), some_closed);
+    let mut after = before.clone();
+    let rule = after.get_mut(&key("types/variety")).unwrap().kind.does[2].rule.as_mut().unwrap();
+    rule.when = When::Quiet { days: 60 };
+    let named = |kinds: &'static Kinds| -> BTreeMap<Key, NamedKind<'static>> {
+        kinds.iter().map(|(key, all)| (key.clone(), NamedKind { called: "Variety", all })).collect()
+    };
+    let (before, after) = (Box::leak(Box::new(before)), Box::leak(Box::new(after)));
+    let all = kind_differences(&named(before), &named(after), ToString::to_string);
+    assert_eq!(all.len(), 1, "{all:?}");
+    assert!(all[0].says.contains(CLOSED) && !all[0].says.contains("sys/"), "{all:?}");
 }
 
 /// Scenario: space-code: The yes

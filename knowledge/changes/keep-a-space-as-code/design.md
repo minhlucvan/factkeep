@@ -7,11 +7,12 @@ An invented shop:
 ```text
 moss-nursery/
 ├── space.toml              name, version of the form
+├── .factkeep/space.json    how it was got. Nobody edits it
 ├── types/
 │   ├── variety/
 │   │   ├── README.md       what it is
 │   │   ├── begins.md       the text that a new page begins with
-│   │   ├── kind.toml       properties, relations, limits, what is worked out
+│   │   ├── kind.toml       title, properties, relations, limits, what is worked out
 │   │   └── rules.toml      what it does, sentence and rule
 │   └── order/ …
 ├── views/
@@ -66,6 +67,11 @@ What a person reads in Today, and never as lines of a file:
 - **Comments stay in the folder of whoever wrote them.** The store has no place for them, so another agent that gets the space does not see them. When something changes in the app, the comments in a folder that is there already stay.
 - **What the reader may not read is closed.** In its place stands "something here is closed to you", whatever it is: a kind, a person, an agent or a whole sum. What is stored there stays. A hand-in that edits or drops such a line is refused, and names the line.
 - **How a new page begins is a file of its own,** `begins.md`, because it is a page of its own in the space.
+- **The title stands in `kind.toml`,** as it does in `view.toml`. `README.md` and `begins.md` are the text of their page, letter by letter, with its icon and its color.
+- **The folder remembers how it was got,** in `.factkeep/space.json`: the store and the text of each file. So a file has three states: as it was got, as it is in the folder, and as the space says it now. They are put together line by line, as in a folder in step. `get` writes what came out, and `check` changes nothing.
+- **A missing file is no wish.** An agent that got half of a folder would else throw the other half away. Rules go when their lines are taken out of `rules.toml`. Since 0.3 an agent cannot put a kind into the trash at all, and this is no way around that.
+- **Work stays out.** Since 0.3 the page of a task is its order, and only a person makes a version of it the order. In a hand-in one yes would do that for many pages at once.
+- **Files on the page of a kind stay where they are.** The text names them, and the folder holds no bytes.
 - **No keys in these files.** The check that finds them in a folder in step is used here too.
 - **A folder in step never writes these files by itself.** They give power, so they come only with `get`. This keeps the promise of [docs/folder.md](../../../docs/folder.md#what-is-never-written-from-a-page).
 

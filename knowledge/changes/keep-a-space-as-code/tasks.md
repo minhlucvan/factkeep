@@ -4,7 +4,9 @@ The owner asked for this in release 0.3 on 29 December 2026. A task that says **
 
 - [ ] 1.1 The form of `kind.toml` and `rules.toml`, there and back, with comments. Failing test first, also with random kinds. File: new `crates/core/src/space_files.rs`. Test: `cargo test -p factkeep-core space_files`. Written, and not run yet
 - [ ] 1.2 What differs between two states, in plain words. Same file. Written, and not run yet
-- [ ] 1.3 `space get` and `space check`, with `begins.md`, and with what is closed to the reader. The second needs a part in `space_files.rs` first. Files: `crates/cli/src/space`. Test: `cargo test -p factkeep --test space`
+- [ ] 1.3a What is closed to the reader, the title, and a check of all kinds together that names the line. Failing tests first. Files: `crates/core/src/space_files`. Test: `cargo test -p factkeep-core space_files`
+- [ ] 1.3b `space get` and `space check` for kinds and rules, over any store. Failing tests first. Files: `crates/app/src/space.rs`, `crates/cli/src/space.rs`. Tests: `cargo test -p factkeep-app --test space` and `cargo test -p factkeep --test space`
+- [ ] 1.3c The same for views and mandates. After 3.5 of make-views, which has the form of a view. Same files
 - [ ] 1.4 One hand-in and one yes for many things. Files: `crates/app/src/hand_in.rs`, `crates/team`. Test: `cargo test -p factkeep-team --test space_code`
 - [ ] 1.5 **Stop.** Somebody who did not write 1.4 tries to get something approved that the person did not read
 - [ ] 1.6 `space try`. Test: `cargo test -p factkeep --test space try`

@@ -7,11 +7,13 @@ use factkeep_contract::{
 };
 use toml_edit::{Array, InlineTable, Value};
 
+use super::closed::{CLOSED, in_a_file, is_closed_sum};
 use super::keeping::{Entry, Part, Row, Sheet, kept};
-use super::{KindFiles, all_whole, read_kinds};
+use super::{KindFiles, all_whole, read_kinds, title_in};
 use crate::formula::formula_in_words;
 
-/// The files of the kind at `key`, given all kinds as they are stored now. Nothing if it is not among them.
+/// The files of the kind at `key`, given all kinds as they are stored now. Nothing if it is not among them. `title` is what
+/// people call it.
 ///
 /// With the files from `before`, a file that says all this already stays as it is, letter by letter. In any other one only
 /// what differs is changed, and the comments stay with what they stand at. A file that nobody can read is written anew.
@@ -21,13 +23,14 @@ use crate::formula::formula_in_words;
 #[must_use]
 pub fn write_kind(
     key: &Key,
+    title: Option<&str>,
     kinds: &BTreeMap<Key, Collection>,
     before: Option<&KindFiles>,
 ) -> Option<KindFiles> {
     let now = kinds.get(key)?;
     let all = all_whole(kinds);
     let has = all.get(key).map(Vec::as_slice).unwrap_or_default();
-    let (kind, rules) = (kind_sheet(now, has, &all), rules_sheet(now, has));
+    let (kind, rules) = (kind_sheet(title, now, has, &all), rules_sheet(now, has));
     let fresh = KindFiles { kind: kept(&kind, ""), rules: kept(&rules, "") };
     let Some(before) = before else { return Some(fresh) };
     // Each file is looked at beside a fresh other one, so a fault in one of them does not touch the other.
@@ -38,6 +41,7 @@ pub fn write_kind(
     let says_kind = |text: &str| {
         let read = read(KindFiles { kind: text.into(), rules: fresh.rules.clone() });
         read.is_some_and(|one| one.properties == now.properties && one.kind.works == now.kind.works)
+            && title_in(text).as_deref() == title
     };
     let says_rules = |text: &str| {
         let read = read(KindFiles { kind: fresh.kind.clone(), rules: text.into() });
@@ -91,11 +95,16 @@ impl Entries {
 
 // kind.toml
 
-fn kind_sheet(now: &Collection, has: &[Property], all: &BTreeMap<Key, Vec<Property>>) -> Sheet {
-    let works: Array = now.kind.works.iter().map(Key::as_str).collect();
+fn kind_sheet(
+    title: Option<&str>,
+    now: &Collection,
+    has: &[Property],
+    all: &BTreeMap<Key, Vec<Property>>,
+) -> Sheet {
+    let works: Array = now.kind.works.iter().map(in_a_file).collect();
     let rows = now.properties.iter().filter(|one| !one.removed).map(|one| property(one, has, all));
     let rows = Part { name: "property", same: &[], rows: rows.collect() };
-    Sheet { top: Entries::default().list("works", works).0, parts: vec![rows] }
+    Sheet { top: Entries::default().text("title", title).list("works", works).0, parts: vec![rows] }
 }
 
 fn property(one: &Property, has: &[Property], all: &BTreeMap<Key, Vec<Property>>) -> Row {
@@ -129,7 +138,7 @@ fn property(one: &Property, has: &[Property], all: &BTreeMap<Key, Vec<Property>>
         .list("choices", choices.iter().filter(|one| !one.removed).map(choice).collect())
         .text("other_side", other_side.as_deref())
         .text("means", means.map(|means| means.word()))
-        .text("to", to.as_ref().map(|to| to.key.as_str()))
+        .text("to", to.as_ref().map(|to| in_a_file(&to.key)))
         .text("unit", unit.as_deref());
     for (name, number) in [("min", min), ("max", max)] {
         let Some(number) = number else { continue };
@@ -143,7 +152,9 @@ fn property(one: &Property, has: &[Property], all: &BTreeMap<Key, Vec<Property>>
     }
     let formula = formula.as_deref().map(|stored| formula_in_words(stored, has));
     entries = entries.yes("only_one", *only_one).yes("needed", *needed).text("formula", formula.as_deref());
-    if let Some(from) = from {
+    if is_closed_sum(one) {
+        entries = entries.with("from", CLOSED);
+    } else if let Some(from) = from {
         entries = entries.with("from", from_pages(from, all));
     }
     Row { words: std::iter::once(field).chain(was).cloned().collect(), entries: entries.0 }
@@ -253,7 +264,7 @@ fn then_of(then: &Then, has: &[Property]) -> InlineTable {
     };
     let entries = Entries::default().with(name, words.as_str());
     let entries = match whom {
-        Some(Whom::Is(key)) => entries.with("for", key.as_str()),
+        Some(Whom::Is(key)) => entries.with("for", in_a_file(key)),
         Some(Whom::Property(id)) => {
             entries.with("for", Entries::default().with("property", named(id, has)).inline())
         }
