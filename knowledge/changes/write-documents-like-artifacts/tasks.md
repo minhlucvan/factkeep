@@ -15,6 +15,7 @@
 - [x] 2.3c Try with a real connection what becomes of the rest of a body after an early refusal, if the line stays open. Measure the memory with four files near 64 MB at once
 - [x] 2.4 Putting a file in with the browser. Files: `web/app/page/put-in.ts`, `web/app/page/editor/putting.ts`. Test: `pnpm --dir web test put`
 - [ ] 2.5 `/v1/me` names the largest file. Written, never compiled. Files: `crates/server/src/routes.rs`, `web/client/shapes.ts`. Test: `cargo test -p factkeep --test server files::`, `shapes::`, `described::`
+- [ ] 2.6 A PDF or a picture over MCP is named and never given as text. Written, never compiled. Files: `crates/app/src/documents.rs`, `crates/server/src/tools.rs`. Test: `cargo test -p factkeep-app --test documents`, `cargo test -p factkeep --test server mcp_documents::`
 - [ ] 3.1 Ten jobs, done by the same agent with our calls and with Claude artifacts: a report, five edits, a page of three files, a workbook, a conflict. Count right results, calls and tokens. The owner allows the cost first
 - [ ] 3.2 Everything. Test: `cargo xtask verify`
 

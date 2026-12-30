@@ -147,6 +147,10 @@ A read SHALL name the parts of a document first, and give a part by its address.
 - **WHEN** a document is a PDF, a picture, an old Office file or larger than 64 MB
 - **THEN** its card says why it cannot be read here, and a change of a part is refused
 
+#### Scenario: A PDF or a picture over MCP
+- **WHEN** an agent reads a PDF or a picture with the tool `read`, also a PDF whose bytes are good UTF-8
+- **THEN** it hears in one sentence what it is, how large it is and how to get it, and gets none of its bytes
+
 #### Scenario: Other bytes than the document names
 - **WHEN** the bytes of a file are not those that the document names
 - **THEN** nothing is read from them, nothing is changed, and the answer says so

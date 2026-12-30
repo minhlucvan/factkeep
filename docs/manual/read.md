@@ -28,6 +28,8 @@ An answer shows up to 10,000 characters of a text. If there is more, it has `nex
 {"key": "sales/books", "file": "may.xlsx", "part": "May!A1:C20"}
 ```
 
+**A PDF or a picture is no text,** so you get only its name, its kind and its size. Get the file with `factkeep artifact get KEY`. Without a command line, ask a person to put the words that you need onto a page.
+
 `rest` in the answer is what had no room. Ask for it next. To change a part, use `edits` in `push`.
 
 ## Mistakes
