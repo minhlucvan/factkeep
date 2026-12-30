@@ -2,13 +2,13 @@ import { useState, type ReactNode } from "react";
 
 import { answerAll, answerWords, type WorkPage } from "../../client/handed.ts";
 import { jobOf, type JobShown } from "../../client/jobs.ts";
-import type { Column, Held, Page, Reviewed, TaskStory } from "../../client/shapes.ts";
+import type { Column, Held, Page, Reviewed } from "../../client/shapes.ts";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { Compared, forReaders } from "../comparing/index.tsx";
 import { OneValue } from "../folder/index.tsx";
 import { asked, wants } from "../handed.ts";
-import { folderAddress, reviewOf, taskOf, versionAddress } from "../questions.ts";
-import { doerName, doerOf, dayName, isHeld, mayMove, PageOfMenu, STANDS, StateMenu, standsOf, useNames, useTaskActs, WhoMenu } from "../tasks/index.tsx";
+import { folderAddress, reviewOf, versionAddress } from "../questions.ts";
+import { doerName, doerOf, dayName, isHeld, mayMove, PageOfMenu, STANDS, StateMenu, standsOf, useNames, useTaskActs, waitsWords, WhoMenu } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
 import { askedIn, many, nameOf } from "../words.ts";
 import { Press } from "./above.tsx";
@@ -140,12 +140,10 @@ export function WorkRows({ page, work, touched }: { page: Page; work: WorkPage; 
   const called = useNames([...(line.page ? [line.page] : []), ...made.map(({ key }) => key)]);
   const may = mayMove(line, me);
   const stage = standsOf(line);
-  // The line of a task names whoever works on it now, and the task itself also who did.
-  const { value: story } = useAnswer<TaskStory>(stage === "waits" || stage === "done" ? taskOf(line.key) : null);
-  const who = (stage === "waits" || stage === "done" ? story?.task.held_by?.at(-1)?.by : undefined) ?? doerOf(line);
+  const who = doerOf(line);
   const { words, tone } = STANDS[stage];
   // Work that asks something waits for no yes.
-  const stands = { tone, words: line.is === "waits" && asked(work).length > 0 ? "Waits for an answer" : words };
+  const stands = { tone, words: waitsWords(line, asked(work).length > 0) ?? words };
   const button = (name: string, words: string) => (
     <button type="button" className="held" aria-label={`${name}: ${words || "empty"}`}>
       <bdi>{words}</bdi>

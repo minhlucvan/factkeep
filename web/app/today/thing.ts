@@ -43,7 +43,7 @@ export function useRowOf(thing: OneThing): ThingRow {
   }
   if (thing.is === "ask") {
     const { look, to } = askRow(thing.one, me.name);
-    return { name: thing.one.title, look, who: thing.one.for, says: saysOfAsk(thing.one), to };
+    return { name: thing.one.title, look, who: thing.one.held_by ?? thing.one.for, says: saysOfAsk(thing.one), to };
   }
   const { name, look, says, to } = yesRow(key && listed?.page ? { ...thing.one, looks: { [key]: listed.page } } : thing.one, me.name, key);
   return { name, look, who: thing.one.by, did: thing.one.kind === "stopped" ? undefined : says[0], says: inSentences(says), to };

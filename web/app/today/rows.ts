@@ -1,8 +1,8 @@
-import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, WaitsForMe } from "../../client/shapes.ts";
+import type { AgentAsks, Few, Look as Known, MandateChange, MandateDay, NeedsYes, NewsLine, Sampled, TaskLine, WaitsForMe } from "../../client/shapes.ts";
 import type { Look } from "../../design/tile.tsx";
 import { broughtBy, changedInLines, folderName, isFolder, pageAddress, taskAddress, whatMoved, whoDid } from "../journal/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, nameOf, pageRead, parents, placeName } from "../words.ts";
+import { dayWords, isMandate, large, lastPart, mandateAddress, mandateName, many, missesIn, nameOf, pageRead, parents, placeName } from "../words.ts";
 
 /** One line of Today: what it is about, what happened, and who did it when. */
 export type DayRow = {
@@ -156,7 +156,10 @@ function why(one: NeedsYes, who: string): string {
 }
 
 /** Why it stands among what waits. What nobody took is no question, and there is nothing to answer. */
-export function saysOfAsk({ for: agent, nobody_took: isLeft, asks = 0 }: AgentAsks): string {
+export function saysOfAsk({ for: whose, held_by: last, nobody_took: isLeft, asks = 0, ...line }: AgentAsks): string {
+  const misses = missesIn(line as Pick<TaskLine, "state" | "thrown_away">);
+  if (misses !== undefined) return misses.split(":")[0]!;
+  const agent = isLeft ? whose : (last ?? whose);
   if (isLeft) return agent ? `${nameOf(agent)} has not taken it for an hour` : "Nobody took it for an hour. It can still be taken";
   return `${agent ? nameOf(agent) : "An agent"} asks you ${asks > 1 ? many(asks, "question") : "something"}`;
 }

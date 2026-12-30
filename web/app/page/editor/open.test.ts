@@ -8,6 +8,7 @@ import { writingOf } from "./open.ts";
 const kept = new Map<string, unknown>();
 const spaceWith = (act: (path: string, body: { title?: string }) => Promise<unknown>) => ({ act, keptAt: (id: string) => kept.get(id), keep: (id: string, one: unknown) => void kept.set(id, one) }) as unknown as Space;
 
+// Scenario: work-pages: Left without a word
 test("new work is made with its first word and goes on in the same text", async () => {
   const { key } = beginHere({});
   const act = vi.fn(async (path: string, body: { title?: string }) => (path === "/v1/do/job.begin" ? { task: "sys/tasks/a/job", version: 1, page: { key: "untitled", version: 1 } } : { version: 2, title: body.title, doc: { type: "doc", content: [] } }));
