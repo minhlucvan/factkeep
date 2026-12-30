@@ -324,7 +324,7 @@ impl<S: Store> Team<S> {
             let stands = now.get(&write.key);
             if Frame::of(&write.fact) != stands.map(|record| Frame::of(&record.fact)).unwrap_or_default() {
                 return Err(StoreError::NotAllowed(format!(
-                    "`{}` would change how the page is shown (`page`: font, width, small text, lock), and only a person \
+                    "`{}` would change how the page is shown (`page`: font, width, small text, lock, look), and only a person \
                      does that: leave `page` as it is, or ask a person",
                     write.key
                 ))

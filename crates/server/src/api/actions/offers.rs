@@ -9,7 +9,9 @@ use crate::Server;
 use crate::api::actions::{Did, act_as};
 use crate::caller::Caller;
 use crate::offered::{self, BeginAgent, OpenAgent, TakeOffer, ThisAgent, TookOffer};
+use crate::returning::{self, BringBack, CameBack, ComeBack, WayBack};
 use crate::routes::Answered;
+use crate::space;
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
@@ -36,4 +38,29 @@ pub(crate) async fn window(
     request: Request,
 ) -> Answered<Did<ThisAgent>> {
     act_as(&server, &caller, request, |caller, ask: OpenAgent| offered::in_window(caller, &ask)).await
+}
+
+/// Gives a person the word for a window that takes the place of another one.
+pub(crate) async fn back(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<WayBack>> {
+    let address = space::address(&server, request.headers(), &caller.key.workspace);
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: BringBack| {
+        returning::bring_back(&own, caller, ask, &address)
+    })
+    .await
+}
+
+/// The new window comes in with that word.
+pub(crate) async fn returns(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<CameBack>> {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: ComeBack| returning::come_back(&own, caller, &ask))
+        .await
 }

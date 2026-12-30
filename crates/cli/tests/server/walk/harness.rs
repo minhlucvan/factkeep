@@ -78,20 +78,26 @@ fn a_plugin_brings_its_page_and_takes_it_along() {
     let title = "DeepAgent <script>window.ran=1</script>";
     assert_eq!(tab.run("document.querySelector('h1').textContent"), title);
     assert_eq!(tab.run("window.ran === undefined"), true, "a title ran as a script");
-    let side = format!(
-        "[...document.querySelectorAll('#side a')].filter((it) => it.pathname.endsWith('{PAGE}')).map((it) => it.textContent)"
+    // Members leads there, and the list at the side has no line of its own for a plugin.
+    let way = format!(
+        "[...document.querySelectorAll('#main a')].filter((it) => it.pathname.endsWith('{PAGE}')).map((it) => it.textContent)"
     );
-    assert_eq!(tab.run(&side), json!([title]));
+    let side = way.replace("#main", "#side");
+    assert_eq!(tab.run(&side), json!([]));
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(words.contains("factkeep runner allow plugins/dsh"), "{words}");
+    let there = format!("All computers of {title}");
+    tab.go("/people", &format!("{way}.length === 1"));
+    assert_eq!(tab.run(&way), json!([there]));
     // No other space has it.
     let (mut other, _) = Tab::in_a_new_space("Bakery");
     other.go(PAGE, &format!("{WORDS}.includes('No approved plugin brings this page.')"));
-    assert_eq!(other.run(&side), json!([]));
+    other.go("/people", "document.querySelector('.coll li')");
+    assert_eq!(other.run(&way), json!([]));
 
     judge(&tab, "plugins/dsh", 1, "refuse");
     tab.go(PAGE, &format!("{WORDS}.includes('No approved plugin brings this page.')"));
-    assert_eq!(tab.run(&side), json!([]));
+    tab.go("/people", &format!("document.querySelector('.coll li') && {way}.length === 0"));
     tab.ends_clean();
 }
 
@@ -162,7 +168,7 @@ fn each_agent_says_how_it_is() {
     tells(&tab, &logins[1], false, 900);
 
     // A message that a person writes stands in Inbox and nowhere among the tasks.
-    tab.go("/agents/clerk", "document.querySelector('#main textarea')");
+    tab.go("/agents/clerk?at=inbox", "document.querySelector('#main textarea')");
     tab.run("document.querySelector('#main textarea').focus()");
     tab.browser.write("How many are left?");
     tab.run("[...document.querySelectorAll('#main button')].find((it) => it.textContent === 'Send').click()");
@@ -186,7 +192,7 @@ fn each_agent_says_how_it_is() {
     for (width, height) in [(1130, 900), (375, 812)] {
         sized(&mut tab.browser, width, height);
         for path in
-            [PAGE, "/agents/baker", "/agents/baker?at=rights", "/agents/scale", "/agents/baker?at=space"]
+            [PAGE, "/agents/baker", "/agents/baker?at=settings", "/agents/scale", "/agents/baker?at=handbook"]
         {
             tab.go(path, "document.querySelector('#main .of-agent') && !document.querySelector('#main [aria-busy=true]')");
             assert_eq!(tab.run(READ)["wrong"], json!([]), "{path}, {width} wide");
@@ -212,15 +218,15 @@ fn the_space_of_an_agent_is_its_folder() {
         ("skills/count/SKILL.md", "---\nname: count\ndescription: Guesses.\n---\n\n# Count\n\nGuess.\n"),
     ];
     put(&tab, "agents/baker", &json!(1), &newer);
+    // An address of before leads to the handbook, and the newest words stand there to be changed.
     tab.go(
         "/agents/baker?at=space",
-        &format!("{WORDS}.includes('Looks after the shelf.') && {WORDS}.includes('1 next')"),
+        &format!(
+            "{WORDS}.includes('Looks after the shelf.') && {WORDS}.includes('Until then the old one counts.')"
+        ),
     );
-    let words = tab.run(WORDS).as_str().unwrap().to_owned();
-    assert!(words.contains("wait for a yes. Until then the old ones count."), "{words}");
-    tab.go("/agents/baker?at=skills", &format!("{WORDS}.includes('Counts what is on the shelf.')"));
-    assert!(!tab.run(WORDS).as_str().unwrap().contains("Guesses"));
-    tab.go("/agents/baker?at=skills&skill=count", &format!("{WORDS}.includes('Count twice.')"));
+    // Whoever only reads sees the words that count.
+    tab.go("/agents/baker?at=skills&skill=count", &format!("{WORDS}.includes('Guess.')"));
     tab.go("/agents/baker?at=tasks", &format!("{WORDS}.includes('Bake the rolls')"));
     assert!(!tab.run(WORDS).as_str().unwrap().contains("Count the till"));
 

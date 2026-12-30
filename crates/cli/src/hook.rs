@@ -6,7 +6,7 @@ use std::io::Read;
 use std::time::{Duration, Instant};
 
 use factkeep_app::{Address, Error, visible};
-use factkeep_contract::{Author, Clock, Key, Leave};
+use factkeep_contract::{Author, Clock, Key, Leave, Message};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -65,10 +65,11 @@ fn begins(told: &Told, desktop: Desktop) -> Says {
     let session = &told.session_id;
     // `/clear` gives the window a new session, and it stays the same agent.
     if told.source == "clear"
-        && let Some((address, agent)) = settings::take_cleared(&desktop.clock)?
+        && let Some((address, agent, instance)) = settings::take_cleared(&desktop.clock)?
     {
         // This comes first: if the settings are damaged, the window is still an agent.
-        Mark { address: address.clone(), agent: agent.clone(), no: Vec::new() }.save(session)?;
+        Mark { address: address.clone(), agent: agent.clone(), no: Vec::new(), instance: Some(instance) }
+            .save(session)?;
         Agents::change(&address, |place| {
             Mark::keep(session, &address, &agent, place)?;
             place.remember(session, agent);
@@ -116,9 +117,19 @@ fn waits(told: &Told, desktop: Desktop) -> Says {
     };
     let is_still =
         || matches!(Agents::of_session(session), Ok(Some(now)) if now == (address.clone(), agent.clone()));
-    let Some(new) = desktop.wait_for_news(MOST, &waiter.told(), is_still)? else { return Ok(None) };
-    waiter.tell(&new)?;
-    eprintln!("There is work for `{agent}` on Factkeep. Run `factkeep start next`, and do what it prints.");
+    let told = waiter.told();
+    let Some(all) = desktop.wait_for_news(MOST, &told, is_still)? else { return Ok(None) };
+    waiter.tell(&all)?;
+    let new = all.iter().filter(|one| !told.contains(one));
+    let (messages, tasks): (Vec<_>, Vec<_>) = new.partition(|one| one.starts_with(Message::SCOPE));
+    if !messages.is_empty() {
+        eprintln!("Somebody wrote to `{agent}` on Factkeep. Run `factkeep agent hear`, and answer.");
+    }
+    if !tasks.is_empty() {
+        eprintln!(
+            "There is work for `{agent}` on Factkeep. Run `factkeep start next`, and do what it prints."
+        );
+    }
     // Only this code wakes the window. Nothing is open that would have to be closed.
     std::process::exit(2);
 }
@@ -236,7 +247,7 @@ fn ends(told: &Told, clock: &Clock) -> Says {
     if told.reason == "clear"
         && let Some((address, agent)) = known().or_else(marked)
     {
-        settings::keep_cleared(&address, &agent, clock)?;
+        settings::keep_cleared(&address, &agent, locate::window_of(session), clock)?;
         Mark::remove(session);
         // What waits for the old conversation ends with this.
         Agents::change(&address, |place| {

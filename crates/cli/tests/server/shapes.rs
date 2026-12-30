@@ -11,6 +11,7 @@ use crate::looked_files::{DECK, Office, PLAN, SALES};
 use crate::mandates::in_a_month;
 use crate::people::sign_in;
 use crate::running::sha256;
+use crate::starting::give;
 use crate::team::keep;
 
 /// TypeScript checks these samples against its types, and we compare them with what the server says.
@@ -124,6 +125,8 @@ fn of_a_team() -> Value {
         "at_work": ask("GET", "/api/agents", ""),
         "beginning": ask("POST", "/v1/team/beginning", "{}"),
         "book": ask("GET", "/v1/page/file?key=agents/writer&version=1&path=AGENTS.md", ""),
+        "file_opened": ask("GET", "/api/page/file?key=agents/writer&path=AGENTS.md", ""),
+        "file_saved": ask("POST", "/api/page/file/save", r#"{"key": "agents/writer", "path": "AGENTS.md", "saw": 1, "left": [{"same": 0}, {"same": 1}]}"#),
         "start": ask("POST", "/v1/start", r#"{"agent": "agents/writer"}"#),
         "computer": waits(r#"{"computer": "laptop"}"#),
         "nameless": waits("{}"),
@@ -562,6 +565,19 @@ fn of_a_harness() -> Value {
     }
     write(&login, json!({"stop": {"why": "it used its tokens"}}));
     let uses = json!({"tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10_240, "hosts": ["shop.example"]});
+    let back = {
+        let laptop = server.post(&ana, "/v1/login/computer", &json!({"computer": "desk"})).is(200).json();
+        let writer =
+            server.post(&secret(laptop), "/v1/login/agent", &json!({"as": "agents/writer"})).is(200).json();
+        give(&server, &ana, "report", "agents/writer");
+        let bearer = format!("Bearer {}", secret(writer));
+        let headers = [("Authorization", bearer.as_str()), ("X-Factkeep-Instance", "old")];
+        server.ask("POST", "/v1/do/task.claim", &headers, b"{}").is(200);
+        json!({
+            "copies": server.get_once(&ana, "/v1/agent/copies?agent=agents/writer").is(200).json(),
+            "way": server.post(&ana, "/v1/do/agent.back", &json!({"agent": "agents/writer"})).is(200).json()["did"],
+        })
+    };
     let work = json!({"runs": true, "at": talk()["messages"][0]["key"], "steps": [{"id": "1", "what": "ls", "is": "done"}], "uses": uses});
     server.post(&login, "/v1/do/work.tell", &work).is(200);
     json!({
@@ -569,6 +585,8 @@ fn of_a_harness() -> Value {
         "offered": server.get_once(&ana, "/v1/offers").is(200).json(),
         "agent_setup": server.get_once(&ana, "/v1/agent/setup?agent=agents/analyst").is(200).json(),
         "agent_setup_before": server.get_once(&ana, "/v1/agent/setup?agent=agents/nobody").is(200).json(),
+        "agent_copies": back["copies"],
+        "way_back": back["way"],
         "harness_agents": server.get_once(&ana, "/v1/bundle/agents?bundle=plugins/box").is(200).json(),
         "talk": talk(),
     })

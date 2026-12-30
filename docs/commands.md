@@ -684,19 +684,22 @@ echo "Small moves of the list prices need nobody." > tea-prices/README.md
 
 ### agent
 
-A person writes to an agent that [runs by itself](#runner). Its page needs `runs = "plugins/dsh"` in `agent.toml`, or the name of another bundle with a harness, and a person who approved that.
+A person writes to an agent that works in a window, or that [runs by itself](#runner). A person must have approved its handbook. One that runs by itself needs `runs = "plugins/dsh"` in `agent.toml`, or the name of another bundle with a harness. Only such an agent can be stopped from here.
 
 | Command | What it does |
 | --- | --- |
 | `factkeep agent take` | Takes an agent that comes with the program: `admin`, `researcher`, `writer` or `builder`. With `--as` it gets another name. Its handbook then waits for a yes |
 | `factkeep agent say` | Writes to it. It hears this when its turn is over. With `--now` it stops its turn, hears this at once, and keeps its task |
 | `factkeep agent talk` | Shows what was said, the answers, and whether it is stopped |
+| `factkeep agent hear` | For the agent in its window: gives what people wrote to it, each with who wrote it and its key. It counts as read from then on. What was read before and has no answer stands there too |
+| `factkeep agent answer` | For the agent in its window: answers one message |
 | `factkeep agent work` | Shows what it does right now. Nobody stores this |
 | `factkeep agent stop` | Ends its work with all that it started, and gives its task back |
 | `factkeep agent go-on` | Lets it work again. Writing to it does the same |
 | `factkeep agent off` | As `stop`, and only `factkeep runner on` at its own computer starts it again. Only for who may approve |
 
 - **A message is given once.** If the runner was killed in the middle of it, `talk` says that nobody knows whether the agent read it, and you decide whether to send it again.
+- **A window hears of a message** at its start, and with [the plugin for Claude Code](#keep-an-agent-at-work-in-claude-code) also while it is idle, up to 50 times a day together with its tasks. Any other program hears of it only at its start, or when it runs `agent hear`. Of two windows, the first one that reads has the message.
 - **An agent writes to no other agent.** It asks for a task, which has an owner and a result.
 - **After five sessions in a row without a result it stops by itself** and says why.
 
@@ -804,7 +807,7 @@ With a store of your own nothing is allowed this way, because no server would ch
 | `factkeep start task` | Makes one task from the words that you give, does it, and hands it in |
 | `factkeep start next` | Does the task that has waited longest |
 | `factkeep start admin` | Becomes admin, the first agent of a space. It looks at the folder, suggests what of it comes in and keeps that in step, prepares a handbook for each agent that you want, and answers for those without a window. It approves nothing |
-| `factkeep start agent NAME` | Becomes this agent in this window, with the handbook that you approved, and waits for work. With `--once` it does the work that waits and stops, as a helper beside another agent |
+| `factkeep start agent NAME` | Becomes this agent in this window, with the handbook that you approved, and waits for work. With `--once` it does the work that waits and stops, as a helper beside another agent. With `--back WORD` it takes the place of another window. [Bring it back](people.md#bring-an-agent-back) gives you that line |
 
 **The orders are a part of the program,** like its help. Nobody who can write on a server can change them.
 
@@ -945,7 +948,7 @@ A **tip** says what to do when something comes up again. It lies in a folder `ti
 
 ### Copies of one agent
 
-A claim belongs to one running copy. The folder of a task knows its copy, so any program can go on there. Elsewhere, the name is `FACTKEEP_INSTANCE`, else the session, else one name for you on this computer. If you start many copies with one key, give each its own `FACTKEEP_INSTANCE`, or start them with the loop in `kits/agent-team`.
+A claim belongs to one running copy. The folder of a task knows its copy, so any program can go on there. Elsewhere, the name is `FACTKEEP_INSTANCE`, else the session, else one name for you on this computer. `factkeep start agent` gives a window a name if its program gives it none, and the order says how to set it. If you start many copies with one key, give each its own `FACTKEEP_INSTANCE`, or start them with the loop in `kits/agent-team`.
 
 ### Large files
 

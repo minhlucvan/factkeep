@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use factkeep_contract::{
-    Act, Expected, Key, Member, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp, Version,
-    Write,
+    Act, Expected, Face, Key, Member, Review, Seat, Sees, Stands, Store, StoreError, Task, Timestamp,
+    Version, Write,
 };
 use factkeep_core::{Approval, OnlyPeople, Standing, approval, artifacts, standing, that_stand};
 use serde_json::Value;
@@ -42,6 +42,11 @@ impl Handbook {
     /// The bundle that runs it, by the version that counts.
     pub fn harness(&self) -> Option<&Key> {
         self.held.as_ref()?.runs.as_ref()
+    }
+
+    /// Whether it reads its messages in a window of its own. What runs an agent by itself counts more.
+    pub fn has_a_window(&self) -> bool {
+        self.is_approved() && self.held.as_ref().is_some_and(|seat| seat.window && seat.runs.is_none())
     }
 
     /// The newest version, if nobody has decided about it.
@@ -163,6 +168,8 @@ impl<S: Store> Team<S> {
             waits: book.waits,
             seat: book.shown,
             job: book.job,
+            look: Face::default(),
+            program: None,
             stands,
             decided: member.map(|(version, _)| version),
             trial,

@@ -36,6 +36,7 @@ mod playbooks;
 mod plugins;
 mod pushing;
 mod querying;
+mod returning;
 mod reviewing;
 mod ruling;
 pub mod shapes;

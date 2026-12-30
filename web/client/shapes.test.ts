@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FileLooked, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, AgentCopies, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FileLooked, FileOpened, FileSaved, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe, WayBack } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -1328,6 +1328,21 @@ const samples = /* samples */ {
   "agent_setup_before": {
     "agent": "agents/nobody", "version": null, "approved": null, "runs": false, "handbook": null, "beside": [], "computer": null, "uses": null
   },
+  "agent_copies": { "copies": [
+    { "instance": "old", "heard_at": "2026-01-05T09:00:00Z", "owner": "people/ana", "computer": "desk", "nameless": false, "holds": [{ "instance": "old", "task": "sys/tasks/a/report", "title": "Report", "until": "2026-01-05T09:30:00Z" }], "may_replace": true }
+  ] },
+  "way_back": {
+    "word": "abcdefghjkmn", "text": "Join the space", "until": "2026-01-05T09:10:00Z",
+    "copy": { "instance": "old", "heard_at": "2026-01-05T09:00:00Z", "owner": "people/ana", "computer": "desk", "nameless": false, "holds": [{ "instance": "old", "task": "sys/tasks/a/report", "title": "Report", "until": "2026-01-05T09:30:00Z" }], "may_replace": true }
+  },
+  "file_opened": {
+    "key": "agents/writer", "path": "AGENTS.md", "version": 1, "newest": 1, "writes": true, "links": {},
+    "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }] }
+  },
+  "file_saved": {
+    "key": "agents/writer", "path": "AGENTS.md", "version": 1, "newest": 1, "writes": true, "links": {}, "written": false, "joined": false,
+    "doc": { "type": "doc", "content": [{ "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Writer" }] }] }
+  },
   "harness_agents": {
     "bundle": "plugins/box",
     "agents": [
@@ -1440,6 +1455,10 @@ const samples = /* samples */ {
   offered: Offered;
   agent_setup: AgentSetup;
   agent_setup_before: AgentSetup;
+  agent_copies: AgentCopies;
+  way_back: WayBack;
+  file_opened: FileOpened;
+  file_saved: FileSaved;
   harness_agents: HarnessAgents;
   talk: Messages;
   looked: FileLooked;

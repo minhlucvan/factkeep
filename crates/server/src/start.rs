@@ -91,6 +91,16 @@ const ADMIN: &str = "admin";
 pub(crate) fn agent(address: &str, space: &str, name: &str) -> String {
     let run =
         if name == ADMIN { "factkeep start admin".into() } else { format!("factkeep start agent {name}") };
+    joins(address, space, name, &run)
+}
+
+/// The same for a window that takes the place of another one of this agent. The word in it is no key: it works once, for a
+/// few minutes, and only with the login of the agent.
+pub(crate) fn back(address: &str, space: &str, name: &str, word: &str) -> String {
+    joins(address, space, name, &format!("factkeep start agent {name} --back {word}"))
+}
+
+fn joins(address: &str, space: &str, name: &str, run: &str) -> String {
     format!(
         "Join the space “{space}” as {name}. How to do it: {address}/llms.txt. Run `factkeep login {address}` in the \
          background. If it shows a code, write me the code and the page, and end your turn. When the command ends, \

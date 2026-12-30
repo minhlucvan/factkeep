@@ -1,30 +1,64 @@
+import type { Tasks, TaskStory } from "../../client/shapes.ts";
+import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Line } from "../../design/line.tsx";
-import { Board } from "../../design/views.tsx";
+import { Waiting } from "../frame/index.tsx";
 import { taskAddress } from "../journal/index.tsx";
 import { LOOKS } from "../looks.ts";
-import { STAGES, Written } from "../tasks/index.tsx";
-import { useGoing } from "../using.tsx";
+import { useAll, useParts } from "../parts.ts";
+import type { One } from "../people/index.tsx";
+import { taskOf, tasksOf } from "../questions.ts";
+import { Written } from "../tasks/index.tsx";
+import { useGoing, useSpace } from "../using.tsx";
 import { ago, wholeTime } from "../words.ts";
-import type { TaskRow } from "./rows.ts";
+import { sorted } from "./next.ts";
+import { rowOf, type TaskRow } from "./rows.ts";
 
-/** The same tasks, a column for each state that one of them has. How many there are is said only when all are here. */
-export function ByStage({ rows, isWhole }: { rows: readonly TaskRow[]; isWhole: boolean }) {
-  const { link } = useGoing();
-  const states = [...new Map(rows.map(({ label }) => [label.words, label])).values()];
-  const order = [...Object.values(STAGES).map(({ words }) => words as string)];
-  const columns = states
-    .toSorted((one, two) => order.indexOf(one.words) - order.indexOf(two.words))
-    .map(({ words, tone }) => {
-      const own = rows.filter(({ label }) => label.words === words);
-      const cards = own.map((row) => ({ id: row.id, look: LOOKS.tasks, name: <Written words={row.name} />, says: row.says.join(" · "), ...link(taskAddress(row.id)) }));
-      return { name: words, tone, cards, ...(isWhole && { count: own.length }) };
-    });
-  return columns.length ? <Board name="Tasks" columns={columns} /> : <p className="soft">There are no tasks here.</p>;
+export type ItsLines = ReturnType<typeof useTasks>;
+
+/** The tasks that were given to it, and those that it took. */
+export function useTasks(agent: string, works: One["works"]) {
+  const { parts, why, more, isAsking } = useParts<Tasks>((next) => tasksOf({ for: agent }, next));
+  const listed = parts?.flatMap(({ lines }) => lines) ?? [];
+  const known = new Set(listed.map(({ key }) => key));
+  const taken = (works?.works ?? []).map(({ task }) => task).filter((task) => !known.has(task));
+  const { values } = useAll<TaskStory>(taken.map(taskOf));
+  const lines = [...new Map([...values.map(({ line }) => line), ...listed].map((line) => [line.key, line])).values()];
+  return { lines: parts && lines, why, more, isAsking };
+}
+
+/** The same tasks as on the page of all tasks: those that are open, and those that are over. */
+export function ItsTasks({ agent, tasks: { lines, why, more, isAsking } }: { agent: string; tasks: ItsLines }) {
+  const { me } = useSpace();
+  if (!lines) return <Waiting why={why} />;
+  const { open, done } = sorted(lines);
+  return (
+    <>
+      {!lines.length && <p className="soft">Nothing here.</p>}
+      {[{ name: "Open", some: open }, { name: "Done", some: done }].map(
+        ({ name, some }) =>
+          some.length > 0 && (
+            <section key={name} aria-label={name}>
+              <h2>{name}</h2>
+              <ul className="lst">
+                {some.map((one) => (
+                  <TaskRowLine key={one.key} row={rowOf(one, me.name, agent)} />
+                ))}
+              </ul>
+            </section>
+          ),
+      )}
+      {more && (
+        <Button kind="quiet" disabled={isAsking} onClick={more}>
+          Show more
+        </Button>
+      )}
+    </>
+  );
 }
 
 /** One task in the list. */
-export function TaskRowLine({ row }: { row: TaskRow }) {
+function TaskRowLine({ row }: { row: TaskRow }) {
   const { link } = useGoing();
   const at = Date.parse(row.at);
   return (

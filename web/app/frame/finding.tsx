@@ -8,7 +8,7 @@ import { Caps } from "../by-keys/caps.tsx";
 import { hears, keys } from "../keys.ts";
 import { AGENTS, calledOf, folderAddress, FOLLOWABLE, foundBy, placeIn } from "../questions.ts";
 import { start as startWork, startsFor } from "../starting.tsx";
-import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
+import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { many, nameOf, parents, placeName, whyOf } from "../words.ts";
 import type { Makes } from "./finder.ts";
 import { doable, type Doable } from "./doable.ts";

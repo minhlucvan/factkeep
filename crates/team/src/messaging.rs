@@ -1,4 +1,4 @@
-//! What people and agents with a harness say to each other. Nothing here starts an agent: its runner asks for this.
+//! What people and agents say to each other. Nothing here starts an agent: its runner or its window asks for this.
 
 use factkeep_contract::{Dependency, Expected, Heard, Key, Message, Saying, Stands, Store, Version, Write};
 
@@ -18,8 +18,9 @@ fn invalid<T>(why: String) -> Result<T, Error> {
 }
 
 impl<S: Store> Team<S> {
-    /// Refuses a name that is no agent with a harness here. One of another workspace is the same as none.
-    async fn has_a_harness(&self, agent: &Key) -> Result<(), Error> {
+    /// Refuses a name that is no agent here, or one to which nobody reads messages. One of another workspace is the same as
+    /// none. It gives whether the agent works in a window, where nobody can stop it from here.
+    async fn is_in_a_window(&self, agent: &Key) -> Result<bool, Error> {
         self.refresh().await?;
         if Message::place(agent).is_none() {
             return invalid(format!("`{agent}` is no agent: name one such as `agents/writer`"));
@@ -27,13 +28,14 @@ impl<S: Store> Team<S> {
         if !self.index().agents().contains(agent) {
             return Err(Error::NotFound(agent.clone()));
         }
-        if self.handbook(agent).await?.harness().is_none() {
+        let handbook = self.handbook(agent).await?;
+        if handbook.harness().is_none() && !handbook.has_a_window() {
             return invalid(format!(
-                "no runner reads messages to `{agent}`: it needs `runs = \"plugins/dsh\"` in its `agent.toml`, and a \
-                 person who approves that. Give it a task, or ask it under a page"
+                "nobody reads messages to `{agent}`: it needs `window = true` or `runs = \"plugins/dsh\"` in its \
+                 `agent.toml`, and a person who approves that. Give it a task, or ask it under a page"
             ));
         }
-        Ok(())
+        Ok(handbook.has_a_window())
     }
 
     /// Whether this caller may read the talk with an agent: everyone who reads the space, and of the agents only this one.
@@ -80,7 +82,13 @@ impl<S: Store> Team<S> {
             }
             other => other.clone(),
         };
-        self.has_a_harness(agent).await?;
+        let is_window = self.is_in_a_window(agent).await?;
+        if is_window && !matches!(says, Saying::Words { now: false, .. }) {
+            return invalid(format!(
+                "`{agent}` works in a window on the computer of a person, and nobody can stop or interrupt it from \
+                 here: write to it without that, or end what runs in that window"
+            ));
+        }
         if self.index().member(agent).is_some_and(|(_, member)| member.stands == Stands::Out) {
             return invalid(format!("a person took `{agent}` out of the team, so nothing is said to it"));
         }
@@ -95,7 +103,8 @@ impl<S: Store> Team<S> {
                     matches!((&message.says, &message.state), (Saying::Words { .. }, Heard::Waits {}))
                 };
                 let waiting = index.messages(agent).filter(|(_, message)| waits(message)).count();
-                (newest, waiting, index.halted(agent))
+                // An order from the time when a runner had it holds no window.
+                (newest, waiting, index.halted(agent).filter(|_| !is_window))
             };
             match (&says, &halted) {
                 // Pressed twice, or by two people.
@@ -147,7 +156,7 @@ impl<S: Store> Team<S> {
         found.map(|record| Dependency::new(key.clone(), record.version)).ok_or(Error::NotFound(key))
     }
 
-    /// Says what became of a message. Only the agent that it is for.
+    /// Says what became of a message. Only the agent that it is for. Of two windows, the first one has it.
     pub async fn hear_message(&self, who: &Who, ask: &HearMessage) -> Result<Dependency, Error> {
         let HearMessage { message: key, saw, became, text } = ask;
         self.may_answer(who, "hearing a message").await?;

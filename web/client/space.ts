@@ -3,7 +3,7 @@ import { Answers } from "./answers.ts";
 import { forgetMacros, keepMacros } from "./kept.ts";
 import { News, type Tab } from "./news.ts";
 import { plainly } from "./plain.ts";
-import type { Commit, Id, Me, Page, Role } from "./shapes.ts";
+import type { Commit, FileOpened, Id, Me, Page, Role } from "./shapes.ts";
 import { Watchers } from "./watchers.ts";
 import { Refusal, type Wire } from "./wire.ts";
 import { Words } from "./words.ts";
@@ -143,6 +143,11 @@ export class Space {
    * text back must not write that mark. */
   async asStored(key: string, version?: number): Promise<Page> {
     return (await this.#watched(this.#wire.page(key, version))).value;
+  }
+
+  /** The same for one file of a page that is a folder. */
+  fileAsStored(key: string, path: string): Promise<FileOpened> {
+    return this.#watched(this.#wire.opened(key, path));
   }
 
   /** What is saved piece by piece on this page. */

@@ -159,7 +159,11 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
         // `placing.rs` shows that what it hands in is a draft.
         OnlyPeople::PassTrial => return None,
         // The server applies these: see `crates/cli/tests/server/trust.rs`.
-        OnlyPeople::LetAgentIn | OnlyPeople::LetComputerIn | OnlyPeople::GiveKeys | OnlyPeople::MakeSpace => {
+        OnlyPeople::LetAgentIn
+        | OnlyPeople::ReplaceWindow
+        | OnlyPeople::LetComputerIn
+        | OnlyPeople::GiveKeys
+        | OnlyPeople::MakeSpace => {
             return None;
         }
     })

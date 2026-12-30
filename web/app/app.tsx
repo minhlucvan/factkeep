@@ -35,7 +35,7 @@ const MARKET = new Part(() => import("./market/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));
 const VIEWS = new Part(() => import("./views/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/today" ? (query.has("learn") ? LESSON : TODAY) : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? PEOPLE : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : path === "/marketplace" ? MARKET : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/today" ? (query.has("learn") ? LESSON : TODAY) : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? (query.has("new") ? AGENTS : PEOPLE) : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : path === "/marketplace" ? MARKET : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list. Any other address gets the page that says so. */
 function drawn({ path, query }: Place): ReactNode {
@@ -45,6 +45,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (folder && isView(folder)) return <Later part={VIEWS}>{({ OneView }) => <OneView key={folder} name={folder} query={query} />}</Later>;
   if (folder) return <OnePage key={letterKey(folder)} place={folder} query={query} />;
   if (path === "/pages") return <Later part={SPACE}>{({ SpacePage }) => <SpacePage />}</Later>;
+  if (path === "/people" && query.has("new")) return <Later part={AGENTS}>{({ NewAgent }) => <NewAgent has={query.get("new") === "have"} />}</Later>;
   if (path === "/people") return <Later part={PEOPLE}>{({ People }) => <People isTable={query.get("view") === "table"} />}</Later>;
   // It is no page of the space and sends nothing, so the server does not know it.
   if (path === "/today" && query.has("learn")) return <Later part={LESSON}>{({ Lesson }) => <Lesson />}</Later>;

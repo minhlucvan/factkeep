@@ -105,6 +105,8 @@ export const pastDay = (day: string, offset: number): string => `/v1/today/past?
 export const journalOf = (by: string | null, after?: string | null, most = 50): string => `/v1/journal?${new URLSearchParams({ limit: String(most), ...(by && { by }), ...(after && { cursor: after }) })}`;
 /** What a person pastes to start this agent. */
 export const startOf = (agent: string): string => `/v1/start ${JSON.stringify({ agent })}`;
+/** The windows of an agent that hold work or were heard lately. */
+export const copiesOf = (agent: string): string => `/v1/agent/copies?${new URLSearchParams({ agent })}`;
 /** One file of a page that is a folder. */
 export const fileOf = (key: string, version: number, path: string, since?: number | null): string => `/v1/page/file?${new URLSearchParams({ key, version: String(version), path, ...(since && { since: String(since) }) })}`;
 /** A part of a file for Excel, Word or PowerPoint, in words. */

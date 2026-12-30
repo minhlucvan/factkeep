@@ -20,6 +20,7 @@ use crate::caller::Caller;
 use crate::login::{self, Logins};
 use crate::members;
 use crate::offered::{self, AgentSetup, OfferList, SetupAsk};
+use crate::returning::{self, CopiesAsk, CopyList};
 use crate::routes::{Answered, Json, Nothing};
 use crate::start::{self, Ways};
 use crate::trust::{self, Trust};
@@ -77,6 +78,15 @@ pub(crate) async fn setup(
     query: RawQuery,
 ) -> Answered<AgentSetup> {
     on(server, &caller, query, |server, caller, ask: &SetupAsk| offered::setup(server, caller, ask)).await
+}
+
+/// The windows of an agent, for whoever brings it back.
+pub(crate) async fn copies(
+    State(server): Here,
+    Extension(caller): Asker,
+    query: RawQuery,
+) -> Answered<CopyList> {
+    on(server, &caller, query, |server, caller, ask: &CopiesAsk| returning::copies(server, caller, ask)).await
 }
 
 /// What of the policies cannot be read is named, because one of them could hold.

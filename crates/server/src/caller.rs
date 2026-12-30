@@ -339,6 +339,17 @@ pub(crate) async fn find(server: &Arc<Server>, request: &Parts) -> Result<Caller
         instance: instance.unwrap_or_else(|| if signed_in { "browser" } else { "default" }.into()),
         model: said(MODEL)?,
     };
+    if line.is_agent() && who.chosen && server.folder.keys().is_time_to_hear_copy(&line, &who.instance) {
+        let (heard, copy) = (line.clone(), who.instance.clone());
+        let write = move |server: &Server| {
+            // Nobody is refused for this either.
+            if let Err(error) = server.folder.keys().hear_copy(&heard, &copy) {
+                eprintln!("factkeep: {error}");
+            }
+            Ok(())
+        };
+        server.blocking(write).await?;
+    }
     let agent = (request.uri.path() != WHO_IT_IS).then(|| line.name.clone());
     opened(server, line, who, named, signed_in, agent).await
 }

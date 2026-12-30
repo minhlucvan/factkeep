@@ -1,4 +1,5 @@
-import { isPageSign, type PageSign } from "../design/signs.tsx";
+import type { Face } from "../client/shapes.ts";
+import { isPageSign, type PageSign, type SignName } from "../design/signs.tsx";
 import { isColor, TONES, type Look, type Tone } from "../design/tile.tsx";
 import { isMandate, isView } from "./words.ts";
 
@@ -52,9 +53,34 @@ function kindOf(key: string, page: { table?: boolean } | null): Look {
   if (isMandate(key)) return LOOKS.mandate;
   if (isView(key)) return LOOKS.view;
   if (key.startsWith("policies/")) return LOOKS.policy;
-  if (key.startsWith("agents/")) return { sign: "agent", tone: "teal" };
+  // What lies below an agent is a page or a folder as any other.
+  if (/^agents\/[^/]+$/.test(key)) return { sign: "agent", tone: "teal" };
   if (key.startsWith("people/")) return { sign: "person", tone: "blue" };
   return { sign: !page ? "folder" : page.table ? "sheet" : "doc", tone: TONES[steady(key, TONES.length)] as Tone };
+}
+
+/** What an agent runs with. Its sign is a drawing of our own, and no mark of its maker. */
+export type Program = { name: string; sign: SignName; tone: Tone };
+type RunsWith = { seat: { runs?: string }; program?: string };
+/** By the name of the plugin that runs an agent, or of the program in whose window it works. */
+export const PROGRAMS = {
+  "claude-code": { name: "Claude Code", sign: "prompt", tone: "orange" },
+  codex: { name: "Codex", sign: "brackets", tone: "grey" },
+  "plugins/dsh": { name: "DeepSeek Harness", sign: "waves", tone: "blue" },
+} as const satisfies Record<string, Program>;
+export function programOf({ seat: { runs }, program }: RunsWith): Program | undefined {
+  const id = runs ?? program;
+  if (id === undefined) return undefined;
+  if (Object.hasOwn(PROGRAMS, id)) return PROGRAMS[id as keyof typeof PROGRAMS];
+  return runs === undefined ? { name: id, sign: "window", tone: "grey" } : { name: id.slice(id.lastIndexOf("/") + 1), sign: "plug", tone: "orange" };
+}
+
+/** An agent looks like its program, until somebody chooses an icon. Then the program stands in the corner. */
+export function lookOfAgent({ agent, look = {}, ...runs }: RunsWith & { agent: string; look?: Face }): Look {
+  const program = programOf(runs);
+  const own = lookOf(agent, look);
+  if (!program) return own;
+  return look.icon === undefined ? { ...own, sign: program.sign, tone: look.color === undefined ? program.tone : own.tone } : { ...own, mark: program.sign };
 }
 
 /** How work can stand. The design gives each of these a colour. */
@@ -81,6 +107,7 @@ export const LOOKS = {
   view: { sign: "gallery", tone: "blue" },
   activity: { sign: "clock", tone: "grey" },
   logins: { sign: "key", tone: "grey" },
+  handbook: { sign: "book", tone: "blue" },
   skills: { sign: "bulb", tone: "yellow" },
   knowledge: { sign: "cap", tone: "blue" },
   drafts: { sign: "doc", tone: "grey" },

@@ -83,6 +83,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         works: crate::work::Works::default(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         joins: Joins::new(),
+        returns: crate::returning::Returns::default(),
         link: link.unwrap_or_default(),
         secure: options.behind_tls_proxy,
         most_file: options.most_file,

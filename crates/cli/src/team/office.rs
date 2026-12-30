@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use factkeep_app::{Address, AnyStore, Error, from_toml, worker};
 use factkeep_contract::wire::Refusal;
 use factkeep_contract::{
-    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Key, Mandate, Page, Question,
-    Record, Review, Seat, Store, TryState, Version,
+    Artifact, At, Author, Body, Clock, CommitId, Dependency, Drafted, Folder, Heard, Key, Mandate, Page,
+    Question, Record, Review, Saying, Seat, Store, TryState, Version,
 };
 use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
@@ -61,6 +61,8 @@ pub struct Me {
     pub store: String,
     /// The workspace on that server.
     pub workspace: Option<String>,
+    /// Why this running copy writes nothing more, if a person put another window in its place.
+    pub replaced: Option<String>,
 }
 
 /// A question that can be taken now.
@@ -613,7 +615,7 @@ impl Office {
     pub fn me(&self) -> Answered<Me> {
         match &self.side {
             Side::Here { who, named, .. } => {
-                Ok(Me { name: who.name.to_string(), store: named.clone(), workspace: None })
+                Ok(Me { name: who.name.to_string(), store: named.clone(), workspace: None, replaced: None })
             }
             Side::There(client) => {
                 let me: Value = client.get("/v1/me")?;
@@ -622,6 +624,7 @@ impl Office {
                     name: word("name").unwrap_or_default(),
                     store: client.address().to_owned(),
                     workspace: word("workspace"),
+                    replaced: word("replaced"),
                 })
             }
         }
@@ -798,6 +801,21 @@ impl Office {
         }
         found.retain(|agent, _| self.has_no_window(agent));
         Ok((found, board.upto))
+    }
+
+    /// Whether this agent reads its messages in a window of its own. One that a runner starts gets them from that.
+    pub fn hears(&self, agent: &str) -> bool {
+        let seat = self.agent(agent).and_then(|record| self.seat(&record));
+        seat.is_ok_and(|seat| seat.window && seat.runs.is_none())
+    }
+
+    /// The messages to this agent that nobody read yet, each with its version.
+    pub fn unread(&self, agent: &Key) -> Answered<Vec<String>> {
+        let open = self.messages(agent, true)?.messages.into_iter();
+        let unread = open.filter(|one| {
+            matches!((&one.message.says, &one.message.state), (Saying::Words { .. }, Heard::Waits {}))
+        });
+        Ok(unread.map(|one| format!("{}@{}", one.key, one.version.0)).collect())
     }
 
     fn has_no_window(&self, agent: &Key) -> bool {

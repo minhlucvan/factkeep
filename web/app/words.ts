@@ -211,3 +211,7 @@ export const leftOut = (all: WorkedValue["left_out"] = []): string =>
       return parts.length ? ` Without ${parts.join(", and ")}.` : "";
     })
     .join("");
+
+/** Where a new agent begins. The one that somebody has already comes in at `have`. */
+export const NEW_AGENT = "/people?new";
+export const OWN_AGENT = "/people?new=have";

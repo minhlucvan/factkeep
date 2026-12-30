@@ -260,6 +260,12 @@ export type Reviewed = Comparison & {
 /** `POST /api/page/save`: the page as it is now, and whether that made a version, also with changes of someone else. */
 export type PageSaved = Pick<Page, "key" | "version" | "newest" | "title" | "by" | "at" | "writes" | "doc" | "links" | "links_unknown" | "properties" | "from_file" | "frame" | "locked" | "look"> & { written: boolean; joined: boolean; /** Values that do not fit the kind of the page. The page has what stood there before. */ not_taken?: { name: string; fits: string }[] };
 
+/** `GET /api/page/file`: one file with words in a page that is a folder, as the editor holds it. `version` is that of the folder. */
+export type FileOpened = Pick<Page, "key" | "version" | "newest" | "writes" | "links" | "links_unknown"> & { path: string; doc: Doc };
+
+/** `POST /api/page/file/save` */
+export type FileSaved = FileOpened & { written: boolean; joined: boolean };
+
 /** `POST /api/page/field` */
 export type FieldSet = { key: string; version: number; fields: Record<string, Held> };
 
@@ -285,6 +291,10 @@ export type Agents = {
     seat: { place: "sees" | "writes"; window: boolean; runs?: string; tools: Record<string, string> };
     /** The first sentence of its handbook. */
     job?: string;
+    /** What a person chose for it. Without it the app has a rule. */
+    look?: Face;
+    /** The program in whose window it works, as a person said it. */
+    program?: string;
     stands: Stands;
     /** The version of the newest decision about that. `member.place` takes it as `undo`. */
     decided?: number;
@@ -318,6 +328,12 @@ export type AtWork = {
 
 /** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
 export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null };
+/** A running copy of an agent, and what it holds. Whether it still runs, nobody knows. */
+export type AgentCopy = { instance: string; heard_at: string | null; owner?: string; computer?: string; nameless: boolean; holds: { instance: string; task: string; title: string; given?: string[]; until: string }[]; may_replace: boolean };
+/** `GET /v1/agent/copies`. */
+export type AgentCopies = { copies: AgentCopy[] };
+/** `POST /v1/do/agent.back`: what a person pastes into the window that takes the place of a copy. */
+export type WayBack = { word: string; text: string; until: string; copy: AgentCopy };
 /** `GET /v1/offers`: the agents and the plugins that come with the program. */
 export type Offered = { offers: { name: string; about: string; handbook: string; writes: boolean }[]; plugins: { key: string; title: string; about: string; files: string[] }[] };
 /** `GET /v1/tool-answer`: how far a question to a plugin is, and its answer in Markdown. */

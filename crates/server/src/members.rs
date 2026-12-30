@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Request, State};
 use axum::routing::post;
 use axum::{Extension, Router};
-use factkeep_contract::{Key, Timestamp};
+use factkeep_contract::{Frame, Key, Timestamp};
 use factkeep_team::is_quiet;
 use factkeep_team::shapes::{
     AgentLine, AgentList, BriefShown, HarnessAgents, Messages, SetMember, Threads, ThreadsAsk, Under,
@@ -16,6 +16,7 @@ use pollster::block_on;
 
 use crate::asking;
 use crate::caller::Caller;
+use crate::faces;
 use crate::refused::Refused;
 use crate::routes::{Answered, Json, Nothing};
 use crate::{Server, body};
@@ -65,7 +66,14 @@ pub(crate) fn agents_of(server: &Server, caller: &Caller) -> Result<AgentList, R
     let logins: BTreeSet<Key> = logins.into_iter().map(|line| line.name).collect();
     let all = block_on(caller.workspace.team.agents(&caller.who, &logins))?.agents;
     let heard = Heard::of(server, caller)?;
-    Ok(AgentList { agents: all.into_iter().map(|line| heard.line(line)).collect() })
+    let names: Vec<Key> = all.iter().map(|line| line.agent.clone()).collect();
+    let frames = faces::of_agents(caller, &names)?;
+    let told = |(line, frame): (AgentLine, Frame)| {
+        // What its folder names runs it, whatever somebody said before.
+        let program = frame.program.filter(|_| line.seat.runs.is_none());
+        AgentLine { look: frame.look, program, ..heard.line(line) }
+    };
+    Ok(AgentList { agents: all.into_iter().zip(frames).map(told).collect() })
 }
 
 async fn member(

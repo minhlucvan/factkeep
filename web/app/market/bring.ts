@@ -7,7 +7,7 @@ const sumOf = async (bytes: ArrayBuffer): Promise<string> => [...new Uint8Array(
 
 /** Hands in a folder as an agent or a plugin that nobody approved. Its files come first, and it stands there wholly or not
  * at all. Without a version, the server writes over nothing. */
-export async function bring(space: Pick<Space, "act" | "keepFile">, { key, files }: Chosen): Promise<void> {
+export async function bring(space: Pick<Space, "act" | "keepFile">, { key, files }: Pick<Chosen, "key" | "files">, other = "Give your folder another name."): Promise<void> {
   // Only a page with a safe address may do this.
   if (!globalThis.crypto?.subtle) throw new Error("This browser takes files only at an address that begins with https. Open Factkeep there.");
   const stop = new AbortController().signal;
@@ -22,7 +22,7 @@ export async function bring(space: Pick<Space, "act" | "keepFile">, { key, files
   try {
     await space.act("/v1/team/push", { artifacts: [{ key, artifact: { _artifact: { title: name, body: { folder } } } }] }, [AGENTS, PLUGINS, TODAY]);
   } catch (why) {
-    if (why instanceof Refusal && ["conflict", "exists", "place_taken"].includes(why.code)) throw new Error(`There is ${place === "agents" ? "an agent" : "a plugin"} “${name}” here already, and it stays as it is. Give your folder another name.`);
+    if (why instanceof Refusal && ["conflict", "exists", "place_taken"].includes(why.code)) throw new Error(`There is ${place === "agents" ? "an agent" : "a plugin"} “${name}” here already, and it stays as it is. ${other}`);
     throw why;
   }
 }

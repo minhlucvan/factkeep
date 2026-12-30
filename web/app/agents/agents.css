@@ -65,3 +65,54 @@
 .one-agent section > .panel {
   padding: 3px 0;
 }
+.its-rows .ln {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin-inline: -8px;
+  padding: 4px 8px;
+}
+.its-rows .ln:hover {
+  background: var(--hover);
+}
+.its-rows .ln > b {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.its-rows .ln > .x {
+  flex: 1 1 0;
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.its-rows .ln > .r {
+  flex: none;
+  font-size: 0.875rem;
+}
+.of-agent p > a:not(.button),
+.deep-state a,
+.of-agent .properties a:not(.button),
+.of-agent .soft a {
+  color: var(--act);
+}
+.its-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+}
+.its-ask > span {
+  flex: 1 1 260px;
+}
+.its-more > summary {
+  color: var(--soft);
+  cursor: pointer;
+}

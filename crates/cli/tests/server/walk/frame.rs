@@ -245,7 +245,8 @@ fn the_frame_says_what_each_thing_is() {
         "link \"Bo\"",
         "button \"Bo sees. Choose what they may do\" hasPopup=\"menu\" expanded=false",
         "link \"writer\"",
-        "button \"Invite\"",
+        "button \"Invite a person\"",
+        "button \"New agent\"",
     ] {
         has(&heard, wanted);
     }

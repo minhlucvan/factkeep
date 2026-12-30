@@ -12,7 +12,7 @@ import { All, Yours } from "../logins/index.tsx";
 import { FOLDER_RULES, reviewOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, type SettingsPart } from "../using.tsx";
 import { isAgent, lastPart, MAY, nameOf } from "../words.ts";
-import { loginLine } from "./lines.ts";
+import { loginLine } from "../coming-in.ts";
 import { Plugins } from "./plugins.tsx";
 import { Way, type Goes } from "./way.tsx";
 import "./settings.css";

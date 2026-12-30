@@ -516,7 +516,7 @@ fn work_that_follows_a_page_starts_from_three_places() {
     sized(&mut tab.browser, 1440, 900);
 
     // Who is at a step, and who leads.
-    let part = "[...document.querySelectorAll('#main section')].find((it) => it.innerText.startsWith('Works on now'))?.innerText ?? ''";
+    let part = "[...document.querySelectorAll('#main section')].find((it) => it.ariaLabel === 'Now')?.innerText ?? ''";
     tab.go("/agents/writer", &format!("({part}).includes('step 1 of 2')"));
     let says = tab.run(part);
     assert_eq!(says.as_str().unwrap().matches("step 1 of 2").count(), 3, "{says}");

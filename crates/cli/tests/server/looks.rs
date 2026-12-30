@@ -6,6 +6,7 @@ use crate::actions::act;
 use crate::client::{Answer, Folder, Server};
 use crate::commands::{Someone, err};
 use crate::reads::look;
+use crate::starting::{approve, begun, prepare};
 
 struct Who<'a>(&'a Server, String);
 
@@ -238,7 +239,7 @@ fn an_order_replaces_nothing_that_cannot_be_read() {
     let server = folder.serve();
     let ana = Who(&server, key);
     ana.write(&[("a", "x"), ("b", "x")]);
-    for (saw, data) in [(None, json!({"views": "Low"})), (Some(1), json!({"format": 5, "views": []}))] {
+    for (saw, data) in [(None, json!({"views": "Low"})), (Some(1), json!({"format": 6, "views": []}))] {
         let artifact = json!({"_artifact": {"title": "The views of teas", "body": {"json": data}}});
         let made = json!([{"key": "teas/collection.views", "saw": saw, "artifact": artifact}]);
         server.post(&ana.1, "/v1/team/push", &json!({"artifacts": made})).is(200);
@@ -446,4 +447,74 @@ fn an_image_of_the_space_is_a_cover() {
         (&ash["look"], &ash["markdown"]),
         (&json!({"cover": "sea"}), &json!("---\nprice: 1\ncover: sea\n---\nWords.\n"))
     );
+}
+
+/// Scenario: agents-as-pages: A person gives an agent an icon
+/// Scenario: agents-as-pages: Two people choose at once
+/// Scenario: agents-as-pages: An agent wants another look
+#[test]
+fn an_agent_has_a_look_and_keeps_its_yes() {
+    let (space, _) = begun();
+    let act = |key: &str, name: &str, ask: &Value| act(&space.server, key, name, ask);
+    act(&space.key, "offer.take", &json!({"offer": "writer", "name": "scribe"})).is(200);
+    approve(&space, "agents/scribe", 1).is(200);
+    let scribe = || {
+        let all = look(&space.server, &space.key, "agents").is(200).json();
+        let all = all["agents"].as_array().unwrap().clone();
+        all.into_iter().find(|one| one["agent"] == "agents/scribe").unwrap()
+    };
+    assert_eq!((&scribe()["approved"], &scribe()["look"]), (&json!(1), &Value::Null));
+
+    let chosen = json!({"icon": "book", "color": "yellow", "cover": "field"});
+    let ask = |was: &Value, now: &Value| json!({"key": "agents/scribe", "was": was, "now": now});
+    act(&space.key, "page.look", &ask(&json!({}), &chosen)).is(200);
+    let now = scribe();
+    assert_eq!((&now["look"], &now["approved"], &now["waits"]), (&chosen, &json!(1), &Value::Null), "{now}");
+
+    let late = act(&space.key, "page.look", &ask(&json!({}), &json!({"icon": "sun"})));
+    late.refused(409, "both");
+    assert_eq!(late.json()["now"], chosen);
+    // What the lists cannot draw, and an agent that is not there.
+    act(&space.key, "page.look", &ask(&chosen, &json!({"icon": "two words"}))).refused(400, "invalid");
+    let nobody = json!({"key": "agents/nobody", "was": {}, "now": {"icon": "sun"}});
+    act(&space.key, "page.look", &nobody).refused(404, "not_found");
+
+    // The login of a computer has the name of a person, and any agent there can use it.
+    let login = space.server.post(&space.key, "/v1/login/computer", &json!({})).is(200).json();
+    act(login["secret"].as_str().unwrap(), "page.look", &ask(&chosen, &json!({}))).is(403);
+    // Width and font stay as they are beside it, and a page says nothing of it.
+    let wide = json!({"in": "agents/scribe", "what": {"page": {"wide": true}}});
+    act(&space.key, "collection.change", &wide).is(200);
+    assert_eq!(scribe()["look"], chosen);
+    act(&space.key, "page.look", &ask(&chosen, &json!({}))).is(200);
+    assert_eq!(scribe()["look"], Value::Null);
+}
+
+/// Scenario: agents-as-pages: Nobody said the program
+/// Scenario: agents-as-pages: A person said the program
+#[test]
+fn a_person_says_in_which_program_an_agent_works() {
+    let (space, someone) = begun();
+    let act = |name: &str, ask: &Value| act(&space.server, &space.key, name, ask);
+    let say = |of: &str, program: Value| json!({"in": of, "what": {"page": {"program": program}}});
+    let hand_in = |saw: u64, seat: &str| {
+        std::fs::create_dir_all(someone.work.join("keeper")).unwrap();
+        std::fs::write(someone.work.join("keeper/agent.toml"), seat).unwrap();
+        prepare(&someone, "keeper", saw, "I keep the notes.");
+    };
+    let program = || {
+        let all = look(&space.server, &space.key, "agents").is(200).json();
+        let all = all["agents"].as_array().unwrap().clone();
+        all.into_iter().find(|one| one["agent"] == "agents/keeper").unwrap()["program"].clone()
+    };
+    hand_in(0, "window = true\n");
+    assert_eq!(program(), Value::Null, "nobody guesses");
+    act("collection.change", &say("agents/keeper", json!("claude-code"))).is(200);
+    assert_eq!(program(), "claude-code");
+    for (of, name) in [("handbook", "codex"), ("agents/keeper", ""), ("agents/keeper", "two\nlines")] {
+        act("collection.change", &say(of, json!(name))).refused(400, "invalid");
+    }
+    // A plugin runs it from now on, so no window does.
+    hand_in(1, "window = false\nruns = \"plugins/dsh\"\n");
+    assert_eq!(program(), Value::Null);
 }

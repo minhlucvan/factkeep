@@ -4,7 +4,7 @@
 mod common;
 
 use common::{World, agent, ana, block_on, folder, key, who};
-use factkeep_contract::{Act, Heard, Message, Saying, Stands, Store, Write};
+use factkeep_contract::{Act, Heard, Message, Saying, Stands, Store, Version, Write};
 use factkeep_team::Error;
 use factkeep_team::shapes::{
     Became, HearMessage, MessageLine, Messages, MessagesAsk, Role, SetMember, Who, WriteMessage,
@@ -13,6 +13,8 @@ use factkeep_team::shapes::{
 over_both! {
     a_message_and_its_answer
     who_may_write
+    a_window_reads_and_nobody_stops_it
+    two_windows_have_one_message
     a_message_is_given_once
     two_people_write_at_once
     a_stop_ends_with_words_and_an_off_does_not
@@ -31,7 +33,11 @@ fn words(text: &str) -> Saying {
 
 /// A world with an agent that a harness runs, and one that has none.
 fn with_agents<S: Store>(world: World<S>) -> World<S> {
-    for (name, seat) in [(TO, "runs = \"plugins/dsh\"\n"), ("agents/writer", "window = true\n")] {
+    for (name, seat) in [
+        (TO, "runs = \"plugins/dsh\"\n"),
+        ("agents/writer", "window = true\n"),
+        ("agents/helper", "window = false\n"),
+    ] {
         let page = folder("An agent", &[("AGENTS.md", "# One\n"), ("agent.toml", seat)]);
         let fact = factkeep_contract::Fact::new(
             page,
@@ -103,7 +109,7 @@ fn who_may_write<S: Store>(world: World<S>) {
     // One that is not in this space, and one that nobody would read to.
     assert!(matches!(says(&world, &ana(), "agents/other", words("Go")), Err(Error::NotFound(_))));
     assert!(matches!(talk(&world, &ana(), "agents/other"), Err(Error::NotFound(_))));
-    let why = said(says(&world, &ana(), "agents/writer", words("Go")));
+    let why = said(says(&world, &ana(), "agents/helper", words("Go")));
     assert!(why.contains("agent.toml") && why.contains("runs"), "{why}");
     assert!(said(says(&world, &ana(), TO, words(" "))).contains("empty"));
     let works = who("people/cem", Role::Work, "page");
@@ -113,6 +119,51 @@ fn who_may_write<S: Store>(world: World<S>) {
     let out = SetMember { agent: key(TO), stands: Some(Stands::Out), undo: None };
     block_on(world.team.set_member(&ana(), &out)).unwrap();
     assert!(said(says(&world, &ana(), TO, words("Go"))).contains("out of the team"));
+}
+
+/// Scenario: agents-as-pages: Stop for a window
+fn a_window_reads_and_nobody_stops_it<S: Store>(world: World<S>) {
+    let world = with_agents(world);
+    let writer = "agents/writer";
+    let before = world.last();
+    let interrupt = Saying::Words { text: "Now".into(), now: true };
+    for order in [Saying::Stop { why: String::new() }, Saying::GoOn {}, Saying::Off {}, interrupt] {
+        let why = said(says(&world, &ana(), writer, order));
+        assert!(why.contains("window"), "{why}");
+    }
+    assert_eq!(world.last(), before, "nothing was written");
+    let one = says(&world, &ana(), writer, words("Is the offer ready?")).unwrap();
+    assert!(matches!(one.message.state, Heard::Waits {}));
+    let talk = talk(&world, &who("people/ben", Role::Read, "page"), writer).unwrap();
+    assert_eq!((talk.halted, talk.messages.len()), (None, 1));
+}
+
+/// Scenario: agents-as-pages: Two windows read
+/// Scenario: agents-as-pages: The messages of somebody else
+fn two_windows_have_one_message<S: Store>(world: World<S>) {
+    let world = with_agents(world);
+    let one = says(&world, &ana(), "agents/writer", words("Is it ready?")).unwrap();
+    let ask = |saw: Version, became: Became, text: &str| HearMessage {
+        message: one.key.clone(),
+        saw,
+        became,
+        text: text.into(),
+    };
+    let window = |name: &str| who("agents/writer", Role::Work, name);
+    let hear = |by: &Who, ask: &HearMessage| block_on(world.team.hear_message(by, ask));
+    let given = hear(&window("one"), &ask(one.version, Became::Given, "")).unwrap();
+    assert!(matches!(hear(&window("two"), &ask(one.version, Became::Given, "")), Err(Error::Conflict(_))));
+    // Another agent hears of this message what it hears of one that is not there.
+    let none = HearMessage {
+        message: key("sys/messages/agents/writer/000000000000001"),
+        ..ask(given.version, Became::Done, "Yes")
+    };
+    let words = |ask: &HearMessage| said(hear(&agent("helper"), ask)).replace(ask.message.as_str(), "KEY");
+    assert_eq!(words(&ask(given.version, Became::Done, "Yes")), words(&none));
+    let read = |agent: &str| said(talk(&world, &who("agents/helper", Role::Work, "x"), agent));
+    assert_eq!(read("agents/writer"), read("agents/nobody"));
+    hear(&window("one"), &ask(given.version, Became::Done, "Yes")).unwrap();
+    assert!(hear(&window("two"), &ask(given.version, Became::Done, "No")).is_err(), "one answer is enough");
 }
 
 /// Scenario: agent-messages: The runner dies in between

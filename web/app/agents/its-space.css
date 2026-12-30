@@ -1,0 +1,45 @@
+.one-agent .tiptap .its-space,
+.its-space {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.its-space :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% + 16px);
+  min-height: 34px;
+  margin-inline: -8px;
+  padding: 4px 8px;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.its-space button {
+  color: var(--soft);
+  cursor: pointer;
+}
+.its-space button .i {
+  width: 20px;
+}
+.its-space :is(a, button):hover {
+  background: var(--hover);
+}
+.its-space span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.its-space small {
+  color: var(--soft);
+}
+.its-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

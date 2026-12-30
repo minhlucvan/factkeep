@@ -44,6 +44,8 @@ type Keeper = Arc<dyn Fn(&[u8]) -> Result<(), String> + Send + Sync>;
 type Carers = Arc<dyn Fn(&Key) -> Result<Option<(Key, Role)>, String> + Send + Sync>;
 /// Says whether this person could approve all the time since that moment, and still may.
 type Approvers = Arc<dyn Fn(&Key, Timestamp) -> Result<bool, String> + Send + Sync>;
+/// Says why this running copy of an agent may write nothing more, if a person put another window in its place.
+type Replaced = Arc<dyn Fn(&Who) -> Result<Option<String>, String> + Send + Sync>;
 /// Says whether this caller may read the page with this id.
 type Walls = Arc<dyn Fn(&Who, &FactId) -> bool + Send + Sync>;
 
@@ -61,6 +63,7 @@ pub struct Team<S> {
     carers: Carers,
     approvers: Approvers,
     walls: Walls,
+    replaced: Replaced,
     /// Whether people decide on the pages of a server, and not with a command.
     has_pages: bool,
     index: Mutex<Index>,
@@ -88,6 +91,7 @@ impl<S: Store> Team<S> {
             carers: Arc::new(|_| Ok(None)),
             approvers: Arc::new(|_, _| Ok(true)),
             walls: Arc::new(|_, _| true),
+            replaced: Arc::new(|_| Ok(None)),
             has_pages: false,
             index: Mutex::default(),
             wanted: AtomicU64::new(0),
@@ -144,6 +148,15 @@ impl<S: Store> Team<S> {
     /// The same team, where not everyone who may read the workspace may read each page. Only suggestions and the news of pages and work ask this so far.
     pub fn with_walls(self, may_read: impl Fn(&Who, &FactId) -> bool + Send + Sync + 'static) -> Self {
         Self { walls: Arc::new(may_read), ..self }
+    }
+
+    /// The same team, which refuses every write of a running copy whose place another window took. The words say who did
+    /// that and when. If it cannot be known, nothing is written.
+    pub fn with_replaced(
+        self,
+        why: impl Fn(&Who) -> Result<Option<String>, String> + Send + Sync + 'static,
+    ) -> Self {
+        Self { replaced: Arc::new(why), ..self }
     }
 
     /// The same team behind a server, where people decide in the web app. There the command decides nothing with the login
@@ -525,6 +538,11 @@ impl<S: Store> Team<S> {
                 "the name of the instance cannot be used: give 1 to 200 characters, with no line break"
                     .into(),
             ));
+        }
+        // Every write asks here, and what only reads does not.
+        if needs > Role::Read && is_agent(who) {
+            let why = (self.replaced)(who).map_err(|why| Error::Store(StoreError::Backend(why)))?;
+            return why.map_or(Ok(()), |why| Err(Error::Replaced(why)));
         }
         Ok(())
     }

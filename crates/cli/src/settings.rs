@@ -20,6 +20,9 @@ const INSTANCE: &str = "instance";
 const STARTS: &str = "starts.json";
 const CLEARED: &str = "cleared.json";
 const TOLD: &str = "told.json";
+const TAKEN: &str = "taken.json";
+/// How many windows that took the place of others are remembered here.
+const MOST_TAKEN: usize = 1_000;
 /// So many milliseconds after admin was told of the tasks of an agent it hears of the same ones again: 10 minutes.
 const A_PAUSE: i64 = 600_000;
 /// The folder with one file for each window of an agent.
@@ -141,6 +144,9 @@ pub struct Mark {
     pub agent: Key,
     /// The tools that were set to "no" at the last start.
     pub no: Vec<String>,
+    /// The name of the window, if it is not that of its session: after `/clear` it is still the same window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
 }
 
 impl Mark {
@@ -148,7 +154,9 @@ impl Mark {
     pub fn keep(session: &str, address: &str, agent: &Key, place: &Place) -> Result<(), Error> {
         let tools = place.tools.get(agent).into_iter().flatten();
         let no = tools.filter(|(_, leave)| **leave == Leave::No).map(|(name, _)| name.clone()).collect();
-        Self { address: address.to_owned(), agent: agent.clone(), no }.save(session)
+        // A mark that cannot be read holds no name either.
+        let instance = Self::of(session).ok().flatten().and_then(|mark| mark.instance);
+        Self { address: address.to_owned(), agent: agent.clone(), no, instance }.save(session)
     }
 
     pub fn save(&self, session: &str) -> Result<(), Error> {
@@ -255,35 +263,74 @@ fn window() -> Option<String> {
     None
 }
 
-/// The windows whose conversation was cleared: who each was, and when.
-type Cleared = BTreeMap<String, (String, Key, Timestamp)>;
+/// The windows whose conversation was cleared: who each was, under which name, and when.
+type Cleared = BTreeMap<String, (String, Key, String, Timestamp)>;
 
 /// Keeps who this window is until its new conversation begins.
-pub fn keep_cleared(address: &str, agent: &Key, clock: &Clock) -> Result<(), Error> {
+pub fn keep_cleared(address: &str, agent: &Key, instance: String, clock: &Clock) -> Result<(), Error> {
     let Some(window) = window() else { return Ok(()) };
     change_cleared(clock, |cleared, now| {
-        cleared.insert(window, (address.to_owned(), agent.clone(), now));
+        cleared.insert(window, (address.to_owned(), agent.clone(), instance, now));
     })
 }
 
 /// Who this window was a moment ago.
-pub fn take_cleared(clock: &Clock) -> Result<Option<(String, Key)>, Error> {
+pub fn take_cleared(clock: &Clock) -> Result<Option<(String, Key, String)>, Error> {
     let Some(window) = window() else { return Ok(None) };
     let found = change_cleared(clock, |cleared, _| cleared.remove(&window))?;
-    Ok(found.map(|(address, agent, _)| (address, agent)))
+    Ok(found.map(|(address, agent, instance, _)| (address, agent, instance)))
 }
 
 fn change_cleared<T>(clock: &Clock, change: impl FnOnce(&mut Cleared, Timestamp) -> T) -> Result<T, Error> {
     let lock =
         lock().map_err(|(folder, error)| Error::Invalid(format!("{folder} cannot be used: {error}")))?;
-    let mut cleared: Cleared = read(CLEARED)?;
+    // It counts for a minute only, so what an older program left there is no loss.
+    let mut cleared: Cleared = read(CLEARED).unwrap_or_default();
     let now = clock();
     // The system gives the number of a program to another one later.
-    cleared.retain(|_, (_, _, at)| (0..A_MOMENT).contains(&(now.as_millis() - at.as_millis())));
+    cleared.retain(|_, (_, _, _, at)| (0..A_MOMENT).contains(&(now.as_millis() - at.as_millis())));
     let done = change(&mut cleared, now);
     save(CLEARED, &cleared)?;
     drop(lock);
     Ok(done)
+}
+
+/// Which window took the place of which, by the server, the agent and the name of the old one. The folder of a task keeps
+/// the old name, and only the window that took its place may go on there.
+type Taken = BTreeMap<String, (String, Timestamp)>;
+
+fn taken_key(server: &str, agent: &Key, old: &str) -> String {
+    format!("{server} {agent} {old}")
+}
+
+/// Remembers that the window `new` took the place of `old`.
+pub fn take_place(server: &str, agent: &Key, old: &str, new: &str, now: Timestamp) -> Result<(), Error> {
+    let lock =
+        lock().map_err(|(folder, error)| Error::Invalid(format!("{folder} cannot be used: {error}")))?;
+    let mut taken: Taken = read(TAKEN)?;
+    taken.insert(taken_key(server, agent, old), (new.to_owned(), now));
+    while taken.len() > MOST_TAKEN {
+        let oldest = taken.iter().min_by_key(|(_, (_, at))| *at).map(|(key, _)| key.clone());
+        oldest.and_then(|oldest| taken.remove(&oldest));
+    }
+    save(TAKEN, &taken)?;
+    drop(lock);
+    Ok(())
+}
+
+/// Whether the window `own` took the place of `old`, or of one that did.
+pub fn has_place_of(server: &str, agent: &Key, old: &str, own: &str) -> Result<bool, Error> {
+    let taken: Taken = read(TAKEN)?;
+    let mut name = old;
+    // As many steps as there are lines, in case two lines lead to each other.
+    for _ in 0..taken.len() {
+        let Some((next, _)) = taken.get(&taken_key(server, agent, name)) else { return Ok(false) };
+        if next == own {
+            return Ok(true);
+        }
+        name = next;
+    }
+    Ok(false)
 }
 
 /// For each agent without a window, of which tasks admin was told last, and when.

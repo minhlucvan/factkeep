@@ -39,7 +39,9 @@ const VIEWED = "views";
 export const isApart = (key: string): boolean => [COMPANY, POLICIES, MANDATED, KIND, VIEWED, SKILLS, "agents"].includes(key);
 const OWN: Readonly<Record<string, string>> = { [POLICIES]: "/trust", [MANDATED]: "/trust?mandates", [KIND]: "/kinds" };
 /** Where the way at the top leads for a place above. */
-export const wayTo = (key: string): string => OWN[key] ?? folderAddress(key);
+export const wayTo = (key: string): string => OWN[key] ?? (key === "agents" ? "/people" : agentIn(`/${key}`, null) === key ? `/${key}` : folderAddress(key));
+/** The agent whose page is open, or one of whose own pages is. */
+export const agentIn = (path: string, here: string | null): string | undefined => /^agents\/[^/]+(?=\/)/.exec(here ?? "")?.[0] ?? /^\/(agents\/[^/]+)$/.exec(path)?.[1];
 /** Which place of the space is open now, also one that has a page of its own. */
 export function hereOf({ path, query }: Pick<Place, "path" | "query">): string | null {
   if (path === "/trust") return query.has("mandates") || query.has("new") ? MANDATED : POLICIES;
@@ -57,9 +59,10 @@ const [FIRST, FURTHER, PART] = [8, 40, 200];
 /** So few first places begin open. More of them would push the others out of sight, and ask the server for each. */
 const FEW = 8;
 
-/** What stands in one place. `""` is the first of all. With `isElsewhere`, the page that is read belongs to another list, so
+/** What stands in one place. `""` is the first of all. With `isWithin` they go on with a
+ * list that is there already. With `isElsewhere`, the page that is read belongs to another list, so
  * none of these is marked. */
-export function Places({ place, depth, isElsewhere = false }: { place: string; depth: number; isElsewhere?: boolean }) {
+export function Places({ place, depth, isElsewhere = false, isWithin = false }: { place: string; depth: number; isElsewhere?: boolean; isWithin?: boolean }) {
   const [most, setMost] = useState(place ? FIRST : PART);
   // After a press for more, the keyboard goes on with the first one that is new.
   const [next, setNext] = useState(-1);
@@ -67,11 +70,8 @@ export function Places({ place, depth, isElsewhere = false }: { place: string; d
     setNext(from);
     setMost(from + (place ? FURTHER : PART));
   };
-  return (
-    <ul>
-      <Part place={place} after="" before={0} most={most} depth={depth} next={next} onMore={more} isElsewhere={isElsewhere} />
-    </ul>
-  );
+  const all = <Part place={place} after="" before={0} most={most} depth={depth} next={next} onMore={more} isElsewhere={isElsewhere} />;
+  return isWithin ? all : <ul>{all}</ul>;
 }
 
 type PartOwn = { place: string; after: string; before: number; most: number; depth: number; next: number; onMore: (from: number) => void; wasShown?: boolean; isElsewhere: boolean };

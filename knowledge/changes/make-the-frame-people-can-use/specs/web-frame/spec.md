@@ -94,7 +94,7 @@ The box to find SHALL show the last pages and what one can do before a word is t
 - **THEN** the settings stand below the pages that have the word
 
 ### Requirement: Bringing in people, agents and tools
-The web app SHALL have one window to invite a person or an agent, and SHALL show each plugin as a card that says what it may read, who used it and where it runs.
+The web app SHALL have one window to invite a person and one page to bring in an agent, and SHALL show each plugin as a card that says what it may read, who used it and where it runs.
 
 #### Scenario: Invite in one window
 - **GIVEN** a space with several logins

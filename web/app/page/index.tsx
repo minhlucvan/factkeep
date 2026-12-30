@@ -17,6 +17,9 @@ export const useTalk = coming(() => import("./talk.tsx"));
 export { threadsOf } from "./threads.ts";
 export type BesideYes = NonNullable<ReturnType<typeof useBesideYes>["part"]>;
 
+/** One file of a folder in the editor, such as the handbook of an agent. */
+export const useFileText = coming(() => import("./file-text.tsx"));
+
 /** What draws a page. It is not in the first part of the app, and the editor is a third one: without that a page can
  * still be read. */
 const load = () => import("./one.tsx");

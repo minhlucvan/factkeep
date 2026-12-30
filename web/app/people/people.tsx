@@ -9,13 +9,17 @@ import { Table } from "../../design/table.tsx";
 import { Views } from "../../design/views.tsx";
 import { isSilent } from "../coming.ts";
 import { Page, Waiting } from "../frame/index.tsx";
-import { LOOKS } from "../looks.ts";
+import { lookOfAgent, LOOKS, programOf } from "../looks.ts";
+import { pageAddressOf, useHarnessed } from "../harness/index.ts";
+import { To } from "../link.tsx";
 import { MEMBERS } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, isAgent, MAY, nameOf, plainTitle, whyOf, wholeTime } from "../words.ts";
 import { may, pageOf, useEveryone, type One } from "./everyone.ts";
 import { New } from "./new.tsx";
 import "./people.css";
+
+const lookOfOne = ({ name, line }: One) => (line ? lookOfAgent(line) : isAgent(name) ? LOOKS.agent : LOOKS.person);
 
 /** Everyone in the space, what they may do here, and what they do now. */
 export function People({ isTable }: { isTable: boolean }) {
@@ -41,7 +45,7 @@ export function People({ isTable }: { isTable: boolean }) {
           {all.map((one) => (
             <Line
               key={one.name}
-              look={isAgent(one.name) ? LOOKS.agent : LOOKS.person}
+              look={lookOfOne(one)}
               name={<bdi>{nameOf(one.name)}</bdi>}
               {...link(pageOf(one.name))}
               beside={isAgent(one.name) ? <AboutAgent one={one} hasAdmin={hasAdmin} /> : <AboutPerson one={one} isMe={one.name === me.name} isManager={isManager} />}
@@ -52,9 +56,20 @@ export function People({ isTable }: { isTable: boolean }) {
       ) : (
         <Waiting why={why} />
       )}
+        <Computers />
       </div>
     </Page>
   );
+}
+
+/** The computers that run agents for a plugin stand on the page that it brings. */
+function Computers() {
+  const { pages } = useHarnessed();
+  return pages.map((page) => (
+    <p key={pageAddressOf(page)} className="soft small all-computers">
+      <To to={pageAddressOf(page)}>All computers of {page.title}</To>
+    </p>
+  ));
 }
 
 /** What each of them is and may do, below each other, so that one can compare. */
@@ -72,7 +87,7 @@ function AsTable({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean }) 
       ]}
       rows={all.map((one) => ({
         id: one.name,
-        look: isAgent(one.name) ? LOOKS.agent : LOOKS.person,
+        look: lookOfOne(one),
         name: <bdi>{nameOf(one.name)}</bdi>,
         href: wayTo(one.name).href,
         cells: { kind: <span>{isAgent(one.name) ? <Label tone="teal">Agent</Label> : <Label tone="blue">Person</Label>}</span>, now: <span>{isAgent(one.name) && <Standing one={one} hasAdmin={hasAdmin} />}</span>, may: <span>{may(one)}</span> },
@@ -96,7 +111,7 @@ function AboutAgent({ one, hasAdmin }: { one: One; hasAdmin: boolean }) {
     <>
       <Label tone="teal">Agent</Label>
       <Standing one={one} hasAdmin={hasAdmin} />
-      <span className="soft">{may(one)}</span>
+      <span className="soft">{(one.line && programOf(one.line)?.name) ?? may(one)}</span>
     </>
   );
 }
@@ -108,6 +123,17 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
   const came = useMemo(() => Date.now(), [line]);
   if (line?.stands === "out") return <Label>Let go</Label>;
   const [work] = works?.works ?? [];
+  // What it began it still holds, and nobody knows whether it works.
+  if (work && line?.heard_at && line.quiet && !line.seat.runs) {
+    return (
+      <span className="soft last-heard">
+        Last heard {ago(Date.parse(line.heard_at), Date.now())}, in the middle of{" "}
+        <a {...own(link(`/t/${work.task.replace(/^sys\/tasks\//, "")}`))}>
+          <bdi>{plainTitle(work.title)}</bdi>
+        </a>
+      </span>
+    );
+  }
   if (work && works) {
     return (
       <span className="run">

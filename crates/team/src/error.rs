@@ -66,6 +66,9 @@ pub enum Error {
         "a person took back every approved version of `{0}`, so it gets no task: ask for an approval of a better one"
     )]
     Withdrawn(Key),
+    /// A person put another window in the place of this running copy. It may still read.
+    #[error("{0}")]
+    Replaced(String),
     /// An agent asks for more than its place allows.
     #[error(
         "`{agent}` only sees: it may read and answer questions under a page, and not {what}. Nothing was written. A \
@@ -198,6 +201,7 @@ impl Error {
             Self::Lost { .. } => "lost",
             Self::Locked { .. } => "locked",
             Self::Withdrawn(_) => "withdrawn",
+            Self::Replaced(_) => "replaced",
             Self::OnlySees { .. } => "only_sees",
             Self::Out(_) => "out",
             Self::PlaceTaken(_) => "place_taken",

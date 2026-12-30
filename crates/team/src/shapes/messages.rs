@@ -16,7 +16,7 @@ pub struct WriteMessage {
     pub says: Saying,
 }
 
-/// Says what became of a message. Only the runner of that agent does this, with the login of the agent.
+/// Says what became of a message. Only that agent does this, or its runner with the login of the agent.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HearMessage {

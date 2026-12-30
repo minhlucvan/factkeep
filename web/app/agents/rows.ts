@@ -5,8 +5,8 @@ import { askedIn, many, nameOf, wayName } from "../words.ts";
 
 export type TaskRow = { id: string; name: string; label: Said; says: string[]; asks: string; at: string };
 
-/** One task in the list. */
-export function rowOf(line: TaskLine, me: string): TaskRow {
+/** One task in the list of an agent. That it is for this one goes without saying. */
+export function rowOf(line: TaskLine, me: string, agent: string): TaskRow {
   const holder = holderOf(line);
   const by = whoDid(line.asked_by, me);
   const before = stageOf(line) === "blocked" ? (line.blocked_by?.length ?? 0) : 0;
@@ -15,7 +15,7 @@ export function rowOf(line: TaskLine, me: string): TaskRow {
     name: line.title,
     label: labelOf(line),
     says: [
-      holder ? `${nameOf(holder.by)} works on it` : `for ${line.for ? nameOf(line.for) : "anyone"}`,
+      holder ? (holder.by === agent ? "" : `${nameOf(holder.by)} works on it`) : line.for === agent ? "" : `for ${line.for ? nameOf(line.for) : "anyone"}`,
       line.scope ? `in ${wayName(line.scope)}` : "",
       before ? `after ${many(before, "task")}` : "",
       `asked by ${by === "You" ? "you" : by}`,

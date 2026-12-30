@@ -7,6 +7,7 @@ import { capsOf } from "../key-names.ts";
 import { hears, isWriting, keys, useCommands, useIsWriting } from "../keys.ts";
 import { useNewWork } from "../new-work.ts";
 import { isKey, placeIn, TODAY } from "../questions.ts";
+import { NEW_AGENT } from "../words.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace, useTelling } from "../using.tsx";
 import { across, areaNow, entries, step, toArea, toEntry } from "./areas.ts";
@@ -256,7 +257,7 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
     graph: () => go("/graph"),
     members: () => go("/people"),
     journal: () => go("/journal"),
-    ...(works && { hand: () => setGiving(chosen()), page: () => opening.newPage(), task: () => newWork(), invite: opening.invite, plugins: () => opening.settings("plugins") }),
+    ...(works && { hand: () => setGiving(chosen()), page: () => opening.newPage(), task: () => newWork(), invite: opening.invite, agent: () => go(NEW_AGENT), plugins: () => opening.settings("plugins") }),
     ...(isAtEntry && { look: () => setLook((now) => (now ? undefined : { since: performance.now() })) }),
     ...(isAtEntry && entry.key && beside && { beside: () => beside(entry.key!) }),
     ...(works && canPick && { pick: () => setPicked((all) => (all.has(entry.key!) ? new Map([...all].filter(([key]) => key !== entry.key)) : new Map([...all, [entry.key!, entry.name]]))) }),

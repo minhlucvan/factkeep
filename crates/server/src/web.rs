@@ -24,8 +24,7 @@ use crate::page::{Asking, ask_for_key};
 use crate::refused::Refused;
 use crate::space::{Named, place, split};
 use crate::{
-    Server, app, app_keys, asking, body, collection, comparing, editor, favourites, holds, join, listing,
-    login, start, texts, trash,
+    Server, app, app_keys, asking, body, collection, comparing, editor, favourites, holds, join, listing, login, start, texts, trash, inside
 };
 
 /// The addresses that the app draws, out of `web/`. One that ends with `/` is all that is below it. The app reads this list
@@ -321,6 +320,8 @@ fn data(
         (true, "/api/page/seen") => holds::seen(server, caller, &read(sent)?),
         (true, "/api/page/still") => Ok(json!(holds::still(server, caller, &desk, &read(sent)?)?)),
         (true, "/api/page/save") => editor::save(caller, &read(sent)?),
+        (false, "/api/page/file") => Ok(json!(inside::open(caller, query)?)),
+        (true, "/api/page/file/save") => Ok(json!(inside::save(caller, read(sent)?)?)),
         (true, "/api/settle") => app::settle(caller, &read(sent)?),
         (false, "/api/agents") => app::agents(server, caller, &desk),
         (false, "/api/tips") => app::tips(server, caller, query),

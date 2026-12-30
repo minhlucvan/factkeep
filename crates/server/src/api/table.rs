@@ -50,6 +50,7 @@ use crate::offered::{
     AgentSetup, BeginAgent, OfferList, OpenAgent, SetupAsk, TakeOffer, ThisAgent, TookOffer,
 };
 use crate::refused::Refused;
+use crate::returning::{BringBack, CameBack, ComeBack, CopiesAsk, CopyList, WayBack};
 use crate::routes::{InboxAsk, PlaybookAsk, QueriedAsk, RunAsk, TaskAsk};
 use crate::start::Ways;
 use crate::trash::{ThrownPages, TrashAsk};
@@ -986,7 +987,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read(
             "/v1/messages",
             "messages",
-            "Gives the talk with an agent that a harness runs, and whether it is stopped.",
+            "Gives the talk with an agent, and whether it is stopped.",
             || get(messages::list),
         )
     },
@@ -1038,6 +1039,17 @@ pub(crate) const ROUTES: &[Route] = &[
             "agent_setup",
             "Says how far the setup of an agent is: its handbook, the yes to it, and the computer that is ready for it.",
             || get(read_people::setup),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<CopiesAsk>),
+        gives: json::<CopyList>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/agent/copies",
+            "agent_copies",
+            "Lists the windows of an agent that hold work or were heard lately, with what each holds.",
+            || get(read_people::copies),
         )
     },
     Route {
@@ -1590,13 +1602,38 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        // Whoever may not is told who can.
+        needs: Needs::Role(Role::Read),
+        takes: json::<BringBack>(),
+        gives: json::<Did<WayBack>>(),
+        refuses: &[(404, "not_found"), (409, "not_ready"), (409, "several")],
+        ..Route::action(
+            "/v1/do/agent.back",
+            "agent_back",
+            "Gives a word with which a new window takes the place of a window of an agent. Nothing changes before that.",
+            || post(actions::offers::back),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ComeBack>(),
+        gives: json::<Did<CameBack>>(),
+        refuses: &[(403, "replaced"), (404, "not_found"), (409, "same_window"), (503, "busy")],
+        ..Route::action(
+            "/v1/do/agent.return",
+            "agent_return",
+            "Takes the place of another window of this agent, with its open work. That one writes nothing more.",
+            || post(actions::offers::returns),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Work),
         takes: json::<WriteMessage>(),
         gives: json::<Did<Dependency>>(),
         ..Route::action(
             "/v1/do/message.write",
             "message_write",
-            "Says something to an agent that a harness runs, stops it, or lets it go on.",
+            "Writes to an agent. One that a harness runs can also be stopped, and may then go on.",
             || post(actions::messages::write),
         )
     },
@@ -1607,7 +1644,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action(
             "/v1/do/message.hear",
             "message_hear",
-            "Says what became of a message. Only the runner of that agent does this.",
+            "Says what became of a message. Only that agent does this, or its runner.",
             || post(actions::messages::hear),
         )
     },
@@ -2319,6 +2356,7 @@ const ACTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),
@@ -2337,6 +2375,7 @@ const TRY: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (409, "conflict"),
@@ -2365,6 +2404,7 @@ const COLLECTION: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),
@@ -2378,6 +2418,7 @@ const READING: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),
@@ -2394,6 +2435,7 @@ const PAGE: &[Refusal] = &[
     (400, "unreadable"),
     (403, "only_sees"),
     (403, "outside_scope"),
+    (403, "replaced"),
     (403, "withdrawn"),
     (404, "not_found"),
     (404, "unknown_name"),

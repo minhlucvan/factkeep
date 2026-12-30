@@ -1,23 +1,23 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-import type { Favourites, Page, Today } from "../../client/shapes.ts";
+import type { Agents, Favourites, Page, Today } from "../../client/shapes.ts";
 import { SignButton } from "../../design/button.tsx";
 import { Row } from "../../design/row.tsx";
 import { Sign, type SignName } from "../../design/signs.tsx";
 import { isMarkedAtTasks, taskOfDraft } from "../handed.ts";
 import { hold } from "../heights.ts";
-import { LOOKS, lookOf } from "../looks.ts";
-import { FAVOURITES, pageOf, TODAY } from "../questions.ts";
+import { lookOfAgent, LOOKS, lookOf } from "../looks.ts";
+import { AGENTS, FAVOURITES, pageOf, TODAY } from "../questions.ts";
 import { waitsForMe } from "../waits.ts";
 import { Trash } from "../trash/index.tsx";
 import { useAnswer, useGoing, useOpening, useSpace } from "../using.tsx";
-import { namesIn } from "../words.ts";
+import { nameOf, namesIn } from "../words.ts";
 import { says } from "../key-names.ts";
-import { SideAgents } from "../harness/index.ts";
+import { isItsPage, ItsHandbook, shownAt } from "../harness/index.ts";
 import { Account } from "./account.tsx";
 import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
-import { addressOf, Company, hereOf, isApart, Places, useRowMenu } from "./places.tsx";
+import { addressOf, agentIn, Company, hereOf, isApart, Places, useRowMenu } from "./places.tsx";
 import { canPass, WaitsAtSide } from "./waiting.tsx";
 
 type Side = {
@@ -78,7 +78,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
           </PlaceMenu>
           <h2>Team</h2>
           <Team to="/people" does="members" name="Members" look={LOOKS.people} />
-          <SideAgents />
+          <OfAgent />
           <Team to="/tasks" does="tasks" name="Tasks" look={LOOKS.tasks} isHere={isAtTasks} />
           <Team to="/journal" does="journal" name="Journal" look={LOOKS.journal} />
         </div>
@@ -89,6 +89,33 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
       </div>
     </nav>
   );
+}
+
+/** The agent that somebody is at stands below the members, with its own pages, however it runs. */
+function OfAgent() {
+  const { place, link } = useGoing();
+  const within = agentIn(place.path, hereOf(place));
+  const { value } = useAnswer<Agents>(within === undefined ? null : AGENTS);
+  const line = value?.agents.find(({ agent }) => agent === within);
+  if (within === undefined || !line) return null;
+  return (
+    <ul>
+      <li>
+        <Row look={lookOfAgent(line)} name={nameOf(within)} depth={1} {...link(`/${within}`)} isHere={place.path === `/${within}` && !isItsPage(shownAt(place.query))} more={<NewIn agent={within} />} />
+        <ul key={within}>
+          <ItsHandbook line={line} depth={2} />
+          <Places place={within} depth={2} isWithin />
+        </ul>
+      </li>
+    </ul>
+  );
+}
+
+function NewIn({ agent }: { agent: string }) {
+  const { role } = useSpace().me;
+  const { newPage } = useOpening();
+  if (role === "read") return null;
+  return <SignButton isInRow sign="plus" name={`New page in ${nameOf(agent)}`} onClick={({ altKey }) => newPage(agent, { isAtOnce: altKey })} />;
 }
 
 /** Whether the page that is open is work or its plan, which the list below does not have, or what came out of one and has no place

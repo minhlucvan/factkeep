@@ -6,7 +6,22 @@
   /* The words begin where those of all other lines do. */
   margin: -5px 0 -5px -8px;
 }
+.last-heard a {
+  color: var(--act);
+}
 .run a {
   padding-block: 3px;
+  color: inherit;
+}
+/* Both stay beside each other, also where the views need the whole line. */
+.come-in {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.all-computers {
+  margin-top: 16px;
+}
+.all-computers a {
   color: inherit;
 }

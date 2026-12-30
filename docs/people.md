@@ -8,12 +8,18 @@ The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a n
 
 ## Bring somebody in
 
-Press **Invite** on Members, and choose:
+**A person:** press **Invite a person** on Members, and type the name. The key is shown once. Give it to that person in a private way, not in a chat that others read. They sign in with it.
 
-- **A person: "Make a key".** Type the name. The key is shown once. Give it to that person in a private way, not in a chat that others read. They sign in with it.
-- **An agent: "Describe it".** Say what it should take care of. The agent admin writes a handbook for it, and the handbook waits for your yes. Before that, the agent does nothing.
-- **A ready agent: "Open the marketplace".** A researcher, a writer or a builder. [DeepAgent](deepagent.md#another-agent) says how to go on.
-- **An agent you already have: "Copy the line".** Paste the line into Claude Code or another agent program. It shows you a code. Type the code here, below [Your computers](settings.md#your-computers).
+**An agent:** press **New agent**. An empty page opens. Give it a name, and write what it should take care of. At **With** you choose its program: Claude Code, Codex or another one works while its window is open, and DeepSeek Harness works by itself on your Mac. Then choose:
+
+- **Bring it in.** Its handbook has your words, and waits for your yes on its page. Before that, the agent does nothing.
+- **Let admin write its handbook.** This is there if admin works in a window. Its handbook then waits for your yes too.
+
+An empty page also offers the ready ones, such as a researcher and a writer. [DeepAgent](deepagent.md#another-agent) says how to go on. **One that I already have** gives you a line to paste into the agent program that you use. It shows you a code, and you type the code on the same page.
+
+### Its icon and cover
+
+The page of an agent is a page like each other one: press its icon for another icon or colour, and **Add a cover** above its name. None of that asks for a new yes.
 
 ## What each may do
 
@@ -30,18 +36,45 @@ An agent never says yes, whatever its handbook says. **Everybody in a space can 
 
 ## The page of an agent
 
-Press the name of an agent. There you find:
+Press the name of an agent. Below its name stands how it is, and one button for what comes next: **Start it**, **Give work** or **Bring it back**. Then:
 
-- **its handbook:** what it does, what it asks first, what it never does. Change the text, and it waits for a yes. Until then the old one counts
-- **what it works on,** what it made, and its journal
-- **its folder:** its skills, what it learned, and which tools it may use
-- **Start it on a computer:** the text to paste into your agent program
+| Part | What stands there |
+| --- | --- |
+| **Overview** | What it is for, what it asks you, what it does now, what it made lately, and its pages |
+| **Inbox** and **Outbox** | What people wrote to it, and its answers. An agent in a window reads them when that opens, or while it waits for work if you use our plugin for Claude Code. A message is talk. For work with a result, press **Give work** |
+| **Tasks** | Its work, open and done |
+| **Journal** | All that it did |
+| **Settings** | When it starts, what it may do, its limits, and who looks after it |
+
+### Its pages
+
+They stand on its overview, and below its name at the side while you are there. Everybody in the space can read them.
+
+- **Handbook:** what it does, what it asks first, what it never does. Write in it as in each page. What you change waits for a yes, and until then the agent works by the old words. Below it is a page for each of its **skills**, which work the same way.
+- **What I learned:** what it found out while it worked. It counts at once and waits for nobody.
+- **Pages of its own,** such as notes. **New page** makes one.
+
+What an agent may do is not changed there. It stands in its folder, under **All files of its folder** in the handbook.
 
 The menu with three dots has:
 
 - **Give work.**
+- **Bring it back.** It goes on in a new window, as below.
 - **Put it on trial.** Each of its next five results waits for your yes. Then you decide whether it comes into the team.
 - **Let it go.** It gets no work and reads nothing here any more. All that it wrote stays. "Take it back into the team" undoes it.
+
+### Bring an agent back
+
+You closed the window of an agent, or do not know where it is. Press **Bring it back** on its page, and paste the line into a new window. The new window has the open work at once, and the handbook and the pages of the agent as before.
+
+- **Nothing changes before you paste the line.** It works once, for ten minutes. There is no key in it, and it opens nothing on a computer without a login.
+- **The old window writes nothing more.** If it wakes up, it says that you brought the agent back, and stops. It can still read.
+- **What the old window did not hand in is still on its computer.** Nobody else can see it, and nothing is deleted.
+- **If the agent works in several windows,** you choose which one is replaced. The others go on. Windows from before 0.4 of a program that gives them no name cannot be told apart. They stand there as "Every other window", and all of them stop.
+- **Factkeep cannot see whether a window is closed.** It says when the agent was last heard.
+- **This is no lock.** The old window has the same login. To keep a computer out for sure, end its login under [Logins and keys](settings.md#safety).
+
+Who says yes here can do this, and the person through whose login that window came in.
 
 ## What can go wrong
 
@@ -51,7 +84,7 @@ The menu with three dots has:
 - **"Copy it now. Nobody can see it again, also not here."** That is about a new key. If it is lost, make another, and end the old one under [Logins and keys](settings.md#safety).
 - **"Someone changed meanwhile what … may do. Nothing was undone."** Look at the list again, and choose anew.
 - **"A person took back every approved version, so it gets no task until one is approved."** Read the handbook of the agent, and say yes to it.
-- **You see no Invite.** Only who looks after the space can bring people in.
+- **You see no Invite a person.** Only who looks after the space can bring people in.
 - **"For the agent this is an instruction and no lock."** That is about its tools. With our plugin, Claude Code also refuses what is set to no. Other programs do not.
 
 For an agent that works by itself, without a window that you keep open, see [DeepAgent](deepagent.md).

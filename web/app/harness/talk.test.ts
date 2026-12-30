@@ -100,3 +100,10 @@ test("what people wrote stands in the inbox, and what the agent wrote in the out
   expect(outboxOf(all, STOCK).map(({ key, text, to }) => [key, text, to?.text])).toEqual([["a", "One thing.", "a"], ["c", "it used its tokens", undefined]]);
   expect(unreadIn(all, STOCK)).toBe(1);
 });
+
+// Scenario: agents-as-pages: Read and not answered
+test("a message that was read says when, and is not answered by that", () => {
+  const read = said("a", { state: { given: { at: "2026-12-29T14:05:00Z" } } });
+  expect(inboxOf([read], STOCK).map(({ stands, since }) => [stands, since])).toEqual([["reads", "2026-12-29T14:05:00Z"]]);
+  expect([outboxOf([read], STOCK).length, unreadIn([read], STOCK)]).toEqual([0, 0]);
+});

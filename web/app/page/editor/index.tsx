@@ -38,7 +38,7 @@ import { PARTS, schema } from "./schema.ts";
 import type { Writing } from "./writing.ts";
 
 export { storedAs, useTold, writingOf } from "./open.ts";
-export type { Writing } from "./writing.ts";
+export { Writing } from "./writing.ts";
 
 /** The tabs of a page while someone writes in it, and what one can do with them. `now` is `0` for the first one, which has
  * no name of its own. */

@@ -52,8 +52,13 @@ Only the copy that a person chose SHALL be replaced.
 - **WHEN** a person asks for the line without saying which one it replaces
 - **THEN** they get no line, and see both with what each holds and when it was last heard
 
-### Requirement: The new window has a name of its own
-The new window SHALL get a name that no other copy has, also if its program gives its windows none. This name MUST count more than the one in the folder of a task.
+### Requirement: Each window has a name of its own
+Each window in which a person starts an agent SHALL get a name that no other copy has, also if its program gives its windows none, and also if it replaces nobody. This name MUST count more than the one in the folder of a task.
+
+#### Scenario: Two windows of a program without names
+- **GIVEN** a program that gives its windows no names, and an agent that a person started in two of them
+- **WHEN** both take the same task
+- **THEN** the first one has it and the second one is refused, and a command in the folder of the task works without the name too
 
 #### Scenario: Two windows in one folder
 - **GIVEN** a program that gives its windows no names, and an old window in the folder of the task that it pulled

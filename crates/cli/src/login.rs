@@ -38,7 +38,7 @@ pub fn login(asked: &Login, typed: Option<&str>, here: &Path, author: &Author) -
         ));
     }
     match (name, address) {
-        (Some(name), _) => agent(&locate::agent(name)?, address.as_deref(), typed, here, author, true),
+        (Some(name), _) => agent(&locate::agent(name)?, None, address.as_deref(), typed, here, author, true),
         (None, Some(address)) => person(address, computer.as_deref(), author, &code_in_words),
         (None, None) => {
             Err(Error::Invalid("name the server: factkeep login https://YOUR.SERVER".into()).into())
@@ -279,9 +279,10 @@ fn join(
 }
 
 /// Gives an agent a key of its own, or finds the one that it has here. `binds` says whether this session is that agent
-/// from now on, unless a name is set for the command.
+/// from now on, unless a name is set for the command. `copy` is the name of the window, if it just got one.
 pub fn agent(
     name: &Key,
+    copy: Option<&str>,
     address: Option<&str>,
     typed: Option<&str>,
     here: &Path,
@@ -296,7 +297,7 @@ pub fn agent(
         let help = format!("only a server has logins: on your own store, set FACTKEEP_AGENT={name}");
         return Err(Error::Invalid(help).into());
     };
-    let instance = locate::instance(author)?;
+    let instance = copy.map_or_else(|| locate::instance(author), |copy| Ok(copy.to_owned()))?;
     let client = |key: &str| Client::new(&server, key, &instance, author.model.as_deref());
     let named = locate::named_agent()?;
     let me = Agents::change(&server, |place| {
