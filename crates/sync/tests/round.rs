@@ -1779,9 +1779,14 @@ fn the_invented_company() {
             What::Orders | What::Planted | What::Private => {}
         }
     }
-    for (link, _) in LINKS {
-        assert!(round.held.contains_key(*link), "{link}");
+    // Windows lets only some people make links, so the example has none there. Everywhere else each one stays.
+    if cfg!(unix) {
+        for (link, _) in LINKS {
+            assert!(round.held.contains_key(*link), "{link}");
+        }
     }
+    let with_backslash: Vec<_> = round.held.keys().filter(|path| path.contains('\\')).collect();
+    assert!(with_backslash.is_empty(), "held keys must use '/': {with_backslash:?}");
     assert!(round.sent.len() > 200, "{}", round.sent.len());
     assert_eq!(everything(&world.root()), before);
     world.assert_quiet();
