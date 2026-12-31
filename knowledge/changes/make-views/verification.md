@@ -570,5 +570,6 @@ A personal copy on a desk holds only `view.toml` and `README.md` (`crates/team/s
 Its HTML look is opened from the view for all at the personal page's version number, so it can be missing or a
 different for-all version, and the personal reads and `may_reach` do not reach the HTML frame. This intersection was
 not built or tested with this change. It is documented as a known limit in `docs/views.md`, `docs/limits.md` and
-`docs/trusted-html.md`, and is flagged to the owner; see
-`knowledge/changes/run-html-you-trust/verification.md`.
+`docs/trusted-html.md`; **the owner accepted it as a documented limit for 0.4 on 31 December 2026.** The views spec
+now has a scenario for it, and the demo space keeps a plain `views/low-list` copy only for Ana while the trusted HTML
+view `views/seed-map` is for all; see `knowledge/changes/run-html-you-trust/verification.md`.

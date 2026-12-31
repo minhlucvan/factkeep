@@ -31,7 +31,7 @@ A page or view in HTML MUST be shown without its scripts until a person who look
 - **THEN** no page runs it at the next look, and whoever has it open sees it stop
 
 ### Requirement: A person knows what they agree to
-The question SHALL name who made the version, what it reads, every address that it can reach, and that nobody checked the script.
+The question SHALL name who made the version, what it reads, every address that it may call or load, and that the frame can go to another address with what it reads. It MUST also say that nobody checked the script.
 
 #### Scenario: It can send
 - **WHEN** a version names an address
@@ -40,6 +40,11 @@ The question SHALL name who made the version, what it reads, every address that 
 #### Scenario: It can send anywhere
 - **WHEN** a version names "anywhere"
 - **THEN** the question says that it can send what it reads to anyone
+
+#### Scenario: It can send by leading its frame away
+- **GIVEN** a version with or without an address in `may_reach`
+- **WHEN** a script makes its own frame go to another address, with what it reads in the address
+- **THEN** the browser follows it, and the question said before trust that it could
 
 ### Requirement: A trusted script stays apart from the app
 Also with trust, a script MUST NOT get the login, a key, the app around it, another view or a page that its file does not name.
@@ -61,8 +66,12 @@ Also with trust, a script MUST NOT get the login, a key, the app around it, anot
 - **THEN** the script gets only the rows that Ben may read
 
 #### Scenario: An address that is not named
-- **WHEN** it calls, loads from or leads to another address
-- **THEN** the browser refuses it, and the line above the view names the address
+- **WHEN** it calls or loads another address that `may_reach` does not name
+- **THEN** the browser refuses it, and the question named the addresses it may call or load
+
+#### Scenario: Its frame goes to another address
+- **WHEN** it makes its own frame go to another address, with what it reads in the address
+- **THEN** the browser follows it; this is a limit of browsers, not something the app can refuse, and the question said so
 
 ### Requirement: A script cannot act in a person's name
 An action that a script asks for SHALL be shown by the app outside the frame with all that it changes, and MUST be done only after the person agrees there.

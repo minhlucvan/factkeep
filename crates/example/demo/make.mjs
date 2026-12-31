@@ -130,6 +130,104 @@ async function pages() {
   await act(ME, 'collection.change', { what: { put: { page: places.find(one => one.key === 'welcome').page.id } } });
 }
 
+/** Two views: what is low, kept for Ana alone as well, and a seed map in HTML that Ana trusts. */
+async function views() {
+  const low = 'view = 1\ntitle = "What is low"\n\n' +
+    '[read.low]\nkind = "variety"\nonly = [{ property = "Grams left", test = "under", value = "150" }]\nsort = { property = "Grams left" }\nfields = ["title", "Grams left", "State"]\n\n' +
+    '[[show]]\nlook = "table"\nrows = "low"\n';
+  await act(ME, 'view.save', { view: 'views/low-list', file: low, words: '# What is low\n\nThe varieties with less than 150 g left in the cold room.\n' });
+  await act(ME, 'view.approve', { view: 'views/low-list', version: 1 });
+  // Ana keeps a copy of the list on her own desk. Ines still sees the one for all.
+  await act(ME, 'view.save', { view: 'views/low-list', file: low.replace('title = "What is low"', 'title = "My low list"'), words: '# My low list\n\nMy own shortlist.\n', only_for_me: true });
+
+  const html = [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '  <meta charset="utf-8">',
+    '  <meta name="viewport" content="width=device-width, initial-scale=1">',
+    '  <title>Where our seeds grow</title>',
+    '  <link rel="stylesheet" href="style.css">',
+    '</head>',
+    '<body>',
+    '  <h1>Where our seeds grow</h1>',
+    '  <p id="status" role="status">Reading the varieties…</p>',
+    '  <ul id="seeds"></ul>',
+    '  <script type="module" src="app.js"></script>',
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
+  const style = [
+    'body { font: 16px/1.4 system-ui, sans-serif; margin: 1rem; color: #223; background: #fff; }',
+    'h1 { font-size: 1.25rem; }',
+    '#status { color: #555; }',
+    'ul { list-style: none; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }',
+    'li { border: 1px solid #ccc; border-radius: .4rem; padding: .5rem .7rem; }',
+    '',
+  ].join('\n');
+  const lib = [
+    '/** Tiny local library: read the cells of a row and draw one item for each variety. */',
+    'export const cellText = (cell) => {',
+    '  const words = cell?.words ?? [];',
+    '  return words.length ? words.join(", ") : (cell?.why ?? "");',
+    '};',
+    '',
+    'export function seedItems(read) {',
+    '  return (read.rows ?? []).map((row) => {',
+    '    const li = document.createElement("li");',
+    '    const label = (read.fields ?? [])',
+    '      .map((field, at) => `${field.name}: ${cellText(row.cells?.[at] ?? {})}`)',
+    '      .join(" · ");',
+    '    li.textContent = label;',
+    '    return li;',
+    '  });',
+    '}',
+    '',
+  ].join('\n');
+  const app = [
+    'import { seedItems } from "./lib.js";',
+    '',
+    'const list = document.querySelector("#seeds");',
+    'const status = document.querySelector("#status");',
+    '',
+    'function draw(read) {',
+    '  list.replaceChildren(...seedItems(read));',
+    '  status.textContent = `${read.rows.length} varieties`;',
+    '}',
+    '',
+    'async function refresh() {',
+    '  try {',
+    '    draw(await factkeep.read("varieties"));',
+    '  } catch (error) {',
+    '    status.textContent = "The varieties cannot be read now.";',
+    '  }',
+    '}',
+    '',
+    'await refresh();',
+    'factkeep.on("varieties", refresh);',
+    '',
+  ].join('\n');
+  const toml = [
+    'view = 1',
+    'title = "Where our seeds grow"',
+    '',
+    '[read.varieties]',
+    'kind = "variety"',
+    'fields = ["title", "Sort", "Grams left"]',
+    'sort = { property = "Grams left" }',
+    '',
+    '[[show]]',
+    'look = "html"',
+    'file = "index.html"',
+    '',
+  ].join('\n');
+  const readme = '# Where our seeds grow\n\nThe varieties in the cold room, drawn by the view\'s own library. It reads the title, sort and grams left of all varieties.\n';
+  await push(ME, [{ key: 'views/seed-map', artifact: await files(ME, 'Where our seeds grow', { 'view.toml': toml, 'README.md': readme, 'index.html': html, 'style.css': style, 'lib.js': lib, 'app.js': app }) }]);
+  await act(ME, 'view.approve', { view: 'views/seed-map', version: 1 });
+  await act(ME, 'trust.set', { key: 'views/seed-map', version: 1, for: 'everybody', trusted: true });
+}
+
 /** Work that follows the page of the weekly report. It waits for the signature of Ana. */
 async function report() {
   const key = 'handbook/weekly-report';
@@ -213,10 +311,10 @@ async function check() {
     const names = all.map(one => one.page?.title ?? one.key.split('/').at(-1));
     names.filter((name, nth) => names.indexOf(name) !== nth).forEach(name => wrong.push(`“${name}” stands twice in ${place || 'the space'}`));
     for (const one of all) {
-      if (!one.page && !['agents', 'types', 'handbook', 'policies', 'mandates'].includes(one.key)) wrong.push(`${one.key} has no title of its own`);
+      if (!one.page && !['agents', 'types', 'handbook', 'policies', 'mandates', 'views'].includes(one.key)) wrong.push(`${one.key} has no title of its own`);
       if (/\.\w{2,4}$|^[a-z0-9-]+$/.test(one.page?.title ?? '') && !one.key.startsWith('agents/')) wrong.push(`${one.key} is called like a file: ${one.page.title}`);
       // An agent and a mandate are files, and the app itself draws the page of a work.
-      if (one.page && !/^(agents|mandates|reports\/in-the-making\/[^/]+)(\/|$)/.test(one.key)) {
+      if (one.page && !/^(agents|mandates|reports\/in-the-making\/[^/]+|views)(\/|$)/.test(one.key)) {
         const text = (await ask(ME, `/v1/page?key=${one.key}`)).text?.markdown ?? '';
         if (!text.replace(/^---\n[^]*?\n---\n/, '').trim()) wrong.push(`${one.key} is empty`);
       }
@@ -231,13 +329,23 @@ async function check() {
   const reasons = [...day.stopped.list, ...day.yes.list].map(one => one.kind);
   for (const kind of ['stopped', 'agent', 'result', 'page']) if (!reasons.includes(kind)) wrong.push(`nothing of the kind “${kind}” waits in Today`);
   if (!day.mine.total || !day.questions.total || !day.mentions_total) wrong.push('no work, no question or no comment waits in Today');
+  // The trusted view runs, and names no address. Ana's personal copy is hers alone.
+  const trust = await ask(ME, '/v1/trust/script?key=views/seed-map&version=1');
+  if (!trust.runs) wrong.push('the trusted view does not run for Ana');
+  if ((trust.may_reach ?? []).length) wrong.push('the trusted view names an address');
+  const map = await ask(ME, '/v1/ask/view', { view: 'views/seed-map' });
+  if (!(map.show ?? []).some(one => one.look === 'html')) wrong.push('the seed map does not show as HTML');
+  const mine = await ask(ME, '/v1/ask/view', { view: 'views/low-list' });
+  if (mine.title !== 'My low list' || !mine.yours) wrong.push('Ana does not see her own low list');
+  const theirs = await ask('people/ines', '/v1/ask/view', { view: 'views/low-list' });
+  if (theirs.title !== 'What is low' || theirs.yours) wrong.push('Ines sees a low list that is not hers');
   if (wrong.length) throw Error(`the demo is not tidy:\n  ${wrong.join('\n  ')}`);
   return `Larkmoor Seeds is in ${folder}: ${all.length} pages, and ${waits} things wait for ${PEOPLE[0].name}. Now: ${program} server run ${path.join(folder, 'server')}`;
 }
 
 const server = await begin();
 try {
-  for (const part of [team, kinds, pages, report, mandate, project, today, comments]) await part();
+  for (const part of [team, kinds, pages, views, report, mandate, project, today, comments]) await part();
   fs.writeFileSync(path.join(folder, 'keys.json'), JSON.stringify(keys, null, 2), { mode: 0o600 });
   console.log(await check());
 } finally {

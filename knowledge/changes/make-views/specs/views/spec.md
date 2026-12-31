@@ -97,6 +97,11 @@ Whoever may write SHALL be able to say "Only for me" wherever a view or its draf
 - **WHEN** a view stands inside another view, in a rule, in a mandate, or in files that go out
 - **THEN** it takes the one for all, and never the one that is only Ana's
 
+#### Scenario: Its HTML is not kept
+- **GIVEN** a view for all has an HTML look
+- **WHEN** Ana keeps a change of it only for herself
+- **THEN** her copy holds only `view.toml` and `README.md`, and its HTML look uses the view for all at the copy's version number
+
 #### Scenario: Mine is off when the view for all is off
 - **WHEN** a person switches the view for all off
 - **THEN** Ana's own is off too, and reads nothing

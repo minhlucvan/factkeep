@@ -46,14 +46,14 @@ export const readsSaid = (reads: Record<string, ViewRead> | undefined): string =
   return `It reads ${all.map(([name, read]) => readSaid(read, name)).join("; ")}, as far as you may read them.`;
 };
 
-/** Where its scripts may send what they read. `anywhere` is named as such. */
+/** Where its scripts may call or load, and send what they read. `anywhere` is named as such. */
 export const reachSaid = (mayReach: readonly string[]): string => {
   const anywhere = mayReach.includes("anywhere");
   const list = and(mayReach.filter((one) => one !== "anywhere"));
-  if (anywhere && list) return `It can reach anywhere and ${list}. It can send what it reads to anyone.`;
-  if (anywhere) return "It can reach anywhere. It can send what it reads to anyone.";
-  if (list) return `It can reach ${list}. What it reads could be sent there.`;
-  return "It can reach no other address.";
+  if (anywhere && list) return `It may call or load anywhere and ${list}. It can send what it reads to anyone.`;
+  if (anywhere) return "It may call or load anywhere. It can send what it reads to anyone.";
+  if (list) return `It may call or load ${list}. What it reads could be sent there.`;
+  return "It may call or load no other address.";
 };
 
 /** What a person reads before they run the scripts of one version. */
@@ -64,6 +64,7 @@ export const questionLines = (
   `It holds scripts that ${makerName(state.made_by, me)} wrote. Factkeep has not checked what they do.`,
   readsSaid(state.reads),
   reachSaid(state.may_reach),
+  "It can send what it reads by making this frame go to another address; browsers do not stop that.",
   "It cannot get your login, or any other page.",
   "It can look like something else, such as a login. Never type a password in it.",
 ];

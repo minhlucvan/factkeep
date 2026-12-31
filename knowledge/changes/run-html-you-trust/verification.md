@@ -45,8 +45,10 @@ supported by Chrome or Safari; `frame-src 'none'` does not govern a frame's own 
 refused. The Navigation API was tried as a frame-side guard: `window.navigation` is an object and a `navigate` listener
 registers, but in Chrome 159 headless a `location.href` jump from the sandboxed frame fires no `navigate` event (a
 beacon to the named catcher recorded nothing), even to a same-origin URL, so it cannot cancel the jump. No app-side fix
-is known that prevents the request before it leaves. **Owner decision needed**; task 1.4 is not ticked and the change is
-not archived.
+is known that prevents the request before it leaves. **Owner decision, 31 December 2026:** the owner accepted this
+finding as a documented limit for 0.4. The question, guides and spec now distinguish calls and loads (refused when not
+named) from the frame's own navigation (not refused by browsers), and the question says so before trust. Task 1.4
+stays open because Firefox and Safari were not run; the change is not archived.
 
 **Attack-suite corrections.** The suite was never run before the joined tree, so some expectations were never
 exercised. Corrected in the joined tree only where they contradicted the documented behaviour or Chrome's actual
@@ -109,7 +111,8 @@ because the new visible **Only for me** button legitimately puts "for me" on the
 - **Only for me with a view in HTML is not fully supported.** A personal copy holds only `view.toml` and `README.md`.
   Its HTML look opens the view for all at the personal copy's version number, which may be missing or a different
   for-all version; personal read and `may_reach` changes do not reach the HTML frame. Documented in
-  `docs/views.md`, `docs/limits.md` and `docs/trusted-html.md`; not fixed in 0.4 and flagged to the owner.
+  `docs/views.md`, `docs/limits.md` and `docs/trusted-html.md`; not fixed in 0.4. **The owner accepted it as a
+  documented limit on 31 December 2026.**
 - **The in-app Stop test** now passes in Chrome (`browser_stop_in_the_app_ends_an_endless_page`): a trusted endless
   view opens, the app stays usable, Stop is pressed, and the frame and loop end. Pressing **Run it** to resume after
   Stop is covered only by the web component test (`web/app/trusted/trusted.test.tsx`), not end to end in Chrome.
@@ -121,4 +124,25 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   automation' in the Developer section of Safari Settings", and `safaridriver --enable` failed on the password
   prompt); Windows and Linux browsers.
 - Not run: the paid trial for task 1.6 (needs `build-apps-in-a-space`); it is outside this change.
-- The only-for-me HTML limit and the navigation finding need the owner's decision before anything is archived.
+- Both the only-for-me HTML limit and the navigation finding were accepted by the owner on 31 December 2026.
+  Archiving still needs the change's open tasks (1.4 browser coverage, 1.6 actions) and the archive check.
+
+## Docs, demo and question, 31 December 2026
+
+After the owner accepted the two limits and said "ok we can release" and "update docs, demo, readme realated":
+
+- **The question no longer overstates `may_reach`.** `web/app/trusted/trust.ts` now says `It may call or load ...` and
+  always adds `It can send what it reads by making this frame go to another address; browsers do not stop that.` The
+  web tests (`pnpm --dir web test trusted`) pass 19 of 19. `docs/trusted-html.md` and `docs/limits.md` quote the new
+  lines verbatim, and the guide says that `may_reach` limits calls and loads, not the frame's own address.
+- **Guides and README.** `README.md` states both accepted limits in "What it does not do", corrects the 0.4 trusted-HTML
+  bullet, and points to the demo. `CHANGELOG.md` records the navigation limit and the demo views. The example README
+  describes the new views. The trusted-HTML spec and design and the views spec now separate calls and loads from the
+  frame's own navigation; the only-for-me HTML skip is a scenario in the views spec. Task 1.8 is ticked (verify
+  passed); 1.4 stays open for Firefox and Safari and 1.6 is not in 0.4.
+- **The demo shows both 0.4 views.** `crates/example/demo/make.mjs` adds `views/low-list` (a table of varieties
+  below 150 g) with a copy only for Ana, **My low list**, and `views/seed-map`, an HTML view with its own `lib.js`,
+  `app.js` and styles. Ana approves it and trusts it for everybody; it names no address. The generator's checks
+  confirm that the trusted view runs for Ana, names no address and shows as HTML, and that Ines still sees the
+  for-all low list rather than Ana's copy. Run output: `Larkmoor Seeds is in ...: 68 pages, and 8 things wait for
+  Ana.`

@@ -60,15 +60,16 @@ test("the question names the maker, what it reads, every address and that nobody
   const lines = questionLines({ ...BASE, made_by: "agents/penna", may_reach: ["https://cdn.example.org"], reads: { beds: { kind: "bed", fields: ["title", "Variety", "Row"] } } }, "people/ben").join(" ");
   expect(lines).toContain("It holds scripts that penna wrote. Factkeep has not checked what they do.");
   expect(lines).toContain("It reads the title, Variety and Row of all Beds, as far as you may read them.");
-  expect(lines).toContain("It can reach https://cdn.example.org. What it reads could be sent there.");
+  expect(lines).toContain("It may call or load https://cdn.example.org. What it reads could be sent there.");
+  expect(lines).toContain("It can send what it reads by making this frame go to another address; browsers do not stop that.");
   expect(lines).toContain("It cannot get your login, or any other page.");
   expect(lines).toContain("Never type a password in it.");
   // A page reads nothing of the space, and still says so.
   expect(questionLines({ ...BASE }, "people/ben").join(" ")).toContain("It reads nothing from the space.");
-  expect(reachSaid(["anywhere"])).toBe("It can reach anywhere. It can send what it reads to anyone.");
-  expect(reachSaid(["anywhere", "https://cdn.example.org"])).toBe("It can reach anywhere and https://cdn.example.org. It can send what it reads to anyone.");
-  expect(reachSaid(["https://a.example", "https://b.example"])).toBe("It can reach https://a.example and https://b.example. What it reads could be sent there.");
-  expect(reachSaid([])).toBe("It can reach no other address.");
+  expect(reachSaid(["anywhere"])).toBe("It may call or load anywhere. It can send what it reads to anyone.");
+  expect(reachSaid(["anywhere", "https://cdn.example.org"])).toBe("It may call or load anywhere and https://cdn.example.org. It can send what it reads to anyone.");
+  expect(reachSaid(["https://a.example", "https://b.example"])).toBe("It may call or load https://a.example and https://b.example. What it reads could be sent there.");
+  expect(reachSaid([])).toBe("It may call or load no other address.");
   expect(readsSaid(undefined)).toBe("It reads nothing from the space.");
 });
 

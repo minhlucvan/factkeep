@@ -30,7 +30,8 @@ When the scripts are off and there is a **Run it** in the line, it asks once for
 >
 > - It holds scripts that Ana wrote. Factkeep has not checked what they do.
 > - It reads nothing from the space.
-> - It can reach no other address.
+> - It may call or load no other address.
+> - It can send what it reads by making this frame go to another address; browsers do not stop that.
 > - It cannot get your login, or any other page.
 > - It can look like something else, such as a login. Never type a password in it.
 >
@@ -40,10 +41,12 @@ For a view, the title is **Do you trust this view?** and the reads are those of 
 
 The line about addresses is one of these:
 
-- `It can reach no other address.`
-- `It can reach https://cdn.example.org. What it reads could be sent there.`
-- `It can reach anywhere. It can send what it reads to anyone.`
-- `It can reach anywhere and https://cdn.example.org. It can send what it reads to anyone.`
+- `It may call or load no other address.`
+- `It may call or load https://cdn.example.org. What it reads could be sent there.`
+- `It may call or load anywhere. It can send what it reads to anyone.`
+- `It may call or load anywhere and https://cdn.example.org. It can send what it reads to anyone.`
+
+After it always comes `It can send what it reads by making this frame go to another address; browsers do not stop that.` `may_reach` limits what a script calls or loads; it does not limit where the frame itself can go. [Limits](#limits) has the rest.
 
 **Run it for everybody** stands there only for a person who may approve where the page or view stands, and never in a view of a past day. Then other people read `Ana trusted this for everybody.` and are not asked. **Run it for me** runs the scripts for you alone. **See the script** opens what will run: for a view, the file of its `html` look and the `.js` and `.mjs` files in its folder; for a page, its HTML. The button changes to **Hide the script**. **No** closes the question with the scripts left off. When you say yes, the app says `It runs for you.` or `It runs for everybody who may read it.`
 
@@ -73,7 +76,9 @@ When you take trust back, the app says `Your trust is taken back.` or, for a tru
 
 A trusted script runs in a frame apart from the app. It never has the same origin as Factkeep, and it cannot get your login, a key, cookies, what the browser keeps, the app around it, another view, or a page that its file does not name. If it calls Factkeep by itself, it gets what somebody without a login gets. It cannot open new windows, submit forms, load another site into a frame or a plug-in, download files, or use the camera.
 
-It can still look like another page, such as a login. **Never type a password or a secret into a page or view in HTML.** It can also be slow, and make the tab slow; **Stop** is in its line.
+A script can still make its own frame go to another address, with what it reads in the address, and browsers do not let the app refuse that. `may_reach` does not stop it, and the question says so. It gets no login and no data of the app that way.
+
+It can look like another page, such as a login. **Never type a password or a secret into a page or view in HTML.** It can also be slow, and make the tab slow; **Stop** is in its line.
 
 ### Only the rows its view names
 
@@ -87,9 +92,11 @@ The address of a running frame carries a ticket for that exact version and the p
 
 ### Only the addresses its view names
 
-A view says in `view.toml` which addresses its scripts may reach, in `may_reach`, such as `may_reach = ["https://cdn.example.org"]`. When it is missing or empty, the question says `It can reach no other address.` and the script reaches no other site. When it names an address, the script can load from and send to that address, and the question says `It can reach <address>. What it reads could be sent there.` for each address that it names.
+A view says in `view.toml` which addresses its scripts may call or load, and send what they read to, in `may_reach`, such as `may_reach = ["https://cdn.example.org"]`. When it is missing or empty, the question says `It may call or load no other address.` and a script that calls or loads another site is refused. When it names an address, the script can call or load that address and send to it, and the question says `It may call or load <address>. What it reads could be sent there.` for each address that it names.
 
-`may_reach = ["anywhere"]` is allowed. The question says `It can reach anywhere. It can send what it reads to anyone.` Use it only when the view really needs the whole internet. **A library can be handed in with the view instead**, in the same folder, and then no address is needed.
+**This limits calls and loads, not the frame's own address.** A script can set its frame's address to a site that `may_reach` does not name, with what it reads in the address. Browsers allow that for a frame with scripts, and the app cannot refuse it. So no address in `may_reach` does not mean that nothing can leave; the question always says `It can send what it reads by making this frame go to another address; browsers do not stop that.`
+
+`may_reach = ["anywhere"]` is allowed. The question says `It may call or load anywhere. It can send what it reads to anyone.` Use it only when the view really needs the whole internet. **A library can be handed in with the view instead**, in the same folder, and then no address is needed for calls and loads.
 
 ## Stop it, and switch scripts off
 
@@ -211,7 +218,8 @@ A person then opens the view, approves its version, and chooses **Run it for me*
 ## Limits
 
 - **A script is at its author's risk.** Factkeep does not check it. It can look like another site or a login, so never type a password or a secret into it.
-- **With an address in `may_reach`, what the script reads can leave.** `may_reach = ["anywhere"]` lets it send what it reads to anyone; the question says so.
+- **With an address in `may_reach`, what the script reads can leave.** `may_reach = ["anywhere"]` lets it call or load anywhere and send what it reads to anyone; the question says so.
+- **`may_reach` does not stop the frame's own address.** A script can make its frame go to an address that `may_reach` does not name, with what it reads in the address. Browsers allow that, and the app cannot refuse it. The question says so before you trust the version.
 - **No address is not proof that nothing gets out.** The frame is closed as far as browsers allow, but browsers have faults and nobody can prove that no data leaves.
 - **A script can be slow,** and can make the tab slow. Use **Stop** in its line.
 - **Not everybody can use it.** Keyboard use, screen readers, phones and the look are up to the author. A view that reads rows can still be shown as a table with **Show as a table**.
