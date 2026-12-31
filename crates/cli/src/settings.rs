@@ -385,7 +385,8 @@ pub fn count(who: &str, day: &str, most: u32, up: bool) -> Result<bool, Error> {
 fn lock() -> Result<File, (String, String)> {
     let folder = folder().map_err(|error| ("your settings".to_owned(), error.to_string()))?;
     std::fs::create_dir_all(&folder)
-        .and_then(|()| File::options().create(true).append(true).open(folder.join(LOCK)))
+        // Windows locks no file that is open only to append.
+        .and_then(|()| File::options().create(true).truncate(false).write(true).open(folder.join(LOCK)))
         .and_then(|file| file.lock().map(|()| file))
         .map_err(|error| (folder.display().to_string(), error.to_string()))
 }

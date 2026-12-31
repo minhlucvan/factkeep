@@ -292,7 +292,13 @@ impl Harnessed {
         let folder = &self.place.folder;
         let lost = |error: std::io::Error| format!("{} cannot be used: {error}", folder.display());
         std::fs::create_dir_all(folder).map_err(lost)?;
-        let file = File::options().create(true).append(true).open(folder.join("lock")).map_err(lost)?;
+        // Windows locks no file that is open only to append.
+        let file = File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(folder.join("lock"))
+            .map_err(lost)?;
         file.try_lock().map_err(|_| "another runner on this computer has this agent at work".to_owned())?;
         Ok(file)
     }

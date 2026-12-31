@@ -62,7 +62,9 @@ fn alone(folder: &Path) -> Result<Option<File>, Problem> {
     let lost =
         |error: std::io::Error| Problem::new("io", format!("{} cannot be used: {error}", folder.display()));
     create_dir_all(folder).map_err(lost)?;
-    let file = File::options().create(true).append(true).open(folder.join("lock")).map_err(lost)?;
+    // Windows locks no file that is open only to append.
+    let file =
+        File::options().create(true).truncate(false).write(true).open(folder.join("lock")).map_err(lost)?;
     Ok(file.try_lock().is_ok().then_some(file))
 }
 
