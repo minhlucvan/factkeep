@@ -114,11 +114,19 @@ fn there_is_no_code_before_the_first_space() {
 /// Scenario: desktop-app: A server already runs on the folder
 #[test]
 fn the_lock_says_which_program_listens_where() {
-    let space = Space::start();
+    let mut space = Space::start();
+    let program = space.server.child.id();
+    let address = space.server.address.clone();
+    // Windows lets nobody read a file that its program holds locked, so the words are read after the server has let
+    // it go; they are the ones it wrote down while it ran. Elsewhere they can be read while it runs.
+    if cfg!(windows) {
+        space.server.stop();
+        space.server.ended();
+    }
     let lock = std::fs::read_to_string(space.temp.path().join("team/server.lock")).unwrap();
-    let (program, address) = lock.trim().split_once(' ').unwrap();
-    assert!(program.parse::<u32>().is_ok(), "{lock}");
-    assert_eq!(address, space.server.address);
+    let (said_program, said_address) = lock.trim().split_once(' ').unwrap();
+    assert_eq!(said_program.parse::<u32>().unwrap(), program, "{lock}");
+    assert_eq!(said_address, address);
 }
 
 /// A server of 0.3 takes the same lock and writes nothing into it. Neither may run beside the other.

@@ -427,9 +427,13 @@ pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
             all.extend(everything(&entry.path()));
         } else {
             let bytes = match fs::read(entry.path()) {
-                // Windows lets nobody read what a running server has locked. Its lock file must be empty.
-                Err(error) if cfg!(windows) && error.raw_os_error() == Some(33) => {
-                    assert_eq!(fs::metadata(entry.path()).unwrap().len(), 0, "{:?}", entry.path());
+                // Windows lets nobody read a file that a running program holds locked. Only the lock of a server may
+                // be so, and it says which program listens where, never a key.
+                Err(error)
+                    if cfg!(windows)
+                        && error.raw_os_error() == Some(33)
+                        && entry.file_name().to_str() == Some("server.lock") =>
+                {
                     Vec::new()
                 }
                 // SQLite removes files of its own beside the work, so one may be gone since the folder was read.

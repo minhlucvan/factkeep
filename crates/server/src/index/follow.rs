@@ -60,11 +60,19 @@ struct Shared {
     bell: Condvar,
     /// Up to which commit whoever asks finds everything. It tells those who wait for news.
     heard: watch::Sender<CommitId>,
+    /// Keeps a look for damage and a replacement of the file from overlapping: Windows removes no file that another
+    /// still has open.
+    gate: Mutex<()>,
 }
 
 impl Default for Shared {
     fn default() -> Self {
-        Self { state: Mutex::default(), bell: Condvar::new(), heard: watch::Sender::new(CommitId(0)) }
+        Self {
+            state: Mutex::default(),
+            bell: Condvar::new(),
+            heard: watch::Sender::new(CommitId(0)),
+            gate: Mutex::default(),
+        }
     }
 }
 
@@ -128,6 +136,16 @@ impl Shared {
     fn change(&self, change: impl FnOnce(&mut State)) {
         change(&mut self.lock());
         self.bell.notify_all();
+    }
+
+    /// Keeps a look for damage and a replacement of the file apart.
+    fn gate(&self) -> MutexGuard<'_, ()> {
+        self.gate.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The readers kept for later. Whoever replaces the file drops them before it removes it.
+    fn take_readers(&self) -> Vec<Index> {
+        std::mem::take(&mut self.lock().readers)
     }
 
     /// Call it once the new file is there. Then nobody who opened the one of before goes on with it.
@@ -261,6 +279,9 @@ impl Follower {
                     }
                 }
                 Err(error) if is_damage(&error) => {
+                    // The file is built anew only once this reader is done with it: Windows removes no file that is
+                    // still open.
+                    drop(index);
                     self.shared.change(|state| state.say_broken(file, error.to_string()));
                 }
                 Err(error) => {
@@ -353,8 +374,15 @@ impl<S: Store, L: Fn(&str)> Work<S, L> {
 
     /// Follows until it is told to stop, or until something is in the way.
     fn follow(&mut self, checked: &mut bool) -> Result<(), String> {
-        let (mut index, why) = Index::open(&self.folder, &self.store).map_err(|error| error.to_string())?;
-        self.shared.has_another_file();
+        let (mut index, why) = {
+            // A new file may take the place of the old one, which is done only while no look runs and no idle reader
+            // is kept.
+            let _gate = self.shared.gate();
+            drop(self.shared.take_readers());
+            let opened = Index::open(&self.folder, &self.store).map_err(|error| error.to_string())?;
+            self.shared.has_another_file();
+            opened
+        };
         if let Some(why) = why {
             self.tell_anew(&why);
         } else if !*checked && index.stands().is_ok_and(|stands| stands.upto > CommitId(0)) {
@@ -402,9 +430,17 @@ impl<S: Store, L: Fn(&str)> Work<S, L> {
                         state.stands = State::default().stands;
                         state.known = Arc::default();
                     });
-                    drop(index);
-                    index = Index::anew(&self.folder).map_err(|error| error.to_string())?;
-                    self.shared.has_another_file();
+                    // The old file goes away: idle readers are dropped first, and the writer is let go, so neither
+                    // still has the file open when Windows removes it. The reader that found it broken dropped its
+                    // own before telling.
+                    index = {
+                        let _gate = self.shared.gate();
+                        drop(self.shared.take_readers());
+                        drop(index);
+                        let built = Index::anew(&self.folder).map_err(|error| error.to_string())?;
+                        self.shared.has_another_file();
+                        built
+                    };
                 }
                 Err(Unfit::Remove(why)) => return Err(why),
                 Err(Unfit::Keep(error)) => return Err(error.to_string()),
@@ -517,13 +553,20 @@ impl<S: Store, L: Fn(&str)> Work<S, L> {
         self.tell(&format!("the index was thrown away and is built anew: {why}"));
     }
 
-    /// Looks for damage beside the work, because SQLite often does not notice it by itself. Nobody waits for it.
+    /// Looks for damage beside the work, because SQLite often does not notice it by itself. Nobody waits for its
+    /// answer.
     fn check(&self) {
         let (shared, folder) = (Arc::downgrade(&self.shared), self.folder.clone());
-        let file = self.shared.lock().file;
         let look = move || {
+            let Some(shared) = shared.upgrade() else { return };
+            let (file, found) = {
+                // A new file is not made while this looks, and this does not look at one that is being made.
+                let _gate = shared.gate();
+                let file = shared.lock().file;
+                (file, damage(&folder))
+            };
             // If the file cannot be read now, whoever follows meets the same.
-            if let (Ok(Some(why)), Some(shared)) = (damage(&folder), shared.upgrade()) {
+            if let Ok(Some(why)) = found {
                 shared.change(|state| state.say_broken(file, why));
             }
         };
