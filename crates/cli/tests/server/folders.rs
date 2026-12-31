@@ -343,7 +343,8 @@ fn a_rule_says_how_much_stays_and_never_its_name() {
     assert!(look["held"]["notes/bank/passwords.txt"].is_string(), "{look}");
 
     // Each other reason, and something that has none of its own.
-    world.save("notes/what?.md", "MARK");
+    // Windows refuses `?` in a name. A bidi override is allowed there, and the rule refuses it as well.
+    world.save("notes/what\u{202e}.md", "MARK");
     world.save("notes/.factkeep-other.tmp", "MARK");
     world.save("notes/long.md", &"a".repeat(3 * 1024 * 1024));
     #[cfg(unix)]
@@ -355,7 +356,7 @@ fn a_rule_says_how_much_stays_and_never_its_name() {
     #[cfg(not(unix))]
     let more = ["too_large", "no_text", "bad_name", "other"].map(one);
     assert_eq!(rule["held"].as_array().unwrap()[3..], more, "{rule}");
-    for name in ["what", "tmp", "long", "way-out", "sheet"] {
+    for name in ["what", "\u{202e}", "tmp", "long", "way-out", "sheet"] {
         assert!(!rule.to_string().contains(name), "{name}: {rule}");
     }
 
@@ -665,7 +666,14 @@ fn a_company_with_everything_that_is_wrong() {
     let new: Vec<String> = after
         .keys()
         .filter(is_new)
-        .map(|path| path.strip_prefix(&world.company).unwrap().to_str().unwrap().to_owned())
+        .map(|path| {
+            path.strip_prefix(&world.company)
+                .unwrap()
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
         .collect();
     println!("new files: {new:?}");
     assert!(new.contains(&"notes/harmless.md".into()), "{new:?}");
