@@ -287,10 +287,15 @@ fn a_killed_copy_goes_on() {
         while Instant::now() < end && copy.try_wait().unwrap().is_none() {
             thread::sleep(Duration::from_millis(1));
         }
-        if copy.try_wait().unwrap().is_some() {
+        // On Windows a killed copy leaves its `git` behind, and the lock of the store does not go with it: a turn
+        // that raced such a `git` ends with `someone else made commit`. That is no end of the copy; go on.
+        let ended = copy.try_wait().unwrap();
+        if ended.as_ref().is_some_and(|ended| ended.success() || !cfg!(windows)) {
             break;
         }
-        copy.kill().unwrap();
+        if ended.is_none() {
+            copy.kill().unwrap();
+        }
         copy.wait().unwrap();
         kills += 1;
         // Git may not be there yet, or have been stopped in the middle.
@@ -300,7 +305,16 @@ fn a_killed_copy_goes_on() {
         assert!(turn < 300, "it does not go on: {} commits", commits());
     }
     assert!(kills > 5, "it was killed only {kills} times");
-    let said = world.copy(&[]);
+    // A `git` that a killed copy left behind can still commit when the next copy looks. Try again, as a person
+    // would after a copy that says that someone else made a commit.
+    let mut said = world.copy(&[]);
+    for _ in 0..20 {
+        if said.status.success() || !err(&said).contains("someone else made commit") {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+        said = world.copy(&[]);
+    }
     assert!(text(&said).contains("goes up to commit 60"), "{}", text(&said));
     assert_eq!(commits(), 60);
     world.assert_same();
