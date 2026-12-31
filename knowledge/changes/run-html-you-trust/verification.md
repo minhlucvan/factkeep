@@ -251,3 +251,15 @@ The 33 release-walk failures were fixed without weakening any check.
 - **Tests that need assets:** 11 `walk::trial::*` and 7 `walk::parts::*` tests need `pnpm --dir web run trial` and
   `pnpm --dir web run sample` first.
 
+## Release actions, 31 December 2026
+
+- The repository `minhlucvan/factkeep` was made public and the `release` environment was configured with a required
+  reviewer (`minhlucvan`, `prevent_self_review: false`) and a tag policy for `v*` (see "GitHub setup" above).
+- Commit `7ebbc915` was pushed to `origin/main` and `origin/release/0.4.0` (both from `59b9fa52`), and the annotated
+  tag `v0.4.0` was pushed at `7ebbc915`.
+- The tag started the release workflow run [52900870800](https://github.com/minhlucvan/factkeep/actions/runs/52900870800).
+  Its draft job waits for approval in the protected `release` environment; per `docs/releasing.md` a person approves
+  it, downloads and tries the files, then publishes the draft.
+- No crate was published. `cargo publish --workspace --dry-run --locked` still fails on `factkeep-mcp` for the
+  embedded `docs/manual` files (above); the crates.io step is the owner's, with an API token.
+
