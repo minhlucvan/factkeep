@@ -322,7 +322,7 @@ fn admin_is_not_woken_again_and_again_for_nothing() {
     assert_eq!(questions.len(), 2, "{today}");
     assert!(questions[0]["state"]["waiting"].as_str().unwrap().starts_with("stock may only read"), "{today}");
     // Without the pause too, or it would hide that these two still count as work.
-    std::fs::remove_file(someone.home.join(".config/factkeep/told.json")).unwrap();
+    std::fs::remove_file(someone.settings().join("told.json")).unwrap();
     let mut admin = wait();
     sleeps_on(&mut admin);
     // A question under a page is work that it may do.

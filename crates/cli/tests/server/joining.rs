@@ -173,7 +173,8 @@ fn a_refused_computer_hears_what_to_do() {
     }
     let output = waiting.end();
     assert_eq!(output.status.code(), Some(2), "{}", String::from_utf8_lossy(&output.stdout));
-    assert!(!someone.home.join(".config/factkeep/logins.json").exists());
+    let saved = someone.settings();
+    assert!(!saved.join("logins.json").exists());
     assert_eq!(keys(&folder).len(), 1);
 }
 

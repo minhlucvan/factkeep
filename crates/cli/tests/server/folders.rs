@@ -423,7 +423,8 @@ fn a_folder_and_a_store_here() {
         assert!(said.status.success(), "{}", err(&said));
         let round = someone.json(&["folder", "sync", "shop"]);
         assert_eq!(round["sent"], json!(["notes/a.md", "notes/b.gif"]), "{store}");
-        fs::remove_dir_all(someone.home.join(".config/factkeep/folders")).unwrap();
+        let saved = someone.settings();
+        fs::remove_dir_all(saved.join("folders")).unwrap();
         fs::remove_dir_all(someone.work.join("company/notes")).unwrap();
         let round = someone.json(&["folder", "sync", "shop", "company"]);
         assert_eq!(round["written"], json!(["notes/a.md", "notes/b.gif"]), "{store}");
@@ -851,7 +852,8 @@ fn a_folder_of_5000_files() {
     world.sync();
     assert!(everything(&world.company) == before, "every file has its bytes again");
     fs::rename(world.company.join("notes"), world.keeper.work.join("away")).unwrap();
-    fs::remove_dir_all(world.keeper.home.join(".config/factkeep/folders")).unwrap();
+    let saved = world.keeper.settings();
+    fs::remove_dir_all(saved.join("folders")).unwrap();
     let begun = Instant::now();
     let output = world.keeper.run(&["folder", "sync", "shop", "company"]);
     println!("into an empty folder: {:.1} s", begun.elapsed().as_secs_f32());

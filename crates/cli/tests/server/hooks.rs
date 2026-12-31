@@ -83,8 +83,8 @@ fn a_window_without_an_agent_notices_nothing() {
     }
     // Damaged settings are told to whoever runs a command, and not in every window.
     let broken = Someone::new();
-    std::fs::create_dir_all(broken.home.join(".config/factkeep")).unwrap();
-    std::fs::write(broken.home.join(".config/factkeep/agents.json"), "{").unwrap();
+    std::fs::create_dir_all(broken.settings()).unwrap();
+    std::fs::write(broken.settings().join("agents.json"), "{").unwrap();
     assert!(is_silent(&hook(&broken, "session-start", &told)));
     // Neither does the window of an agent, if the server is gone.
     drop(space);

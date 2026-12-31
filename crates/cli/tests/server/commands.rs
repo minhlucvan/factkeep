@@ -31,6 +31,11 @@ impl Someone {
         Self { _temp: temp, home, work, env: Vec::new() }
     }
 
+    /// Where this person's settings are kept: under `APPDATA` on Windows, under `HOME` elsewhere.
+    pub fn settings(&self) -> PathBuf {
+        self.home.join(if cfg!(windows) { "factkeep" } else { ".config/factkeep" })
+    }
+
     pub fn with(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.into(), value.into()));
         self
@@ -189,7 +194,7 @@ fn a_key_is_enough() {
     someone.json(&["add", "team/spend", "--value", "5", "--kind", "asserted"]);
     assert_eq!(someone.json(&["find"])["total"], 1);
 
-    let saved = someone.home.join(if cfg!(windows) { "factkeep" } else { ".config/factkeep" });
+    let saved = someone.settings();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -234,7 +239,7 @@ fn a_key_on_the_command_line_is_refused() {
         assert!(message.contains("history of the shell"), "it must say why: {message}");
         assert!(!message.contains("fk_secret"), "{message}");
     }
-    assert!(!someone.home.join(".config").exists());
+    assert!(!someone.settings().exists());
 }
 
 /// A listener that notes whether anyone sent it a key.

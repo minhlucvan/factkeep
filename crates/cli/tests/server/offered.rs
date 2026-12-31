@@ -107,8 +107,7 @@ fn one_yes_approves_three_things_in_the_name_of_the_person() {
     // The login of a computer, an agent, and a person who may not approve.
     someone.json(&["login", "--as", ADMIN]);
     let read = |name: &str| -> Value {
-        serde_json::from_slice(&std::fs::read(someone.home.join(".config/factkeep").join(name)).unwrap())
-            .unwrap()
+        serde_json::from_slice(&std::fs::read(someone.settings().join(name)).unwrap()).unwrap()
     };
     let first = |all: &Value| all.as_object().unwrap().values().next().unwrap().clone();
     let computer = first(&read("logins.json")["keys"]);

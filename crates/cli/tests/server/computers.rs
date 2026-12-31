@@ -86,7 +86,7 @@ fn a_computer_keeps_no_key_that_decides() {
     let server = folder.serve();
     let ana = Someone::new();
     // A program from before kept the own key.
-    let kept = ana.home.join(if cfg!(windows) { "factkeep" } else { ".config/factkeep" });
+    let kept = ana.settings();
     fs::create_dir_all(&kept).unwrap();
     let old = json!({"last": address(&server), "keys": {address(&server): key}});
     fs::write(kept.join("logins.json"), old.to_string()).unwrap();
@@ -199,7 +199,7 @@ fn an_agent_that_cannot_write_there_hears_what_helps() {
     let key = folder.key("acme", "people/ana", "work").1;
     let server = folder.serve();
     let ana = Someone::logged_in(&server, &key);
-    let kept = ana.home.join(".config/factkeep");
+    let kept = ana.settings();
     let open_to = |mode: u32| {
         for entry in fs::read_dir(&kept).unwrap() {
             fs::set_permissions(entry.unwrap().path(), fs::Permissions::from_mode(mode & 0o600)).unwrap();
@@ -327,7 +327,7 @@ fn an_agent_never_works_as_its_owner() {
 
     // An own key that a program from before kept is that of a person too.
     let old = Someone::new();
-    let kept = old.home.join(if cfg!(windows) { "factkeep" } else { ".config/factkeep" });
+    let kept = old.settings();
     fs::create_dir_all(&kept).unwrap();
     let logins = json!({"last": address(&server), "keys": {address(&server): key}});
     fs::write(kept.join("logins.json"), logins.to_string()).unwrap();

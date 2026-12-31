@@ -123,7 +123,7 @@ impl Mac {
     }
 
     fn settings(&self) -> PathBuf {
-        self.someone.home.join(".config/factkeep/runner.toml")
+        self.someone.settings().join("runner.toml")
     }
 
     fn starts(&self) -> PathBuf {
