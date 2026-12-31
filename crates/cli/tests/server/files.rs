@@ -69,11 +69,14 @@ fn wrong_bytes_leave_nothing() {
         stream
     };
     let mut chunked = start("Transfer-Encoding: chunked\r\n");
-    for _ in 0..3 {
+    // Two pieces fill the largest file that the server takes, and the third goes past it. Send nothing after that
+    // before the refusal is read: on Windows a reset that answers more body can throw the refusal away.
+    for _ in 0..2 {
         let _ = chunked.write_all(b"80000\r\n");
         let _ = chunked.write_all(&large[..0x80000]);
         let _ = chunked.write_all(b"\r\n");
     }
+    let _ = chunked.write_all(b"1\r\nx\r\n");
     Answer::read(chunked, false).unwrap().refused(413, "too_large");
     let mut half = start("Content-Length: 10\r\n");
     half.write_all(&bytes[..5]).unwrap();
