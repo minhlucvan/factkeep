@@ -12,6 +12,8 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
+use serde_json::Value;
+
 const WAIT: Duration = Duration::from_secs(25);
 
 /// A folder of its own for one test, which goes with it.
@@ -181,6 +183,19 @@ fn by_agent(port: u16, (key, space): &(String, String), path: &str, body: &str) 
         body,
     );
     assert!(said.starts_with("HTTP/1.0 200"), "{path}: {said}");
+}
+
+/// The same, and what the server said as JSON.
+fn by_agent_said(port: u16, (key, space): &(String, String), path: &str, body: &str) -> Value {
+    let said = post(
+        port,
+        &format!("/s/{space}{path}"),
+        "application/json",
+        &format!("Authorization: Bearer {key}\r\n"),
+        body,
+    );
+    assert!(said.starts_with("HTTP/1.0 200"), "{path}: {said}");
+    serde_json::from_str(said.split_once("\r\n\r\n").unwrap().1).unwrap()
 }
 
 impl Drop for Place {
@@ -435,8 +450,17 @@ fn notices_come_while_the_window_is_closed_and_show_no_page() {
     let port: u16 = place.told().parse().unwrap();
     // The shell first learns what waits already.
     thread::sleep(Duration::from_secs(4));
-    let page = r#"{"artifacts":[{"key":"shop/peas","saw":null,"artifact":{"_artifact":{"title":"A secret price","body":{"markdown":"12 for each"}}}}]}"#;
-    by_agent(port, &agent, "/v1/team/push", page);
+    // A page that waits for a yes is a draft of a claimed task that needs a yes, not a page pushed at its own address.
+    let asks = r#"{"tasks":[{"name":"peas","title":"Count the peas","goal":"One number","for":"agents/reporter","needs_yes":true}]}"#;
+    by_agent(port, &agent, "/v1/do/task.assign", asks);
+    let claimed = by_agent_said(port, &agent, "/v1/do/task.claim", "{}");
+    let page = serde_json::json!({
+        "held": claimed["held"],
+        "artifacts": [{"key": "shop/peas", "artifact": {"_artifact": {"title": "A secret price", "body": {"markdown": "12 for each"}}}}],
+        "note": "Done",
+        "done": true,
+    });
+    by_agent(port, &agent, "/v1/team/push", &page.to_string());
     wait("no notice came", || place.read("notes").contains("notice: reporter asks for your yes"));
     assert!(
         !place.read("notes").contains("secret") && !place.read("notes").contains("12 for"),

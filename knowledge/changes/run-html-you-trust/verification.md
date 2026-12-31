@@ -97,7 +97,9 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   ```
 
   Before the Tauri crate cache was restored, the same command printed `not run: the lint and the tests of desktop/,
-  because the packages of Tauri are not on this computer`; that branch was observed too.
+  because the packages of Tauri are not on this computer`; that branch was observed too. The 13 packed-app tests were
+  also run separately on 31 December 2026: 13 passed, 0 failed (see
+  `knowledge/changes/open-in-a-window/verification.md`).
 
 ## Known limits and what was not run
 

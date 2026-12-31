@@ -183,15 +183,39 @@ verify passed
 ```
 
 So the desktop fmt/clippy/test steps now run inside `cargo xtask verify`, and the full command exits 0. The only
-remaining "not run" line is the packed-app walks: the 13 tests in `desktop/tests/packed.rs` are still ignored and were
-not run.
+remaining "not run" line is the packed-app walks: the 13 tests in `desktop/tests/packed.rs` are ignored by `verify` and
+were run separately, below.
+
+### Packed-app tests, 31 December 2026
+
+After the desktop check was included, the 13 packed-app tests were run as well. The release CLI and trial app were built:
+
+```text
+cargo build --release --locked -p factkeep
+desktop/pack.sh target/release/factkeep --trial
+FACTKEEP_APP=... cargo test --manifest-path desktop/Cargo.toml --locked --offline --test packed -- --ignored --test-threads=1
+```
+
+```text
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 91.67s
+```
+
+One test's setup was corrected first: `notices_come_while_the_window_is_closed_and_show_no_page` pushed an ordinary
+proposed page, which is Today's `news`, not a waiting `yes`; it now assigns a task with `needs_yes: true`, claims it, and
+hands in the draft, which is what waits for a yes. No desktop source change was needed. The 13 passing tests cover the
+packed-app server start/watch/stop, window addresses and no rights, first start, quit question and notices.
+
+Still not run: the real 0.3.0 server in both orders (2.2), the menu and a click on the Dock icon (2.4), the actual system
+folder chooser (2.5; the trial answers it), and 3.3 two hours of use.
 
 ### Not run
 
-- **The 13 packed-app tests in `desktop/tests/packed.rs`** (the scenarios of 2.2–2.5): they need `FACTKEEP_APP` from `desktop/pack.sh --trial`, which builds `--release` and runs `codesign`, and they start the app GUI. Release/signing artifacts and GUI runs were out of scope, so they compile and are skipped as ignored. Thus the packed scenarios for server start/watch/stop, the window, menu/quit/notices and first start, and the real 0.3.0 server in both orders, are still unverified.
-- **The two hours of use and the packed-app walks** remain not run; full `cargo xtask verify` itself has now run with the desktop steps (above).
+- **The real 0.3.0 server in both orders** (2.2), **the menu and the Dock icon** (2.4), and **the actual system folder
+  chooser** (2.5; the trial answers it) were not exercised. The packed-app tests for the surrounding paths now pass
+  (above).
 - **3.3 two hours of use**, owner trials, signing, updates and any release build — not run.
-- The `desktop/` check still prints its blind spot: the walks of the packed app are not run here.
+- The `desktop/` check still prints its blind spot: the walks of the packed app are not part of `verify`; they were run
+  separately (above).
 
 ### Disk
 
