@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -24,6 +24,9 @@ const LOOK: Duration = Duration::from_millis(20);
 const TO_END: Duration = Duration::from_secs(10);
 /// So long is waited for the last words after the end.
 const LAST_WORDS: Duration = Duration::from_secs(2);
+/// So long the output must be still after the guard ended, before what the script wrote is taken.
+/// On Windows a program that the script left behind can keep the output open after the guard has ended.
+const QUIET: Duration = Duration::from_millis(500);
 
 /// What a script needs of the computer beside `PATH`. On Windows, a program does not start without some of them.
 const NEEDED: &[&str] = if cfg!(windows) { &["PATH", "SystemRoot", "PATHEXT", "COMSPEC"] } else { &["PATH"] };
@@ -88,13 +91,19 @@ pub fn watch(what: &str, plan: &Plan, limit: Duration, answers: bool) -> Result<
     if let Some(from) = guard.stdout.take() {
         let last = Arc::clone(&last);
         thread::spawn(move || {
-            let mut all = Vec::new();
             if answers {
-                from.take(MOST as u64 + 1).read_to_end(&mut all).ok();
+                let mut from = from.take(MOST as u64 + 1);
+                let mut part = [0; 8192];
+                // Each piece goes on at once: on Windows a program that the script left behind can keep its
+                // output open after the guard has ended, and then the end of the output never comes.
+                while let Ok(size @ 1..) = from.read(&mut part) {
+                    if tell.send(part[..size].to_vec()).is_err() {
+                        return;
+                    }
+                }
             } else {
                 keep_last(from, &last);
             }
-            tell.send(all).ok();
         });
     }
     let (ended, has_ended) = channel();
@@ -107,11 +116,13 @@ pub fn watch(what: &str, plan: &Plan, limit: Duration, answers: bool) -> Result<
     }
 
     let end = Instant::now() + limit;
-    let mut answer: Option<Vec<u8>> = None;
+    let mut answer: Vec<u8> = Vec::new();
     let mut wrong = None;
     let status = loop {
-        answer = answer.or_else(|| told.try_recv().ok());
-        if answer.as_ref().is_some_and(|answer| answer.len() > MOST) {
+        while let Ok(piece) = told.try_recv() {
+            answer.extend(piece);
+        }
+        if answer.len() > MOST {
             wrong = Some(format!("{what} answered with more than 1 MB"));
             break None;
         }
@@ -129,7 +140,25 @@ pub fn watch(what: &str, plan: &Plan, limit: Duration, answers: bool) -> Result<
     drop(lifeline);
     let status = status.or_else(|| stop(&mut guard));
     has_ended.recv_timeout(LAST_WORDS).ok();
-    let answer = answer.or_else(|| told.recv_timeout(LAST_WORDS).ok()).unwrap_or_default();
+    // Take what the script answered before it ended. On Windows the output may stay open after the guard has ended,
+    // because a program that the script left behind holds it: then take what came once it has been still for a moment.
+    let until = Instant::now() + LAST_WORDS;
+    let mut still = (!answer.is_empty()).then(Instant::now);
+    loop {
+        match told.try_recv() {
+            Ok(piece) => {
+                answer.extend(piece);
+                still = Some(Instant::now());
+            }
+            Err(TryRecvError::Disconnected) => break,
+            Err(TryRecvError::Empty) => {
+                if still.is_some_and(|then| then.elapsed() >= QUIET) || Instant::now() >= until {
+                    break;
+                }
+                thread::sleep(LOOK);
+            }
+        }
+    }
     let code = status.and_then(|status| status.code()).unwrap_or(1);
     let wrong =
         wrong.or_else(|| (answer.len() > MOST).then(|| format!("{what} answered with more than 1 MB")));

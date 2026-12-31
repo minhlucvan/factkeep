@@ -550,6 +550,22 @@ fn nothing_goes_on_after_an_answer() {
     assert!(cfg!(windows) || is_still(&beat), "the child goes on");
 }
 
+/// A script that started a child which left the group of the script still answers while the child keeps the
+/// output of the script open. On Windows every child that a script started is such a child.
+#[cfg(unix)]
+#[test]
+fn an_answer_comes_while_a_child_keeps_its_output_open() {
+    let folder = tempfile::tempdir().unwrap();
+    let beat = folder.path().join("beat");
+    let script =
+        with_a_child(&beat, ", start_new_session=True").replace("time.sleep(60)\n", "time.sleep(1)\n") + BEST;
+    let shop = Shop::ready("", &script);
+    let task = shop.ask();
+    assert_eq!(shop.run()["answered"], 1);
+    assert_eq!(shop.answer(&task)["answer"]["facts"][0]["value"], 410);
+    assert!(!is_still(&beat), "the child goes on");
+}
+
 /// The same without a server, on a store in a file.
 #[test]
 fn a_store_in_a_file_has_tools_too() {
