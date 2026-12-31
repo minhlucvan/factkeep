@@ -1,5 +1,7 @@
 // The films of the README, one job each, as in SCRIPT.md. All of them happen in the invented vault in companies/fernhill.mjs. What an
 // agent does is written here, because no model is there to find the words, and it goes to the server with the login of that agent.
+import fs from 'node:fs';
+
 import { box } from './box.mjs';
 import { book } from './book.mjs';
 
@@ -60,6 +62,110 @@ const SHOW = `1. **Book the stand.** 900 for three days. They want to know befor
 `;
 
 const SUPPLIERS = ['ardent-cells', 'kiteline-cases', 'lowfield-sensors', 'marlow-cartons'];
+const VIEW_FILE = [
+  'view = 1',
+  'title = "Who we buy from"',
+  '',
+  '[read.suppliers]',
+  'below = "notes/suppliers"',
+  'fields = ["title"]',
+  'sort = { property = "title" }',
+  '',
+  '[work.count]',
+  'of = "suppliers"',
+  'how = "count"',
+  '',
+  '[[show]]',
+  'look = "number"',
+  'value = "{count}"',
+  'label = "suppliers"',
+  '',
+  '[[show]]',
+  'look = "table"',
+  'rows = "suppliers"',
+  '',
+].join('\n');
+const VIEW_MINE = VIEW_FILE.replace('Who we buy from', 'My suppliers');
+/** A view in HTML that brings its own library, so it names no address. */
+const HTML_VIEW = {
+  'view.toml': [
+    'view = 1',
+    'title = "Where our parts come from"',
+    '',
+    '[read.suppliers]',
+    'below = "notes/suppliers"',
+    'fields = ["title"]',
+    '',
+    '[[show]]',
+    'look = "html"',
+    'file = "index.html"',
+    '',
+  ].join('\n'),
+  'README.md': "# Where our parts come from\n\nOur suppliers, drawn by the view's own library. It reads the names of all suppliers.\n",
+  'index.html': [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head>',
+    '  <meta charset="utf-8">',
+    '  <title>Where our parts come from</title>',
+    '  <link rel="stylesheet" href="style.css">',
+    '</head>',
+    '<body>',
+    '  <h1>Where our parts come from</h1>',
+    '  <p id="status">Reading the suppliers…</p>',
+    '  <ul id="parts"></ul>',
+    '  <script type="module" src="app.js"></script>',
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n'),
+  'style.css': [
+    'body { font: 16px/1.4 system-ui, sans-serif; margin: 1.5rem; color: #1d2b24; background: #fff; }',
+    'h1 { font-size: 1.35rem; margin: 0 0 .25rem; }',
+    '#status { color: #555; margin: 0 0 1rem; }',
+    'ul { list-style: none; padding: 0; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }',
+    'li { border: 1px solid #cfd8d2; border-left: 5px solid #2f9e5b; border-radius: .5rem; padding: .75rem .9rem; background: #f6faf7; font-weight: 600; }',
+    '',
+  ].join('\n'),
+  'lib.js': [
+    '/** Tiny local library: read the cells of a row and draw one card for each supplier. */',
+    'export const names = (read) => (read.rows ?? []).map((row) => row.cells?.[0]?.words?.[0] ?? "");',
+    '',
+    'export function cards(read) {',
+    '  return names(read).map((name) => {',
+    '    const li = document.createElement("li");',
+    '    li.textContent = name;',
+    '    return li;',
+    '  });',
+    '}',
+    '',
+  ].join('\n'),
+  'app.js': [
+    'import { cards } from "./lib.js";',
+    '',
+    'const list = document.querySelector("#parts");',
+    'const status = document.querySelector("#status");',
+    '',
+    'function draw(read) {',
+    '  list.replaceChildren(...cards(read));',
+    '  status.textContent = `${read.rows.length} suppliers`;',
+    '}',
+    '',
+    'async function refresh() {',
+    '  try {',
+    '    draw(await factkeep.read("suppliers"));',
+    '  } catch (error) {',
+    '    status.textContent = "The suppliers cannot be read now.";',
+    '  }',
+    '}',
+    '',
+    'await refresh();',
+    'factkeep.on("suppliers", refresh);',
+    '',
+  ].join('\n'),
+};
+
+
 const BUY = 'notes/processes/how-we-buy', SHORTER = '1. Look what is left, and what open offers need.\n2. Order for two months.\n3. Over 500, Ana says yes first.';
 /** The agent that the app asked, as the page names it. */
 const asked = async o => (await o.said('[data-suggested] footer span')).split(':')[0].toLowerCase();
@@ -284,6 +390,73 @@ export const flows = [
           await world.does('keeper', 'question.reply', { held, text: 'If a sensor fails, a new one within two days, free until the end of June. Tom comes for a day. All 60 are there before 15 February.', rests_on: [await of(MEETING), await of(OFFER)] });
           await o.see('within two days'); await o.w(1500); await o.still(); } },
       { seconds: 2.6, words: 'You look it up.', play: async o => { await o.press({ css: 'main a', has: 'North Quay, 18 November' }, 300); await o.see('We promised'); await o.w(900); await o.still(); } },
+    ] },
+
+  { id: 'views', first: 'See it at a glance.', who: 'You say: “Show me who we buy from.”', last: 'A view,<br>and a copy of your own.', note: NOTE,
+    needs: ['/v1/do/view.save', '/v1/do/view.approve'],
+    see: 'A view of the four suppliers waits for Ana\'s yes. She approves it and sees the count and the table, then keeps a copy of her own that nobody else sees.',
+    before: async o => {
+      const { world } = o;
+      await world.does('ana', 'view.save', { view: 'views/who-we-buy-from', file: VIEW_FILE, words: '# Who we buy from\n\nThe four firms that supply our parts.\n' });
+      await o.open('/pages/views/who-we-buy-from'); await o.see('waits for your yes');
+    },
+    beats: [
+      { seconds: 3.2, words: 'A view waits for your yes.',
+        play: async o => { await o.w(800); await o.still(); } },
+      { seconds: 3.4, words: 'You read it, and approve.', face: true,
+        play: async o => {
+          await o.press({ css: 'button', is: 'Approve' }, 400);
+          await o.until('the view shows its rows', () => o.fr("return document.querySelector('#main').innerText.includes('Ardent Cells') && !document.querySelector('#main').innerText.includes('waits for your yes')"), 10000);
+          await o.w(900); await o.still();
+        } },
+      { seconds: 3.4, words: 'A copy only for you. Nobody else sees it.',
+        before: async o => {
+          const { world } = o;
+          await world.does('ana', 'view.save', { view: 'views/who-we-buy-from', file: VIEW_MINE, words: '# My suppliers\n', only_for_me: true });
+          await o.open('/pages/views/who-we-buy-from'); await o.see('Yours');
+        },
+        play: async o => { await o.w(800); await o.still(); } },
+    ] },
+
+  { id: 'trusted-html', first: 'Run HTML<br>that you trust.', who: 'It runs only when you say so.', last: 'Yours to run,<br>and yours to stop.', note: NOTE,
+    needs: ['/v1/do/view.approve', '/v1/do/trust.set'],
+    see: 'A view in HTML shows without scripts. Ana reads its question, runs it for everybody, and the view draws the suppliers. Stop ends it, and Take it back takes trust away.',
+    before: async o => {
+      const { world } = o, dir = world.dir + '/tmp/supplier-map';
+      fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+      for (const [name, text] of Object.entries(HTML_VIEW)) fs.writeFileSync(`${dir}/${name}`, text);
+      world.run(['artifact', 'put', 'views/supplier-map', dir, '--title', 'Where our parts come from']);
+      const { version } = await world.page('views/supplier-map');
+      await world.does('ana', 'view.approve', { view: 'views/supplier-map', version });
+      await o.open('/pages/views/supplier-map'); await o.see('Run it');
+    },
+    beats: [
+      { seconds: 3.2, words: 'A view in HTML shows without its scripts.',
+        play: async o => { await o.w(900); await o.still(); } },
+      { seconds: 4, words: 'It asks what it may call or load.', face: true,
+        play: async o => {
+          await o.press({ css: 'button', is: 'Run it' }, 350);
+          await o.see('Do you trust this view?');
+          await o.w(1200); await o.still();
+        } },
+      { seconds: 5, words: 'You run it for everybody.',
+        play: async o => {
+          await o.press({ css: 'button', is: 'Run it for everybody' }, 350);
+          await o.until('the view runs for everybody', async () => (await o.world.ask('ana', '/v1/trust/script?key=views/supplier-map&version=1')).runs === true, 6000);
+          await o.see('Its scripts run.');
+          await o.until('the view frame is there', () => o.fr("return !!document.querySelector('iframe[src*=\"/frame/\"]')"), 6000);
+          await o.w(2200);
+          await o.fr("document.querySelector('#scroll').scrollBy(0, 250)"); await o.w(500); await o.still();
+        } },
+      { seconds: 4.2, words: 'Stop ends it. Take it back takes trust away.',
+        play: async o => {
+          await o.press({ css: 'button', is: 'Stop' }, 300);
+          await o.see('Its scripts are stopped.');
+          await o.w(900); await o.still();
+          await o.calm({ css: 'button', is: 'Take it back' });
+          await o.see('Its scripts are off.');
+          await o.w(700);
+        } },
     ] },
 
   { id: 'keys', noMouse: true, most: 4e6, scale: 1.2, first: 'A day<br>without a mouse.', who: 'G T is Today. Y is yes.', last: 'All of it with keys.<br>All of it with a mouse too.', note: NOTE,

@@ -30,6 +30,8 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 - **The demo space has views.** It now has a trusted HTML view that draws the varieties with its own local library, and a low-stock table that Ana also keeps only for herself. [The demo space](crates/example/README.md#the-demo-space).
 
+- **The README shows the new views in motion.** Two new films: a view waits for a yes and is kept as a copy only for you; a view in HTML shows without scripts, asks what it may call or load, runs, and can be stopped. [See it at a glance](README.md#see-it-at-a-glance) and [Run HTML you trust](README.md#run-html-you-trust).
+
 - A page is there faster: the app asks for it as soon as the pointer or the keyboard rests on its link.
 
 - **An agent can no longer move a page to where other mandates work,** because there more could count without your yes. It gets a 403 with the names of these mandates. People move pages as before.

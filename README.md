@@ -40,6 +40,8 @@ To try it on an invented company, run the [demo space](crates/example/README.md#
 - **Use the app without a mouse.** `?` shows the keys that work where you are. Select whole parts of a page, ask an agent for other words, and make a macro do several changes. [The keys](docs/keys.md).
 - **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. [The desktop app](docs/desktop.md).
 
+**See the new views in motion:** [See it at a glance](#see-it-at-a-glance) and [Run HTML you trust](#run-html-you-trust).
+
 ## What people use it for
 
 ### Bring your vault in
@@ -160,6 +162,30 @@ More: [what is out of date says so](docs/out-of-date.md).
 </picture>
 
 More: [comments](docs/comments.md), or [let an agent write it down](docs/brief.md).
+
+### See it at a glance
+
+**You say:** "Show me who we buy from."
+
+**You get** a view of the four suppliers, with a count. It waits for your yes. After you approve it, you can keep a copy with words of your own only for yourself: nobody else sees it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/views.png">
+  <img src="docs/pictures/views.gif" loading="lazy" alt="A view of the four suppliers waits for Ana's yes. She approves it, sees the count and the table, then keeps a copy of her own that nobody else sees.">
+</picture>
+
+More: [Views](docs/views.md), and [a view only for you](docs/views.md#a-view-only-for-you).
+
+### Run HTML you trust
+
+**You get** a view in HTML that shows at once without its scripts. **Run it** asks what it reads, what it may call or load, and that it can send what it reads by making its frame go to another address. **Run it for everybody** runs it; **Stop** ends it, and **Take it back** takes trust away.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/trusted-html.png">
+  <img src="docs/pictures/trusted-html.gif" loading="lazy" alt="A view in HTML shows without scripts. Ana reads the question, runs it for everybody, and the view draws the suppliers in cards. Stop ends it, and Take it back takes trust away.">
+</picture>
+
+More: [Trusted HTML](docs/trusted-html.md).
 
 <!-- DeepAgent: from here to "end of DeepAgent" can be taken out in one piece. -->
 ## DeepAgent: an agent without an open window

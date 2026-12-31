@@ -43,12 +43,16 @@ door = http.createServer((q, a) => {
   const file = app && q.url.startsWith('/built/') && path.join(app, path.basename(q.url.split('?')[0]));
   if (file && fs.existsSync(file)) { a.writeHead(200, { 'content-type': TYPE[file.split('.').pop()] ?? 'application/octet-stream' }); return fs.createReadStream(file).pipe(a); }
   const headers = { ...q.headers, host: `127.0.0.1:${SERVER}` }; for (const n of ['origin', 'referer']) if (headers[n]) headers[n] = headers[n].replace(/127\.0\.0\.1:\d+/, `127.0.0.1:${SERVER}`);
+  // A sandboxed trusted frame asks for its client script without the cookie of the app; the film gives that folder the key.
+  if (q.url.startsWith('/built/')) headers.authorization = `Bearer ${world.keys[flow.me ?? world.me]}`;
   const into = q.url === '/film-in' && 'to=%2F&key=' + encodeURIComponent(world.keys[flow.me ?? world.me]);
   if (into) Object.assign(headers, { 'content-type': 'application/x-www-form-urlencoded', 'content-length': into.length, origin: `http://127.0.0.1:${SERVER}` });
   const page = (q.headers.accept ?? '').includes('text/html'); if (page) delete headers['accept-encoding'];
   const on = http.request({ host: '127.0.0.1', port: SERVER, method: into ? 'POST' : q.method, path: into ? '/sign-in' : q.url, headers }, r => {
     const own = { ...r.headers }; delete own['x-frame-options'];
-    if (own['content-security-policy']) own['content-security-policy'] = own['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors http://127.0.0.1:${STAGE}`);
+    // A trusted frame is its own origin, so it asks for its client script without that origin. The film lets the built files in.
+    if (q.url.startsWith('/built/')) delete own['cross-origin-resource-policy'];
+    if (own['content-security-policy']) own['content-security-policy'] = own['content-security-policy'].replace("frame-ancestors 'none'", `frame-ancestors http://127.0.0.1:${STAGE}`).replace("frame-ancestors 'self'", `frame-ancestors 'self' http://127.0.0.1:${STAGE}`);
     if (own.location) own.location = own.location.replace(':' + SERVER, ':' + DOOR);
     if (!app || !(own['content-type'] ?? '').includes('text/html')) { a.writeHead(r.statusCode, own); return r.pipe(a); }
     let s = ''; r.setEncoding('utf8'); r.on('data', d => s += d); r.on('end', () => {

@@ -200,3 +200,14 @@ updated. They found blockers, so **nothing was pushed to main and no tag was mad
   17 checks; specs 83/0; desktop steps ran), the ignored demo test passed (1 passed, 0 failed), and the trusted web
   tests passed 19 of 19.
 
+## Release films, 31 December 2026
+
+Two new user stories were scripted in `docs/film/story.mjs` and recorded in the real program into `docs/pictures`:
+`views` (14.8 s; 0.91 MB GIF, 83 KB still) and `trusted-html` (21.2 s; 1.54 MB GIF, 132 KB still). The stories are
+rows in `docs/film/SCRIPT.md`, and `README.md` embeds both under "See it at a glance" and "Run HTML you trust".
+The `trusted-html` question on screen carries the new accepted-limit line.
+
+`docs/film/film.mjs` needed three film-only proxy changes for a trusted frame nested in the stage: the session key for
+`/built/` requests, no `Cross-Origin-Resource-Policy` for those built files, and `frame-ancestors 'self' <stage>`.
+The app and the server are unchanged. Both films ran without page errors.
+

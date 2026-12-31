@@ -42,6 +42,8 @@ No runner starts for a picture. The page of the agent `buyer` shows a computer t
 
 A script plays the agents: what they say and hand in stands in `story.mjs`. It may do nothing else with the login of an agent, and `world.mjs` refuses it. **What the program says comes from the program:** out of date, not taken, waits for you, stopped.
 
+Inside a film the app is framed by the stage, so the proxy gives a trusted frame's client its key and drops the same-origin rule for the built files; the program itself is unchanged.
+
 Three things on the picture are not the app: the words below it, the list of the folder at the left, and the window of the agent. The film draws them. The list is read from the real folder at that moment, and the text in the window is what the real program printed, with lines left out where it shows "…".
 
 In the film `deepagent-work` a real runner starts the agent behind the wall of macOS, and ends it at Stop. Only the agent is a script, `box/stand-in`: it has no model, no key and no cost. `box.mjs` first lets the program try its walls, and there is no film if one does not hold. This film needs a Mac. Long waits are cut.

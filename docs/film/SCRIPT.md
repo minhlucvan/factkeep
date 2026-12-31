@@ -13,6 +13,8 @@ One film for each job in the README. Each has the job as its title, the sentence
 | hire | "I need someone who looks after our suppliers." | Members, "New agent", what it takes care of, the handbook, the yes | To record again: the page is new |
 | true-docs | Nothing: a price changes | The page that an agent made from it says that it is out of date. The person gives a task for the new text and approves it | Recorded |
 | ask | "What did we promise this customer?" | A comment on the page of the customer, the answer with its pages | Recorded |
+| views | "Show me who we buy from." | A view of the four suppliers waits for a yes. Ana approves it, sees the count and the table, and keeps a copy only for herself | Recorded |
+| trusted-html | "Run it only when I say so." | A view in HTML shows without scripts. Ana reads the question, runs it for everybody, and the view draws the suppliers in cards. Stop ends it, and Take it back takes trust away | Recorded |
 | keys | "G T is Today. Y is yes." | A day without a mouse: a report is read and approved, work goes to the team, one change is done again on three pages, an agent makes a text shorter, the work comes back, and the graph | Played on the screens for 0.4 over an older program. Record it with the program of 0.4 |
 | deepagent-work | "Only the battery, please." | An agent compares the suppliers. Its steps, Stop, one sentence from the person, the answer | Written, not played. It waits for the word of the owner |
 
