@@ -261,10 +261,11 @@ fn most_at_once() -> usize {
 /// worked on at the same time.
 const HELD: Duration = Duration::from_millis(400);
 /// How long a quick request may take while searches of programs are held. A held search keeps its place for about half
-/// a second, and many stand in the line before a program's search, so one that waited for them would take far longer.
-/// On a busy runner four quick requests can take about half a second without waiting for anything (one macOS run took
-/// 412 ms), so allow 900 ms on every system; HELD remains the window for what is held.
-const QUICK: Duration = Duration::from_millis(900);
+/// a second, and forty of them stand in the line before a program's search: one that waited for them takes about ten
+/// seconds on a four-core computer and about two and a half on a ten-core one. On a busy runner the quick requests
+/// alone can take about a second (one Windows run took 1.01 s for a page, one macOS run 412 ms for four requests), so
+/// allow 3 s on Windows and 1.5 s elsewhere; HELD remains the window for what is held.
+const QUICK: Duration = if cfg!(windows) { Duration::from_millis(3000) } else { Duration::from_millis(1500) };
 
 /// Two spaces ask, because each has a line of its own, and what works at once is counted for all of them together.
 /// Scenario: server: Many agents search at once
