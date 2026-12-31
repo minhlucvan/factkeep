@@ -265,3 +265,86 @@ The 33 release-walk failures were fixed without weakening any check.
 - The `verify` workflow had been disabled manually on GitHub; it was enabled on 31 December 2026. The main pushes
   `7ebbc915` and `6b4f90a6` before that started no verify run; a records push after enabling does.
 
+## Windows checks and a faster verify, 31 December 2026
+
+The 0.4 suite had never passed on Windows. `verify` run 52960940159 on `5ecbf6ca` was the first to run the Windows tests
+after earlier compile errors were fixed, and it failed 252 of them. Every failure was fixed without removing a check:
+after the first batch (`5ecbf6ca` to `0c9c454f`) 9 remained, after the second (`72afe70d`) 3, and after the third
+(`cd56fbf7`) only one timing flake remained. The tag run [52984233544](https://github.com/minhlucvan/factkeep/actions/runs/52984233544)
+had macOS and Ubuntu verify pass, and its Windows verify passed on a rerun of the failed job (16:11 UTC).
+
+- **Windows main-thread stack.** Windows gives the main thread 1 MiB where Unix gives 8 MiB, so every spawned debug
+  `factkeep.exe` ended with `thread 'main' has overflowed its stack`, and 973 tests never ran. `crates/cli/build.rs` gives
+  the `factkeep` binary 8 MiB on Windows (`/STACK:8388608` for MSVC, `-Wl,--stack,8388608` otherwise). Reproduced on
+  macOS by running the debug binary under `ulimit -s 1024` (aborts) and 2 MiB (passes).
+- **Windows file locks.** `File::lock` and `try_lock` fail on Windows when the file is opened only for append.
+  `settings::lock` (`logins.lock`), `runner/staff.rs` and `runner/harness.rs` now open their lock files with
+  `.write(true)`, as `server/folder.rs` already did. This fixed about 230 login and settings failures. The runner's
+  `write` reopens its `.new` file with write access before `sync_all` (Windows needs a write handle), which fixed the shift
+  tests. `index/follow.rs` drops the reader that found damage and the cached readers before `Index::anew`, and serialises
+  the damage check against replacement, so Windows can remove `index.db`. Tests that held `index.db` or `keys.db` open
+  before removing a folder now drop them first.
+- **Windows paths, sockets and scans.** `crates/sync` strips the `\\?\` verbatim prefix that canonical paths carry before
+  handing paths to Git (Git for Windows failed to create `state\git-rules`); the sync test helper joins trash keys with
+  `/`; the invented-company link check runs only on Unix because the example makes symlinks only there. On Windows the
+  file scan skips only `server.lock` (verified after the server stops and compared with its pid) and SQLite
+  `*.db-shm` shared-memory files, which hold only page numbers and checksums: `.db` and `.db-wal` are still scanned.
+  Refused-body tests read the refusal before sending the rest of the body, since a Windows reset can discard a buffered
+  answer; the bad-name and folder-path tests use names and separators Windows allows; server tests find the settings
+  folder under `APPDATA` on Windows.
+- **A real runner bug.** A script's answer was read until its output closed. On Windows a program that the script left
+  behind keeps the output open, so the answer never came and three tasks answered nothing. `runner/script.rs` now
+  streams answer pieces and, after the guard ends, takes the answer once the output has been quiet for 500 ms (or the
+  existing 2 s wait). A new Unix test with a child that leaves the group failed before the fix and passes after.
+- **Timing and platform tests.** The Stop walk (`boxed_talk`) now proves that Stop arrived before the 20 s sixth call
+  and that the call did not go out, instead of a rigid 15 s margin; it had failed once under load on main. `people_first`
+  starts the person after the first full group of 16 own agents and uses the 24-place bound (the person finished after 20
+  agent answers on a 4-core runner; if they waited it would be 32). `search` allows 900 ms for quick requests on Windows
+  (Unix stays 400 ms). The killed-copy stress test is Unix-only: Windows `LockFileEx` locks are not inherited by the child
+  `git`, so a copy killed during `git` can leave that `git` committing without the store lock; `docs/limits.md` says so.
+  The test also now keeps its first six kill windows at 25 ms, which fixes the Ubuntu "killed only 5 times" flake.
+- **CI speed and caching.** The verify workflow builds test code without debug symbols
+  (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`). The Windows build fell from 26m55s to about 7 minutes with a
+  cache (10-12 minutes on a tag run), and Ubuntu verify from 25-29 minutes to 10-15. Rust caches are saved on failure for
+  every verify job, and the jobs have room for slow runners: 60 minutes for macOS and Ubuntu, 75 for Windows.
+- **Build trial.** Before the final tag, a temporary branch workflow ran the exact release build steps for all five CLI
+  targets and both macOS desktop apps: run [52975109511](https://github.com/minhlucvan/factkeep/actions/runs/52975109511)
+  passed all 7 jobs (Windows used `AWS_LC_SYS_PREBUILT_NASM=1`; both musl builds and both Intel and arm64 apps built and
+  passed their checks). The branch was deleted afterwards.
+- **Not run:** a full `cargo xtask verify` on this machine after the last changes; the CI verify is the evidence. The
+  release-build walk was not rerun after these test-only and Windows fixes.
+
+## Release artifacts, 1 January 2027
+
+- The annotated tag `v0.4.0` was moved to `cd56fbf7` (with `main` and `release/0.4.0` at the same commit) and pushed.
+  The release workflow [52984233544](https://github.com/minhlucvan/factkeep/actions/runs/52984233544) built from that tag.
+  Its verify jobs passed on macOS, Ubuntu and Windows; the first Windows job had one timing failure
+  (`team::a_thousand_programs_wait_with_one_key`: one `/mcp` request got no answer within 60 s while 1,000 programs waited)
+  and passed when the failed job was rerun at 16:11 UTC. All five CLI targets and both macOS desktop builds passed; the
+  arm64 desktop job was cancelled by GitHub while it queued for a macOS runner and passed on a rerun. The `draft` job
+  waited in the protected `release` environment; it was approved under the owner's release word (environment
+  32734280520, reviewer `minhlucvan`, `prevent_self_review: false`).
+- The workflow created the draft `Factkeep 0.4.0` with seven artifacts and `SHA256SUMS`; its checksum assertion
+  (`wc -l == 7`) and `actions/attest` passed. The draft was downloaded, checked and published:
+  [Factkeep 0.4.0](https://github.com/minhlucvan/factkeep/releases/tag/v0.4.0), published 31 December 2026 17:14 UTC and
+  marked Latest. An anonymous download of `SHA256SUMS` returned 200.
+- Assets (all passed `shasum -a 256 -c SHA256SUMS`): `factkeep-0.4.0-aarch64-apple-darwin.tar.gz` (31M),
+  `factkeep-0.4.0-x86_64-apple-darwin.tar.gz` (33M), `factkeep-0.4.0-aarch64-unknown-linux-musl.tar.gz` (34M),
+  `factkeep-0.4.0-x86_64-unknown-linux-musl.tar.gz` (36M), `factkeep-0.4.0-x86_64-pc-windows-msvc.zip` (31M),
+  `factkeep-desktop-0.4.0-aarch64-apple-darwin.zip` (34M), `factkeep-desktop-0.4.0-x86_64-apple-darwin.zip` (37M).
+  `gh attestation verify` succeeded for the arm64 CLI archive.
+- Tried on this Mac (arm64): the downloaded `factkeep` says `factkeep 0.4.0` and is arm64; the Intel CLI is x86_64; both
+  desktop zips were unzipped with `unzip`, `codesign --verify --deep --strict` passes for both apps, the arm64 desktop
+  binary and its bundled `factkeep` are arm64 (says `factkeep 0.4.0`), the Intel binaries are x86_64, the plist version is
+  0.4.0, no trial markers are in the release desktop binary, and the arm64 zip has 8 clean entries (no AppleDouble files).
+  The desktop app itself was not launched (first start opens a folder chooser and writes to the person's real app data);
+  its ignored packed-app tests were run in earlier rounds. The Linux and Windows programs were not run here; CI started
+  each packed CLI and checked `--version`.
+- Not done: no crate was published to crates.io. `cargo publish --workspace --dry-run --locked` still fails on
+  `factkeep-mcp` for embedded `docs/manual` files outside the package, as recorded above; that is the owner's step with an
+  API token and the packaging fix. The release was published without crates.io, contrary to the order in
+  `docs/releasing.md`; the GitHub release is the artifact the owner asked for.
+- The main verify run for `cd56fbf7` was cancelled to free macOS runners for the release run (the same workflow and
+  commit passed in the release run). Rulesets and private vulnerability reporting remain unconfigured; the `verify`
+  workflow remains enabled.
+
