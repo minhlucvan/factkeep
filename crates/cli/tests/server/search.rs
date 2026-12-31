@@ -315,16 +315,18 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
         });
         until_one_ended(&ended);
         open("while some search and others wait");
+        // Told that the index is behind, and so before it went on. Join the person while the writers still hold the
+        // index: on a slow runner the request could otherwise begin only after the rollback and see an index that
+        // had caught up in the meantime.
+        let (status, took) = person.join().unwrap();
+        let in_time = status == 503 && took < Duration::from_secs(3);
+        assert!(in_time, "a person stood in the line of the agents: {status} after {took:?}");
         // Long enough for the next ones to have had their turn.
         thread::sleep(3 * HELD);
         let stopped = Instant::now();
         for writer in writers {
             writer.execute_batch("ROLLBACK").unwrap();
         }
-        // Told that the index is behind, and so before it went on.
-        let (status, took) = person.join().unwrap();
-        let in_time = status == 503 && took < Duration::from_secs(3);
-        assert!(in_time, "a person stood in the line of the agents: {status} after {took:?}");
         let ends: Vec<(u16, Instant)> = all.into_iter().map(|one| one.join().unwrap()).collect();
         assert!(ends.iter().all(|(status, _)| [200, 503].contains(status)), "{ends:?}");
         let first = ends.iter().map(|(_, at)| *at).min().unwrap();
