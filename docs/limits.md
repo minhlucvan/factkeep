@@ -91,6 +91,7 @@ The names of fields and settings can still change before 1.0. The [changelog](..
 - **A public date stays when you change a value by hand.** The commands clear it. In your editor, correct the date in the note as well, or `--public-by` shows the new value too early.
 - **A new value clears the warning of a note with links.** If a note names its sources as links, such as `[[hosting]]`, Factkeep takes a new value as worked out from the newest versions. It cannot know whether you really looked at them. Other edits keep the warning.
 - If the program is killed in the middle of a write, the next command of Factkeep puts the notes back as they were before, unless Git had already made the commit. A note that someone changed since then stays as it is: look at `git status`, and commit or undo it.
+- On Windows, a copy of a server into Git that is killed while `git` is at work can leave that `git` running without the lock that the next copy waits for. The `git` may still make its commit, and the next copy may then say that someone else made a commit. Run the copy again: it goes on from what is there.
 - `factkeep mv` does not rewrite links inside Markdown text.
 - If you rename a file by hand, its key changes and its history starts again, unless the note has a `key` field or the vault [follows renames](existing-notes.md#notes-that-you-move-by-hand).
 - Factkeep reads the usual front matter, not all of YAML. A field that it uses cannot hold text on several lines with `|` or `>`. It says so when it finds one. Your other fields can hold anything.
