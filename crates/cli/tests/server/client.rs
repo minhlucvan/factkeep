@@ -419,6 +419,13 @@ impl Counter {
     }
 }
 
+/// Whether a running program may hold a lock on this file that stops Windows from reading it. The lock of a server
+/// says which program listens where; the shared-memory index of SQLite (`<database>.db-shm`) holds page numbers and
+/// checksums. Neither holds a fact or a key. The database files and their `-wal` files do, and are still read.
+fn locked_from_other_program(name: &str) -> bool {
+    name == "server.lock" || name.ends_with(".db-shm")
+}
+
 /// Every file below a folder, with its bytes.
 pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut all = Vec::new();
@@ -427,12 +434,12 @@ pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
             all.extend(everything(&entry.path()));
         } else {
             let bytes = match fs::read(entry.path()) {
-                // Windows lets nobody read a file that a running program holds locked. Only the lock of a server may
-                // be so, and it says which program listens where, never a key.
+                // Windows lets nobody read a file that a running program holds locked. Only the server's lock and
+                // SQLite's shared-memory index may be so, and neither holds a fact or a key.
                 Err(error)
                     if cfg!(windows)
                         && error.raw_os_error() == Some(33)
-                        && entry.file_name().to_str() == Some("server.lock") =>
+                        && entry.file_name().to_str().is_some_and(locked_from_other_program) =>
                 {
                     Vec::new()
                 }
@@ -444,6 +451,28 @@ pub fn everything(folder: &Path) -> Vec<(PathBuf, Vec<u8>)> {
         }
     }
     all
+}
+
+/// Only the files that a running program may hold locked, and that hold no fact or key, are read as empty on Windows.
+#[test]
+fn only_a_lock_or_a_sqlite_shared_memory_file_is_read_as_empty() {
+    for name in ["server.lock", "keys.db-shm", "facts.db-shm", "index.db-shm"] {
+        assert!(locked_from_other_program(name), "{name}");
+    }
+    for name in [
+        "keys.db",
+        "keys.db-wal",
+        "facts.db",
+        "facts.db-wal",
+        "index.db",
+        "index.db-wal",
+        "db-shm",
+        "other.lock",
+        "server.lock.bak",
+        "notes.md",
+    ] {
+        assert!(!locked_from_other_program(name), "{name}");
+    }
 }
 
 pub fn contains(bytes: &[u8], word: &str) -> bool {
