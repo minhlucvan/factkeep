@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::actions::act;
 use crate::app::Browser;
-use crate::client::{Answer, Folder, Server, contains, everything, mcp_headers, said};
+use crate::client::{Answer, Folder, Server, WAIT, contains, everything, mcp_headers, said};
 
 const BYTES: &str = "/v1/bytes";
 const PDF: &[u8] = b"%PDF-1.7 invented";
@@ -691,17 +691,44 @@ fn the_rest_of_a_refused_body_is_no_request() {
         let body = if is_chunked { format!("{:x}\r\n{body}\r\n0\r\n\r\n", body.len()) } else { body };
         let mut line = office.server.connect();
         line.write_all(head.as_bytes()).unwrap();
-        // The refusal comes before the body does.
-        thread::sleep(Duration::from_millis(200));
+        // The refusal comes before the body does. Read it before sending the rest: on Windows a reset that answers
+        // the rest can throw an answer away that was still waiting in the socket's buffer.
+        let mut answers = first_answer(&mut line);
+        line.set_read_timeout(None).unwrap();
         // It may close the line while the rest still comes.
         let _ = line.write_all(body.as_bytes());
         let _ = line.write_all(b"GET /v1/last HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
-        let mut answers = Vec::new();
         let _ = line.read_to_end(&mut answers);
         let answers = String::from_utf8_lossy(&answers);
         let count = answers.matches("HTTP/1.1 ").count();
         println!("{} bytes, chunked {is_chunked}: {count} answers", body.len());
         assert!((1..=2).contains(&count), "{length} {is_chunked}: {answers}");
         assert!(answers.starts_with("HTTP/1.1 404") && answers.contains("not_open"), "{answers}");
+    }
+}
+
+/// Reads one whole answer from a line before anything else is sent on it, so that a reset cannot take it away.
+fn first_answer(line: &mut TcpStream) -> Vec<u8> {
+    line.set_read_timeout(Some(WAIT)).unwrap();
+    let mut got = Vec::new();
+    let mut chunk = [0u8; 4096];
+    loop {
+        if let Some(end) = got.windows(4).position(|window| window == b"\r\n\r\n") {
+            let head = String::from_utf8_lossy(&got[..end + 4]);
+            let mut length = None;
+            for line in head.lines() {
+                if let Some((name, value)) = line.split_once(':') {
+                    if name.eq_ignore_ascii_case("content-length") {
+                        length = value.trim().parse().ok();
+                    }
+                }
+            }
+            if got.len() >= end + 4 + length.unwrap_or(0) {
+                return got;
+            }
+        }
+        let read = line.read(&mut chunk).expect("the line broke before the refusal");
+        assert!(read > 0, "the line ended before the refusal: {:?}", String::from_utf8_lossy(&got));
+        got.extend_from_slice(&chunk[..read]);
     }
 }

@@ -35,7 +35,7 @@ pub(crate) struct Ignored {
 impl Ignored {
     pub fn new(root: &Path, state: &Path) -> Self {
         let in_git = root.ancestors().any(|above| above.join(".git").symlink_metadata().is_ok());
-        Self { root: root.to_owned(), in_git, empty: state.join("git-rules") }
+        Self { root: plain(root), in_git, empty: plain(state).join("git-rules") }
     }
 
     /// Those of these paths that Git ignores. Each comes with the path of the repository inside the folder that it is
@@ -117,6 +117,25 @@ fn git_at(at: &Path) -> Command {
     command
 }
 
+/// Git for Windows cannot create or read some paths with the `\\?\` prefix that canonical paths carry. Every path
+/// handed to Git goes through here: the folder, the work tree, and our empty repository in the state folder.
+fn plain(path: &Path) -> PathBuf {
+    let Some(text) = path.to_str() else { return path.to_owned() };
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        // Only a drive path is safe to hand over: `\\?\Volume{...}` would look like a relative folder without it.
+        let mut chars = rest.chars();
+        let drive =
+            matches!((chars.next(), chars.next()), (Some(letter), Some(':')) if letter.is_ascii_alphabetic());
+        if drive && matches!(chars.next(), None | Some('\\' | '/')) {
+            return PathBuf::from(rest);
+        }
+    }
+    path.to_owned()
+}
+
 fn not_there(error: std::io::Error) -> Error {
     if error.kind() == ErrorKind::NotFound {
         return Error::Wrong(
@@ -126,4 +145,23 @@ fn not_there(error: std::io::Error) -> Error {
         );
     }
     Error::Wrong(format!("`git` could not run: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain;
+    use std::path::Path;
+
+    #[test]
+    fn git_is_given_windows_paths_without_the_verbatim_prefix() {
+        let drive = r"\\?\C:\invented\folder\state";
+        assert_eq!(plain(Path::new(drive)), Path::new(r"C:\invented\folder\state"));
+        let share = r"\\?\UNC\server\share\state";
+        assert_eq!(plain(Path::new(share)), Path::new(r"\\server\share\state"));
+        let volume = r"\\?\Volume{1b2c}\state";
+        assert_eq!(plain(Path::new(volume)), Path::new(volume));
+        for same in [r"C:\invented\folder", "/tmp/state", "state/git-rules", "."] {
+            assert_eq!(plain(Path::new(same)), Path::new(same));
+        }
+    }
 }

@@ -280,7 +280,7 @@ impl World {
         let files = everything(&trash).into_iter().filter(|(path, _)| path.is_file());
         let below = |path: &Path| {
             let names = path.strip_prefix(&trash).unwrap().components().skip(2);
-            names.collect::<PathBuf>().to_str().unwrap().to_owned()
+            names.map(|part| part.as_os_str().to_str().unwrap()).collect::<Vec<_>>().join("/")
         };
         files.map(|(path, bytes)| (below(&path), String::from_utf8(bytes).unwrap())).collect()
     }
@@ -1854,7 +1854,14 @@ fn a_page_that_moves_takes_its_file_along() {
     assert_eq!((&*round.files_moved, round.is_news()), (&expected[..], true), "{round:?}");
     assert_eq!(world.paths(), ["notes/My Offers/The Plan.md", "notes/My Offers/a.md", "notes/b.md"]);
     assert_eq!(world.file("notes/My Offers/The Plan.md"), "# Plan\r\none");
-    assert_eq!((world.versions(&in_offers).len(), world.trash().len()), (1, 0));
+    // Some disks can only give a file a second name, and then the old name goes to the trash.
+    let old_name = if cfg!(windows) { Some("# Plan\r\none") } else { None };
+    let trashed = world.trash();
+    assert_eq!(
+        (world.versions(&in_offers).len(), trashed.get("notes/The Plan.md").map(String::as_str)),
+        (1, old_name)
+    );
+    assert_eq!(trashed.len(), usize::from(trashed.contains_key("notes/The Plan.md")));
     world.assert_quiet();
     // Both sides go on from there. The page still says the old path, until its file changes.
     world.edit(&in_offers, "one more");
