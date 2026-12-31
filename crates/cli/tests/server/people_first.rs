@@ -75,6 +75,11 @@ fn page() -> Value {
 }
 
 /// Scenario: server: Agents take every place they can get
+/// The first group of 24 agents ended before the person began, the next group of 24 holds every place that agents may
+/// have, and the last 16 stand in the line. Were the person behind them, all 40 requests still in the line would end
+/// before the page and the save do (32 in the run without places for people, when the person began after the first
+/// answer). On a busy four-core runner the person's calls can be delayed by the comparisons that already run, and the
+/// next group of 24 can end meanwhile: allow part of the last 16 too, but not all of them.
 #[test]
 fn a_person_does_not_stand_in_the_line_of_agents() {
     let folder = Folder::new();
@@ -84,8 +89,9 @@ fn a_person_does_not_stand_in_the_line_of_agents() {
     server.write(&ana, "teas/green", &page(), "proposed").is(200);
     let slow = slow_page(&server, &ana);
     let cookie = sign_in(&server, &ana);
-    let ended = meanwhile(&server, &agents, slow, 1, || open_and_save(&server, &cookie));
-    assert!(ended < PROGRAMS, "{ended} requests of agents were answered first");
+    let ended = meanwhile(&server, &agents, slow, PROGRAMS, || open_and_save(&server, &cookie));
+    // 24 hold the places now and 16 stand in the line. Allow part of that 16 too, but not all 40.
+    assert!(ended < 32, "{ended} requests of agents were answered first");
 }
 
 /// Scenario: server: The agents of one person are busy
