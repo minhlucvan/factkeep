@@ -717,10 +717,10 @@ fn first_answer(line: &mut TcpStream) -> Vec<u8> {
             let head = String::from_utf8_lossy(&got[..end + 4]);
             let mut length = None;
             for line in head.lines() {
-                if let Some((name, value)) = line.split_once(':') {
-                    if name.eq_ignore_ascii_case("content-length") {
-                        length = value.trim().parse().ok();
-                    }
+                if let Some((name, value)) = line.split_once(':')
+                    && name.eq_ignore_ascii_case("content-length")
+                {
+                    length = value.trim().parse().ok();
                 }
             }
             if got.len() >= end + 4 + length.unwrap_or(0) {
