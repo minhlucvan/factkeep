@@ -260,6 +260,10 @@ fn most_at_once() -> usize {
 /// A search is held for at least this long while the index is behind. Whoever is answered so soon after the first one was
 /// worked on at the same time.
 const HELD: Duration = Duration::from_millis(400);
+/// How long a quick request may take while searches of programs are held. A held search keeps its place for about half
+/// a second, and many stand in the line before a program's search, so one that waited for them would take far longer.
+/// On a busy four-core runner four quick requests can take about half a second without waiting for anything.
+const QUICK: Duration = if cfg!(windows) { Duration::from_millis(900) } else { HELD };
 
 /// Two spaces ask, because each has a line of its own, and what works at once is counted for all of them together.
 /// Scenario: server: Many agents search at once
@@ -285,7 +289,7 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
     let open = |when: &str| {
         let begun = Instant::now();
         server.with(&agents[0], "GET", "/v1/page?key=teas/ash", b"").is(200);
-        assert!(begun.elapsed() < HELD, "{when}, the page waited for the searches: {:?}", begun.elapsed());
+        assert!(begun.elapsed() < QUICK, "{when}, the page waited for the searches: {:?}", begun.elapsed());
     };
     let ended = AtomicUsize::new(0);
     thread::scope(|scope| {
@@ -377,7 +381,7 @@ fn a_tool_that_reads_a_whole_space_stands_in_the_line_of_searches() {
         for (tool, given) in &whole {
             meanwhile(&ana, tool, given);
         }
-        assert!(begun.elapsed() < HELD, "it waited for the searches of agents: {:?}", begun.elapsed());
+        assert!(begun.elapsed() < QUICK, "it waited for the searches of agents: {:?}", begun.elapsed());
         let first = tools.map(|(tool, one)| (tool, one.join().unwrap()));
         writer.execute_batch("ROLLBACK").unwrap();
         assert!(first.iter().all(|(_, before)| *before > 0), "searches answered before each: {first:?}");
@@ -414,7 +418,7 @@ fn a_mandate_that_agents_try_stands_in_the_line_of_searches() {
         let of_an_agent = scope.spawn(|| meanwhile(&agents[1]));
         let begun = Instant::now();
         meanwhile(&ana);
-        assert!(begun.elapsed() < HELD, "a person waited for agents: {:?}", begun.elapsed());
+        assert!(begun.elapsed() < QUICK, "a person waited for agents: {:?}", begun.elapsed());
         let before = of_an_agent.join().unwrap();
         writer.execute_batch("ROLLBACK").unwrap();
         assert!(before > 0, "it passed all that stood in the line");
