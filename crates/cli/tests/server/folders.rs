@@ -346,10 +346,14 @@ fn a_rule_says_how_much_stays_and_never_its_name() {
     world.save("notes/what?.md", "MARK");
     world.save("notes/.factkeep-other.tmp", "MARK");
     world.save("notes/long.md", &"a".repeat(3 * 1024 * 1024));
+    #[cfg(unix)]
     std::os::unix::fs::symlink(world.company.join("private"), world.company.join("notes/way-out")).unwrap();
     let rule = world.suggest(&["notes=notes"])["rule"].clone();
     let one = |why: &str| json!({"why": why, "count": 1});
+    #[cfg(unix)]
     let more = ["link", "too_large", "no_text", "bad_name", "other"].map(one);
+    #[cfg(not(unix))]
+    let more = ["too_large", "no_text", "bad_name", "other"].map(one);
     assert_eq!(rule["held"].as_array().unwrap()[3..], more, "{rule}");
     for name in ["what", "tmp", "long", "way-out", "sheet"] {
         assert!(!rule.to_string().contains(name), "{name}: {rule}");
