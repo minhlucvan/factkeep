@@ -143,7 +143,11 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     has(&tab.browser.heard(), "button \"Copy the text\"");
     tab.run("document.querySelector('#scroll').focus()");
     let before = tab.tab_to("Copy the text");
-    assert_eq!(before, ["The text for planner"], "what one can do stands in the order of the page");
+    assert_eq!(
+        before,
+        ["Change the icon", "Add a cover", "The text for planner"],
+        "what one can do stands in the order of the page"
+    );
     tab.browser.press(&["Enter"]);
     tab.until("[...document.querySelectorAll('#main [role=status]')].some((it) => /copied|selected/.test(it.textContent))");
 
@@ -168,14 +172,13 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
     for wanted in ["Ana", "mail: asks first", "shell: no"] {
         assert!(words.contains(wanted), "{wanted} is not in {words}");
     }
-    // Work for it is one line, from the menu of its page and from the button beside its name.
+    // Work for it is one line, from the button beside its name. The menu of its page has what a window agent can do.
     tab.run("document.querySelector('[aria-label=More]').focus()");
     tab.browser.press(&["Enter"]);
     tab.until("document.activeElement.matches('[role=menuitem]')");
-    has(&tab.browser.heard(), "menuitem \"Give work To writer\"");
-    tab.browser.press(&["Enter"]);
+    has(&tab.browser.heard(), "menuitem \"Start one more Beside the window that it has\"");
+    tab.browser.press(&["Escape"]);
     let begun = "document.querySelector('[aria-label=Work] [aria-label=\"Who: writer\"]')";
-    tab.until(begun);
     tab.go("/agents/writer", &there("writer"));
     tab.tab_to("Give work");
     tab.browser.press(&["Enter"]);
@@ -188,14 +191,15 @@ fn the_page_of_an_agent_begins_with_what_comes_next() {
         let page = json!({"key": format!("shop/line-{at}"), "artifact": {"_artifact": {"title": format!("Line {at}"), "body": {"markdown": "Milk.\n"}}}});
         tab.post_as(&writer, "/v1/team/push", &json!({"artifacts": [page]}));
     }
-    let all = "[...document.querySelectorAll('#main a')].find((it) => it.textContent === 'Show all in the journal')";
-    tab.until(all);
-    assert!(
-        tab.run(&format!("{all}.getAttribute('href')"))
-            .as_str()
-            .unwrap()
-            .ends_with("/journal?by=agents%2Fwriter")
-    );
+    let all = "document.querySelector('#main').innerText";
+    tab.go("/agents/writer?at=journal", &format!("{all}.includes('Line 6')"));
+    for at in 1..=6 {
+        tab.until(&format!("{all}.includes('Line {at}')"));
+    }
+    tab.go("/journal?by=agents%2Fwriter", &format!("{all}.includes('Line 6')"));
+    for at in 1..=6 {
+        tab.until(&format!("{all}.includes('Line {at}')"));
+    }
     tab.ends_clean();
 }
 
@@ -296,20 +300,23 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Read five more");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('#try').innerText.includes('0 of 5 good')");
-    // One was good, and it still counts after an undo.
     tab.until(&format!("{TOAST}?.startsWith('writer is on trial. Its next 5 results')"));
+    assert_eq!(stands(&tab), json!({"trial": {"results": 5}}));
+    // One was good, and it still counts after an undo.
     tab.run("document.querySelector('.toast button').focus()");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('#try').innerText.includes('1 of 1 good')");
-    assert_eq!(stands(&tab), json!({"trial": {"results": 1}}));
-    // An undo has none of its own, because it would bring the first decision back.
     tab.until(&format!("{TOAST}?.startsWith('writer is on trial. Its next 1 result')"));
     assert_eq!(tab.run("document.querySelector('.toast button')"), Value::Null);
+    tab.go("/agents/writer", "document.querySelector('#try details')?.open");
+    tab.until("document.querySelector('#try').innerText.includes('1 of 1 good')");
+    assert_eq!(stands(&tab), json!({"trial": {"results": 1}}));
+    // While it is open for more results, the trial panel waits in the settings.
     tab.run("document.querySelector('#scroll').focus()");
     tab.tab_to("Read five more");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('#try').innerText.includes('0 of 5 good')");
+    tab.until(&format!("{TOAST}?.startsWith('writer is on trial. Its next 5 results')"));
+    assert_eq!(stands(&tab), json!({"trial": {"results": 5}}));
+    tab.go("/agents/writer?at=settings", "document.querySelector('#try')");
 
     tab.run(
         "document.querySelector('#try details').open = true; document.querySelector('#try summary').focus()",
@@ -346,7 +353,7 @@ fn a_person_puts_an_agent_on_trial_and_lets_it_go() {
     assert!(words.contains("Still holds") && words.contains("Take it back"), "{words}");
     // Whoever only opens the page did not decide just now.
     assert_eq!(tab.run("document.querySelector('.toast button')"), Value::Null);
-    from_the_menu(&mut tab, "Take it back");
+    tab.run("[...document.querySelectorAll('#main button')].find((it) => it.textContent.trim() === 'Take it back').click()");
     tab.until(&format!("{WORDS}.includes('Give work')"));
     assert_eq!(stands(&tab), json!("team"));
     tab.ends_clean();
@@ -480,7 +487,7 @@ fn an_agent_has_pages_of_its_own() {
     let way = "[...document.querySelectorAll('.crumbs a')].map((one) => one.textContent)";
     assert_eq!(tab.run(way), json!(["Members", "writer"]));
     tab.run("[...document.querySelectorAll('.crumbs a')].at(-1).click()");
-    tab.until("location.pathname.endsWith('/agents/writer') && document.querySelector('.its-space a')?.textContent.includes('What I learned')");
+    tab.until("location.pathname.endsWith('/agents/writer') && [...document.querySelectorAll('.its-space a')].some((it) => it.textContent.includes('What I learned'))");
 }
 
 /// A new agent begins as an empty page, and a new person gets a key. Who may do neither has no button for it.
@@ -571,9 +578,9 @@ fn each_word_about_an_agent_can_be_read() {
         let wanted = json!({"features": [{"name": "prefers-color-scheme", "value": scheme}]});
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         for name in ["writer", "builder", "planner"] {
-            tab.go(&format!("/agents/{name}"), &there(name));
-            tab.run("for (const it of document.querySelectorAll('#main details')) it.open = true; for (const it of document.querySelectorAll('#main .fo > button')) it.click();");
-            tab.until("document.querySelectorAll('#main .fi').length === 3");
+            tab.go(&format!("/agents/{name}?at=handbook"), "document.querySelector('#main .handbook')");
+            tab.run("for (const it of document.querySelectorAll('#main details')) it.open = true;");
+            tab.until("document.querySelector('#main .handbook')?.innerText.trim().length > 20");
             for size in ["", "200%"] {
                 tab.run(&format!("document.documentElement.style.fontSize = '{size}'"));
                 let found = tab.run(READ);

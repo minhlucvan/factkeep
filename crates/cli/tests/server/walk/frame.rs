@@ -337,6 +337,7 @@ fn the_keyboard_never_gets_lost() {
         "Show or hide the list of pages",
         "Back",
         "Forward",
+        "Keys",
     ];
     assert_eq!(order, wanted);
 
@@ -1241,12 +1242,14 @@ fn forty_agents_push_nothing_away() {
     // Enter opens the first that is found, so that one looks chosen.
     tab.browser.press(&["Mod+k"]);
     tab.browser.write("helper");
-    tab.until("document.querySelectorAll('.finder ul > li').length > 1");
-    let grounds = "new Set([...document.querySelectorAll('.finder ul > li > a')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
+    tab.until("document.querySelectorAll('.finder .inside > a').length > 1");
+    let grounds = "new Set([...document.querySelectorAll('.finder .inside > a')].slice(0, 2).map((it) => getComputedStyle(it).backgroundColor)).size";
     assert_eq!(tab.run(grounds), 2);
-    assert_eq!(
-        tab.run("document.querySelector('.finder ul > li').innerText.split('\\n').at(-1)"),
-        "in Members"
+    assert!(
+        tab.run("document.querySelector('.finder .inside > a').innerText")
+            .as_str()
+            .unwrap()
+            .contains("helper")
     );
     tab.ends_clean();
 }

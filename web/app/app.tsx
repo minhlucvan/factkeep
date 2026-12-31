@@ -256,7 +256,7 @@ function useWays(onGo: () => void, onTab: (to: string, name: string) => void): G
       heights.begin();
       // A page that is there to be written in takes the keyboard itself.
       const now = document.activeElement;
-      if (now === before || !now?.matches("#scroll input")) toPage();
+      if (now === before || !now?.matches("#scroll :is(input, textarea)")) toPage();
     };
     const link = (to: string, how?: How) => ({
       href: place.before + to,

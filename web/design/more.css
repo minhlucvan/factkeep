@@ -121,6 +121,7 @@ a.nav {
   color: var(--soft);
 }
 #bar .crumbs :is(a, [aria-current]) {
+  min-width: 22px;
   padding: 4px 6px;
   overflow: hidden;
   border-radius: 6px;

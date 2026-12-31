@@ -126,7 +126,7 @@ fn what_can_be_undone_asks_nothing() {
         page.press(&["Enter"]);
         assert_eq!(did(&mut page), "In the trash", "it is done at once");
         let toast = "document.querySelector('.toast')";
-        assert_eq!(page.run(&format!("{toast}.innerText.replace(/\\s+/g, ' ')")), "In the trash Take back");
+        assert_eq!(page.run(&format!("{toast}.innerText.replace(/\\s+/g, ' ')")), "In the trash. Take back");
         let place = page.run(&format!("(({{ left, right, top }}) => [Math.round(top), Math.abs(left - (document.documentElement.clientWidth - right)) < 2])({toast}.querySelector('p').getBoundingClientRect())"));
         assert_eq!(place, json!([5, true]), "{width}");
         // Whoever is about to press it still finds it there, however long that takes.

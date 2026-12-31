@@ -340,7 +340,8 @@ p.yellow {
   font-weight: 500;
 }
 .finder input:focus + .inside > h3:first-child + ul > li:first-child > a,
-.finder input:focus + .inside > h3:first-child + button {
+.finder input:focus + .inside > h3:first-child + button,
+.finder input:focus + .inside > h3:first-child + a {
   background: var(--hover);
 }
 .finder ul {

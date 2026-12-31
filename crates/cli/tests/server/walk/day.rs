@@ -115,7 +115,7 @@ fn small_changes_come_with_a_tick_each() {
     tab.until(&press("Yes, these 2"));
     tab.run("document.activeElement.blur()");
     tab.browser.press(&["y"]);
-    tab.until("document.querySelector('.toast')?.innerText.includes('you said yes')");
+    tab.until("document.querySelector('.toast')?.innerText.includes('Yes to')");
     let left = |tab: &Tab| {
         let day = tab.post_as(&ana, "/v1/team/today", &json!({}));
         let yes = day["yes"].as_array().unwrap().iter();
@@ -124,11 +124,29 @@ fn small_changes_come_with_a_tick_each() {
         keys.sort();
         keys
     };
+    let counted = std::time::Instant::now();
+    while left(&tab) != ["buying/oolong"] {
+        assert!(
+            counted.elapsed() < std::time::Duration::from_secs(10),
+            "the yes did not count: {:?}",
+            left(&tab)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     assert_eq!(left(&tab), ["buying/oolong"], "the yes counts for those with a tick and for no other");
     tab.run(
         "[...document.querySelectorAll('.toast button')].find((it) => it.textContent.includes('Take back')).click()",
     );
     tab.until("document.querySelectorAll('.alike li').length === 3");
+    let returned = std::time::Instant::now();
+    while left(&tab) != ["buying/assam", "buying/oolong", "buying/sencha"] {
+        assert!(
+            returned.elapsed() < std::time::Duration::from_secs(10),
+            "the take back did not count: {:?}",
+            left(&tab)
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     assert_eq!(left(&tab), ["buying/assam", "buying/oolong", "buying/sencha"]);
 
     // On a phone nothing is cut off.

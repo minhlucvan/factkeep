@@ -98,6 +98,8 @@
 .deep-state a,
 .of-agent .properties a:not(.button),
 .of-agent .soft a {
+  display: inline-block;
+  padding-block: 3px;
   color: var(--act);
 }
 .its-ask {
