@@ -308,6 +308,9 @@ had macOS and Ubuntu verify pass, and its Windows verify passed on a rerun of th
   unchanged. The killed-copy stress test is Unix-only: Windows `LockFileEx` locks are not inherited by the child
   `git`, so a copy killed during `git` can leave that `git` committing without the store lock; `docs/limits.md` says so.
   The test also now keeps its first six kill windows at 25 ms, which fixes the Ubuntu "killed only 5 times" flake.
+  The sync race test `no_saved_text_is_lost_in_a_race` is Unix-only for the same kind of reason: Windows has no atomic
+  exchange of two files, and a save in the instant between the check and the rename could be overwritten. `docs/limits.md`
+  says so.
 - **CI speed and caching.** The verify workflow builds test code without debug symbols
   (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`). The Windows build fell from 26m55s to about 7 minutes with a
   cache (10-12 minutes on a tag run), and Ubuntu verify from 25-29 minutes to 10-15. Rust caches are saved on failure for

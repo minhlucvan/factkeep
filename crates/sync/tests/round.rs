@@ -886,7 +886,9 @@ fn someone_types_during_a_round() {
 }
 
 /// Someone saves as fast as they can, in both ways that editors do, while the space changes the same file. No text
-/// that they saved is ever taken away by us.
+/// that they saved is ever taken away by us. On Windows there is no atomic exchange of two files, so a save that lands
+/// in the instant between the check and the rename can be overwritten; see docs/limits.md.
+#[cfg(unix)]
 #[test]
 fn no_saved_text_is_lost_in_a_race() {
     let world = World::new(&[("notes/a.md", b"0")]);
