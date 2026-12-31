@@ -84,7 +84,7 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   **199,330** bytes packed of 200,000; PDF reader **515,673** of 530,000.
 - `cargo clippy --quiet --workspace --all-targets --locked -- -D warnings`: exit 0 (after fixing the merge-order lint in
   `crates/contract/src/reserved.rs`, the missing `Options` fields in store-remote tests, and test lints).
-- `cargo xtask verify`: **passed** (`VERIFY_EXIT=0`) on 31 December 2026 at `e6ed4350`, with
+- `cargo xtask verify`: **passed** (`VERIFY_EXIT=0`) on 31 December 2026 at `a275a94b`, with
   `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`. It printed 17 checks ok; app types,
   app types of the views, app tests and the app build passed (first load 199,330 of 200,000; PDF 515,673 of 530,000);
   workspace tests **5,422 passed, 0 failed, 1,259 ignored** across 164 suites (the server suite alone: 939 passed,
@@ -99,7 +99,10 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   Before the Tauri crate cache was restored, the same command printed `not run: the lint and the tests of desktop/,
   because the packages of Tauri are not on this computer`; that branch was observed too. The 13 packed-app tests were
   also run separately on 31 December 2026: 13 passed, 0 failed (see
-  `knowledge/changes/open-in-a-window/verification.md`).
+  `knowledge/changes/open-in-a-window/verification.md`). One timing test,
+  `following::a_kill_leaves_all_of_a_return_or_nothing`, failed once with a refused connect as its server was killed; its
+  helper now counts a refused connect or broken write as no answer, which is the outcome the assertion already allowed,
+  and it and this run pass.
 
 ## Known limits and what was not run
 

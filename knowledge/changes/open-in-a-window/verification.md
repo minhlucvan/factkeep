@@ -165,7 +165,8 @@ The 8 desktop unit tests: `server::tests::a_start_is_read_only_when_it_is_whole`
 The Tauri crates were missing from the cargo cache, so an earlier `cargo xtask verify` said `not run: the lint and the
 tests of desktop/, because the packages of Tauri are not on this computer`. After `cargo fetch --manifest-path
 desktop/Cargo.toml --locked` restored the cache, offline metadata resolved and the full command ran on the release tree
-at `e6ed4350` with `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`:
+at `a275a94b` (the first full pass at `e6ed4350` was the same) with
+`CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`:
 
 ```text
 == desktop format
