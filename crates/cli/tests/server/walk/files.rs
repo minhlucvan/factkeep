@@ -102,14 +102,44 @@ const FILE: &str = "document.querySelector('#doc .file-line .men')";
 /// Presses the file with the mouse, and its page shows it in the closed frame.
 #[track_caller]
 fn opens(tab: &mut Tab) {
-    let at = tab.run(&format!(
-        "(({{ left, top, height }}) => [left + 5, top + height / 2])({FILE}.getBoundingClientRect())"
-    ));
-    for kind in ["mousePressed", "mouseReleased"] {
-        let event = json!({"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1});
-        tab.browser.call("Input.dispatchMouseEvent", &event);
+    // The line of a file can be there for a moment, go while the page draws again, and come back. It may also be below the fold.
+    let open = format!("{FRAME} && {FRAME}.offsetHeight > 3 * {FRAME}.offsetWidth");
+    for _ in 0..5 {
+        let mut at = Value::Null;
+        for _ in 0..40 {
+            let scrolled = tab.run(&format!(
+                "(() => {{ const one = {FILE}; if (!one) return false; one.scrollIntoView({{ block: 'center', behavior: 'instant' }}); return true; }})()"
+            ));
+            if scrolled != Value::Bool(true) {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                continue;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            at = tab.run(&format!(
+                "(() => {{ const one = {FILE}; if (!one) return null; const r = one.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) return null; return [r.left + 5, r.top + r.height / 2]; }})()"
+            ));
+            if !at.is_null() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        if at.is_null() {
+            continue;
+        }
+        for kind in ["mousePressed", "mouseReleased"] {
+            let event = json!({"type": kind, "x": at[0], "y": at[1], "button": "left", "clickCount": 1});
+            tab.browser.call("Input.dispatchMouseEvent", &event);
+        }
+        // The viewer takes a moment to grow into its frame.
+        let began = std::time::Instant::now();
+        while began.elapsed() < std::time::Duration::from_secs(2) {
+            if tab.run(&format!("!!({open})")) == Value::Bool(true) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
     }
-    tab.until(&format!("{FRAME}.offsetHeight > 3 * {FRAME}.offsetWidth"));
+    tab.until(&open);
 }
 
 /// Scenario: agent-documents: Dropped on a page

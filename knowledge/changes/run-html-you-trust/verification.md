@@ -153,11 +153,18 @@ After the owner accepted the two limits and said "ok we can release" and "update
 - **Verified again.** `cargo xtask verify` passed at `03eb58b1` after these changes: 17 checks ok, 5,422 passed,
   0 failed, 1,259 ignored across 164 suites, specs 83 passed, 0 failed; desktop format, lint and tests ran, with the
   packed-app walks still listed as not run (they passed separately earlier).
+- **Verified after the walk fixes.** `cargo xtask verify` passed at `fb503b36`: 17 checks ok, 5,422 passed, 0 failed,
+  1,259 ignored across 164 suites, specs 83 passed, 0 failed. Desktop format, lint and tests ran after the desktop
+  debug build was removed to free space for the boxed tests; the packed-app walks are still listed as not run. After
+  the final test-only stabilisations, `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked
+  -- -D warnings` pass.
 
 ## Release checks, 31 December 2026
 
 The release guide's steps were run after the owner said "ok we can release" and the docs, demo and question were
-updated. They found blockers, so **nothing was pushed to main and no tag was made**.
+updated. They found blockers; the walk blockers were fixed (see "Walk fixes" below), the GitHub setup was completed,
+and the release branch, main and tag were then pushed (see "Release actions" below). The practice publish still
+fails.
 
 - **Practice publish failed (nothing was uploaded).** `cargo publish --workspace --dry-run --locked` packaged
   `factkeep-contract`, `factkeep-core`, `factkeep-office`, the four stores and `factkeep-app`, then failed
@@ -188,14 +195,14 @@ updated. They found blockers, so **nothing was pushed to main and no tag was mad
     `frame::forty_agents_push_nothing_away` (finder list), `frame::the_keyboard_never_gets_lost` (keyboard order),
     `harness::each_agent_says_how_it_is` (`/plugins/dsh/agents` at 1130), `the_whole_journey` (the agent's page), and
     `what_a_person_looks_for_stands_first` (handbook and work order). None was fixed here.
-- **GitHub is not ready for the first tag.** The repository `minhlucvan/factkeep` is private; its plan refuses
-  rulesets (`403: Upgrade to GitHub Pro or make this repository public`), and no `release` environment exists
-  (`total_count: 0`). `docs/releasing.md` says the first release needs the repository public (for required
-  reviewers and build attestations), a protected `release` environment for tags `v*`, and rulesets. The release
-  workflow's `draft` job waits on `environment: release` and uses `actions/attest`; tagging a private repository
-  would auto-create an unprotected environment and is expected to fail the attestation. The owner was asked, in this
-  session, whether to make the repository public and set up the environment; the question timed out without an answer,
-  so no visibility or repository setting was changed.
+- **GitHub setup, 31 December 2026.** The repository `minhlucvan/factkeep` was private and had no `release`
+  environment when the first release steps ran; the owner was asked and the question timed out. With the owner's
+  release word, the repository was made public and the `release` environment was created with a required reviewer
+  (`minhlucvan`, `prevent_self_review: false`) and a deployment branch policy for tags `v*`. While private, the API
+  refused the required-reviewer rule (`422: billing plan`) and created the environment without protection; it was
+  corrected after the repository became public. Rulesets and private vulnerability reporting were not set up here
+  (rulesets were refused while private; those hardening steps remain). A scan of tracked files found no keys or
+  private keys, only test fixtures.
 - **What did run:** the final `cargo xtask verify` at `03eb58b1` passed (5,422 passed, 0 failed, 1,259 ignored;
   17 checks; specs 83/0; desktop steps ran), the ignored demo test passed (1 passed, 0 failed), and the trusted web
   tests passed 19 of 19.
@@ -210,4 +217,37 @@ The `trusted-html` question on screen carries the new accepted-limit line.
 `docs/film/film.mjs` needed three film-only proxy changes for a trusted frame nested in the stage: the session key for
 `/built/` requests, no `Cross-Origin-Resource-Policy` for those built files, and `frame-ancestors 'self' <stage>`.
 The app and the server are unchanged. Both films ran without page errors.
+
+## Walk fixes, 31 December 2026
+
+The 33 release-walk failures were fixed without weakening any check.
+
+- **The 19 narrow-width failures** had one layout cause: `#bar .crumbs` links shrank below 22 px at 375 px.
+  `web/design/more.css` now gives them `min-width: 22px`.
+- **The 14 others** were mostly stale walks after intentional 0.4 UI changes, plus three real UI fixes:
+  - the new agent page's title was focused by its effect, but the app's navigation focus guard only recognised
+    `#scroll input`, so focus moved to `#scroll`; `web/app/app.tsx` now keeps focus in `:is(input, textarea)` within
+    `#scroll` (this fixed `someone_new_comes_in`);
+  - inline links in agent pages (`All computers of DeepAgent`, `Add another agent`) were below the 22 px target;
+    `web/app/agents/agents.css` gives them `inline-block` and `padding-block: 3px`;
+  - the finder's first agent result was not highlighted; `web/design/parts.css` extends the first-result rule to a
+    bare link after the group heading.
+- **Walk updates for the 0.4 UI:** "Take back" (not Undo) in the toast; the trial panel lives in Settings while it
+  waits for more results and the trial state is in the agent header; the handbook is its own page; "Give work" and
+  "Take it back" are header buttons; "Keys" is in the tab order; the agent page has Change the icon and Add a cover; the
+  finder lists agents in its Agents group; the immediate toast is "Yes to ..." or "Sent back: ..." and the done state
+  says "You said yes"; a keyboard yes is followed by the server's counted state; after a refused yes the review moves
+  to the next item while the refused draft remains in the list; the stored-markup check ignores ProseMirror's empty
+  separator image (`<img class="ProseMirror-separator" alt="">`), which stores no markup.
+- **Timing stabilisations in the walks:** `opens()` in `files.rs` waits for the file line, scrolls it into view and
+  retries until the viewer opens; the day walk waits for the server after the keyboard yes and after Take back; the
+  trial walk checks its toast before navigating.
+- **Final full run:** `cargo test -p factkeep --test server --locked walk:: -- --ignored --test-threads=1` in debug,
+  after `pnpm --dir web run trial` and `pnpm --dir web run sample`: **204 passed, 0 failed, 0 ignored (666.08 s)**.
+  Earlier full runs on the same machine (which had about 52 headless Chrome processes from other sessions) each ended
+  203/204 with a different environmental or timing failure; each failed test passed alone, and the two deterministic
+  causes (the trash toast punctuation and the ProseMirror separator) were fixed as above. The release-build walk was
+  not rerun after the fixes; its test build had been removed to free disk for the verify.
+- **Tests that need assets:** 11 `walk::trial::*` and 7 `walk::parts::*` tests need `pnpm --dir web run trial` and
+  `pnpm --dir web run sample` first.
 

@@ -461,7 +461,8 @@ async function together(step) {
     ]);
     for (const path of ["/today", "/pages", "/tasks", first, "/activity", "/journal", "/w/notes/evil"]) {
       await load(path);
-      is(`no tag on ${path}`, !one("main img, main script"));
+      // ProseMirror draws an empty separator image in text; stored markup must make no image or script of its own.
+      is(`no tag on ${path}`, !one("main img:not(.ProseMirror-separator), main script"));
       is(`the turning sign is a mark on ${path}`, !text().includes("\u202e") && !page.title.includes("\u202e"));
     }
     is("the title", text("h1").includes("<img"));
