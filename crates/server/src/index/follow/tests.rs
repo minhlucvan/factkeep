@@ -307,6 +307,8 @@ fn what_a_reader_finds_broken_is_built_anew_and_the_answer_comes() {
     follower.wait(goal, NEVER).unwrap();
     let writer = rusqlite::Connection::open(shelf.folder.join("index.db")).unwrap();
     writer.execute("UPDATE things SET key = '' WHERE key = 'teas/ash'", []).unwrap();
+    // An open connection keeps the log beside the index open too, and Windows then lets no one remove it.
+    drop(writer);
     let (_, (found, _)) = follower.ask(goal, NEVER, |index| index.having(&Asked::read("leaf"))).unwrap();
     assert_eq!(found.into_iter().collect::<Vec<_>>(), [key("teas/ash")]);
     assert_eq!(said.all().iter().filter(|said| said.contains("built anew")).count(), 1, "{:?}", said.all());

@@ -678,6 +678,8 @@ mod tests {
         assert!(matches!(refused, Err(StoreError::NotAllowed(_))), "{refused:?}");
         assert_eq!(block_on(space.store.changed(CommitId(0), 10)).unwrap().records, []);
         drop(space);
+        // Windows will not remove a folder while a file in it is still open.
+        drop(keys);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

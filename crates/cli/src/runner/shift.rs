@@ -196,7 +196,10 @@ fn write(file: &Path, what: &impl Serialize) -> Result<(), String> {
     let text = serde_json::to_vec(what).map_err(|error| error.to_string())?;
     let new = file.with_extension("new");
     fs::create_dir_all(file.parent().unwrap_or(file)).map_err(lost)?;
-    fs::write(&new, text).and_then(|()| fs::File::open(&new)?.sync_all()).map_err(lost)?;
+    // Windows syncs a file only through a handle that is open to write, and `File::open` opens it read-only.
+    fs::write(&new, text)
+        .and_then(|()| fs::OpenOptions::new().write(true).open(&new)?.sync_all())
+        .map_err(lost)?;
     fs::rename(&new, file).map_err(lost)
 }
 
