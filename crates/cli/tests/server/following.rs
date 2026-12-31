@@ -638,13 +638,16 @@ fn killed(mut office: Office, action: &str, prepare: impl Fn(&Office, u32) -> (V
         let path = format!("/v1/do/{action}");
         let began = Instant::now();
         let sent = thread::spawn(move || {
-            let mut stream = TcpStream::connect(address).unwrap();
+            // A kill may land before the connection or the write: then the action was not answered at all.
+            let Ok(mut stream) = TcpStream::connect(address) else { return None };
             let head = format!(
                 "POST {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\n\
                  Content-Length: {}\r\nConnection: close\r\n\r\n{ask}",
                 ask.len()
             );
-            std::io::Write::write_all(&mut stream, head.as_bytes()).unwrap();
+            if std::io::Write::write_all(&mut stream, head.as_bytes()).is_err() {
+                return None;
+            }
             Answer::read(stream, false).map(|answer| answer.status)
         });
         let mut answered = None;
