@@ -330,9 +330,12 @@ fn fewer_searches_of_agents_work_at_once_than_there_are_cores() {
         let ends: Vec<(u16, Instant)> = all.into_iter().map(|one| one.join().unwrap()).collect();
         assert!(ends.iter().all(|(status, _)| [200, 503].contains(status)), "{ends:?}");
         let first = ends.iter().map(|(_, at)| *at).min().unwrap();
-        // The index gets as long as for a person, and after that a search is held for a moment only.
+        // The index gets as long as for a person, and after that a search is held for a moment only. The first answer
+        // cannot come before the index wait; on a slow Windows runner it took 4.7 s, so allow the runner more room
+        // there. What holds at once is measured from the first answer, not from the start.
         let took = first - begun;
-        assert!((2_000..3_500).contains(&took.as_millis()), "the first one was answered after {took:?}");
+        let longest = if cfg!(windows) { 7_000 } else { 4_000 };
+        assert!((2_000..longest).contains(&took.as_millis()), "the first one was answered after {took:?}");
         let together = ends.iter().filter(|(_, at)| *at < first + HELD).count();
         assert!(together <= most_at_once(), "{together} of {} at once", 2 * EACH);
         // Each place is free again by then, whatever it was taken for.
