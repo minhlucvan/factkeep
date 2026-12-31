@@ -262,4 +262,6 @@ The 33 release-walk failures were fixed without weakening any check.
   it, downloads and tries the files, then publishes the draft.
 - No crate was published. `cargo publish --workspace --dry-run --locked` still fails on `factkeep-mcp` for the
   embedded `docs/manual` files (above); the crates.io step is the owner's, with an API token.
+- The `verify` workflow had been disabled manually on GitHub; it was enabled on 31 December 2026. The main pushes
+  `7ebbc915` and `6b4f90a6` before that started no verify run; a records push after enabling does.
 
