@@ -67,6 +67,19 @@ jobs:
           name: notes
           path: notes.md
           if-no-files-found: error
+      - name: The desktop app has the same version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          desktop="$(cargo metadata --manifest-path desktop/Cargo.toml --no-deps --format-version 1 |
+            jq -r '.packages[] | select(.name == "factkeep-desktop") | .version')"
+          [ "$desktop" = "$VERSION" ]
+          jq -e --arg version "$VERSION" '.version == $version' desktop/tauri.conf.json > /dev/null
+          grep -q "<key>CFBundleShortVersionString</key><string>$VERSION</string>" desktop/Info.plist
+          grep -q "<key>CFBundleVersion</key><string>$VERSION</string>" desktop/Info.plist
+          # The lockfiles keep the versions too, and cargo build --locked stops if they are behind.
+          grep -A1 '^name = "factkeep"$' Cargo.lock | grep -q "^version = \"$VERSION\"$"
+          grep -A1 '^name = "factkeep-desktop"$' desktop/Cargo.lock | grep -q "^version = \"$VERSION\"$"
 
   verify:
     needs: check
@@ -85,7 +98,7 @@ jobs:
           # crt-static, so nobody has to install the Visual C++ runtime.
           - { target: x86_64-pc-windows-msvc, os: windows-2025, rustflags: -C target-feature=+crt-static }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       TARGET: ${{ matrix.target }}
       VERSION: ${{ needs.check.outputs.version }}
@@ -101,6 +114,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends musl-tools
           echo "CC_${TARGET//-/_}=musl-gcc" >> "$GITHUB_ENV"
+      # aws-lc-sys, for TLS, needs NASM on Windows or these objects that it brings itself.
+      - name: Use the prebuilt assembler on Windows
+        if: runner.os == 'Windows'
+        run: echo "AWS_LC_SYS_PREBUILT_NASM=1" >> "$GITHUB_ENV"
       - name: Install the Rust version in rust-toolchain.toml
         run: |
           rustup toolchain install
@@ -135,9 +152,66 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
+  # The app in a window of its own, for a Mac. It holds the program of the same build.
+  desktop:
+    needs: [check, verify]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-15, arch: arm64 }
+          - { target: x86_64-apple-darwin, os: macos-15-intel, arch: x86_64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      # No build cache here: a release is built only from the tagged source.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust version in rust-toolchain.toml
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+      - run: cargo build --release --locked --package factkeep --target "$TARGET"
+      - name: Build the app and pack it
+        run: |
+          app="$(desktop/pack.sh "target/$TARGET/release/factkeep")"
+          echo "FACTKEEP_APP=$app" >> "$GITHUB_ENV"
+          echo "Packed $app"
+      - name: Make the zip and check the app
+        run: |
+          name="factkeep-desktop-$VERSION-$TARGET"
+          mkdir -p dist
+          # ditto keeps the signature and the rights of the files. --norsrc leaves out the AppleDouble
+          # files that would break the seal when somebody unzips in the Terminal.
+          ditto -c -k --keepParent --norsrc "$FACTKEEP_APP" "dist/$name.zip"
+          unzip -t "dist/$name.zip"
+          [ "$("$FACTKEEP_APP/Contents/MacOS/factkeep" --version)" = "factkeep $VERSION" ]
+          for file in "$FACTKEEP_APP/Contents/MacOS/factkeep" "$FACTKEEP_APP/Contents/MacOS/factkeep-desktop"; do
+            [ "$(lipo -archs "$file")" = "$ARCH" ]
+          done
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$FACTKEEP_APP/Contents/Info.plist")" = "$VERSION" ]
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$FACTKEEP_APP/Contents/Info.plist")" = "$VERSION" ]
+          codesign --verify --deep --strict --verbose=2 "$FACTKEEP_APP"
+          # A person may unzip in the Terminal; the seal must hold there too.
+          mkdir -p try
+          unzip -q "dist/$name.zip" -d try
+          codesign --verify --deep --strict --verbose=2 "try/Factkeep.app"
+          rm -rf try
+          ls -l "dist/$name.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factkeep-desktop-${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
+
   # The only job that can write. It waits for a reviewer and runs no code from the repository.
   draft:
-    needs: [check, build]
+    needs: [check, build, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
@@ -160,7 +234,7 @@ jobs:
         run: |
           sha256sum factkeep-* > SHA256SUMS
           cat SHA256SUMS
-          [ "$(wc -l < SHA256SUMS)" -eq 5 ]
+          [ "$(wc -l < SHA256SUMS)" -eq 7 ]
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*

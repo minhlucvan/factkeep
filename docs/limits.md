@@ -4,8 +4,8 @@ What does not work in Factkeep 0.4, what can surprise you, and what nobody has t
 
 ## Not there yet
 
-- **No package.** You build the program from this repository.
-- **[The desktop app](desktop.md) is for one Mac:** the one on which you built it. It has no updates, it does not open the server of a team elsewhere, and nobody tried it on Windows or Linux.
+- **No package manager.** Download a file from the releases, or build the program from this repository.
+- **[The desktop app](desktop.md) is only for macOS,** with a download for Apple silicon and one for Intel. It is not signed by Apple, so macOS blocks it when a browser downloaded it, until you allow it in System Settings. It has no updates, it does not open the server of a team elsewhere, and nobody tried it on Windows or Linux.
 - **You can look at a file in the app, and not change it there.** Change it in your own program and [put it in again](pages.md#put-a-file-in): it is then a page of its own beside the old one. An agent changes parts of an Excel, Word or PowerPoint file with [the command line](commands.md#artifact-edit) or over HTTP, and that is a new version. Nobody can change a part of a PDF.
 - **The app shows a simple view of Word and PowerPoint files,** with their words, and not how a page or a slide looks. What it leaves out, such as a chart, it names. It opens Office files of up to 64 MB, and text of up to 8 MB. A larger one you download.
 - **No search finds the words in a PDF.** Of a very long file it knows only a part.

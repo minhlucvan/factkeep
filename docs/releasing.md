@@ -39,7 +39,7 @@ Sign in and confirm your email address.
 
 ## Each release
 
-1. On a branch, set the version in `Cargo.toml`: once under `workspace.package`, and once for each Factkeep crate that has one under `workspace.dependencies`. Run `cargo update --workspace`.
+1. On a branch, set the version in `Cargo.toml`: once under `workspace.package`, and once for each Factkeep crate that has one under `workspace.dependencies`. Set it too in `desktop/Cargo.toml`, `desktop/tauri.conf.json` and `desktop/Info.plist`; the release check stops if they differ, or if `Cargo.lock` or `desktop/Cargo.lock` kept the old version. Run `cargo update --workspace` and `cargo update --manifest-path desktop/Cargo.toml --workspace`.
 2. In `CHANGELOG.md`, rename `Unreleased` to `## [0.1.0] - YYYY-MM-DD`. Complete every line marked for the lead. The release stops if one is left.
    For the first release, and whenever `PROTOCOL` in `crates/contract/src/wire.rs` went up since the last one, copy `docs/openapi.json` to `docs/openapi-N.json` with that number. Nobody changes this copy afterwards. A test compares each later description with it, and fails if an old program would miss something.
 3. Run the gate and a practice publish. The second command uploads nothing.
@@ -65,8 +65,8 @@ Sign in and confirm your email address.
    git push origin v0.1.0
    ```
 
-6. The [release workflow](../.github/workflows/release.yml) checks the tag, runs CI again, and builds and starts the program on five systems. Then it waits for your approval and creates the draft.
-7. Download the file for your computer from the draft and try it.
+6. The [release workflow](../.github/workflows/release.yml) checks the tag, runs CI again, builds and starts the program on five systems, and builds the Mac app for Apple silicon and Intel. Then it waits for your approval and creates the draft.
+7. Download the program, and on a Mac the app, for your computer from the draft and try them.
 8. Publish the crates, as below. This cannot be undone, so it comes after the draft has been tried.
 9. Publish the draft.
 
@@ -121,9 +121,11 @@ Then delete the token on crates.io, and check the result with `cargo install fac
 | `*-unknown-linux-musl.tar.gz` | Any Linux with the same processor. The C library is built in |
 | `*-apple-darwin.tar.gz` | macOS. The program is not signed by Apple, so macOS blocks it when a browser downloaded it, until the person allows it in System Settings |
 | `*-pc-windows-msvc.zip` | Windows on x64. The C runtime is built in |
+| `factkeep-desktop-*-aarch64-apple-darwin.zip` | `Factkeep.app` for macOS on Apple silicon. Unzip it and move the app to Applications. It is not signed by Apple, so macOS blocks it when a browser downloaded it, until the person allows it in System Settings |
+| `factkeep-desktop-*-x86_64-apple-darwin.zip` | `Factkeep.app` for macOS on Intel. As above |
 
 The Markdown store also needs `git` on the computer.
 
-**The workflow has never run.** Since it was written, the program got a client and a server for teams. They bring a second library in C, `aws-lc-sys`, for TLS. It needs a C compiler for each system, and on Windows the assembler NASM or the setting `AWS_LC_SYS_PREBUILT_NASM=1`, as its own README says. So expect that a build can fail the first time.
+**0.4.0 is the first release that runs this workflow.** Since it was written, the program got a client and a server for teams. They bring a second library in C, `aws-lc-sys`, for TLS. It needs a C compiler for each system, and on Windows the release build uses its prebuilt assembler (`AWS_LC_SYS_PREBUILT_NASM=1`), as its own README says.
 
 The files for a service, a container and a proxy in `deploy` are not part of a release. They are used from a copy of the repository.

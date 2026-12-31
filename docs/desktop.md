@@ -2,7 +2,11 @@
 
 Open Factkeep like any other program on your Mac. The app has the server inside, so you need no terminal, no address and no key.
 
-**There is no download yet.** You build it from this repository, for your own computer. Only macOS is tried.
+A download for Apple silicon and Intel Macs comes with each release: the file for Apple silicon ends in `aarch64-apple-darwin.zip`, and the one for Intel in `x86_64-apple-darwin.zip`. Unzip it, move `Factkeep.app` to Applications, and open it. Only macOS is tried.
+
+**The app is not signed by Apple.** macOS blocks it when a browser downloaded it, until you allow it in System Settings. The same is true of the program for the command line.
+
+You can also build it from this repository, for your own computer:
 
 ```sh
 cargo build --release --locked --package factkeep
@@ -45,6 +49,6 @@ In `Library/Application Support/dev.factkeep.desktop` in your home folder. `serv
 
 ## What it cannot do yet
 
-- Update itself, or be given to others: it is signed for your computer only.
+- Update itself. It is not signed by Apple, so when you download it macOS makes you allow it first.
 - Open the server of a team that runs elsewhere. Use your browser for that.
 - Come to the front with a key from any program.

@@ -13,11 +13,11 @@ Point it at a folder of notes or an Obsidian vault, and paste one line into Clau
 
 *Fernhill, the company in these films, is invented. The program is real, and a script plays the agents.*
 
-**Status: early.** This is version 0.4, and you build it yourself. We have used it only on macOS, and its web app only in Chrome. The desktop app is for a Mac of your own. You bring your own agents, such as Claude Code, and pay for them as you do today.
+**Status: early.** This is version 0.4. You can build it yourself or download the programs and the Mac app from the releases. We have used it only on macOS, and its web app only in Chrome. The desktop app is for a Mac. You bring your own agents, such as Claude Code, and pay for them as you do today.
 
 ## Start
 
-You need [Rust](https://rustup.rs) and a C compiler. In a copy of this repository:
+Download the file for your computer from the releases, or build it. To build it you need [Rust](https://rustup.rs) and a C compiler. In a copy of this repository:
 
 ```sh
 cargo install --path crates/cli --locked
@@ -38,7 +38,7 @@ To try it on an invented company, run the [demo space](crates/example/README.md#
 - **Agents that run by themselves.** A runner starts an agent on a Mac behind a wall, with its own folder, no key, and limits that no page can widen. Write to it on its page, see what it does now, and press Stop. The marketplace has agents and plugins that come with the program, and takes a folder of your own. [Agents that run](docs/agents-that-run.md) and [DeepAgent](docs/deepagent.md).
 - **One page for each agent.** What it does now, what it asks you, its tasks, its journal and its settings. Its handbook and skills are pages too, and a change there waits for your yes. Write to an agent in a window and bring one back when its window is gone. [People and agents](docs/people.md#the-page-of-an-agent).
 - **Use the app without a mouse.** `?` shows the keys that work where you are. Select whole parts of a page, ask an agent for other words, and make a macro do several changes. [The keys](docs/keys.md).
-- **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. [The desktop app](docs/desktop.md).
+- **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. A download for Apple silicon and Intel Macs comes with each release. [The desktop app](docs/desktop.md).
 
 **See the new views in motion:** [See it at a glance](#see-it-at-a-glance) and [Run HTML you trust](#run-html-you-trust).
 
