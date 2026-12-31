@@ -86,7 +86,8 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   **199,330** bytes packed of 200,000; PDF reader **515,673** of 530,000.
 - `cargo clippy --quiet --workspace --all-targets --locked -- -D warnings`: exit 0 (after fixing the merge-order lint in
   `crates/contract/src/reserved.rs`, the missing `Options` fields in store-remote tests, and test lints).
-- `cargo xtask verify`: **passed** (`VERIFY_EXIT=0`) on 31 December 2026 at `a275a94b`, with
+- `cargo xtask verify`: **passed** (`VERIFY_EXIT=0`) on 31 December 2026 at `03eb58b1` (the tree before the
+  docs, demo and question changes was verified at `a275a94b`), with
   `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`. It printed 17 checks ok; app types,
   app types of the views, app tests and the app build passed (first load 199,330 of 200,000; PDF 515,673 of 530,000);
   workspace tests **5,422 passed, 0 failed, 1,259 ignored** across 164 suites (the server suite alone: 939 passed,
@@ -101,7 +102,10 @@ because the new visible **Only for me** button legitimately puts "for me" on the
   Before the Tauri crate cache was restored, the same command printed `not run: the lint and the tests of desktop/,
   because the packages of Tauri are not on this computer`; that branch was observed too. The 13 packed-app tests were
   also run separately on 31 December 2026: 13 passed, 0 failed (see
-  `knowledge/changes/open-in-a-window/verification.md`). One timing test,
+  `knowledge/changes/open-in-a-window/verification.md`). The first verify after the docs and demo changes failed in the
+  server suite: 43 `boxed` and `boxed_talk` tests need 5,120 MB free and the disk had about 3,500 MB after the trial
+  app and release build; after removing `desktop/target/release` and `desktop/target/tested` (5.5 GB free), the
+  same tests and the whole verify passed. No test or threshold was changed. One timing test,
   `following::a_kill_leaves_all_of_a_return_or_nothing`, failed once with a refused connect as its server was killed; its
   helper now counts a refused connect or broken write as no answer, which is the outcome the assertion already allowed,
   and it and this run pass.
@@ -145,4 +149,54 @@ After the owner accepted the two limits and said "ok we can release" and "update
   `app.js` and styles. Ana approves it and trusts it for everybody; it names no address. The generator's checks
   confirm that the trusted view runs for Ana, names no address and shows as HTML, and that Ines still sees the
   for-all low list rather than Ana's copy. Run output: `Larkmoor Seeds is in ...: 68 pages, and 8 things wait for
-  Ana.`
+  Ana.` The ignored test `walk::demo::the_demo_is_one_tidy_company` passed (1 passed, 0 failed).
+- **Verified again.** `cargo xtask verify` passed at `03eb58b1` after these changes: 17 checks ok, 5,422 passed,
+  0 failed, 1,259 ignored across 164 suites, specs 83 passed, 0 failed; desktop format, lint and tests ran, with the
+  packed-app walks still listed as not run (they passed separately earlier).
+
+## Release checks, 31 December 2026
+
+The release guide's steps were run after the owner said "ok we can release" and the docs, demo and question were
+updated. They found blockers, so **nothing was pushed to main and no tag was made**.
+
+- **Practice publish failed (nothing was uploaded).** `cargo publish --workspace --dry-run --locked` packaged
+  `factkeep-contract`, `factkeep-core`, `factkeep-office`, the four stores and `factkeep-app`, then failed
+  verifying `factkeep-mcp`: its `src/manual.rs` embeds `docs/manual/*.md` (and its test `docs/commands.md`)
+  with `include_str!` paths outside the crate, and the packaged tarball has no `docs/manual`. The same pattern is in
+  `crates/cli/src/setup.rs` (`packages/claude-code/skills`), `crates/server/src/offered.rs` (`kits/**`) and
+  `crates/server/src/app_keys.rs` (`web/app/commands.json`). The release-prep script kept outside the repository
+  must cover these, or the crates need their embedded files inside their folders. Not fixed here; no crate was
+  published.
+- **Release walk failed in Chrome.** `cargo test --release -p factkeep --test server walk:: -- --ignored
+  --test-threads=1 --nocapture` built in 1m57s and ran 204 tests in 618.40s: **153 passed, 51 failed**. Eighteen of the
+  failures were only missing builds: 11 `walk::trial::*` and 7 `walk::parts::*` asked for `target/web-trial` and
+  `target/web-sample`. After `pnpm --dir web run trial` and `pnpm --dir web run sample`, individual runs of
+  `walk::trial::pasting_brings_words_and_our_own_form` and `walk::parts::each_part_has_its_name_and_its_state`
+  passed (1 passed each). The other 33 did not go away:
+  - **19 fail the 375 px design check** (`parts.js`, targets under 22 by 22): the breadcrumb links shrink to 13–21
+    px wide by 30 high. The diagnostic showed `<a href="/pages/notes" title="Notes">Notes</a>` inside
+    `parent=crumbs` with width 19.03 at `vw=375`. Tests: four in `walk::holding`, five in `walk::kinds`, one in
+    `walk::mandates`, two in `walk::reading`, one in `walk::ways`, six in `walk::writing`. The target-size check
+    is not weakened.
+  - **14 are agent, toast, keyboard and finder failures:** `a_person_looks_after_an_agent` and
+    `a_person_looks_after_spaces` (no **Undo** button after the change), `a_person_looks_at_their_day` (the
+    "it waits as before" line), `agents::a_person_puts_an_agent_on_trial_and_lets_it_go` (after **Read five more**,
+    the trial line is not `0 of 5 good`), `agents::an_agent_has_pages_of_its_own` (the agent's page does not list
+    "What I learned"), `agents::each_word_about_an_agent_can_be_read` (three `#main .fi` expected),
+    `agents::someone_new_comes_in` (new agent title and focus), `agents::the_page_of_an_agent_begins_with_what_comes_next`
+    (keyboard order), `day::small_changes_come_with_a_tick_each` (no "you said yes" toast),
+    `frame::forty_agents_push_nothing_away` (finder list), `frame::the_keyboard_never_gets_lost` (keyboard order),
+    `harness::each_agent_says_how_it_is` (`/plugins/dsh/agents` at 1130), `the_whole_journey` (the agent's page), and
+    `what_a_person_looks_for_stands_first` (handbook and work order). None was fixed here.
+- **GitHub is not ready for the first tag.** The repository `minhlucvan/factkeep` is private; its plan refuses
+  rulesets (`403: Upgrade to GitHub Pro or make this repository public`), and no `release` environment exists
+  (`total_count: 0`). `docs/releasing.md` says the first release needs the repository public (for required
+  reviewers and build attestations), a protected `release` environment for tags `v*`, and rulesets. The release
+  workflow's `draft` job waits on `environment: release` and uses `actions/attest`; tagging a private repository
+  would auto-create an unprotected environment and is expected to fail the attestation. The owner was asked, in this
+  session, whether to make the repository public and set up the environment; the question timed out without an answer,
+  so no visibility or repository setting was changed.
+- **What did run:** the final `cargo xtask verify` at `03eb58b1` passed (5,422 passed, 0 failed, 1,259 ignored;
+  17 checks; specs 83/0; desktop steps ran), the ignored demo test passed (1 passed, 0 failed), and the trusted web
+  tests passed 19 of 19.
+
