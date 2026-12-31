@@ -299,8 +299,9 @@ had macOS and Ubuntu verify pass, and its Windows verify passed on a rerun of th
 - **Timing and platform tests.** The Stop walk (`boxed_talk`) now proves that Stop arrived before the 20 s sixth call
   and that the call did not go out, instead of a rigid 15 s margin; it had failed once under load on main. `people_first`
   starts the person after the first full group of 16 own agents and uses the 24-place bound (the person finished after 20
-  agent answers on a 4-core runner; if they waited it would be 32). `search` allows 900 ms for quick requests on Windows
-  (Unix stays 400 ms). The killed-copy stress test is Unix-only: Windows `LockFileEx` locks are not inherited by the child
+  agent answers on a 4-core runner; if they waited it would be 32). `search` allows 900 ms for quick requests on every system
+  (a 400 ms Unix margin failed at 412 ms on a slow macOS runner; a request that waited for the held searches takes
+  seconds). The killed-copy stress test is Unix-only: Windows `LockFileEx` locks are not inherited by the child
   `git`, so a copy killed during `git` can leave that `git` committing without the store lock; `docs/limits.md` says so.
   The test also now keeps its first six kill windows at 25 ms, which fixes the Ubuntu "killed only 5 times" flake.
 - **CI speed and caching.** The verify workflow builds test code without debug symbols
