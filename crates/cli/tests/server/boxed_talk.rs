@@ -328,7 +328,11 @@ fn stop_does_not_wait_for_a_call_that_waits() {
     assert!(calls.try_recv().is_err(), "the sixth call does not wait");
     write(&world, &json!({"stop": {"why": "The model is ill"}}));
     until("the stop arrived", 30, || talk(&world)["halted"]["arrived"] == true);
-    assert!(waits.elapsed() < Duration::from_secs(15), "it waited for the call");
+    // The sixth call waits 20 seconds. A stop that arrives before it did not wait for the call; on a busy
+    // computer the message can take some seconds, so leave the call's whole wait as the margin and check
+    // that the call did not go out meanwhile.
+    assert!(calls.try_recv().is_err(), "the sixth call went out before the stop arrived");
+    assert!(waits.elapsed() < Duration::from_secs(20), "it waited for the call");
     until("it is given back", 10, || task(&world, &at)["state"] == "open");
     // Past the time at which the sixth call would have gone out.
     sleep(Duration::from_secs(24).saturating_sub(waits.elapsed()));
