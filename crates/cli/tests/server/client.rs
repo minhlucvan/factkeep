@@ -13,6 +13,9 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 pub const WAIT: Duration = Duration::from_secs(60);
+/// How long a request to `/mcp` may wait for its answer. A tool can wait for news for up to 50 s, and with a thousand
+/// programs on a slow computer its answer can come after the 60 s of a plain request.
+pub const TOOL_WAIT: Duration = Duration::from_secs(180);
 
 pub fn factkeep(args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
@@ -143,13 +146,22 @@ impl Server {
     }
 
     pub fn connect(&self) -> TcpStream {
+        self.connect_for(WAIT)
+    }
+
+    /// A connection that waits so long for its answer.
+    fn connect_for(&self, patience: Duration) -> TcpStream {
         let stream = TcpStream::connect(&self.address).unwrap();
-        stream.set_read_timeout(Some(WAIT)).unwrap();
+        stream.set_read_timeout(Some(patience)).unwrap();
         stream
     }
 
     /// Asks as a client does. A list can be behind what was just written, and says so: then a GET is asked again.
     pub fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Answer {
+        // A tool call may wait for news, and under a crowd of programs for longer than a plain request.
+        if path == "/mcp" {
+            return self.once_for(TOOL_WAIT, method, path, headers, body);
+        }
         self.ask_for(WAIT, method, path, headers, body)
     }
 
@@ -169,7 +181,19 @@ impl Server {
     /// Sends one request over a connection of its own, and gives whatever comes. For a test that wants to see a list
     /// that is behind, or that measures how long an answer takes.
     pub fn once(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Answer {
-        let mut stream = self.connect();
+        self.once_for(WAIT, method, path, headers, body)
+    }
+
+    /// The same, waiting so long for its answer.
+    fn once_for(
+        &self,
+        patience: Duration,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+    ) -> Answer {
+        let mut stream = self.connect_for(patience);
         let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n", self.address);
         for (name, value) in headers {
             head += &format!("{name}: {value}\r\n");

@@ -299,9 +299,13 @@ had macOS and Ubuntu verify pass, and its Windows verify passed on a rerun of th
 - **Timing and platform tests.** The Stop walk (`boxed_talk`) now proves that Stop arrived before the 20 s sixth call
   and that the call did not go out, instead of a rigid 15 s margin; it had failed once under load on main. `people_first`
   starts the person after the first full group of 16 own agents and uses the 24-place bound (the person finished after 20
-  agent answers on a 4-core runner; if they waited it would be 32). `search` allows 900 ms for quick requests on every system
-  (a 400 ms Unix margin failed at 412 ms on a slow macOS runner; a request that waited for the held searches takes
-  seconds). The killed-copy stress test is Unix-only: Windows `LockFileEx` locks are not inherited by the child
+  agent answers on a 4-core runner; if they waited it would be 32). `search` allows 3 s on Windows and 1.5 s elsewhere for quick requests (80 search requests hold the line for about
+  ten seconds on four cores; a 400 ms Unix margin failed at 412 ms and a 900 ms one at 1.01 s on slow runners).
+  `people_first` starts the person after the first full group of places for agents too and uses the 32 bound (24 of the
+  next group may end on a slow runner; without places for the person all 40 remaining end). Requests to `/mcp` get
+  180 s to answer: the inbox tool long-polls up to 50 s, and with 1,000 programs a slow Windows runner exceeded the
+  general 60 s timeout. That timeout was fixed in the test client only; the 1,000 programs and the long poll are
+  unchanged. The killed-copy stress test is Unix-only: Windows `LockFileEx` locks are not inherited by the child
   `git`, so a copy killed during `git` can leave that `git` committing without the store lock; `docs/limits.md` says so.
   The test also now keeps its first six kill windows at 25 ms, which fixes the Ubuntu "killed only 5 times" flake.
 - **CI speed and caching.** The verify workflow builds test code without debug symbols
