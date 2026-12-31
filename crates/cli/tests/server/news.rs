@@ -557,7 +557,7 @@ fn lines_take_no_place_from_work() {
 /// Scenario: news: The server is told to stop
 #[test]
 fn sleepers_hold_up_neither_others_nor_the_end() {
-    const ROUNDS: usize = 60;
+    const ROUNDS: usize = 150;
     let folder = Folder::new();
     let agent = folder.key("acme", "agents/writer", "work").1;
     let mut server = folder.serve();
@@ -566,7 +566,7 @@ fn sleepers_hold_up_neither_others_nor_the_end() {
     let mut awake = Open::with_key(&server, &agent);
     awake.is("hello");
     // Long names, so that what is told soon fills everything between the server and someone who takes nothing.
-    let long = vec!["x".repeat(100); 4].join("/");
+    let long = vec!["x".repeat(120); 4].join("/");
     let mut last = Value::Null;
     for round in 0..ROUNDS {
         let all: Vec<Value> = (0..100)
