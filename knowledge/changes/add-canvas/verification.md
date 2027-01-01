@@ -731,6 +731,14 @@ the two fields on other platforms with `cfg_attr` and a reason. On the Linux rem
 `cargo xtask check` (18 checks) and `cargo xtask app --check` (199,563 first-load bytes,
 156,501 largest later chunk).
 
+The next CI run passed format, lint, checks and app on `ubuntu-latest`, and the workspace tests
+passed except one test of `factkeep-mcp`: `manual::tests::the_list_names_each_topic_with_one_line`
+found the `canvas_propose` topic line at 129 characters, over the one-line limit of 90. The first
+line of `docs/manual/canvas_propose.md` is now "Proposes typed changes to a canvas against the
+version you saw." (63 characters), and "A proposal is not a canvas version, and it is not a chat
+message." moved to the next paragraph. `cargo test -p factkeep-mcp --lib manual::tests` passes on
+the Linux remote, and `cargo xtask check` still passes.
+
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.
