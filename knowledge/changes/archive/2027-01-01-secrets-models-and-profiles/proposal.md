@@ -2,7 +2,7 @@
 
 ## Why
 
-The owner approved the concept in [docs/plans/secrets-models-and-profiles.md](../../../docs/plans/secrets-models-and-profiles.md): one vault for the keys and values agents need, a small model router inside the server, and profiles that say what each agent gets. Today every agent repeats its model and key in `runner.toml`; the model is DeepSeek Flash only; a plugin's env stands in the same file; an agent in a window gets no profile, no environment and no model door; and there is no router to fall back or count. This change builds that first real pass on the desktop and on a server (self-hosted, and ready for the cloud's encrypted vault).
+The owner approved the concept in [docs/plans/secrets-models-and-profiles.md](../../../../docs/plans/secrets-models-and-profiles.md): one vault for the keys and values agents need, a small model router inside the server, and profiles that say what each agent gets. Today every agent repeats its model and key in `runner.toml`; the model is DeepSeek Flash only; a plugin's env stands in the same file; an agent in a window gets no profile, no environment and no model door; and there is no router to fall back or count. This change builds that first real pass on the desktop and on a server (self-hosted, and ready for the cloud's encrypted vault).
 
 ## What Changes
 

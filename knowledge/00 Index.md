@@ -93,6 +93,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Specs
 
 - [[specs/agent-pages/spec|agent-pages]]: 11 scenarios
+- [[specs/agent-profiles/spec|agent-profiles]]: 17 scenarios
 - [[specs/agent-tasks/spec|agent-tasks]]: 85 scenarios
 - [[specs/agent-workspace/spec|agent-workspace]]: 17 scenarios
 - [[specs/artifact-reviews/spec|artifact-reviews]]: 6 scenarios
@@ -104,6 +105,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
 - [[specs/mcp-over-http/spec|mcp-over-http]]: 14 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 51 scenarios
+- [[specs/model-router/spec|model-router]]: 17 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/remote-store/spec|remote-store]]: 7 scenarios
 - [[specs/review/spec|review]]: 12 scenarios
@@ -114,6 +116,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/store/spec|store]]: 41 scenarios
 - [[specs/team-app/spec|team-app]]: 47 scenarios
 - [[specs/team-commands/spec|team-commands]]: 33 scenarios
+- [[specs/vault/spec|vault]]: 14 scenarios
 - [[specs/vault-store/spec|vault-store]]: 47 scenarios
 
 ## Open changes
@@ -168,7 +171,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/run-plugin-bundles/proposal|run-plugin-bundles]]
 - [[changes/run-scripts-in-a-box/proposal|run-scripts-in-a-box]]
 - [[changes/save-the-index/proposal|save-the-index]]
-- [[changes/secrets-models-and-profiles/proposal|secrets-models-and-profiles]]
 - [[changes/share-plugins/proposal|share-plugins]]
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/show-the-graph/proposal|show-the-graph]]

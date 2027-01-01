@@ -1,6 +1,6 @@
 # Design
 
-This is the implementation contract for the first pass of [the plan](../../../docs/plans/secrets-models-and-profiles.md). The mockups are in docs/plans/mockups/secrets-models-and-profiles/. The owner approved V1–V11; the places where this pass is narrower than the concept are listed at the end.
+This is the implementation contract for the first pass of [the plan](../../../../docs/plans/secrets-models-and-profiles.md). The mockups are in docs/plans/mockups/secrets-models-and-profiles/. The owner approved V1–V11; the places where this pass is narrower than the concept are listed at the end.
 
 ## What is built
 

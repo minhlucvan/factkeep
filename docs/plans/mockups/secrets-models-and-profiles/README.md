@@ -1,6 +1,6 @@
 # Mockup note: things this first pass does differently
 
-These screens show the target of [the concept](../../secrets-models-and-profiles.md). The first pass, the change [secrets-models-and-profiles](../../../../knowledge/changes/secrets-models-and-profiles/proposal.md), builds the same pages and flows, with five differences to keep in mind while reading them:
+These screens show the target of [the concept](../../secrets-models-and-profiles.md). The first pass, the change [secrets-models-and-profiles](../../../../knowledge/changes/archive/2027-01-01-secrets-models-and-profiles/proposal.md), builds the same pages and flows, with five differences to keep in mind while reading them:
 
 | The mockup shows | The first pass does |
 | --- | --- |
