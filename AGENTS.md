@@ -27,6 +27,20 @@ When `.env` lists a remote machine, run code work there by default: the `remote-
 how, and `scripts/remote/remote.py` chooses a reachable machine and syncs through git. The
 owner may say to stay local. [Remote development](docs/remote-dev.md).
 
+## Build and task cache
+
+When a machine runs several worktrees or sessions, run heavy checks through the layer cache:
+
+```bash
+python3 scripts/cache/cache.py run --task-cache -- cargo xtask verify
+```
+
+It keeps a source/tool fingerprint, an opt-in result cache for read-only tasks, and one shared
+Cargo target per toolchain (one cargo command at a time). The cache lives outside the repository.
+Inspect it with `status` and prune it with `prune` (dry run by default); never use
+`--task-cache` for a command that writes to the repository. See
+[scripts/cache/README.md](scripts/cache/README.md).
+
 ## Changing behaviour
 
 Follow the skill [factkeep-change](.agents/skills/factkeep-change/SKILL.md). In short, and in this order:
