@@ -24,6 +24,8 @@ Open Factkeep. It makes your first space, **My space**, and opens **Home**. No f
 
 Press **Write a page** and type. It saves as you go, and its versions are kept. **Your pages** on Home lists what you wrote.
 
+A new space also comes with a **Company** section at the side and a **Handbook** of starter pages: **About the company**, **Products and services** and **How we work here**. They ask what to fill in, and invent nothing. Until you write a page of your own, Home lists them under **Company**; change or remove them like any other page.
+
 New here? **Get started** on Home offers **Take the 3-minute tour**: five short steps through writing, history and how helpers ask first. It adds no page to your space. Skip it whenever you like, or take it again from the quiet link below your pages on Home.
 
 Everything else can wait until you want it: make another space or rename this one in the space menu, invite people from Settings, bring in notes as a copy (below), or keep a folder in step later ([A folder in step](folder.md)). Assistants are not part of the first day. The space lives in the data folder below; a folder that you connect stays where it is.

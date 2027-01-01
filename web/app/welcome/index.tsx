@@ -20,12 +20,15 @@ export function Home() {
   const { link } = useGoing();
   const open = useNewPage();
   const { value, why } = useAnswer<Answer>(placesIn(""));
+  const { value: handbook } = useAnswer<Answer>(placesIn("handbook"));
   const { value: day } = useAnswer<Day>(TODAY);
   const decides = me.role === "approve" || me.role === "manage";
   const { value: handed } = useAnswer<HandIns>(decides ? HAND_INS : null);
   const waiting = day ? waitsForMe(day, decides, handed?.hand_ins) : 0;
   const pages = (value?.places ?? []).filter(({ key }) => !isApart(key));
   const nameOfPlace = namesIn(value?.places ?? []);
+  const starters = handbook?.places ?? [];
+  const nameOfStarter = namesIn(starters);
   const shown = pages.slice(0, MOST);
   const isNew = pages.length === 0;
   const write = () => open?.("", { isAtOnce: true });
@@ -73,6 +76,22 @@ export function Home() {
               {pages.length > shown.length && <p className="home-quiet">{`${pages.length - shown.length} more are in the side list.`}</p>}
             </section>
           )
+        )}
+        {value && isNew && starters.length > 0 && (
+          <section className="home-pages" aria-labelledby="home-company">
+            <h2 id="home-company">Company</h2>
+            <p className="home-quiet">Start here. Every person and helper in this space reads these; fill them in as you go.</p>
+            <ul className="home-list">
+              {starters.map(({ key, page }) => (
+                <li key={key}>
+                  <a className="home-page" {...link(addressOf(key, page))}>
+                    <Sign name={lookOf(key, page).sign} />
+                    <bdi>{nameOfStarter(key)}</bdi>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {value &&
           (isNew ? (

@@ -62,7 +62,9 @@ fn a_new_space_has_admin_and_a_handbook() {
     let order = text(&window(&someone, "one", &["start", "admin"]));
     for part in [
         "Order: be admin",
+        "About the company",
         "How we work here",
+        "Products and services",
         "I approve nothing",
         "factkeep start next --wait",
         // Its handbook says that it brings the folder in, so the order says how.

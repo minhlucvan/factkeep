@@ -41,7 +41,7 @@ The desktop app SHALL work with no account, sign-in or key. A new personal space
 - **THEN** no sign-in form, key, account prompt or “Add an assistant” entry appears, and “Write a page” is offered
 
 ### Requirement: Home is where a person writes and continues
-Home SHALL offer one action that makes a page and opens it for writing, and SHALL list the person's own pages and folders. It SHALL show what waits for the person only when at least one thing waits, and MUST link to Today then. A person who may only read MUST see no writing action.
+Home SHALL offer one action that makes a page and opens it for writing, and SHALL list the person's own pages and folders. In a space with no page of its own, it SHALL also show the pages of the Company handbook under a **Company** heading before **Get started**. It SHALL show what waits for the person only when at least one thing waits, and MUST link to Today then. A person who may only read MUST see no writing action.
 
 #### Scenario: Home offers a page and lists the pages
 - **GIVEN** a personal space with a page titled “Prices”
@@ -59,12 +59,12 @@ Home SHALL offer one action that makes a page and opens it for writing, and SHAL
 - **THEN** there is no “Write a page” action, and the pages are still listed
 
 ### Requirement: A personal space has a calm frame
-A space with one person, no assistant other than the built-in `agents/admin`, and no connected folder SHALL show a calm side list and space page: no Team or Company groups, no four-step “Set up” checklist, no “Set up this space” link and no list of who is here. A space with another member, an added assistant or a connected folder SHALL keep those as before.
+A space with one person, no assistant other than the built-in `agents/admin`, and no connected folder SHALL show a calm side list and space page: no Team group, the Company group with the Handbook and its pages, Policies and Mandates, no four-step “Set up” checklist, no “Set up this space” link and no list of who is here. A space with another member, an added assistant or a connected folder SHALL keep those as before.
 
 #### Scenario: A personal space has a calm side list
 - **GIVEN** a personal space
 - **WHEN** the side list is drawn
-- **THEN** it has Home, Today, Graph, the pages and Settings, and no Members, Tasks, Journal, Handbook, Policies or Mandates, and no setup checklist
+- **THEN** it has Home, Today, Graph, the pages, Company (Handbook, Policies and Mandates) and Settings, and no Members, Tasks or Journal, and no setup checklist
 
 #### Scenario: A team space keeps its frame
 - **GIVEN** a space with another person or an added assistant

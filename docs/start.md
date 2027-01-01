@@ -43,7 +43,7 @@ It makes the folder `team`, runs the server and prints a link. The server needs 
 
 The next page says the space is ready. Press **Open**; you stay signed in on this browser for a week. No key is shown. On a server you run yourself, another browser or computer signs in with a key made for it with `factkeep server key add` (the command line prints it once); the desktop app needs no key at all.
 
-It leads to **Home**. Write a page straight away; nothing else has to be set up for that.
+It leads to **Home**. Write a page straight away; nothing else has to be set up for that. A new space comes with a **Company** section at the side: a **Handbook** of starter pages (**About the company**, **Products and services**, **How we work here**) that ask what to fill in, plus Policies and Mandates. Home lists the handbook pages until you write a page of your own; change or remove them as any page.
 
 ## 2. Agents and folders, when you want them
 

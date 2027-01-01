@@ -77,7 +77,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
               {role !== "read" && <SignButton sign="plus" name="New page in Pages" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
             </div>
             <Places place="" depth={0} isElsewhere={isAtTasks} />
-            {isPersonal !== true && <Company />}
+            <Company />
           </PlaceMenu>
           {isPersonal !== true && (
             <>

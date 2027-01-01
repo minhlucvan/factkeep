@@ -10,7 +10,9 @@ use pollster::block_on;
 
 use crate::workspace::Workspace;
 
-const HANDBOOK: &str = include_str!("seed/how-we-work.md");
+const ABOUT: &str = include_str!("seed/about.md");
+const HOW_WE_WORK: &str = include_str!("seed/how-we-work.md");
+const OFFER: &str = include_str!("seed/offer.md");
 pub(crate) const ADMIN: [(&str, &str); 2] =
     [("AGENTS.md", include_str!("seed/admin.md")), (Seat::FILE, include_str!("seed/agent.toml"))];
 
@@ -41,7 +43,9 @@ pub(crate) fn fill(space: &Workspace, person: &Key) -> Result<(), Error> {
         asks: None,
     };
     let pages = [
-        ("handbook/how-we-work", page("How we work here", Body::Markdown(HANDBOOK.into()))),
+        ("handbook/about", page("About the company", Body::Markdown(ABOUT.into()))),
+        ("handbook/how-we-work", page("How we work here", Body::Markdown(HOW_WE_WORK.into()))),
+        ("handbook/offer", page("Products and services", Body::Markdown(OFFER.into()))),
         ("agents/admin", page("admin", Body::Folder(folder))),
     ];
     let artifacts = pages.map(|(key, artifact)| {

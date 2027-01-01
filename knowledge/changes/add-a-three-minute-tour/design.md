@@ -28,7 +28,7 @@ The copy avoids “account” and “key” as walls. It may say the desktop is 
 
 ### Two Homes: a first day and an everyday page
 
-Home adapts without a stored mode. A new space (no pages) gives the tour the stage: after the welcome and **Write a page**, a **Get started** section shows a single bordered card with a yellow sign, **Take the 3-minute tour**, one line of what it covers, and an arrow. A space with pages is an everyday Home: the greeting and the pages stay first, and a quiet line below them says **Take the 3-minute tour**. The tour stays one click away without turning every return into an onboarding screen. There is no new preference, server field or “seen” flag.
+Home adapts without a stored mode. A new space (no page of its own; its starter pages stand under Company) gives the tour the stage: after the welcome and **Write a page**, a **Get started** section shows a single bordered card with a yellow sign, **Take the 3-minute tour**, one line of what it covers, and an arrow. A space with pages is an everyday Home: the greeting and the pages stay first, and a quiet line below them says **Take the 3-minute tour**. The tour stays one click away without turning every return into an onboarding screen. There is no new preference, server field or “seen” flag.
 
 **Rejected:** showing Get started on every Home. It makes an everyday page read like a setup screen and competes with the person's own content. **Rejected:** hiding the tour after the first visit. There is no preference for it and people should be able to find it again. **Reversible if:** a stored “seen” mark is wanted; then the first-day card can also retire and the tour can move under Help.
 

@@ -7,7 +7,7 @@ An optional, three-minute walkthrough from Home that helps a person understand p
 ## ADDED Requirements
 
 ### Requirement: Home offers a three-minute tour without crowding the everyday page
-A new space's Home SHALL show a **Get started** section with a **Take the 3-minute tour** link to `/tour`. A space with pages SHALL list the pages first and keep a quiet **Take the 3-minute tour** link below them, with no Get started section. The tour entry MUST NOT add an account, sign-in, key, folder or assistant setup.
+A new space's Home SHALL show a **Get started** section with a **Take the 3-minute tour** link to `/tour`. A space with a page of its own SHALL list its pages first and keep a quiet **Take the 3-minute tour** link below them, with no Get started section. The tour entry MUST NOT add an account, sign-in, key, folder or assistant setup.
 
 #### Scenario: A new space offers the tour
 - **GIVEN** a new personal space
@@ -15,7 +15,7 @@ A new space's Home SHALL show a **Get started** section with a **Take the 3-minu
 - **THEN** Get started stands with “Take the 3-minute tour” linking to `/tour`, and no account, sign-in, key or assistant setup appears
 
 #### Scenario: A returning space keeps the tour within reach
-- **GIVEN** a personal space with a page
+- **GIVEN** a personal space with a page of its own
 - **WHEN** Home is opened
 - **THEN** its pages are listed before a quiet tour link, and no Get started section stands there
 

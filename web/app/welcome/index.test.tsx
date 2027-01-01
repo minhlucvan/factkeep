@@ -29,15 +29,26 @@ const waiting = (count: number): Today => ({
 
 const page = (key: string, title: string) => ({ key, page: { key, title, opens: true, table: false } as never, below: 0, written: null });
 
+/** The starter pages of the handbook, and the key of each. */
+const HANDBOOK: Readonly<Record<string, string>> = {
+  "About the company": "handbook/about",
+  "How we work here": "handbook/how-we-work",
+  "Products and services": "handbook/offer",
+};
+const handbookKey = (title: string): string => HANDBOOK[title] ?? `handbook/${title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`;
+
 const renderHome = ({
   role = "manage",
   pages = [],
+  handbook = [],
   day = none,
   loaded = true,
-}: { role?: "manage" | "read"; pages?: string[]; day?: Today; loaded?: boolean }): string => {
+}: { role?: "manage" | "read"; pages?: string[]; handbook?: string[] | null; day?: Today; loaded?: boolean }): string => {
   const places: Places = { places: pages.map((title) => page(title.toLowerCase(), title)), total: pages.length };
+  const starters: Places = { places: (handbook ?? []).map((title) => page(handbookKey(title), title)), total: (handbook ?? []).length };
   const all: Record<string, Told> = {
     ...(loaded ? { [placesIn("")]: fresh(places) } : {}),
+    ...(handbook !== null && { [placesIn("handbook")]: fresh(starters) }),
     [TODAY]: fresh(day),
     [HAND_INS]: fresh({ hand_ins: [] } as HandIns),
     [BEGINNING]: fresh({ is_new: pages.length === 0, folders: [] } as Beginning),
@@ -178,4 +189,59 @@ test("an everyday Home keeps Create a space within reach of someone who may mana
   expect(html).toContain('href="/bring-in"');
   expect(html.indexOf("Prices")).toBeLessThan(html.indexOf("Create a space"));
   expect(html).not.toContain("Get started");
+});
+
+/// Scenario: company-starters: A new space opens on its Company pages
+test("a new space opens on its Company pages", () => {
+  const html = renderHome({ handbook: ["About the company", "How we work here", "Products and services"] });
+  expect(html).toContain(">Company<");
+  expect(html).toContain('<section class="home-pages" aria-labelledby="home-company">');
+  expect(html).toContain('<h2 id="home-company">Company</h2>');
+  expect(html).toContain("Start here. Every person and helper in this space reads these; fill them in as you go.");
+  for (const [title, href] of [
+    ["About the company", "/pages/handbook/about"],
+    ["How we work here", "/pages/handbook/how-we-work"],
+    ["Products and services", "/pages/handbook/offer"],
+  ] as const) {
+    expect(html).toContain(title);
+    expect(html).toContain(`href="${href}"`);
+  }
+  // The welcome and the writing action stand before Company, and Company before Get started.
+  const [welcome, write, company, start] = [
+    html.indexOf("Welcome to Factkeep"),
+    html.indexOf("Write a page"),
+    html.indexOf(">Company<"),
+    html.indexOf(">Get started<"),
+  ];
+  expect(welcome).toBeGreaterThan(-1);
+  expect(write).toBeGreaterThan(-1);
+  expect(company).toBeGreaterThan(-1);
+  expect(start).toBeGreaterThan(-1);
+  expect(welcome).toBeLessThan(write);
+  expect(write).toBeLessThan(company);
+  expect(company).toBeLessThan(start);
+  expect(html).toContain("Take the 3-minute tour");
+  expect(html).toContain("Bring in notes");
+  expect(html).toContain("Create a space");
+});
+
+/// Scenario: company-starters: A page of the person's own takes the Home back
+test("a page of the person's own takes the Home back", () => {
+  const html = renderHome({ pages: ["Prices"], handbook: ["About the company", "How we work here", "Products and services"] });
+  expect(html).toContain("Prices");
+  expect(html).toContain('href="/pages/prices"');
+  expect(html).not.toContain(">Company<");
+  expect(html).not.toContain("Start here.");
+  expect(html).not.toContain("/pages/handbook/about");
+  expect(html).toContain("Take the 3-minute tour");
+  expect(html).not.toContain("Get started");
+});
+
+test("Home shows no Company section while the handbook is empty or not yet known", () => {
+  for (const html of [renderHome({ handbook: [] }), renderHome({ handbook: null })]) {
+    expect(html).not.toContain(">Company<");
+    expect(html).not.toContain("Start here.");
+    expect(html).toContain("Welcome to Factkeep");
+    expect(html).toContain("Take the 3-minute tour");
+  }
 });
