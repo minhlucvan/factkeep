@@ -660,10 +660,38 @@ tests failed
 
 Earlier verify attempts also hit the machine's disk limit during the all-workspace test build (the build cache was cleaned and the last run was made with incremental and debug info off). The two runner tests recorded in the earlier section (`agent_tools::an_agent_ends_at_its_time_limit` and `agent_tools::an_agent_ends_with_its_runner`) were not reached in the last run; they failed on this machine before. `cargo xtask check`, `cargo xtask app --check`, `cargo test -p xtask` and the canvas, server, documents and OpenAPI tests above all pass separately. The desktop walks and `cargo xtask archive add-canvas` were not run.
 
+### Remote machine (1 January 2027, late evening)
+
+The committed canvas work was moved to the remote machine in direct mode: local `add-canvas` at `77d36a83` was sent to the remote bare repository, and a task worktree on `rd/<id>/whiteboard` was created at that commit. The local build cache was cleaned afterwards (17.8 GiB freed). The local active state stayed clear; the task was selected explicitly because the sandbox did not allow writing the local active-state file.
+
+On the remote worktree, after `pnpm install --frozen-lockfile`:
+
+```
+$ ./target/debug/xtask check
+17 checks ok (desktop, boundaries, purity, routes, page links, web, web words, web keys, web hands, packages, scenarios, notes, evidence, links, index, constitution, private)
+$ ./target/debug/xtask app --check
+EXIT 0
+the first load: 199956 bytes packed, of 200000
+app/page/editor/index.tsx: 156248 bytes packed, of 160000
+app/page/one.tsx: 114046 bytes packed, of 160000
+app/today/index.tsx: 93350 bytes packed, of 160000
+app/pdf/index.tsx: 515673 bytes packed, of 530000
+$ ./target/debug/deps/canvas-86103dc46ce6559a   # contract
+test result: ok. 10 passed; 0 failed
+$ ./target/debug/deps/canvas-97de7b0fdd27a941   # app
+test result: ok. 4 passed; 0 failed
+$ ./target/debug/deps/canvas-c6446b7215b4f46b   # core
+test result: ok. 10 passed; 0 failed
+$ ./target/debug/deps/documents-77686a8966daca1c
+test result: ok. 19 passed; 0 failed
+```
+
+A full `cargo xtask verify` was started on the remote too, but its all-workspace test build raised the shared machine's load above 20 on 6 CPUs. It was stopped at the owner's request before it finished; it did not produce a test result, and it was not resumed. The checks above ran from the already built `xtask`, not through a fresh full workspace build. The remote worktree is clean at the commit that carries this record.
+
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.
 - **2.1–2.6 stay open.** The red runs that were kept are the ones recorded above (contract validation, proposal shape, manual pages, handoff linked facts); there is no recorded red run for every scenario of each capability, and this round did not invent them.
-- **7.4 stays open.** `cargo xtask verify` has not passed on this machine: the last run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit. The desktop walks did not run. No archive was made and no commit, push or pull request was made; the archive waits for a passing verify and the owner's word.
-- The built app files (`crates/review/built`, 553 files) and `web/node_modules` symlink are working-tree artifacts for `app --check`; all these edits are otherwise uncommitted.
+- **7.4 stays open.** `cargo xtask verify` has not passed: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `add-canvas` (`77d36a83`, then the commit with this record) and sent to the remote task branch; nothing was pushed to GitHub or opened as a pull request.
+- The built app files (`crates/review/built`, 553 files) are part of the commit; `web/node_modules` remains a local ignored symlink for `app --check`.
 - The workspace test step of `cargo xtask verify` stopped at the runner wall failures and did not complete; the canvas, server, documents and OpenAPI tests that this change owns passed separately.
