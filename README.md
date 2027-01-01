@@ -40,6 +40,33 @@ To try it on an invented company, run the [demo space](crates/example/README.md#
 - **The desktop app updates itself.** A newer release is offered shortly after the window opens, once a day, and under **Check for Updates…**; **Update** verifies the signed manifest, size, SHA-256, code signature and version, then replaces the bundle; **Restart Now** asks first if an agent is at work, and **Later** keeps the old version until the next start. The app is still not notarized by Apple. [The desktop app](docs/desktop.md#updates).
 - **A personal page is yours, not a draft.** In a space with one person and no assistant, a page you write no longer says “Draft, only you wrote here” or asks you to approve it. Approvals stay where an agent or a team asks for them.
 
+**See 0.5 in motion:** [A first day](#a-first-day) and [Your agents' keys and models](#your-agents-keys-and-models). The 0.4 films are below: [See it at a glance](#see-it-at-a-glance) and [Run HTML you trust](#run-html-you-trust).
+
+## See 0.5 in motion
+
+### A first day
+
+**You open Factkeep for the first time, or make a new space.** Home is there: **Write a page**, a **Company** handbook of three starter pages to fill in, and **Get started** with the tour, **Bring in notes** and **Create a space**. You open a starter page and write a line of your own; then you write your first page. Home lists it under **Your pages**, and the Company stays at the side.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/first-day.png">
+  <img src="docs/pictures/first-day.gif" loading="lazy" alt="A person makes a new space named Larkmoor Seeds and lands on its Home: Welcome to Factkeep, Write a page, a Company section with About the company, How we work here and Products and services, and Get started. They open About the company and add a line; then they write a page called Spring seed list, and Home lists it while the Company stays at the side.">
+</picture>
+
+More: [The desktop app](docs/desktop.md), and [Start](docs/start.md).
+
+### Your agents' keys and models
+
+**One vault for the keys, one route for the models, one profile for each agent.** A provider key and a service token go into **Settings → Access → Vault**; a route names the model; a profile gets the route and the GitHub grant, with its host; the agent's page opens Claude Code with the profile's command — and the provider key never leaves Factkeep.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/access.png">
+  <img src="docs/pictures/access.gif" loading="lazy" alt="Settings → Access. A DeepSeek key and a GitHub token are saved in Vault. A route, Smart, names deepseek-flash. A profile, Coder, gets the route and the GitHub grant with api.github.com. On the agent's page, Open Claude Code shows ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN and GITHUB_TOKEN, and the command factkeep launch coder -- claude.">
+</picture>
+
+More: [Agents that run](docs/agents-that-run.md#a-profile-instead-of-a-key-on-the-computer), and [Settings](docs/settings.md#access).
+
+*Larkmoor Seeds, the new space in these films, is invented. The program is real, and a script plays the agents.*
 
 ## What people use it for
 
