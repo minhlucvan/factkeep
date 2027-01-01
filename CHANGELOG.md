@@ -10,6 +10,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 - **A personal page is yours, not a draft.** In a space with one person and no assistant, a page you write no longer says “Draft, only you wrote here” or asks you to approve it. Approvals stay where an agent or a team asks for them.
 - **A simpler first day in the browser.** A new space opens Home from one **Open** button. The ready page shows no key, no admin, no code and no folder; the browser is signed in already.
 - **A three-minute tour on Home.** A new space shows **Get started** with **Take the 3-minute tour**: five short steps through writing, history, and how helpers ask first, ending at **Write your first page** or **Back to Home**. An everyday space keeps the tour as a quiet link below its pages. It asks for no account, sign-in, key, folder or assistant and adds no page to your space.
+- **Bring in notes from a folder.** New spaces show **Bring in notes** in Get started; an everyday Home keeps a quiet link below its pages, and Settings → Space has it too. Choose a folder, review the Markdown note names first, and press **Bring in N notes**. Names that may hold a private secret or other people's information start unticked. The notes become ordinary pages under a folder named after the source, keeping subfolders, titles and Markdown text. No agent, key, rule or approval is involved; the chosen folder is not changed and later edits there do not come across. A taken source name gets a number.
 
 ### Changed
 
@@ -18,7 +19,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ### Not in this entry yet
 
-- A seeded demo space, direct folder import, the phone pairings, a normal cloud account with a guest try-first web version and account-based assistant setup are still to come before 0.5.0 or after it. The desktop is already free and account-free.
+- Keeping a folder in step from the app, a seeded demo space, the phone pairings, a normal cloud account with a guest try-first web version and account-based assistant setup are still to come before 0.5.0 or after it. The desktop is already free and account-free.
 
 
 ## [0.4.0] - 2026-12-31

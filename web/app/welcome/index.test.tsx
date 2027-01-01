@@ -131,3 +131,27 @@ test("a space with pages keeps the tour within reach", () => {
   expect(html.indexOf("Prices")).toBeLessThan(html.indexOf("Take the 3-minute tour"));
   expect(html).not.toContain("Get started");
 });
+
+/// Scenario: notes-import: A new space offers Bring in notes
+test("a new space offers Bring in notes from Get started", () => {
+  const html = renderHome({});
+  expect(html).toContain("Get started");
+  expect(html).toContain("Bring in notes");
+  expect(html).toContain('href="/bring-in"');
+  expect(html).not.toContain("Add an assistant");
+  expect(html).not.toContain("Sign in");
+  expect(html).not.toContain("Keep your key");
+  expect(html).not.toContain("Your key");
+  expect(html).not.toContain("account");
+  expect(html).not.toContain("/marketplace");
+});
+
+/// Scenario: notes-import: An everyday Home keeps Bring in notes within reach
+test("an everyday Home keeps Bring in notes within reach", () => {
+  const html = renderHome({ pages: ["Prices"] });
+  expect(html).toContain("Prices");
+  expect(html).toContain("Bring in notes from a folder");
+  expect(html).toContain('href="/bring-in"');
+  expect(html.indexOf("Prices")).toBeLessThan(html.indexOf("Bring in notes from a folder"));
+  expect(html).not.toContain("Get started");
+});

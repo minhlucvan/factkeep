@@ -166,6 +166,11 @@ function ThisSpace({ onGo }: Goes) {
           Open
         </Way>
       </Setting>
+      <Setting name="Bring in notes" says="A copy of Markdown notes from a folder">
+        <Way to="/bring-in" onGo={onGo}>
+          Open
+        </Way>
+      </Setting>
       {rules?.keys.map((key) => <FolderLine key={key} rule={key} onGo={onGo} />)}
       {me.role === "manage" && (
         <Setting name="New space" says="Its own pages, people and rights">

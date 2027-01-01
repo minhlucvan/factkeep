@@ -113,6 +113,9 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/home" | "/today" => Err(Refused::not_found(
             "this page is for people: an agent asks for its work with `factkeep inbox`",
         )),
+        "/bring-in" => Err(Refused::not_found(
+            "this page is for people: the folder picker is in the app and has no text",
+        )),
         "/tour" => {
             Err(Refused::not_found("this page is for people: the tour is drawn by the app and has no text"))
         }

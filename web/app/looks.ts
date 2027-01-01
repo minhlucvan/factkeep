@@ -92,6 +92,7 @@ export const toneOf = (word: string): Tone => STANDS.get(word) ?? TONES[steady(w
 export const LOOKS = {
   space: { sign: "home", tone: "teal" },
   home: { sign: "home", tone: "teal" },
+  bringIn: { sign: "folder", tone: "blue" },
   today: { sign: "sun", tone: "yellow" },
   graph: { sign: "graph", tone: "teal" },
   people: { sign: "people", tone: "blue" },

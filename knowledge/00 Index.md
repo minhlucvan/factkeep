@@ -30,6 +30,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
 - [[D-approve-ahead-of-time]]: A person may accept a kind of change ahead of time, and it is never called an approval (active)
 - [[D-beside-the-teams-tools]]: Factkeep stands beside the tools of a team and replaces none (active)
+- [[D-bring-in-a-copy-first]]: Bring notes in as a reviewed copy before the app keeps a folder in step (proposed)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
 - [[D-desktop-is-free-and-no-key-stands-first]]: The desktop is free and account-free; cloud accounts replace keys (proposed)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
@@ -121,6 +122,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/bring-an-agent-back/proposal|bring-an-agent-back]]
+- [[changes/bring-notes-in-without-an-agent/proposal|bring-notes-in-without-an-agent]]
 - [[changes/build-apps-in-a-space/proposal|build-apps-in-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
 - [[changes/decide-in-today/proposal|decide-in-today]]
