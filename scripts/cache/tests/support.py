@@ -26,6 +26,7 @@ class RepoCase(unittest.TestCase):
         self.cache = self.base / "cache"
         self.counter = self.base / "counter.txt"
         self.repo.mkdir()
+        self.env = self.base_env()
         self.git("init", "-q")
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.invalid")
@@ -33,13 +34,12 @@ class RepoCase(unittest.TestCase):
         (self.repo / "README.md").write_text("first" + chr(10), encoding="utf-8")
         self.git("add", ".gitignore", "README.md")
         self.git("commit", "-q", "-m", "first")
-        self.env = self.base_env()
 
     def tearDown(self) -> None:
         self._temp.cleanup()
 
     def git(self, *args: str) -> None:
-        answer = subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True)
+        answer = subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True, env=self.env)
         if answer.returncode != 0:
             raise AssertionError("git " + " ".join(args) + " failed: " + answer.stderr)
 
@@ -56,6 +56,8 @@ class RepoCase(unittest.TestCase):
                 env.pop(name, None)
         env["FACTKEEP_CACHE_DIR"] = str(self.cache)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["GIT_CONFIG_GLOBAL"] = os.devnull
+        env["GIT_CONFIG_NOSYSTEM"] = "1"
         for name, value in changes.items():
             if value is None:
                 env.pop(name, None)
