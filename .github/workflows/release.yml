@@ -209,7 +209,8 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
-  # The only job that can write. It waits for a reviewer and runs no code from the repository.
+  # The only job that can write. It waits for a reviewer, then runs the tagged repository's own xtask
+  # to sign the update manifest. The update key secret exists only in the `release` environment.
   draft:
     needs: [check, build, desktop]
     runs-on: ubuntu-latest
@@ -221,6 +222,20 @@ jobs:
       attestations: write
       artifact-metadata: write
     steps:
+      - name: The update key secret is there
+        env:
+          FACTKEEP_UPDATE_KEY: ${{ secrets.FACTKEEP_UPDATE_KEY }}
+        run: |
+          if [ -z "$FACTKEEP_UPDATE_KEY" ]; then
+            echo "::error::The FACTKEEP_UPDATE_KEY secret is missing from the release environment. Add the private update key to the release environment secret FACTKEEP_UPDATE_KEY; docs/releasing.md says how."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust version in rust-toolchain.toml
+        run: |
+          rustup toolchain install
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: factkeep-*
@@ -235,6 +250,11 @@ jobs:
           sha256sum factkeep-* > SHA256SUMS
           cat SHA256SUMS
           [ "$(wc -l < SHA256SUMS)" -eq 7 ]
+      - name: Write and sign the update manifest
+        env:
+          FACTKEEP_UPDATE_KEY: ${{ secrets.FACTKEEP_UPDATE_KEY }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: cargo xtask release-manifest
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*

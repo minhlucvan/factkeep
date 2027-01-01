@@ -154,7 +154,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("factkeep-conformance", &["factkeep-contract", "pollster", "schemars", "serde", "serde_json"]),
     // It writes a folder for tests, and knows nothing of Factkeep.
     ("factkeep-example", &[]),
-    ("xtask", &["serde_json"]),
+    ("xtask", &["base64", "ed25519-dalek", "getrandom", "jiff", "serde", "serde_json", "sha2"]),
 ];
 
 /// Extra crates allowed in tests only.
@@ -192,6 +192,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
             "tempfile",
         ],
     ),
+    ("xtask", &["tempfile"]),
 ];
 
 const PURE: &[&str] = &["crates/contract/src", "crates/core/src", "crates/office/src"];

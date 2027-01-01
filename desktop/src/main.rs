@@ -8,6 +8,7 @@ mod news;
 mod server;
 #[cfg(feature = "trial")]
 mod trial;
+mod update;
 mod window;
 
 use std::error::Error;
@@ -38,8 +39,10 @@ pub struct Shell {
     /// The shell's own way to the server, once there is a space.
     pub line: Line,
     is_ending: AtomicBool,
+    /// Only one update check or download runs at a time.
+    pub updates: update::Gate,
     /// While this file is locked, a second start of the app shows the first one.
-    _only: File,
+    only: File,
 }
 
 impl Shell {
@@ -64,6 +67,13 @@ impl Shell {
 
     pub fn data(&self) -> &std::path::Path {
         &self.data
+    }
+
+    /// Lets a restarted app take the lock that keeps one copy running.
+    pub fn hand_over(&self) {
+        if let Err(error) = self.only.unlock() {
+            eprintln!("Factkeep could not let go of its start lock: {error}");
+        }
     }
 }
 
@@ -95,6 +105,8 @@ fn open(app: &mut App) -> Done<()> {
         let _ = process::Command::new("/usr/bin/open").args(["-b", &app.config().identifier]).status();
         process::exit(0);
     }
+    // A new version removes the old bundle that an update kept, and the rest of the update files.
+    update::after_start(&data, &update::running_version());
     let program = env::current_exe()?.with_file_name("factkeep");
     // A new space begins without a page of setup: the app gives it its first name. It can be renamed in Settings.
     let name = first_name();
@@ -109,7 +121,8 @@ fn open(app: &mut App) -> Done<()> {
         server: Mutex::new(started),
         line: Line::default(),
         is_ending: AtomicBool::new(false),
-        _only: only,
+        updates: update::Gate::default(),
+        only,
     });
     #[cfg(feature = "trial")]
     trial::behind(app);
@@ -118,6 +131,8 @@ fn open(app: &mut App) -> Done<()> {
         // Right away, on this thread, while the window still loads its own empty page.
         window::enter(app.handle())?;
     }
+    let handle = app.handle().clone();
+    thread::spawn(move || update::start(&handle));
     let handle = app.handle().clone();
     // Not on the thread that draws: the engine needs that one to take the cookie.
     thread::spawn(move || watch(&handle, name));
@@ -198,6 +213,19 @@ pub fn quit(app: &AppHandle) {
         shell.ends();
         app.exit(0);
     });
+}
+
+/// Restarts into an installed update, after a yes if an agent is at work. It stops the server as Quit does.
+pub fn restart(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    if let Some(says) = at_work(&shell)
+        && !mac::ask(app, &says, STOPS, "Restart Now", "Cancel")
+    {
+        return;
+    }
+    shell.ends();
+    shell.hand_over();
+    app.restart();
 }
 
 /// The name that a new local space gives its first person: the system's own when it has one, else `You`.

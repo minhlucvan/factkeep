@@ -8,6 +8,7 @@ mod links;
 mod notes;
 mod routes;
 mod scenarios;
+mod update;
 mod web;
 
 use std::env;
@@ -53,8 +54,10 @@ fn main() -> ExitCode {
             ],
         ),
         "archive" => archive(&root, env::args().nth(2)),
+        "update-key" => update::update_key_command(&root, env::args().skip(2).collect()),
+        "release-manifest" => update::release_manifest_command(&root, env::args().skip(2).collect()),
         _ => {
-            Err("usage: cargo xtask verify | check | app [--check] | index | openapi | archive <change>"
+            Err("usage: cargo xtask verify | check | app [--check] | index | openapi | archive <change> | update-key [--replace] [--key-file <path>] | release-manifest [--version <version>] [--dist <folder>] [--notes <file>] [--published-at <RFC 3339>]"
                 .into())
         }
     };

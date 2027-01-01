@@ -9,12 +9,19 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
+use base64::Engine as _;
+use ed25519_dalek::{Signer, SigningKey};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 const WAIT: Duration = Duration::from_secs(25);
+/// An update downloads, verifies, unpacks and swaps an app; a packed test gives it longer.
+const LONG: Duration = Duration::from_secs(60);
 
 /// A folder of its own for one test, which goes with it.
 struct Place(PathBuf);
@@ -34,10 +41,19 @@ impl Running {
     fn ends(mut self) {
         wait("the app did not end", || self.0.try_wait().unwrap().is_some());
     }
+
+    /// Waits longer, for an app that downloads and installs an update first.
+    fn ends_long(mut self) {
+        wait_until("the app did not end", LONG, || self.0.try_wait().unwrap().is_some());
+    }
 }
 
 fn wait(says: &str, is_so: impl FnMut() -> bool) {
-    let (end, mut is_so) = (Instant::now() + WAIT, is_so);
+    wait_until(says, WAIT, is_so);
+}
+
+fn wait_until(says: &str, limit: Duration, is_so: impl FnMut() -> bool) {
+    let (end, mut is_so) = (Instant::now() + limit, is_so);
     while !is_so() {
         assert!(Instant::now() < end, "{says}");
         thread::sleep(Duration::from_millis(20));
@@ -52,7 +68,9 @@ fn packed(name: &str) -> PathBuf {
 impl Place {
     /// A place on which the app never ran.
     fn empty(name: &str) -> Self {
-        let path = env::temp_dir().join(format!("factkeep-desktop-{name}-{}", std::process::id()));
+        // No symlink in the path: Tauri's restart refuses a bundle under one, and /var is one.
+        let base = fs::canonicalize(env::temp_dir()).unwrap_or_else(|_| env::temp_dir());
+        let path = base.join(format!("factkeep-desktop-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(path.join("data")).unwrap();
         Self(path)
@@ -129,17 +147,31 @@ impl Place {
 
     /// Starts the app with a script in its first page.
     fn start(&self, script: &str, more: &[(&str, &str)]) -> Running {
+        self.start_in(&packed("factkeep-desktop"), script, more, None)
+    }
+
+    /// Starts the app from another bundle, with a script in its first page, and a file for its error output.
+    fn start_in(&self, exe: &Path, script: &str, more: &[(&str, &str)], stderr: Option<PathBuf>) -> Running {
         let (told, asked) = (self.0.join("told"), self.0.join("script.js"));
         let _ = fs::remove_file(&told);
         let _ = fs::remove_file(self.0.join("notes"));
+        let _ = fs::remove_file(self.0.join("stderr"));
         fs::write(&asked, script).unwrap();
-        let mut app = Command::new(packed("factkeep-desktop"));
+        let mut app = Command::new(exe);
         app.env("FACTKEEP_DESKTOP_DATA", self.0.join("data"))
             .env("FACTKEEP_TRIAL_SCRIPT", &asked)
             .env("FACTKEEP_TRIAL_TOLD", &told)
             .envs(more.iter().copied())
             .stdout(Stdio::null());
+        if let Some(path) = stderr {
+            app.stderr(File::create(path).unwrap());
+        }
         Running(app.spawn().unwrap())
+    }
+
+    /// Starts the app from another bundle with its error output kept in `stderr`.
+    fn start_logged(&self, exe: &Path, script: &str, more: &[(&str, &str)]) -> Running {
+        self.start_in(exe, script, more, Some(self.0.join("stderr")))
     }
 
     /// What the script gave.
@@ -221,6 +253,7 @@ fn a_packed_app_shows_the_space_and_stays_signed_in() {
 }
 
 /// Scenario: desktop-app: A page calls the shell
+/// Scenario: desktop-update: A page cannot update
 #[test]
 #[ignore = "needs the packed app"]
 fn a_page_may_call_nothing() {
@@ -469,4 +502,598 @@ fn notices_come_while_the_window_is_closed_and_show_no_page() {
         "{}",
         place.read("notes")
     );
+}
+
+fn tree(root: &Path) -> Vec<(String, String)> {
+    fn walk(root: &Path, at: &Path, out: &mut Vec<(String, String)>) {
+        let Ok(entries) = fs::read_dir(at) else { return };
+        let mut paths: Vec<PathBuf> = entries.map(|entry| entry.unwrap().path()).collect();
+        paths.sort();
+        for path in paths {
+            let relative = path.strip_prefix(root).unwrap().to_string_lossy().into_owned();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else {
+                // The shared files SQLite keeps and the search index it rebuilds are not the person's pages.
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                if name.ends_with("-wal")
+                    || name.ends_with("-shm")
+                    || name.ends_with("-journal")
+                    || name.starts_with("index.db")
+                {
+                    continue;
+                }
+                out.push((relative, sha256(&fs::read(&path).unwrap_or_default())));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, root, &mut out);
+    out
+}
+
+fn bundle_version(bundle: &Path) -> String {
+    let said = Command::new("/usr/libexec/PlistBuddy")
+        .args(["-c", "Print :CFBundleShortVersionString"])
+        .arg(bundle.join("Contents/Info.plist"))
+        .output()
+        .unwrap();
+    assert!(said.status.success(), "no version in {}", bundle.display());
+    String::from_utf8(said.stdout).unwrap().trim().to_owned()
+}
+
+fn sha256(text: &[u8]) -> String {
+    let mut out = String::new();
+    for byte in Sha256::digest(text) {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+fn test_key(seed: u8) -> (SigningKey, String) {
+    let key = SigningKey::from_bytes(&[seed; 32]);
+    let public = base64::engine::general_purpose::STANDARD.encode(key.verifying_key().to_bytes());
+    (key, public)
+}
+
+fn sign(key: &SigningKey, bytes: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(key.sign(bytes).to_bytes())
+}
+
+fn manifest_text(version: &str, notes: &str, downloads: &[(&str, &str, u64, &str)]) -> String {
+    let mut out = String::new();
+    out.push_str("{\n");
+    out.push_str(&format!("  \"version\": {},\n", serde_json::to_string(version).unwrap()));
+    out.push_str("  \"published_at\": \"2027-01-15T00:00:00Z\",\n");
+    out.push_str(&format!("  \"notes\": {},\n", serde_json::to_string(notes).unwrap()));
+    out.push_str("  \"downloads\": {\n");
+    for (index, (triple, url, size, sha)) in downloads.iter().enumerate() {
+        out.push_str(&format!("    \"{triple}\": {{\n"));
+        out.push_str(&format!("      \"url\": {},\n", serde_json::to_string(url).unwrap()));
+        out.push_str(&format!("      \"size\": {size},\n"));
+        out.push_str(&format!("      \"sha256\": {}\n", serde_json::to_string(sha).unwrap()));
+        out.push_str(if index + 1 == downloads.len() { "    }\n" } else { "    },\n" });
+    }
+    out.push_str("  }\n}\n");
+    out
+}
+
+fn codesign(path: &Path) {
+    let said = Command::new("/usr/bin/codesign").args(["--force", "--sign", "-"]).arg(path).output().unwrap();
+    assert!(
+        said.status.success(),
+        "codesign failed for {}: {}",
+        path.display(),
+        String::from_utf8_lossy(&said.stderr)
+    );
+}
+
+fn raise_version(app: &Path, version: &str) {
+    for key in ["CFBundleShortVersionString", "CFBundleVersion"] {
+        let said = Command::new("/usr/libexec/PlistBuddy")
+            .arg("-c")
+            .arg(format!("Set :{key} {version}"))
+            .arg(app.join("Contents/Info.plist"))
+            .output()
+            .unwrap();
+        assert!(said.status.success(), "PlistBuddy failed for {key}");
+    }
+}
+
+/// Writes a factkeep that reports the new version for --version and hands everything else to the real program.
+fn write_wrapper(path: &Path, source: &Path, version: &str) {
+    fs::write(
+        source,
+        "#include <libgen.h>\n#include <stdio.h>\n#include <string.h>\n#include <unistd.h>\nint main(int argc, char **argv) {\n    if (argc > 1 && strcmp(argv[1], \"--version\") == 0) { printf(\"factkeep %s\\n\", VERSION); return 0; }\n    char program[4096];\n    snprintf(program, sizeof program, \"%s\", argv[0]);\n    char real[4096];\n    snprintf(real, sizeof real, \"%s/factkeep.real\", dirname(program));\n    argv[0] = real;\n    execv(real, argv);\n    perror(\"factkeep.real\");\n    return 127;\n}\n",
+    )
+    .unwrap();
+    let built = Command::new(env::var_os("CC").unwrap_or_else(|| "cc".into()))
+        .arg(format!("-DVERSION=\"{version}\""))
+        .arg("-o")
+        .arg(path)
+        .arg(source)
+        .status()
+        .unwrap();
+    assert!(built.success(), "cc could not build the fake newer factkeep");
+}
+
+fn zip_app(app: &Path, zip: &Path) {
+    let done = Command::new("/usr/bin/ditto")
+        .args(["-c", "-k", "--keepParent", "--norsrc"])
+        .arg(app.file_name().unwrap())
+        .arg(zip)
+        .current_dir(app.parent().unwrap())
+        .status()
+        .unwrap();
+    assert!(done.success(), "ditto could not zip the app");
+}
+
+struct Feed {
+    addr: String,
+    stop: Arc<AtomicBool>,
+    hits: Arc<Mutex<Vec<String>>>,
+    handle: Option<thread::JoinHandle<()>>,
+}
+
+impl Feed {
+    fn start(listener: TcpListener, files: Vec<(String, Vec<u8>)>) -> Self {
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap().to_string();
+        let stop = Arc::new(AtomicBool::new(false));
+        let hits = Arc::new(Mutex::new(Vec::new()));
+        let files = Arc::new(files);
+        let handle = {
+            let (stop, hits) = (stop.clone(), hits.clone());
+            thread::spawn(move || {
+                while !stop.load(Ordering::SeqCst) {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            let _ = stream.set_nonblocking(false);
+                            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                            let mut request = Vec::new();
+                            let mut buffer = [0u8; 1024];
+                            while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                                match stream.read(&mut buffer) {
+                                    Ok(0) | Err(_) => break,
+                                    Ok(read) => request.extend_from_slice(&buffer[..read]),
+                                }
+                            }
+                            let request = String::from_utf8_lossy(&request);
+                            let path = request
+                                .lines()
+                                .next()
+                                .and_then(|line| line.split_whitespace().nth(1))
+                                .unwrap_or("/")
+                                .to_owned();
+                            hits.lock().unwrap().push(path.clone());
+                            let found = files.iter().find(|(name, _)| *name == path);
+                            let (status, body): (&str, &[u8]) = match found {
+                                Some((_, body)) => ("200 OK", body.as_slice()),
+                                None => ("404 Not Found", b"not found".as_slice()),
+                            };
+                            let head = format!(
+                                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                body.len()
+                            );
+                            let _ = stream.write_all(head.as_bytes());
+                            let _ = stream.write_all(body);
+                            let _ = stream.flush();
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(5));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            })
+        };
+        Self { addr, stop, hits, handle: Some(handle) }
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("http://{}{path}", self.addr)
+    }
+
+    fn zip_hits(&self) -> usize {
+        self.hits.lock().unwrap().iter().filter(|path| path.ends_with(".zip")).count()
+    }
+}
+
+impl Drop for Feed {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn pids_matching(pattern: &str) -> Vec<u32> {
+    let said = Command::new("/usr/bin/pgrep").args(["-f", pattern]).output().unwrap();
+    String::from_utf8_lossy(&said.stdout).lines().filter_map(|line| line.trim().parse().ok()).collect()
+}
+
+fn kill_matching(pattern: &str) {
+    for _ in 0..100 {
+        if pids_matching(pattern).is_empty() {
+            return;
+        }
+        let _ = Command::new("/usr/bin/pkill").args(["-TERM", "-f", pattern]).status();
+        thread::sleep(Duration::from_millis(50));
+    }
+    let _ = Command::new("/usr/bin/pkill").args(["-KILL", "-f", pattern]).status();
+    thread::sleep(Duration::from_millis(100));
+}
+
+fn stop_server(place: &Place) {
+    if let Ok(said) = fs::read_to_string(place.0.join("data/pid"))
+        && let Some(id) = said.split_whitespace().next().and_then(|id| id.parse::<u32>().ok())
+    {
+        let _ = Command::new("/bin/kill").args(["-TERM", &id.to_string()]).status();
+    }
+}
+
+/// Stops the app that a restart opened and its server, so a test leaves nothing behind.
+fn pattern_of(bundle: &Path) -> String {
+    fs::canonicalize(bundle)
+        .unwrap_or_else(|_| bundle.to_path_buf())
+        .join("Contents/MacOS/factkeep-desktop")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn clean_up(place: &Place, pattern: &str, port: u16) {
+    kill_matching(pattern);
+    stop_server(place);
+    wait_until("the server did not stop", WAIT, || !listens(port));
+}
+
+struct Prepared {
+    bundle: PathBuf,
+    current: String,
+    new_version: String,
+    public: String,
+    feed: Feed,
+}
+
+/// Copies the packed trial app where an update can write beside it, and builds a fake newer app and its signed feed.
+fn prepare_update(place: &Place, tamper: bool, sign_seed: u8, trust_seed: u8) -> Prepared {
+    let source = env::var("FACTKEEP_APP").expect("FACTKEEP_APP names the app that pack.sh --trial packed");
+    let applications = place.0.join("Applications");
+    fs::create_dir_all(&applications).unwrap();
+    let bundle = applications.join("Factkeep.app");
+    let copied = Command::new("/usr/bin/ditto").arg(&source).arg(&bundle).status().unwrap();
+    assert!(copied.success(), "ditto could not copy the packed app");
+    let current = bundle_version(&bundle);
+    let mut next = semver::Version::parse(&current).unwrap();
+    next.patch += 1;
+    let new_version = next.to_string();
+
+    let newer = place.0.join("new/Factkeep.app");
+    let copied = Command::new("/usr/bin/ditto").arg(&source).arg(&newer).status().unwrap();
+    assert!(copied.success(), "ditto could not copy the app for the newer version");
+    raise_version(&newer, &new_version);
+    let macos = newer.join("Contents/MacOS");
+    let real = macos.join("factkeep");
+    let kept = macos.join("factkeep.real");
+    fs::rename(&real, &kept).unwrap();
+    write_wrapper(&real, &place.0.join("new/factkeep-wrapper.c"), &new_version);
+    codesign(&real);
+    codesign(&kept);
+    codesign(&macos.join("factkeep-desktop"));
+    codesign(&newer);
+    let zip = place.0.join("new/update.zip");
+    zip_app(&newer, &zip);
+    let zip_bytes = fs::read(&zip).unwrap();
+    let served = if tamper {
+        let mut changed = zip_bytes.clone();
+        let middle = changed.len() / 2;
+        changed[middle] ^= 0x01;
+        changed
+    } else {
+        zip_bytes.clone()
+    };
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let base = format!("http://{addr}/");
+    let target = if cfg!(target_arch = "aarch64") { "aarch64-apple-darwin" } else { "x86_64-apple-darwin" };
+    let zip_name = format!("factkeep-desktop-{new_version}-{target}.zip");
+    let url = format!("{base}{zip_name}");
+    let sha = sha256(&zip_bytes);
+    let manifest = manifest_text(
+        &new_version,
+        "Fixes the peas in the update.",
+        &[(target, &url, zip_bytes.len() as u64, &sha)],
+    );
+    let (signer, _) = test_key(sign_seed);
+    let (_, public) = test_key(trust_seed);
+    let signature = sign(&signer, manifest.as_bytes());
+    let feed = Feed::start(
+        listener,
+        vec![
+            ("/latest.json".to_owned(), manifest.into_bytes()),
+            ("/latest.json.sig".to_owned(), signature.into_bytes()),
+            (format!("/{zip_name}"), served),
+        ],
+    );
+    Prepared { bundle, current, new_version, public, feed }
+}
+
+/// Scenario: desktop-update: A newer release is offered
+/// Scenario: desktop-update: A verified release
+/// Scenario: desktop-update: Restart into the new version
+/// Scenario: desktop-update: The old bundle after the new one starts
+#[test]
+#[ignore = "needs the packed app"]
+fn a_packed_app_updates_and_restarts_into_the_new_version() {
+    let place = Place::new("update-restart");
+    let prepared = prepare_update(&place, false, 11, 11);
+    let exe = prepared.bundle.join("Contents/MacOS/factkeep-desktop");
+    let pattern = pattern_of(&prepared.bundle);
+    let workspaces = tree(&place.folder().join("workspaces"));
+    let feed_url = prepared.feed.url("/latest.json");
+    let answers = "is available=Update\nis ready=Restart Now";
+    let app = place.start_in(
+        &exe,
+        "return location.port",
+        &[
+            ("FACTKEEP_TRIAL_END", "stay"),
+            ("FACTKEEP_TRIAL_UPDATE_FEED", feed_url.as_str()),
+            ("FACTKEEP_TRIAL_UPDATE_KEY", prepared.public.as_str()),
+            ("FACTKEEP_TRIAL_ANSWERS", answers),
+        ],
+        None,
+    );
+    let port: u16 = place.told().parse().unwrap();
+    let old_server = place.read("data/pid");
+    app.ends_long();
+
+    wait_until("the new version did not clean up the update files", LONG, || {
+        !place.0.join("data/updates").exists()
+    });
+    wait_until("the new app did not open", LONG, || !pids_matching(&pattern).is_empty());
+    wait_until("the new server did not begin", LONG, || {
+        place.read("data/pid") != old_server && !place.read("data/pid").is_empty()
+    });
+    wait_until("the new server does not listen", LONG, || listens(port));
+
+    assert_eq!(bundle_version(&prepared.bundle), prepared.new_version);
+    let said =
+        Command::new(prepared.bundle.join("Contents/MacOS/factkeep")).arg("--version").output().unwrap();
+    assert!(said.status.success(), "the new app did not say its version");
+    assert_eq!(
+        String::from_utf8(said.stdout).unwrap().trim(),
+        format!("factkeep {}", prepared.new_version),
+        "the new app reports another version"
+    );
+    assert!(!place.0.join("data/updates").exists(), "the old bundle was not removed");
+    assert_eq!(tree(&place.folder().join("workspaces")), workspaces, "the data folder changed");
+    let notes = place.read("notes");
+    assert!(notes.contains(&format!("asked: Factkeep {} is available", prepared.new_version)), "{notes}");
+    assert!(notes.contains(&format!("asked: Factkeep {} is ready", prepared.new_version)), "{notes}");
+    clean_up(&place, &pattern, port);
+}
+
+/// Scenario: desktop-update: Later
+/// Scenario: desktop-update: Later after the install
+#[test]
+#[ignore = "needs the packed app"]
+fn a_packed_app_keeps_running_on_later_and_opens_the_new_version_next_start() {
+    let place = Place::new("update-later");
+    let prepared = prepare_update(&place, false, 11, 11);
+    let exe = prepared.bundle.join("Contents/MacOS/factkeep-desktop");
+    let workspaces = tree(&place.folder().join("workspaces"));
+    let feed_url = prepared.feed.url("/latest.json");
+    let answers = "is available=Update\nis ready=Later";
+    let mut app = place.start_in(
+        &exe,
+        "return location.port",
+        &[
+            ("FACTKEEP_TRIAL_END", "stay"),
+            ("FACTKEEP_TRIAL_UPDATE_FEED", feed_url.as_str()),
+            ("FACTKEEP_TRIAL_UPDATE_KEY", prepared.public.as_str()),
+            ("FACTKEEP_TRIAL_ANSWERS", answers),
+        ],
+        None,
+    );
+    let port: u16 = place.told().parse().unwrap();
+    wait_until("the update was not installed", LONG, || {
+        bundle_version(&prepared.bundle) == prepared.new_version
+    });
+    wait_until("the ready dialog was not shown", LONG, || {
+        place.read("notes").contains(&format!("asked: Factkeep {} is ready", prepared.new_version))
+    });
+    thread::sleep(Duration::from_millis(800));
+    assert!(app.0.try_wait().unwrap().is_none(), "Later quit the old app");
+    let previous = place.0.join("data/updates/previous/Factkeep.app");
+    assert_eq!(bundle_version(&previous), prepared.current);
+    assert!(place.0.join("data/updates").is_dir(), "Later removed the update files");
+    assert_eq!(tree(&place.folder().join("workspaces")), workspaces);
+
+    // Stop the old app and its server; the next start opens the new version without downloading it again.
+    stop(&mut app.0);
+    stop_server(&place);
+    wait_until("the old server did not stop", WAIT, || !listens(port));
+    let next = place.start_in(&exe, "return location.port", &[], None);
+    next.ends_long();
+    assert_eq!(bundle_version(&prepared.bundle), prepared.new_version);
+    wait_until("the new version did not clean up the update files", LONG, || {
+        !place.0.join("data/updates").exists()
+    });
+    assert!(!previous.exists());
+    assert_eq!(tree(&place.folder().join("workspaces")), workspaces);
+    assert_eq!(prepared.feed.zip_hits(), 1, "the next start downloaded the update again");
+}
+
+/// Scenario: desktop-update: A tampered archive
+#[test]
+#[ignore = "needs the packed app"]
+fn a_packed_app_refuses_a_tampered_archive() {
+    let place = Place::new("update-tampered");
+    let prepared = prepare_update(&place, true, 11, 11);
+    let exe = prepared.bundle.join("Contents/MacOS/factkeep-desktop");
+    let pattern = pattern_of(&prepared.bundle);
+    let workspaces = tree(&place.folder().join("workspaces"));
+    let feed_url = prepared.feed.url("/latest.json");
+    let answers = "is available=Update";
+    let mut app = place.start_in(
+        &exe,
+        "return location.port",
+        &[
+            ("FACTKEEP_TRIAL_END", "stay"),
+            ("FACTKEEP_TRIAL_UPDATE_FEED", feed_url.as_str()),
+            ("FACTKEEP_TRIAL_UPDATE_KEY", prepared.public.as_str()),
+            ("FACTKEEP_TRIAL_ANSWERS", answers),
+        ],
+        None,
+    );
+    let port: u16 = place.told().parse().unwrap();
+    wait_until("the tampered archive was not refused", LONG, || {
+        place.read("notes").contains("asked: Factkeep could not update")
+    });
+    let notes = place.read("notes");
+    assert!(notes.contains(&format!("asked: Factkeep {} is available", prepared.new_version)), "{notes}");
+    assert_eq!(bundle_version(&prepared.bundle), prepared.current);
+    assert!(!place.0.join("data/updates").exists(), "a refused update left files");
+    assert_eq!(tree(&place.folder().join("workspaces")), workspaces);
+    assert_eq!(prepared.feed.zip_hits(), 1);
+    stop(&mut app.0);
+    stop_server(&place);
+    wait_until("the server did not stop", WAIT, || !listens(port));
+    kill_matching(&pattern);
+}
+
+/// Scenario: desktop-update: A manifest not signed by Factkeep
+#[test]
+#[ignore = "needs the packed app"]
+fn a_packed_app_refuses_a_manifest_signed_with_another_key() {
+    let place = Place::new("update-wrong-key");
+    let prepared = prepare_update(&place, false, 12, 11);
+    let exe = prepared.bundle.join("Contents/MacOS/factkeep-desktop");
+    let pattern = pattern_of(&prepared.bundle);
+    let workspaces = tree(&place.folder().join("workspaces"));
+    let feed_url = prepared.feed.url("/latest.json");
+    let answers = "is available=Update";
+    let mut app = place.start_logged(
+        &exe,
+        "return location.port",
+        &[
+            ("FACTKEEP_TRIAL_END", "stay"),
+            ("FACTKEEP_TRIAL_UPDATE_FEED", feed_url.as_str()),
+            ("FACTKEEP_TRIAL_UPDATE_KEY", prepared.public.as_str()),
+            ("FACTKEEP_TRIAL_ANSWERS", answers),
+        ],
+    );
+    let port: u16 = place.told().parse().unwrap();
+    wait_until("the wrong key was not refused", LONG, || {
+        place.read("stderr").contains("not signed by Factkeep")
+    });
+    let notes = place.read("notes");
+    assert!(!notes.contains("is available"), "a manifest with another key was offered: {notes}");
+    assert!(
+        !notes.contains("asked: Factkeep could not check"),
+        "an automatic check showed an alert: {notes}"
+    );
+    assert_eq!(bundle_version(&prepared.bundle), prepared.current);
+    assert!(!place.0.join("data/updates").exists());
+    assert_eq!(prepared.feed.zip_hits(), 0);
+    assert_eq!(tree(&place.folder().join("workspaces")), workspaces);
+    stop(&mut app.0);
+    stop_server(&place);
+    wait_until("the server did not stop", WAIT, || !listens(port));
+    kill_matching(&pattern);
+}
+
+/// Scenario: desktop-update: An agent is at work
+#[test]
+#[ignore = "needs the packed app"]
+fn restarting_with_an_agent_at_work_asks_first_and_a_no_keeps_the_old_app() {
+    let place = Place::new("update-work");
+    let agent = place.agent();
+    let (mut server, port) = place.serve("run", 0);
+    by_agent(port, &agent, "/v1/do/task.assign", ASKS);
+    by_agent(port, &agent, "/v1/do/task.claim", "{}");
+    stop(&mut server);
+    let prepared = prepare_update(&place, false, 11, 11);
+    let exe = prepared.bundle.join("Contents/MacOS/factkeep-desktop");
+    let pattern = pattern_of(&prepared.bundle);
+    let workspaces = tree(&place.folder().join("workspaces"));
+    let feed_url = prepared.feed.url("/latest.json");
+    let answers = "is available=Update\nis ready=Restart Now\nat work=Cancel";
+    let mut app = place.start_in(
+        &exe,
+        "return location.port",
+        &[
+            ("FACTKEEP_TRIAL_END", "stay"),
+            ("FACTKEEP_TRIAL_UPDATE_FEED", feed_url.as_str()),
+            ("FACTKEEP_TRIAL_UPDATE_KEY", prepared.public.as_str()),
+            ("FACTKEEP_TRIAL_ANSWERS", answers),
+        ],
+        None,
+    );
+    let told: u16 = place.told().parse().unwrap();
+    wait_until("the agent's question was not asked", LONG, || {
+        place.read("notes").contains("asked: reporter is at work")
+    });
+    thread::sleep(Duration::from_millis(800));
+    let notes = place.read("notes");
+    assert!(notes.contains(&format!("asked: Factkeep {} is ready", prepared.new_version)), "{notes}");
+    assert!(app.0.try_wait().unwrap().is_none(), "a no quit the old app");
+    assert_eq!(bundle_version(&prepared.bundle), prepared.new_version);
+    let previous = place.0.join("data/updates/previous/Factkeep.app");
+    assert_eq!(bundle_version(&previous), prepared.current);
+    assert!(place.0.join("data/updates").is_dir(), "a no removed the update files");
+    assert_eq!(tree(&place.folder().join("workspaces")), workspaces);
+    assert!(listens(told), "a no stopped the server");
+    stop(&mut app.0);
+    stop_server(&place);
+    wait_until("the server did not stop", WAIT, || !listens(told));
+    kill_matching(&pattern);
+}
+
+/// Scenario: desktop-update: An agent is at work
+/// Scenario: desktop-update: Restart into the new version
+#[test]
+#[ignore = "needs the packed app"]
+fn restarting_with_an_agent_at_work_after_a_yes_opens_the_new_version() {
+    let place = Place::new("update-work-yes");
+    let agent = place.agent();
+    let (mut server, port) = place.serve("run", 0);
+    by_agent(port, &agent, "/v1/do/task.assign", ASKS);
+    by_agent(port, &agent, "/v1/do/task.claim", "{}");
+    stop(&mut server);
+    let prepared = prepare_update(&place, false, 11, 11);
+    let exe = prepared.bundle.join("Contents/MacOS/factkeep-desktop");
+    let pattern = pattern_of(&prepared.bundle);
+    let workspaces = tree(&place.folder().join("workspaces"));
+    let feed_url = prepared.feed.url("/latest.json");
+    let answers = "is available=Update\nis ready=Restart Now\nat work=Restart Now";
+    let app = place.start_in(
+        &exe,
+        "return location.port",
+        &[
+            ("FACTKEEP_TRIAL_END", "stay"),
+            ("FACTKEEP_TRIAL_UPDATE_FEED", feed_url.as_str()),
+            ("FACTKEEP_TRIAL_UPDATE_KEY", prepared.public.as_str()),
+            ("FACTKEEP_TRIAL_ANSWERS", answers),
+        ],
+        None,
+    );
+    let told: u16 = place.told().parse().unwrap();
+    let old_server = place.read("data/pid");
+    app.ends_long();
+    wait_until("the new app did not open", LONG, || !pids_matching(&pattern).is_empty());
+    wait_until("the new version did not clean up the update files", LONG, || {
+        !place.0.join("data/updates").exists()
+    });
+    wait_until("the new server did not begin", LONG, || {
+        place.read("data/pid") != old_server && !place.read("data/pid").is_empty()
+    });
+    wait_until("the new server does not listen", LONG, || listens(told));
+    let notes = place.read("notes");
+    assert!(notes.contains("asked: reporter is at work"), "{notes}");
+    assert_eq!(bundle_version(&prepared.bundle), prepared.new_version);
+    assert_eq!(tree(&place.folder().join("workspaces")), workspaces);
+    clean_up(&place, &pattern, told);
 }

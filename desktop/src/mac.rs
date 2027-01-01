@@ -36,6 +36,19 @@ pub fn ask_here(title: &str, says: &str, yes: &str, no: &str) -> bool {
     alert.runModal() == NSAlertFirstButtonReturn
 }
 
+/// Says something with one button from any thread but the one that draws, and waits until it is read.
+pub fn tell(app: &AppHandle, title: &str, says: &str) {
+    let (said, heard) = channel();
+    let [title, says] = [title, says].map(str::to_owned);
+    let asked = app.run_on_main_thread(move || {
+        say_here(&title, &says);
+        let _ = said.send(());
+    });
+    if asked.is_ok() {
+        let _ = heard.recv();
+    }
+}
+
 /// Says something on the thread that draws, and waits until it is read.
 pub fn say_here(title: &str, says: &str) {
     #[cfg(feature = "trial")]

@@ -16,6 +16,8 @@ base64 = "0.23"
 # HTTP. Its own loop for connections has no time limit for slow headers, so `hyper` runs them.
 axum = { version = "0.8", default-features = false, features = ["http1", "matched-path"] }
 clap = { version = "4", features = ["derive"] }
+# Signs the update manifest of the desktop app; the app only checks it.
+ed25519-dalek = "3"
 factkeep-app = { version = "0.4.0", path = "crates/app" }
 factkeep-conformance = { path = "crates/conformance" }
 factkeep-contract = { version = "0.4.0", path = "crates/contract" }

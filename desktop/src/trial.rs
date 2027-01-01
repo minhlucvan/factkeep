@@ -43,6 +43,16 @@ pub fn is_on() -> bool {
     env::var_os("FACTKEEP_TRIAL_TOLD").is_some()
 }
 
+/// The feed address that a test gives in place of the release feed.
+pub fn update_feed() -> Option<String> {
+    env::var_os("FACTKEEP_TRIAL_UPDATE_FEED").map(|feed| feed.to_string_lossy().into_owned())
+}
+
+/// The public update key that a test trusts in place of the committed one.
+pub fn update_key() -> Option<String> {
+    env::var("FACTKEEP_TRIAL_UPDATE_KEY").ok().filter(|key| !key.trim().is_empty())
+}
+
 /// What a test answers to a question in place of a person, and writes the question down. The answers stand in a file, one
 /// for each line: what the question begins with, `=`, and the button.
 pub fn answer(asked: &str) -> Option<String> {

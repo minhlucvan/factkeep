@@ -46,6 +46,22 @@ The notes become ordinary pages under **Pages**, in a folder named after the sou
 
 **If admin is not running,** the task waits for it. The new space’s admin page says how to set it up to work by itself with DeepAgent, or to let it work in a window such as Claude Code or Codex. Creating a space without AI always works. Only someone who may manage the space can create one; someone who may only read or write sees why, and a writer is offered Bring in notes.
 
+## Updates
+
+Once you have the app, it updates itself. About five seconds after the window opens, and once a day while it runs, it asks the public release feed whether a newer version is out; **Check for Updates…** in the Factkeep menu (below About Factkeep) asks at once. A build that you run from a folder is not a packed app: it says that only the packed app updates itself.
+
+A newer version shows a native dialog, **Factkeep <version> is available**, with its notes and **Update** and **Later**. **Later** downloads nothing, and the app asks again on its next start or the next day. **Update** downloads the release for this Mac's processor in the background, so you can keep working, and checks it before anything is installed: the manifest is signed with Factkeep's update key, the version is newer, the download address is a release of this repository over HTTPS, the size and SHA-256 match, the app's code signature is valid, and the app is the version that the manifest names. If any check fails, the update is refused with a native alert, **Factkeep could not update**, that says why, and the running app and your data are untouched.
+
+When the update is installed, another dialog, **Factkeep <version> is ready**, offers **Restart Now** and **Later**. **Restart Now** stops the server the way Quit does; if an agent is at work it asks first, as Quit does, and **Cancel** leaves the old version running with the update kept for the next start. **Later** keeps the old version running; the next time you open the app, the new version starts without downloading it again. Your data folder, spaces, pages, agents, runners and settings stay as they were. The update replaces only the app bundle: if the app is somewhere that cannot be written, such as a read-only folder, it says where the app must be.
+
+Only one check or download runs at a time: choosing **Check for Updates…** meanwhile says that it is already checking or downloading. Without a newer release, a manual check says that this is the newest version. An automatic check that cannot reach the feed says nothing and the app goes on; a manual one says why.
+
+An update is staged in `updates/` in the data folder, in a folder named after the version, and removed once the new version starts. The previous app is kept at `updates/previous/Factkeep.app` until then. If replacing the app fails, the old app stays where it was; if the previous app cannot be put back (or a swap is interrupted), it is at `updates/previous/Factkeep.app`: move it back to the app's place, such as Applications. The manifest and its signature are `latest.json` and `latest.json.sig` of the release; a manual download of the zip still works as before.
+
+Put the app in a real folder such as Applications: a copy run through a symlink can install an update but does not relaunch itself into the new version.
+
+**Not signed by Apple yet.** An update is checked by Factkeep's own update key and its code signature, not by Apple: the app is not notarized, and a Mac can treat a replaced app more strictly on some versions. A first install from a browser still needs the allow step in System Settings. [Releasing](releasing.md) says how the update key is made and kept.
+
 ## Close it, or quit it
 
 | You do | The window | Your agents |
@@ -65,10 +81,10 @@ While the window is closed, a notice of the Mac tells you when something waits f
 
 ## Where your data is
 
-In `Library/Application Support/dev.factkeep.desktop` in your home folder. `server` in it is the folder of an ordinary server, so [a copy of it](backup.md) works in the same way. The log is `server.log`.
+In `Library/Application Support/dev.factkeep.desktop` in your home folder. `server` in it is the folder of an ordinary server, so [a copy of it](backup.md) works in the same way. The log is `server.log`. `updates` in it holds what an update stages, and the previous app while a swap is being made; the new version removes it when it starts.
 
 ## What it cannot do yet
 
-- Update itself. It is not signed by Apple, so when you download it macOS makes you allow it first.
+- Be notarized by Apple; see [Updates](#updates).
 - Open the server of a team that runs elsewhere. Use your browser for that.
 - Come to the front with a key from any program.
