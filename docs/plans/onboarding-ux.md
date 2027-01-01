@@ -6,6 +6,8 @@ This is not a promise and not a guide yet. It writes down what the 0.5 program d
 
 The same path with the screenshots taken on the walk, the notes beside each step and a comment box under every step is in [onboarding-ux.html](onboarding-ux.html) (its screenshots are in `onboarding-ux/`).
 
+The owner's comments on this walk are in [onboarding-ux-comments.md](onboarding-ux-comments.md). The plan that answers them is [onboarding-fix-plan.md](onboarding-fix-plan.md), with mockups in [mockups/onboarding-fix/](mockups/onboarding-fix/index.html).
+
 **How it was written.** On 1–2 January 2027 I made a fresh `factkeep server new /tmp/fk-walk/team` on a Mac, opened the link it printed in a new Chrome window (dark look), made the space **Larkmoor Seeds** as **Ana Lee**, and walked the first day with the mouse and keyboard. On 2 January the walk went on into settings, agents and AI in the same space, and made a second space, **Fernhill Sensors**, with AI. On 2 January I also made a third fresh server, `/tmp/fk-walk/ai/team` on port 4199, and walked what a newcomer does to get an AI agent: the space **Juniper Studio** as **Mai Tran**, from Home to New agent → marketplace → Set up researcher and Set up admin, and the DeepSeek key in Vault. That is part 4. Steps marked **seen** were looked at on that program; steps marked **code** were read from the app, specs and tests in `web/app`, `crates/` and `knowledge/`, and were not walked in this session. The counting of what is "seen" is exact; the labels in the code steps are quoted from the code.
 
 The walk's own rough places are collected at the end, numbered `N1`–`N21`, each next to the step it belongs to; they are my notes, for the owner to keep or throw away.

@@ -1,6 +1,6 @@
 # Comments on the onboarding path of 0.5
 
-The owner's comments on [onboarding-ux.md](onboarding-ux.md) and its [HTML view](onboarding-ux.html), collected as they come on 2 January 2027. Each has an id (C1, C2…), the steps it belongs to and the owner's words. This is not a change yet: when the owner has finished commenting, it turns into one OpenSpec change and the work is handed to the team.
+The owner's comments on [onboarding-ux.md](onboarding-ux.md) and its [HTML view](onboarding-ux.html), collected as they come on 2 January 2027. Each has an id (C1, C2…), the steps it belongs to and the owner's words. The comments are processed into [onboarding-fix-plan.md](onboarding-fix-plan.md) and the mockups in [mockups/onboarding-fix/](mockups/onboarding-fix/index.html). This is not a change yet: when the owner has finished commenting, it turns into one OpenSpec change and the work is handed to the team.
 
 ## C1 — the first screen is a make-space form
 
