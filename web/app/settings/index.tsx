@@ -5,7 +5,7 @@ import type { Reviewed, Standing as Stands } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Choice, Setting, Switch } from "../../design/controls.tsx";
 import { Window } from "../../design/window.tsx";
-import { NewSpace, SignOut, useSignOut } from "../frame/index.tsx";
+import { SignOut, useSignOut } from "../frame/index.tsx";
 import { coloursNow, setColours, type Colours } from "../look.ts";
 import { New, pageOf, Right, Standing, useEveryone } from "../people/index.tsx";
 import { All, Yours } from "../logins/index.tsx";
@@ -149,8 +149,6 @@ function Computers() {
 function ThisSpace({ onGo }: Goes) {
   const { me } = useSpace();
   const { value: rules } = useAnswer<{ keys: string[] }>(FOLDER_RULES);
-  const button = useRef<HTMLButtonElement>(null);
-  const [isNew, setNew] = useState(false);
   return (
     <>
       <Setting name="Name" says="At the head of the side list">
@@ -171,22 +169,14 @@ function ThisSpace({ onGo }: Goes) {
           Open
         </Way>
       </Setting>
+      {rules?.keys.map((key) => <FolderLine key={key} rule={key} onGo={onGo} />)}
       {me.role === "manage" && (
-        <Setting name="Make a clean space" says="A new space from folders and files">
-          <Way to="/clean-space" onGo={onGo}>
+        <Setting name="Create a space" says="A new space, on your own or with an assistant's plan">
+          <Way to="/create-space" onGo={onGo}>
             Open
           </Way>
         </Setting>
       )}
-      {rules?.keys.map((key) => <FolderLine key={key} rule={key} onGo={onGo} />)}
-      {me.role === "manage" && (
-        <Setting name="New space" says="Its own pages, people and rights">
-          <button ref={button} type="button" className="button line" onClick={() => setNew(true)}>
-            Make one
-          </button>
-        </Setting>
-      )}
-      <NewSpace isOpen={isNew} onClose={() => setNew(false)} back={button} />
     </>
   );
 }

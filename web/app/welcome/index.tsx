@@ -104,13 +104,13 @@ export function Home() {
                 </span>
               </a>
               {me.role === "manage" && (
-                <a className="home-tour" {...link("/clean-space")}>
-                  <span className="home-tour-icon home-tour-icon-clean">
+                <a className="home-tour" {...link("/create-space")}>
+                  <span className="home-tour-icon home-tour-icon-create">
                     <Sign name="home" />
                   </span>
                   <span className="home-tour-copy">
-                    <b>Make a clean space</b>
-                    <span className="soft">Pick folders and files. Factkeep arranges a copy in a new space.</span>
+                    <b>Create a space</b>
+                    <span className="soft">Make a new space from folders and files. Start on your own, or let an assistant plan it.</span>
                   </span>
                   <span className="home-tour-go">
                     <Sign name="open" />
@@ -120,6 +120,14 @@ export function Home() {
             </section>
           ) : (
             <p className="home-tour-quiet">
+              {me.role === "manage" && (
+                <>
+                  <a {...link("/create-space")}>Create a space</a>
+                  <span className="home-tour-dot" aria-hidden="true">
+                    {" · "}
+                  </span>
+                </>
+              )}
               <a {...link("/bring-in")}>Bring in notes from a folder</a>
               <span className="home-tour-dot" aria-hidden="true">
                 {" · "}

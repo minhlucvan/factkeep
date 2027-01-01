@@ -32,6 +32,7 @@ const TODAY = new Part(() => import("./today/index.tsx"));
 const HOME = new Part(() => import("./welcome/index.tsx"));
 const TOUR = new Part(() => import("./tour/index.tsx"));
 const BRING_IN = new Part(() => import("./bring-in/index.tsx"));
+const CREATE_SPACE = new Part(() => import("./create-space/index.tsx"));
 /** These come only when somebody opens them. */
 const LESSON = new Part(() => import("./lesson.tsx"));
 const GRAPH = new Part(() => import("./graph/index.tsx"));
@@ -39,7 +40,7 @@ const MARKET = new Part(() => import("./market/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));
 const VIEWS = new Part(() => import("./views/index.tsx"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
-const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/home" ? HOME : path === "/tour" ? TOUR : path === "/bring-in" || path === "/clean-space" ? BRING_IN : path === "/today" ? (query.has("learn") ? LESSON : TODAY) : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? (query.has("new") ? AGENTS : PEOPLE) : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : path === "/marketplace" ? MARKET : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
+const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/home" ? HOME : path === "/tour" ? TOUR : path === "/bring-in" ? BRING_IN : path === "/create-space" ? CREATE_SPACE : path === "/today" ? (query.has("learn") ? LESSON : TODAY) : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? (query.has("new") ? AGENTS : PEOPLE) : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : path === "/marketplace" ? MARKET : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
 /** What this app draws. The server has the same list. Any other address gets the page that says so. */
 function drawn({ path, query }: Place): ReactNode {
@@ -54,7 +55,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/home") return <Later part={HOME}>{({ Home }) => <Home />}</Later>;
   if (path === "/tour") return <Later part={TOUR}>{({ Tour }) => <Tour />}</Later>;
   if (path === "/bring-in") return <Later part={BRING_IN}>{({ BringIn }) => <BringIn />}</Later>;
-  if (path === "/clean-space") return <Later part={BRING_IN}>{({ CleanSpace }) => <CleanSpace />}</Later>;
+  if (path === "/create-space") return <Later part={CREATE_SPACE}>{({ CreateSpace }) => <CreateSpace query={query} />}</Later>;
   // It is no page of the space and sends nothing, so the server does not know it.
   if (path === "/today" && query.has("learn")) return <Later part={LESSON}>{({ Lesson }) => <Lesson />}</Later>;
   if (path === "/today") return <Later part={TODAY}>{({ Today }) => <Today query={query} />}</Later>;

@@ -29,7 +29,7 @@ use crate::holds::{self, Holds};
 use crate::in_step::{self, PageRound};
 use crate::kinds::changing::standard_page;
 use crate::kinds::{self, OfPage};
-use crate::listing::{LeadsTo, is_listed, leads};
+use crate::listing::{LeadsTo, is_build, is_listed, leads};
 use crate::properties::{above, meant};
 use crate::refused::Refused;
 use crate::routes::may_write;
@@ -620,7 +620,7 @@ fn with_those_of(text: &str, stored: &str, values: &[Unfit], properties: &[Descr
 
 /// Refuses what we keep for ourselves.
 pub(crate) fn is_page(key: &Key) -> Result<(), Refused> {
-    if is_listed(key) {
+    if is_listed(key) || is_build(key) {
         return Ok(());
     }
     Err(Refused::invalid(format!(

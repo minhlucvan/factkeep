@@ -116,9 +116,9 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/bring-in" => Err(Refused::not_found(
             "this page is for people: the folder picker is in the app and has no text",
         )),
-        "/clean-space" => Err(Refused::not_found(
-            "this page is for people: making a clean space is in the app and has no text",
-        )),
+        "/create-space" => {
+            Err(Refused::not_found("this page is for people: creating a space is in the app and has no text"))
+        }
         "/tour" => {
             Err(Refused::not_found("this page is for people: the tour is drawn by the app and has no text"))
         }

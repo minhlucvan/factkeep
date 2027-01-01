@@ -9,7 +9,6 @@ import { useAnswer, useGoing, useSpace, type Going } from "../using.tsx";
 import { placeName, whyOf } from "../words.ts";
 import { MOST_NOTES, cleanPath, importNotes, scanOf, startsTicked, withoutSource, type ImportResult, type Scan } from "./plan.ts";
 import "./bring-in.css";
-export { CleanSpace } from "./clean-space.tsx";
 
 export type ReviewProps = {
   scan: Scan;
@@ -248,7 +247,7 @@ export function BringIn() {
             )}
             {stage === "choose" && me.role === "manage" && (
               <p className="bring-other">
-                Have several folders or files? <a {...link("/clean-space")}>Make a clean space</a>.
+                Making a new space from several folders or files? <a {...link("/create-space")}>Create a space</a>.
               </p>
             )}
             {stage === "review" && scan && (

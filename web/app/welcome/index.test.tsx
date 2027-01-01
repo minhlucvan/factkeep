@@ -156,16 +156,26 @@ test("an everyday Home keeps Bring in notes within reach", () => {
   expect(html).not.toContain("Get started");
 });
 
-/// Scenario: clean-space: A new space offers Make a clean space
-test("a new space offers Make a clean space from Get started", () => {
+/// Scenario: create-a-space: A new space offers Create a space without AI as the default
+test("a new space offers Create a space from Get started, without a key or account", () => {
   const html = renderHome({});
   expect(html).toContain("Get started");
-  expect(html).toContain("Make a clean space");
-  expect(html).toContain('href="/clean-space"');
+  expect(html).toContain("Create a space");
+  expect(html).toContain('href="/create-space"');
   expect(html).not.toContain("Add an assistant");
   expect(html).not.toContain("Sign in");
   expect(html).not.toContain("Keep your key");
   expect(html).not.toContain("Your key");
   expect(html).not.toContain("account");
   expect(html).not.toContain("/marketplace");
+});
+
+/// Scenario: create-a-space: An everyday Home keeps Create a space within reach
+test("an everyday Home keeps Create a space within reach of someone who may manage", () => {
+  const html = renderHome({ pages: ["Prices"] });
+  expect(html).toContain("Create a space");
+  expect(html).toContain('href="/create-space"');
+  expect(html).toContain('href="/bring-in"');
+  expect(html.indexOf("Prices")).toBeLessThan(html.indexOf("Create a space"));
+  expect(html).not.toContain("Get started");
 });
