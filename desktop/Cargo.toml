@@ -1,7 +1,7 @@
 [package]
 name = "factkeep-desktop"
 description = "Factkeep in a window of its own, with its server inside"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
