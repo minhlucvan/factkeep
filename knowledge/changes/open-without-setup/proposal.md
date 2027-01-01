@@ -8,11 +8,11 @@ A Factkeep space does not need a folder to exist: its pages live in SQLite in th
 
 ## What Changes
 
-- **The desktop app opens on Home of a local space.** On a clean data folder the app makes its own space (`My space`) and signs the window in. No folder chooser, name/team form, terminal, code, key, agent or setup checklist stands in the way. The system account's name is the person's name when it is usable; otherwise it is `You`.
+- **The desktop app is free and opens on Home of a local space.** On a clean data folder the app makes its own space (`My space`) and signs the window in. No account, sign-in, folder chooser, name/team form, terminal, code, key, agent, assistant or setup checklist stands in the way. The system account's name is the person's name when it is usable; otherwise it is `You`.
 - **Home is the landing page.** It greets a new space and offers **Write a page**; lists the person's pages; shows what waits for them only when something waits, with a link to Today. Today stays the review desk for approvals. The default of `/` and `/sign-in` becomes `/home`.
-- **A space made in a browser opens Home without an agent step.** The ready page shows the space is ready, the key once, and one **Open** button. It no longer shows an admin prompt, a code or a folder instruction. The key stays copyable.
+- **A space made in a browser opens Home without an agent step or a key.** The ready page says the space is ready and has one **Open** button; the browser is signed in already. It no longer shows a key to save, an admin prompt, a code or a folder instruction. A key for another browser on a self-hosted server is made under Advanced with `factkeep server key add`.
 - **A personal space has a calm side list and gentle pages.** A space with one person, no assistant other than the built-in `agents/admin`, and no connected folder hides the Team and Company groups, the four-step checklist, the Today “Set up this space” link, the space overview's PeopleHere, and the “Draft, only you wrote here / Approve” line on a page of one's own. Home, Search, New page, Today, Graph, pages, favourites and Settings remain, and the page tree is called **Pages**. A space with another member, an added assistant or a connected folder keeps the full frame, checklist and approvals as before.
-- **Optional setup stays reachable.** Home shows a quiet **Add an assistant** link to `/marketplace`. The dedicated tour, notes import and one-sheet assistant flows come in later changes of 0.5; they are not part of this change.
+- **No account, sign-in, key or assistant setup stands in the first day.** Home shows only the greeting, **Write a page**, the person's pages and a real waiting item. The **Add an assistant** entry is removed from Home: it led to a terminal, sign-in code and model-key flow. Assistants stay under Settings until their setup can use a normal account sign-in or a one-press local setup (`D-desktop-is-free-and-no-key-stands-first`, `docs/plans/accounts-and-cloud.md`). Tour and notes import come in later changes of 0.5.
 - **Docs and tests follow.** `docs/desktop.md` first start and the relevant `docs/start.md` lines describe the zero-setup start; the first-start desktop test and sign-in tests assert Home and no setup.
 
 ## Capabilities
@@ -27,6 +27,6 @@ None. The `desktop-app` promise lives in the still-open change `open-in-a-window
 
 ## Impact
 
-- **Where:** `desktop/` (own Cargo workspace; it talks to the bundled `factkeep` binary over local HTTP and adds no import rule), `crates/server` (the `/begin`, `/begun` pages, the sign-in default and the app's route list), `web/app` (Home, side list, first steps, Today, space page, route list).
+- **Where:** `desktop/` (own Cargo workspace; it talks to the bundled `factkeep` binary over local HTTP and adds no import rule), `crates/server` (the `/begin` and ready pages, the sign-in default and the app's route list), `web/app` (Home, side list, first steps, Today, page header, route list), `docs/start.md`, `docs/desktop.md`, `docs/plans/accounts-and-cloud.md`, `knowledge/decisions`.
 - **No new crate, no new import rule.** No store, contract or protocol change.
 - **Not in this change:** the tour space, templates, direct folder import without an agent, the one-sheet assistant flow, a new visual design, iPhone pairing, and the version/CHANGELOG bump. Each is a separate change before 0.5 is released. Existing team spaces, agents and folder sync keep working.

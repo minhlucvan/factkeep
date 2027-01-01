@@ -41,13 +41,13 @@ factkeep server new team
 
 It makes the folder `team`, runs the server and prints a link. The server needs this terminal window for itself: leave it open, and use another window for all that follows. Open the link in your browser within 10 minutes. If it is too late, press Ctrl-C and type the same command again: it prints a new link. Give your name and the name of your space, and press "Make the space".
 
-The next page shows **your key**, once, with a button that copies it. With it you sign in again on another browser or computer. It is shown only this once, so put it into your password manager: whoever has it decides in your name.
+The next page says the space is ready. Press **Open**; you stay signed in on this browser for a week. No key is shown. On a server you run yourself, another browser or computer signs in with a key made for it with `factkeep server key add` (the command line prints it once); the desktop app needs no key at all.
 
-Then press the button that opens the space. It leads to **Home**. Write a page straight away; nothing else has to be set up for that.
+It leads to **Home**. Write a page straight away; nothing else has to be set up for that.
 
 ## 2. Agents and folders, when you want them
 
-Writing does not need an agent. admin comes with the space, but it is no step of the first day. To add an assistant, press **Add an assistant** on Home and choose from the marketplace; admin itself stands there too. Open it and set it up:
+Writing does not need an agent. admin comes with the space, but it is no step of the first day. Assistants are not in the first day while their setup moves to a normal account sign-in. On a server you run yourself, the marketplace still stands in the settings under **Plugins**; admin itself stands there too. Open it and set it up:
 
 - **Set up its Mac.** It works by itself on a Mac of yours, looks through the space each morning and suggests repairs. What it reads goes to DeepSeek, and you need a key there. [DeepAgent](deepagent.md#turn-it-on) says how. In this way it does not see your folder yet.
 - **Let it work in a window of my own.** It works in your agent program, such as Claude Code, as long as the window is open. **To bring a folder in, take this way,** as this page does. Its page shows the text to paste and the box for the code.

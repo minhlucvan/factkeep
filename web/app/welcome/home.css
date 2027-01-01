@@ -71,34 +71,6 @@
 .home-page .soft {
   margin-inline-start: auto;
 }
-.home-way {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-inline: -12px;
-  padding: 12px;
-  border-radius: 10px;
-  color: inherit;
-  text-decoration: none;
-}
-.home-way:hover {
-  background: var(--hover);
-}
-.home-way > .i {
-  flex: none;
-  margin-top: 2px;
-  color: var(--soft);
-}
-.home-way > span {
-  display: grid;
-  gap: 2px;
-}
-.home-way b {
-  font-weight: 550;
-}
-.home-way .soft {
-  line-height: 1.45;
-}
 .home-waits {
   display: flex;
   flex-wrap: wrap;
@@ -119,9 +91,6 @@
   font-size: 0.90625rem;
   line-height: 1.55;
 }
-.home-quiet a {
-  color: var(--act);
-}
 @media (max-width: 800px) {
   .home {
     gap: 22px;
@@ -130,7 +99,7 @@
   .home-hello h2 {
     font-size: 1.5rem;
   }
-  .home-page, .home-way {
+  .home-page {
     margin-inline: -6px;
     padding-inline: 6px;
   }

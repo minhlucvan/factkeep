@@ -18,7 +18,7 @@ The still-open `open-in-a-window` change owns the `desktop-app` capability; its 
 
 Today remains at `/today` and keeps its review queue, its week and its news. It is no longer what a person first sees. This keeps bookmarks, tasks and agent decisions where they are and makes the first screen content-first.
 
-Home reads `placesIn("")`, filters the apart keys (`handbook`, `policies`, `mandates`, `types`, `views`, `skills`, `agents`) exactly as the side list does, and shows the person's pages and folders. It uses `useNewPage` with `isAtOnce` so **Write a page** makes an empty page and opens it for typing in one press. It reads `TODAY` (and `HAND_INS` for those who may approve) and uses `waitsForMe` so its waiting count is the same number as the badge at the side; with zero it shows no waiting section. For now it carries one quiet optional link, **Add an assistant**, to `/marketplace`; the tour and notes import arrive with their own changes.
+Home reads `placesIn("")`, filters the apart keys (`handbook`, `policies`, `mandates`, `types`, `views`, `skills`, `agents`) exactly as the side list does, and shows the person's pages and folders. It uses `useNewPage` with `isAtOnce` so **Write a page** makes an empty page and opens it for typing in one press. It reads `TODAY` (and `HAND_INS` for those who may approve) and uses `waitsForMe` so its waiting count is the same number as the badge at the side; with zero it shows no waiting section. It carries no account, sign-in, key or assistant entry: the old **Add an assistant** link led to a terminal, sign-in code and model-key flow, so it is removed from Home until its setup can use a normal account sign-in or a one-press local setup. The tour and notes import arrive with their own changes.
 
 **Rejected:** make Today content-first and keep its name. Today is the review desk; its week, news and groups are used by agent work. One surface with two meanings would blur both. **Reversible if:** people keep typing `/today` or the review desk loses its home.
 
@@ -34,8 +34,12 @@ The side list uses it to hide the whole Team group and `<Company />`; `Kept`, fa
 
 ## The browser first run
 
-`begin.html` drops the admin bullet and speaks of the space, not only a team. `space.rs::make` stops substituting `{admin}`, and `begun.html` becomes: ready → keep the key → open the space. `begun.js` keeps the copy button for the key only. `seed::fill` is untouched, so `agents/admin` and `handbook/how-we-work` still exist for agents and teams; the ready page and Home simply do not make the person set them up.
+`begin.html` drops the admin bullet and speaks of the space, not only a team. `space.rs::make` stops substituting `{admin}`. `begun.html` becomes: the space is ready → one **Open** button. No key is shown and none is copied; the short sign-in form keeps the one-time person key in hidden fields only so the button signs the browser in and leads Home. A key for another browser of a self-hosted server is made under Advanced with `factkeep server key add`. `seed::fill` is untouched, so `agents/admin` and `handbook/how-we-work` still exist for agents and teams; the ready page and Home simply do not make the person set them up.
 
 ## What does not change
 
 Trust rules, approver rights, the server/CLI, the store, the existing space pages and their routes, the first-step flow for team spaces and the current visual system. Later 0.5 changes add the tour, app-owned notes import and the one-sheet assistant; none are promised by this change.
+
+## Identity and accounts
+
+The desktop is free and account-free. The owner’s direction of 1 January 2027 — normal account login for the cloud, try-first without an account, free desktop, no keys for people — is recorded in `D-desktop-is-free-and-no-key-stands-first` and worked out in `docs/plans/accounts-and-cloud.md`. Accounts, a guest-first web version, hosted agents and the phone pairing are not built in this change: no account page or login is shown until it works. The self-hosted sign-in page still takes a key when a browser session has ended; it is no longer part of the first day, and the desktop never shows it.

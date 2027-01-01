@@ -123,7 +123,11 @@ fn the_first_space_is_made_in_the_browser() {
     let done = new.send(new.code(), "Zoë Đặng", "Larkmoor <b>Seeds</b>").is(200);
     let (page, cookie) = (done.text(), cookie(&done));
     let key = key(&page);
-    assert!(page.contains("people/zoe-dang") && page.contains("id=\"key\""), "{page}");
+    // The browser is signed in and one button opens Home. No key is shown to save, and no agent is asked for.
+    assert!(
+        !page.contains("Keep your key") && !page.contains("id=\"key\"") && !page.contains("<pre"),
+        "{page}"
+    );
     assert!(!page.contains("factkeep start admin") && !page.contains("Open Claude"), "{page}");
     assert!(page.contains("Larkmoor &lt;b&gt;Seeds") && !page.contains("<b>"), "{page}");
 

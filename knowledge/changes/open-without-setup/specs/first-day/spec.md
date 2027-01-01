@@ -20,17 +20,25 @@ On a computer where the desktop app has never run, opening the app SHALL make on
 - **THEN** the window is at Home, the page is still there, and no setup is shown
 
 ### Requirement: A space made in a browser opens Home without an agent step
-After a person makes the first space in a browser, the ready page SHALL show that the space is ready, the key once, and one button to open the space. It MUST NOT show an admin prompt, a code or a folder instruction. Signing in with the key SHALL lead to Home.
+After a person makes the first space in a browser, the page SHALL sign that browser in and say that the space is ready, with one button that opens it. It MUST NOT show a key to save, an admin prompt, a code or a folder instruction. The button SHALL lead to Home.
 
 #### Scenario: A space made in a browser opens Home
 - **GIVEN** a server with no space and its first-space link
-- **WHEN** a person sends a name and a space name to `/begin`, and signs in with the key the page showed
-- **THEN** the answer has no admin prompt or code, and the sign-in leads to the space's Home
+- **WHEN** a person sends a name and a space name to `/begin`
+- **THEN** the answer signs the browser in, shows no key to save or admin prompt, and its Open button leads to the space's Home
 
 #### Scenario: A bad name makes no space
 - **GIVEN** the first-space link
 - **WHEN** the form sends a name with no usable letters
 - **THEN** the answer says what is wrong beside the form, and no space is made
+
+### Requirement: No account, sign-in, key or assistant setup stands in the first day
+The desktop app SHALL work with no account, sign-in or key. A new personal space's Home MUST NOT show a sign-in form, a key, an account prompt or an assistant setup entry. A key for another device and an assistant setup are advanced choices, reached from Settings, never from Home.
+
+#### Scenario: No account, key or assistant stands in the first day
+- **GIVEN** a fresh desktop app and a new personal space
+- **WHEN** Home opens
+- **THEN** no sign-in form, key, account prompt or “Add an assistant” entry appears, and “Write a page” is offered
 
 ### Requirement: Home is where a person writes and continues
 Home SHALL offer one action that makes a page and opens it for writing, and SHALL list the person's own pages and folders. It SHALL show what waits for the person only when at least one thing waits, and MUST link to Today then. A person who may only read MUST see no writing action.

@@ -55,20 +55,8 @@ export function Home() {
         </section>
         {!value ? (
           <Waiting why={why} />
-        ) : isNew ? (
-          <section className="home-pages" aria-labelledby="home-start">
-            <h2 id="home-start">Get started</h2>
-            <p className="home-quiet">Nothing else is needed. When you want more, you can add it later.</p>
-            <a className="home-way" {...link("/marketplace")}>
-              <Sign name="agent" />
-              <span>
-                <b>Add an assistant</b>
-                <span className="soft">Optional. It reads your pages and suggests. Nothing changes without your yes.</span>
-              </span>
-            </a>
-          </section>
         ) : (
-          <>
+          !isNew && (
             <section className="home-pages" aria-labelledby="home-pages">
               <h2 id="home-pages">Your pages</h2>
               <ul className="home-list">
@@ -84,10 +72,7 @@ export function Home() {
               </ul>
               {pages.length > shown.length && <p className="home-quiet">{`${pages.length - shown.length} more are in the side list.`}</p>}
             </section>
-            <p className="home-quiet">
-              Want a hand? <a {...link("/marketplace")}>Add an assistant</a> — optional, whenever you want.
-            </p>
-          </>
+          )
         )}
       </div>
     </Page>

@@ -1,6 +1,6 @@
 # The desktop app
 
-Open Factkeep like any other program on your Mac. The app has the server inside, so you need no terminal, no address and no key.
+Open Factkeep like any other program on your Mac. The app is free and needs no account, sign-in or key. It has the server inside, so you need no terminal, no address and no key.
 
 A download for Apple silicon and Intel Macs comes with each release: the file for Apple silicon ends in `aarch64-apple-darwin.zip`, and the one for Intel in `x86_64-apple-darwin.zip`. Unzip it, move `Factkeep.app` to Applications, and open it. Only macOS is tried.
 
@@ -24,7 +24,7 @@ Open Factkeep. It makes your first space, **My space**, and opens **Home**. No f
 
 Press **Write a page** and type. It saves as you go, and its versions are kept. **Your pages** on Home lists what you wrote.
 
-Everything else can wait until you want it: make another space or rename this one in the space menu, add an assistant from Home, invite people from Settings, and bring a folder of notes in step later ([A folder in step](folder.md)). The space lives in the data folder below; a folder that you connect stays where it is.
+Everything else can wait until you want it: make another space or rename this one in the space menu, invite people from Settings, and bring a folder of notes in step later ([A folder in step](folder.md)). Assistants are not part of the first day. The space lives in the data folder below; a folder that you connect stays where it is.
 
 ## Close it, or quit it
 

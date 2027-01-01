@@ -6,9 +6,9 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ### Added
 
-- **Open Factkeep and write.** On a Mac the app now makes your space and opens **Home**: no folder, name, key, terminal, agent or checklist stands in the way. Home offers **Write a page**, lists your pages, and shows what waits for you only when something does. The side list of a personal space is just Home, Today, Graph and your pages; the page tree is called **Pages**.
+- **Open Factkeep and write.** The desktop app is free and needs no account, sign-in or key. On a Mac the app makes your space and opens **Home**: no folder, name, key, terminal, agent, assistant, account or checklist stands in the way. Home offers **Write a page**, lists your pages, and shows what waits for you only when something does. The side list of a personal space is just Home, Today, Graph and your pages; the page tree is called **Pages**.
 - **A personal page is yours, not a draft.** In a space with one person and no assistant, a page you write no longer says “Draft, only you wrote here” or asks you to approve it. Approvals stay where an agent or a team asks for them.
-- **A simpler first day in the browser.** A new space opens Home from one **Open** button. The ready page shows your key once and nothing about admin, a code or a folder.
+- **A simpler first day in the browser.** A new space opens Home from one **Open** button. The ready page shows no key, no admin, no code and no folder; the browser is signed in already.
 
 ### Changed
 
@@ -17,7 +17,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ### Not in this entry yet
 
-- The tour space, direct folder import, the one-sheet assistant setup and the phone pairings are still to come before 0.5.0.
+- The tour space, direct folder import, the phone pairings, a normal cloud account with a guest try-first web version and account-based assistant setup are still to come before 0.5.0 or after it. The desktop is already free and account-free.
 
 
 ## [0.4.0] - 2026-12-31

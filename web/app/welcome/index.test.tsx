@@ -85,17 +85,17 @@ test("someone who may only read sees no writing action", () => {
   expect(html).not.toContain("Write a page");
 });
 
-/// A new space welcomes and has no setup checklist.
-test("a new space welcomes without setup", () => {
+/// Scenario: first-day: No account, key or assistant stands in the first day
+test("a new space welcomes without setup, account, key or assistant", () => {
   const html = renderHome({});
   expect(html).toContain("Welcome to Factkeep");
   expect(html).toContain("Write a page");
-  expect(html).toContain("Add an assistant");
   expect(html).not.toContain("Set up ");
   expect(html).not.toContain("Open Today");
-});
-
-/// The optional link goes to the marketplace, which is not part of the first-day gate.
-test("the optional assistant link is the marketplace", () => {
-  expect(renderHome({})).toContain('href="/marketplace"');
+  expect(html).not.toContain("Add an assistant");
+  expect(html).not.toContain("Sign in");
+  expect(html).not.toContain("Keep your key");
+  expect(html).not.toContain("Your key");
+  expect(html).not.toContain("account");
+  expect(html).not.toContain("/marketplace");
 });

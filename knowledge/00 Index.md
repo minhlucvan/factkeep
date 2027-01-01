@@ -30,6 +30,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-approve-ahead-of-time]]: A person may accept a kind of change ahead of time, and it is never called an approval (active)
 - [[D-beside-the-teams-tools]]: Factkeep stands beside the tools of a team and replaces none (active)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
+- [[D-desktop-is-free-and-no-key-stands-first]]: The desktop is free and account-free; cloud accounts replace keys (proposed)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (active)
 - [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
