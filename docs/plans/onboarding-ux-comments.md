@@ -145,3 +145,20 @@ So **Start here, the Company starter pages and Get started stay** on that first 
 - **The one key that stays is the model provider’s key (DeepSeek) for built-in AI** (C6): that is a shop’s key, not a Factkeep sign-in; the dialog that asks for it says where to get it (link), what it is for, and that it is saved once and never shown again. The word “key” appears only there. Keys that machines or agents use to talk to the server stay under the hood; a person does not type them.
 - **Existing sessions and links:** a browser already signed in stays signed in; the one-time first-space link keeps working (it is a link, not a typed key); sign-in screens and invite tests move from keys to accounts/links. What happens to keys already handed out (they end or become links) is for the change to say.
 - **Open:** is “no key concept” only for people signing in and inviting, or also for the command line (`factkeep login`) and for agents’ computer logins? Proposed: a person never types a key anywhere the app shows them; machine keys remain internal or an advanced terminal matter. Does the normal sign-in arrive now (email link/passcode, passkey) or with the accounts change, with a sign-in link in the meantime?
+
+## C8 — no cloud yet, and the desktop needs no login: no account screen now
+
+**Owner, 2 January 2027, 01:47:** “hiện tại mình chưa có bản cloud, mà desktop thì thậm chí không cần đăng nhập”
+
+**In short:** there is no cloud version yet, and the desktop does not even need a login. So this onboarding fix should not introduce an account sign-in (email one-time link or passcode, passkey) now; the normal account comes with the accounts and cloud plan. For now: the desktop opens with no login; the browser first day enters with the link; no key screen and no account screen.
+
+**Steps:** C1 and C7 (the *Sign in* screen of mockup 01, the plan’s C1 and D2), [accounts-and-cloud.md](accounts-and-cloud.md), and the accounts change `try-first-and-sign-in-normally`.
+
+**What I read as the ask, and what it leaves open:**
+- **Keep the C7 rule:** no keys for people — no key field, no `fk_…`, no “where do I get a key”; invitations are links; the only key anyone types is the model provider’s key (DeepSeek) for built-in AI, with a link where to get it.
+- **No account sign-in in this fix:** no cloud, no accounts yet. The desktop opens directly; the first `/begin#code` link enters Home directly.
+- **A browser that is not signed in** gets a fallback page with **no fields**: “Open the sign-in link <owner> sent you, or ask <owner> for one” (a self-hosted owner sends a link). No email field, no passkey button, no key field.
+- **Email one-time link/passcode and passkey stay in [accounts-and-cloud.md](accounts-and-cloud.md)** and `try-first-and-sign-in-normally`, for when accounts and cloud exist; they are not part of this onboarding fix.
+- **Open:** what the not-signed-in page says exactly, and how the owner sends a sign-in link for another browser (Settings → Advanced, or a command)? What happens to today’s key sign-in page in the meantime — hidden from normal flows and replaced by the link page, while machine keys stay internal? Is `/begin#code` the only first entry for a browser (one use, ten minutes)?
+
+**Addendum, 2 January 2027, 01:50 — the desktop will sign in later.** Owner: “nhưng sau này desktop sẽ cần đăng nhập”. Today the desktop needs no login (C8). Later the desktop will need a login too, when the accounts and cloud plan arrives ([accounts-and-cloud.md](accounts-and-cloud.md), `try-first-and-sign-in-normally`): a normal account — email one-time link or passcode, passkey, with Sign in with Apple/Google optional — never a key. The first screen is still Home. **Open:** whether the later desktop sign-in sits beside the free, account-free local desktop that accounts-and-cloud.md promises, or replaces “no account ever” for the desktop; if the owner means every desktop will sign in eventually, that row changes. Not part of this onboarding fix.
