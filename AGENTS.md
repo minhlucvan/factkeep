@@ -21,6 +21,17 @@ cargo xtask verify
 
 Paste what it printed. If something did not run, say so and why.
 
+## Disk space
+
+Build caches are big: this repo's `target/` and the sibling checkout `../factkeep-0.5/target/` can each reach tens of GB and refill after builds. When `df -h /` runs low and no build is running, clean them:
+
+```bash
+cargo clean
+cargo clean --manifest-path ../factkeep-0.5/Cargo.toml
+```
+
+Expect a rebuild afterwards. These are build caches only: do not delete sources, docs, `mobile/out` evidence or other sessions' files to make room.
+
 ## Changing behaviour
 
 Follow the skill [factkeep-change](.agents/skills/factkeep-change/SKILL.md). In short, and in this order:
