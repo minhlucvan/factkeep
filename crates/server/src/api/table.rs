@@ -2582,6 +2582,7 @@ pub(crate) const ROUTES: &[Route] = &[
     },
     Route {
         needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
         takes: json::<ApproveCanvasPage>(),
         gives: json::<Did<CanvasPageShown>>(),
         refuses: CANVAS,
