@@ -55,7 +55,7 @@ function drawn({ path, query }: Place): ReactNode {
   if (path === "/home") return <Later part={HOME}>{({ Home }) => <Home />}</Later>;
   if (path === "/tour") return <Later part={TOUR}>{({ Tour }) => <Tour />}</Later>;
   if (path === "/bring-in") return <Later part={BRING_IN}>{({ BringIn }) => <BringIn />}</Later>;
-  if (path === "/create-space") return <Later part={CREATE_SPACE}>{({ CreateSpace }) => <CreateSpace query={query} />}</Later>;
+  if (path === "/create-space") return <Later part={CREATE_SPACE}>{({ CreateSpace }) => <CreateSpace />}</Later>;
   // It is no page of the space and sends nothing, so the server does not know it.
   if (path === "/today" && query.has("learn")) return <Later part={LESSON}>{({ Lesson }) => <Lesson />}</Later>;
   if (path === "/today") return <Later part={TODAY}>{({ Today }) => <Today query={query} />}</Later>;

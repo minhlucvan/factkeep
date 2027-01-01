@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Create a space from folders and files of any kind, on your own or with an assistant whose plan you approve before the space is made.
+Create a space from folders and files of any kind, on your own or by handing its onboarding task to the assistant.
 
 ## ADDED Requirements
 
@@ -47,51 +47,43 @@ At `/create-space`, someone who may manage SHALL name a space and add folders an
 - **WHEN** `/create-space` is opened
 - **THEN** each sees why they cannot make a new space and no chooser or Create action, and the writer is offered Bring in notes
 
-### Requirement: An assistant can be chosen to plan a new space
-With **Start with AI** on, the person SHALL choose one of the space's assistants (admin first), may say what the space is for, and press **Start with AI**. Factkeep SHALL keep the files under hidden `space-builds/<id>` and SHALL make a task for that assistant with the files as inputs and a goal to write a plan at `space-builds/<id>/plan`. That area SHALL be hidden from page lists while pages can still be saved there. No space SHALL exist before the plan is approved.
+### Requirement: Start with AI creates the space first with an onboarding task
+With **Start with AI** on, the form SHALL name the assistant of the new space (admin) and ask what the space is for. **Create space and task** SHALL make the new space first, without a key, keep the files under `space-builds/<id>` in it, and make a real plan-first task page, **Set up this space**, not yet handed over, for admin, with the files as inputs. The new space’s task page SHALL open next. The build area SHALL be hidden from lists while pages can be saved there.
 
-#### Scenario: An assistant can be chosen and told what the space is for
+#### Scenario: The form names the assistant and what the space is for
 - **GIVEN** Start with AI is on
 - **WHEN** the page is read
-- **THEN** the space's assistants are offered, admin first, with a field for what the assistant should do, and the main button says Start with AI
+- **THEN** it names admin as the assistant, asks what the space should be for, and the main button says Create space and task
 
-#### Scenario: Start with AI makes a task with the files as inputs
-- **GIVEN** a name “Tea shop”, folders and files, and the assistant admin chosen
-- **WHEN** Start with AI is pressed
-- **THEN** the files are kept under `space-builds/<id>/sources`, a task for `agents/admin` is made with those files as inputs and a goal naming `space-builds/<id>/plan`, and no new space has been made
+#### Scenario: Start with AI creates the space first with an onboarding task
+- **GIVEN** a name “Tea shop”, files, and Start with AI on
+- **WHEN** Create space and task is pressed
+- **THEN** the space is made first, the files are kept in it under `space-builds/<id>/sources`, and a plan-first task page “Set up this space” is made for admin with those files as inputs, then opened in the new space
 
-#### Scenario: The build area is hidden from lists
+#### Scenario: The onboarding task waits for the person to hand it over
+- **GIVEN** the onboarding task was made
+- **WHEN** the form has finished
+- **THEN** the task is on its page, not handed over, and the app has given it to no agent yet
+
+#### Scenario: The hidden build area is hidden from lists
 - **GIVEN** pages under `space-builds/<id>`
-- **WHEN** the pages of the current space are listed
-- **THEN** none of them is listed, while a page at `space-builds/<id>/brief` can still be saved and read by its key
+- **WHEN** the pages of the space are listed
+- **THEN** none of them is listed, while a page at `space-builds/<id>/sources` can still be saved and read by its key
 
-### Requirement: The assistant's plan is reviewed before a space is made
-The build page SHALL wait for the plan and show its words, the pages it brings with their titles and places, any new pages it writes, and the files it leaves out with why. A plan the app cannot use SHALL say why and offer no Create action. The person SHALL be able to press **Create the space** or **Ask for changes**; asking SHALL make a follow-up task for the same assistant with the words and the previous plan as inputs. An assistant that finishes without a plan SHALL be reported as such.
+### Requirement: The onboarding task is handed over and planned like any task
+The onboarding task SHALL be an ordinary task page of the new space: the person may read and edit it and press **Hand over** there. Because it starts plan first, handing it over SHALL ask the assistant for a plan, not pages. The plan SHALL be read, changed and approved on the normal task and plan pages; the app MUST NOT approve or build by itself. After approval the steps SHALL be ordinary tasks and the assistant SHALL build the space there.
 
-#### Scenario: A readable plan shows what the space will hold
-- **GIVEN** a plan page that maps `Suppliers/Suppliers.md` to `suppliers/suppliers` titled “Suppliers”, adds an overview page, and leaves `Tea notes/Customers.md` out
-- **WHEN** the build page reads it
-- **THEN** it lists the page and its source, the new page and the left-out file with why, and offers Create the space
+#### Scenario: Hand over asks the assistant for a plan first
+- **GIVEN** the onboarding task on its page in the new space
+- **WHEN** the person presses Hand over
+- **THEN** the task goes to admin plan first, and the normal plan review asks the person to approve it
 
-#### Scenario: A plan the app cannot use says why
-- **GIVEN** a plan page without a readable list of pages, or whose list names a file that is not an input
-- **WHEN** the build page reads it
-- **THEN** it says why the plan cannot be used and offers no Create the space action
+#### Scenario: The assistant builds the new space after the plan is approved
+- **GIVEN** an approved plan for the new space
+- **WHEN** the assistant does its steps
+- **THEN** the pages and files the plan names, the home page and the page about what the space is for stand in the new space, the files it left out are not there, and the source folders are unchanged
 
-#### Scenario: Asking for changes makes a follow-up task
-- **GIVEN** a plan and the person's words about what should be different
-- **WHEN** Ask for changes is pressed
-- **THEN** a task for the same assistant is made with the files and the previous plan as inputs and the words in its goal
-
-### Requirement: The approved plan becomes the new space
-Pressing **Create the space** SHALL make a new space named by the plan or the person without showing a key, write the pages and files the plan names, a home page, a page `about` that says what the space is for, and leave out the files the plan left out. It SHALL open the new space, move the plan and brief to the trash, and keep the hidden folder of files hidden. Bytes and Markdown words SHALL be kept as they are; the chosen folders SHALL be unchanged.
-
-#### Scenario: Approving a plan makes the space
-- **GIVEN** a plan that brings `Suppliers/Suppliers.md` to `suppliers/suppliers`, writes an overview page and leaves `Customers.md` out
-- **WHEN** Create the space is pressed
-- **THEN** a new space is made with the home page, the purpose page, the Suppliers page and the overview page, Customers is not there, the chosen folders are unchanged, and the plan and brief are in the trash
-
-#### Scenario: Nothing is made before the person approves
-- **GIVEN** a plan is shown and nobody has pressed Create the space
-- **WHEN** the space was never approved
-- **THEN** no new space exists
+#### Scenario: The task page is the normal task page in the new space
+- **GIVEN** the new space was made with a task
+- **WHEN** its task page is open
+- **THEN** the ordinary task page shows the task, its Hand over, and later its plan, with no separate build page

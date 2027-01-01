@@ -2,28 +2,20 @@ import { expect, test } from "vitest";
 
 import type { Saver } from "./space.ts";
 import {
-  briefKey,
-  briefText,
+  ONBOARDING_AGENT,
+  ONBOARDING_TITLE,
   copyFiles,
   createSpaceAndCopy,
-  createSpaceFromPlan,
   folderKey,
-  goalOf,
-  homeText,
+  forAdmin,
   looseKey,
-  planKey,
-  purposeText,
-  readBrief,
-  readPlan,
-  revisionTaskOf,
+  onboardingJob,
+  onboardingText,
   scanSources,
   sha256Of,
   sourcesKey,
-  taskOf,
   titleOf,
-  type BuildMeta,
   type CopyFile,
-  type Plan,
   type Source,
 } from "./space.ts";
 
@@ -40,7 +32,7 @@ const sources = (): Source[] => [
       "Tea notes/node_modules/pkg/readme.md",
     ]),
   },
-  { id: "s2", kind: "files", name: "Individual files", files: files(["Pricing.md", "data.csv"] ) },
+  { id: "s2", kind: "files", name: "Individual files", files: files(["Pricing.md", "data.csv"]) },
 ];
 
 /// Scenario: create-a-space: Every kind of file is accepted
@@ -140,229 +132,40 @@ test("making the space comes first, then its files; the key is never in the page
   expect(outcome.result.pages).toHaveLength(1);
 });
 
-const fileSha = "a".repeat(64);
-const meta = (): BuildMeta => ({
-  id: "b1",
-  name: "Tea shop",
-  agent: "agents/admin",
-  instruction: "Keep prices together and invoices under Suppliers.",
-  files: [
-    { path: "Suppliers/Suppliers.md", size: 20, sha256: "b".repeat(64), text: true, media: "text/markdown" },
-    { path: "Tea notes/photo.png", size: 4, sha256: fileSha, text: false, media: "image/png" },
-    { path: "Tea notes/Customers.md", size: 9, sha256: "c".repeat(64), text: true, media: "text/markdown" },
-  ],
-});
-
-const planOf = (extra: Record<string, unknown> = {}): string =>
-  ["# Plan: Tea shop", "", "Tea for the shop, in two folders.", "", "## For the program", "", "```json", JSON.stringify(extra), "```", ""].join("\n");
-
-/// Scenario: create-a-space: A readable plan shows what the space will hold
-test("a readable plan is read into pages, new text, and left-out files, and its words for people stay apart", () => {
-  const markdown = planOf({
-    title: "Tea shop",
-    purpose: "Tea for the shop.",
-    pages: [
-      { from: "Suppliers/Suppliers.md", key: "suppliers/suppliers", title: "Suppliers" },
-      { from: "Tea notes/photo.png", key: "tea-notes/photo", title: "Photo" },
-      { key: "overview", title: "How it is arranged", text: "# How\n\nOne page." },
+/// Scenario: create-a-space: The onboarding task waits for the person to hand it over
+test("the onboarding task page asks for a plan first and says what to build after the yes", () => {
+  const text = onboardingText({
+    name: "Tea shop",
+    instruction: "Keep prices together.",
+    files: [
+      { path: "Suppliers/Suppliers.md", size: 20 },
+      { path: "Tea notes/photo.png", size: 4 },
     ],
-    left_out: [{ from: "Tea notes/Customers.md", why: "May hold private information" }],
   });
-  const read = readPlan(markdown, meta().files, "Tea shop");
-  expect(read.why).toBeUndefined();
-  expect(read.human).toContain("Tea for the shop, in two folders.");
-  expect(read.human).not.toContain("For the program");
-  expect(read.plan?.title).toBe("Tea shop");
-  expect(read.plan?.pages).toEqual([
-    { from: "Suppliers/Suppliers.md", key: "suppliers/suppliers", title: "Suppliers" },
-    { from: "Tea notes/photo.png", key: "tea-notes/photo", title: "Photo" },
-    { key: "overview", title: "How it is arranged", text: "# How\n\nOne page." },
-  ]);
-  expect(read.plan?.leftOut).toEqual([{ from: "Tea notes/Customers.md", why: "May hold private information" }]);
+  expect(text).toContain("# Set up this space");
+  expect(text).toContain("onboarding task for the new space “Tea shop”");
+  expect(text).toContain("Keep prices together.");
+  expect(text).toContain("`Suppliers/Suppliers.md` (20 bytes)");
+  expect(text).toContain("`Tea notes/photo.png` (4 bytes)");
+  expect(text).toContain("They are the inputs of this task.");
+  expect(text).toContain("Plan first.");
+  expect(text).toContain("Name where each step writes, including every folder and page from the top");
+  expect(text).toContain("Do not write any page yet.");
+  expect(text).toContain("After I approve the plan, build the space in this space");
+  expect(text).toContain("What this space is for");
+  const empty = onboardingText({ name: "Quiet", instruction: "", files: [] });
+  expect(empty).toContain("Arrange these files into a clear, calm space of their own.");
+  expect(empty).toContain("No files. Make the space from what I said above.");
 });
 
-/// Scenario: create-a-space: A plan the app cannot use says why
-test("a plan without a list, with a file that is no input, or with a key the app keeps, says why", () => {
-  const noList = readPlan("# Plan\n\nJust words.", meta().files, "Tea shop");
-  expect(noList.plan).toBeUndefined();
-  expect(noList.why).toContain("no list");
-  const unknown = readPlan(planOf({ pages: [{ from: "Elsewhere/Notes.md", key: "notes", title: "Notes" }] }), meta().files, "Tea shop");
-  expect(unknown.why).toContain("Elsewhere/Notes.md");
-  expect(unknown.why).toContain("not one of the input files");
-  const kept = readPlan(planOf({ pages: [{ key: "handbook/rules", title: "Rules", text: "# Rules" }] }), meta().files, "Tea shop");
-  expect(kept.why).toContain("the app keeps");
-  const twice = readPlan(planOf({ pages: [
-    { from: "Suppliers/Suppliers.md", key: "a", title: "A" },
-    { from: "Suppliers/Suppliers.md", key: "b", title: "B" },
-  ] }), meta().files, "Tea shop");
-  expect(twice.why).toContain("used twice");
-  const both = readPlan(planOf({ pages: [{ from: "Suppliers/Suppliers.md", key: "a", title: "A", text: "Words" }] }), meta().files, "Tea shop");
-  expect(both.why).toContain("both");
-  const empty = readPlan(planOf({ pages: [{ key: "a", title: "A", text: "  " }] }), meta().files, "Tea shop");
-  expect(empty.why).toContain("has no text");
-  const reserved = readPlan(planOf({ pages: [{ key: "home", title: "Home", text: "# Home" }] }), meta().files, "Tea shop");
-  expect(reserved.why).toContain("the app keeps");
-});
-
-test("a plan may leave out no file and may bring a file in with a title that gets its ending", () => {
-  const read = readPlan(planOf({ pages: [{ from: "Tea notes/photo.png", key: "tea-notes/photo", title: "Photo" }] }), meta().files, "Tea shop");
-  expect(read.plan?.pages).toEqual([{ from: "Tea notes/photo.png", key: "tea-notes/photo", title: "Photo" }]);
-  expect(read.plan?.leftOut).toEqual([]);
-});
-
-/// Scenario: create-a-space: Start with AI makes a task with the files as inputs
-test("the brief and its list of files round-trip, and the task asks for the plan page with every input", () => {
-  const one = meta();
-  expect(briefKey("b1")).toBe("space-builds/b1/brief");
-  expect(sourcesKey("b1")).toBe("space-builds/b1/sources");
-  expect(planKey("b1")).toBe("space-builds/b1/plan");
-  expect(readBrief(briefText(one))).toEqual(one);
-  const goal = goalOf(one);
-  expect(goal).toContain("Plan a new Factkeep space called “Tea shop”");
-  expect(goal).toContain("Do not create the space");
-  expect(goal).toContain("Keep prices together");
-  expect(goal).toContain("space-builds/b1/plan");
-  expect(goal).toContain("Suppliers/Suppliers.md");
-  expect(goal).toContain("Tea notes/photo.png");
-  expect(goal).toContain("## For the program");
-  expect(goal).toContain("left_out");
-  const task = taskOf(one);
-  expect(task).toMatchObject({
-    title: "Plan the new space “Tea shop”",
-    for: "agents/admin",
-    inputs: [{ key: "space-builds/b1/sources" }],
-    scope: "space-builds/b1",
-  });
-  expect(task.goal).toBe(goal);
-  const revision = revisionTaskOf(one, 2, "Put the invoices together.", "abcd");
-  expect(revision.title).toBe("Change the plan for the new space “Tea shop”");
-  expect(revision.inputs).toEqual([{ key: "space-builds/b1/sources" }, { key: "space-builds/b1/plan" }]);
-  expect(revision.goal).toContain("version 2");
-  expect(revision.goal).toContain("Put the invoices together.");
-});
-
-/// Scenario: create-a-space: Approving a plan makes the space
-test("an approved plan makes the space, writes its pages, copies files and leaves out what it left out", async () => {
-  const calls: { path: string; body: Record<string, unknown> }[] = [];
-  const kept: string[] = [];
-  let opened = "";
-  const one = meta();
-  const text: Record<string, string> = {
-    ["b".repeat(64)]: "# Suppliers\n\nSpring leaves and mint.",
-    [fileSha]: "png",
-  };
-  const result = await createSpaceFromPlan(
-    {
-      createSpace: async (name) => ({ address: "new-address", name, you: "people/ana", secret: "never-shown" }),
-      open: (address) => {
-        opened = address;
-        return {
-          act: async (path, body) => {
-            calls.push({ path, body: body as Record<string, unknown> });
-            return {};
-          },
-          keepFile: async (sha256) => {
-            kept.push(sha256);
-            return {};
-          },
-        };
-      },
-      read: async (sha256) => new Blob([text[sha256] ?? ""]),
-    },
-    one,
-    {
-      title: "Tea shop",
-      purpose: "Tea for the shop, in two folders.",
-      pages: [
-        { from: "Suppliers/Suppliers.md", key: "suppliers/suppliers", title: "Suppliers" },
-        { from: "Tea notes/photo.png", key: "tea-notes/photo", title: "Photo" },
-        { key: "overview", title: "How it is arranged", text: "# How\n\nOne page." },
-      ],
-      leftOut: [{ from: "Tea notes/Customers.md", why: "May hold private information" }],
-    },
-  );
-  expect(opened).toBe("new-address");
-  expect(result.made.name).toBe("Tea shop");
-  expect(result.result.failed).toEqual([]);
-  const saves = calls.filter((one) => one.path === "/v1/do/page.save");
-  expect(saves.map((one) => one.body.key)).toEqual(["home", "about", "suppliers/suppliers", "overview"]);
-  const suppliers = saves.find((one) => one.body.key === "suppliers/suppliers");
-  expect(suppliers?.body.title).toBe("Suppliers");
-  expect(suppliers?.body.text).toBe("# Suppliers\n\nSpring leaves and mint.");
-  const home = saves.find((one) => one.body.key === "home");
-  expect(String(home?.body.text)).toContain("# Tea shop");
-  expect(String(home?.body.text)).toContain("Tea for the shop, in two folders.");
-  expect(String(home?.body.text)).toContain("Suppliers");
-  const purpose = saves.find((one) => one.body.key === "about");
-  expect(String(purpose?.body.text)).toContain("Keep prices together");
-  expect(String(purpose?.body.text)).toContain("Tea for the shop, in two folders.");
-  expect(JSON.stringify(calls)).not.toContain("Customers");
-  const push = calls.find((one) => one.path === "/v1/team/push");
-  const artifact = (push?.body.artifacts as { key: string; artifact: { _artifact: { title: string; body: { file: { name: string; media: string; bytes: { outside: { sha256: string } } } } } } }[])?.[0];
-  expect(artifact?.key).toBe("tea-notes/photo");
-  expect(artifact?.artifact._artifact.title).toBe("Photo.png");
-  expect(artifact?.artifact._artifact.body.file.bytes.outside.sha256).toBe(fileSha);
-  expect(kept).toEqual([fileSha]);
-  expect(result.result.pages.map((one) => [one.key, one.kind])).toEqual([
-    ["home", "page"],
-    ["about", "page"],
-    ["suppliers/suppliers", "page"],
-    ["tea-notes/photo", "file"],
-    ["overview", "page"],
-  ]);
-});
-
-test("a file that was not kept is reported and does not stop the other pages", async () => {
-  const calls: { path: string; body: Record<string, unknown> }[] = [];
-  const one = meta();
-  const result = await createSpaceFromPlan(
-    {
-      createSpace: async (name) => ({ address: "new-address", name, you: "people/ana", secret: "never-shown" }),
-      open: () => ({
-        act: async (path, body) => {
-          calls.push({ path, body: body as Record<string, unknown> });
-          return {};
-        },
-        keepFile: async () => ({}),
-      }),
-      read: async () => {
-        throw new Error("the file is gone");
-      },
-    },
-    one,
-    {
-      title: "Tea shop",
-      purpose: "",
-      pages: [
-        { from: "Suppliers/Suppliers.md", key: "suppliers/suppliers", title: "Suppliers" },
-        { key: "overview", title: "Overview", text: "# Overview" },
-      ],
-      leftOut: [],
-    },
-  );
-  expect(result.result.failed.map((one) => one.path)).toEqual(["page suppliers/suppliers"]);
-  expect(result.result.pages.map((one) => one.key)).toContain("overview");
-  expect(calls.filter((one) => one.path === "/v1/do/page.save").map((one) => one.body.key)).toContain("overview");
-});
-
-test("a home page says what the space holds; a purpose page holds the person's words and the assistant's", () => {
-  const plan: Plan = {
-    title: "Tea shop",
-    purpose: "Tea for the shop.",
-    pages: [
-      { from: "Suppliers/Suppliers.md", key: "suppliers/suppliers", title: "Suppliers" },
-      { key: "pricing", title: "Pricing", text: "# Pricing" },
-    ],
-    leftOut: [],
-  };
-  const home = homeText(plan, "Keep prices together.");
-  expect(home).toContain("# Tea shop");
-  expect(home).toContain("Tea for the shop.");
-  expect(home).toContain("**Suppliers** — 1 page");
-  expect(home).toContain("Pricing");
-  const purpose = purposeText(meta(), plan);
-  expect(purpose).toContain("Keep prices together and invoices under Suppliers.");
-  expect(purpose).toContain("Tea for the shop.");
+test("the job that is made is a task page of its own, plan first, with the files as its inputs", () => {
+  const text = onboardingText({ name: "Tea shop", instruction: "Keep prices.", files: [{ path: "Pricing.md", size: 6 }] });
+  const job = onboardingJob("b1", text);
+  expect(ONBOARDING_TITLE).toBe("Set up this space");
+  expect(job).toEqual({ title: "Set up this space", text, writing: true, plan: true, inputs: ["space-builds/b1/sources"] });
+  expect(job.inputs[0]).toBe(sourcesKey("b1"));
+  expect(forAdmin("sys/tasks/t1", 1)).toEqual({ task: "sys/tasks/t1", saw: 1, for: ONBOARDING_AGENT });
+  expect(ONBOARDING_AGENT).toBe("agents/admin");
 });
 
 test("bytes are hashed the same way each time", async () => {

@@ -1,114 +1,98 @@
 # Verification
 
-On 1 January 2027, on the Apple silicon Mac of this session, with Node 24, pnpm 12, a built `factkeep` carrying the embedded app and the trial desktop bundle at `/tmp/Factkeep-0.5-trial.app` with data in `/tmp/fk-05-create`. No model or agent runner was connected to the trial; see **Not run**.
+On 1 January 2027, on the Apple silicon Mac of this session, with Node 24, pnpm 12 and the trial desktop bundle at `/tmp/Factkeep-0.5-trial.app` with data in `/tmp/fk-05-create`. No model or runner was connected to the trial; see **Not run**.
 
 ## Red
 
-These are real failing runs met while building the change. The new tests were written just after the first code, so this is not a clean red-first run; the failures below were fixed and rerun.
-
-**The first run of the pure rules failed in five places.** Plans were checked against the scan of different files, file keys kept their ending (`photo-png`), and the scan order check was wrong:
+**The guard for the one thing the walk found failed without its line.** The first real plan did not say where its step writes, so the normal plan parser scoped the step under the task page; the walk below shows the plan-change round that fixed it. The onboarding text now tells the assistant to name every place from the top. Taking that sentence out made the guard fail:
 
 ```text
-FAIL  app/create-space/space.test.ts > a readable plan is read into pages, new text, and left-out files, and its words for people stay apart
-AssertionError: expected 'The plan cannot be used: the page `suppliers/suppliers` brings `Suppliers/Suppliers.md`, which is not one of the input files. …' to be undefined
-FAIL  app/create-space/space.test.ts > a plain space gets Markdown pages and file pages, with folders kept and loose files at the top
-AssertionError: expected [ 'tea-notes/shop/evening', … ] to deeply equal [ 'tea-notes/shop/evening', 'tea-notes/photo', 'pricing' ]
+FAIL  app/create-space/space.test.ts > the onboarding task page asks for a plan first and says what to build after the yes
+AssertionError: expected '# Set up this space\n\nThis is the on…' to contain 'Name where each step writes, includin…'
 Test Files  1 failed (1)
-     Tests  5 failed | 8 passed (13)
+     Tests  1 failed | 7 passed (8)
 ```
 
-**The first run of the page tests failed on an apostrophe escaped by React** (`The assistant's plan…` became `The assistant&#x27;s plan…`), and the copy was changed to a typographic apostrophe:
+Restored, the same file and its neighbours pass: `Test Files  3 passed (3)`, `Tests  15 passed (15)`.
 
-```text
-FAIL  app/create-space/create-space.test.tsx > a plan shows its pages, their sources, a new page and what stays out, with the two answers
-AssertionError: expected '<div id="bar">…' to contain 'The assistant's plan in its own words'
-Test Files  1 failed | 1 passed (2)
-     Tests  1 failed | 21 passed (22)
-```
+**In the real app, before that line existed,** plan version 1 was given and the plan page showed: “I found nothing that says when the job is done. There is a note at step 1.”, and under the step “It does not say where it writes, so it may write below the page of this job.” Approving it would have limited admin to pages under `set-up-this-space`. The person used the plan page's own “What should be different?” box, which sent `POST /v1/do/plan.change` (200); admin pulled the job again and gave version 2 with `Writes: Pricing, Suppliers, Invoices, Home, About`. After the walk, the sentence was added to the onboarding page and the guard test above was written and seen red and green as printed.
 
-**OpenSpec refused a requirement over 500 characters** after the cleanup wording was made longer; the wording was shortened to 455 characters:
-
-```text
-Change 'create-a-space-with-an-assistant' has issues
-⚠ [WARNING] create-a-space/spec.md: ADDED "The approved plan becomes the new space": Requirement text is very long (>500 characters). …
-exit:1
-```
-
-**The first full gate runs failed in existing server tests that only sign in**, at `crates/cli/tests/server/people.rs:10`:
-
-```text
-thread 'people_first::a_person_does_not_wait_for_their_own_agents' panicked at crates/cli/tests/server/people.rs:10:5:
-assertion `left == right` failed
-  left: Some("/today")
- right: Some("/home")
-test result: FAILED. 887 passed; 54 failed; 221 ignored; … finished in 241.98s
-```
-
-The cause was not this change: the tests spawn `env!("CARGO_BIN_EXE_factkeep")`, which had been compiled as the binary in the shared `target` of the older checkout. That shared target was rebuilt by another session from another checkout whose `/sign-in` lands on `/today`, and a cloned test binary had baked that path in even after `CARGO_TARGET_DIR` was pointed at a private copy. The same server tests passed alone with this checkout's binary (`941 passed; 0 failed; 221 ignored`). After `cargo clean -p factkeep` inside `/tmp/fk-05-target` and rebuilding the package tests there, the gate passed.
-
-**Found in the real app walk, before the fix:** the form showed the two native `Choose Files` controls, because the new page loaded without `bring-in.css`; and the first AI-made space showed **“1 thing waits for you — What this space is for. You wrote this for all agents. Is it right?”**, because the purpose page was written under `handbook/`, which waits for a yes. The shared `bring` styles were copied into `create-space.css`, and the purpose page became an ordinary `about` page; a second build (**Tea counter**) then opened with nothing waiting.
+The custom build page and its tests from the earlier commit were removed by this change; their old runs are in that commit's record. The file-panel focus errors during the walk were the shared desktop, not the app; the app was brought forward and the pick continued.
 
 ## Green
 
-The final `cargo xtask verify` ran as a managed background job with `CARGO_TARGET_DIR=/tmp/fk-05-target`, `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0` and exited 0:
+**The full gate passed on the tree of this change.** On 1 January 2027, from 12:09 to 12:21, this ran as a managed background job and exited 0:
+
+```text
+CARGO_TARGET_DIR=/tmp/fk-05-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 cargo xtask verify
+```
+
+It used a build folder of its own, built from this worktree, because other sessions were rebuilding the shared `target` with another branch's `factkeep`. The output, shortened to the step lines and counts (the full log has 1,041 lines):
 
 ```text
 == format
 == lint
 == checks
+ok    desktop      does not prove: what the shell does by itself. The walks of the packed app try a call from a page
+ok    boundaries   does not prove: that code sits in the right crate
+...
+ok    private      does not prove: that no private name or number is mentioned: a person must read for that
 == app types
 == app types of the views
 == app tests
-     Test Files  212 passed (212)
-          Tests  1310 passed (1310)
+ Test Files  213 passed (213)
+      Tests  1301 passed (1301)
 == app
-the first load: 199290 bytes packed, of 200000
-app/create-space/index.tsx: 11977 bytes packed, of 160000
+the first load: 199297 bytes packed, of 200000
+app/create-space/index.tsx: 6828 bytes packed, of 160000
 == tests
-test result: ok. 941 passed; 0 failed; 221 ignored; 0 measured; 0 filtered out; finished in 237.37s
+test result: ok. 86 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.57s
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.26s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.12s
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.42s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+test result: ok. 941 passed; 0 failed; 221 ignored; 0 measured; 0 filtered out; finished in 204.15s
+...
 == desktop format
 == desktop lint
 == desktop tests
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 == specs
 Totals: 87 passed, 0 failed (87 items)
 not run: the walks of the packed desktop app, see desktop/tests/packed.rs
 verify passed
 ```
 
-Other runs behind it:
+The boxed agent tests, including `boxed::an_agent_that_uses_too_much_is_stopped` and the 5,120 MB free-disk checks, passed in that run. Earlier in the day an attempt of the same gate failed only that test, after 900 s (the agent was ended by its time limit, not its memory wall), while other sessions were building and the shared disk fell between 0.5 and 3 GB free. The test passed alone in 8.05 s once the disk had room, and passed in this full run. `cargo xtask check`, `pnpm exec openspec validate create-a-space-with-an-assistant --strict --no-interactive` and `git diff --check` were also run green on the tree after the docs were filled in.
 
-- `pnpm --dir web run types` — clean.
-- `pnpm --dir web exec vitest run app/create-space app/welcome/index.test.tsx` — 3 files, **35 passed** (the pure rules 13, the page 11, Home 11).
-- `cargo test -p factkeep --test server app::the_app_has_every_address_and_its_files_are_kept` — passed; the meta lists `/create-space` and not `/clean-space`.
-- `cargo test -p factkeep-server listing::tests` — 2 passed, including `a_build_page_is_hidden_but_can_be_saved`.
-- `cargo xtask check` — all checks ok; `pnpm exec openspec validate create-a-space-with-an-assistant --strict --no-interactive` — valid.
 
 ## Walkthrough
 
-The built trial app was driven through CUA. Source folders were read-only copies in `/tmp/fk-05-create-src` and `/tmp/fk-05-create-loose`; their SHA-256 list (10 files) was identical before, after the plain space and after both AI spaces.
+**Plain path (the form was rewritten, so it was walked again).** From Tea room's space menu, **New space** opened `/create-space`; adding loose `Pricing.md` and `data.csv` showed **2 files in 2 sources.** Naming it **Tea corner** and pressing **Create space** gave **Made “Tea corner” with 2 pages**, no key, with `/s/a9b6770cd7ba216c/home`. The copy code is the same as before; Markdown pages, file pages, folders and collisions are also covered by the unit tests.
 
-**Plain path.** Home showed **Get started** with Take the 3-minute tour, Bring in notes and **Create a space**. `/create-space` was empty of key, account and assistant setup; Start with AI was off. Adding the folder **Tea notes** (Tea.md, Customers.md, Shop/Evening.md, photo.png; `.hidden.md` and `node_modules` skipped) and loose `Pricing.md` and `data.csv` showed **6 files in 3 sources. 1 hidden name stays out.** Naming it **Tea shop** and pressing **Create space** gave **Made “Tea shop” with 6 pages**, no key. The new space held `data.csv` (file page), Pricing, and **Tea notes** with Customers, `photo.png` (file page), Shop/Evening and Tea. Sources unchanged.
+**With AI: the space is created first and opens on its onboarding task.** The form got name **Tea room**, folder **Suppliers** (`Invoices.md`, `Suppliers.md`) and loose `Pricing.md` — **3 files in 2 sources.** Start with AI on showed **Assistant: admin — the built-in assistant of the new space.**, the question “What should the space be for?” and the button **Create space and task**; the main button was not “Create space”. The log then showed, in order: `POST /v1/spaces 200` from My space, then in the new space (`73a2954737a4b0c0`) `POST /v1/team/push`, `POST /v1/do/job.begin`, `POST /v1/do/task.change`, all before any hand-over.
 
-**With AI, Supplier desk.** From My space, **Create a space**: folder **Suppliers** (Suppliers.md, Invoices.md) and loose `Pricing.md` — **3 files in 2 sources**. Start with AI on; the chooser offered **admin** (chosen) and the instruction field. Instruction: “Keep the prices at the top. Put the suppliers and their invoices in one folder called Suppliers. Leave out nothing.” **Start with AI** opened `?build=u2a01t4y` and showed **“admin is planning ‘Supplier desk’…”**. The log showed `POST /v1/do/task.assign 200` from `people/mac` and **no** `POST /v1/spaces`; there was still only one space (Tea shop).
+The new space opened at `/s/73a2954737a4b0c0/pages/set-up-this-space` — the ordinary task page. It showed **Who: admin**, **State: Not handed over**, the **Hand over** button, and the page: “Set up this space — This is the onboarding task for the new space ‘Tea room’”, **What I want** (the instruction), **Files I brought** (the three files, “They are the inputs of this task”), and **How to do it, for the assistant** (plan first, then build). The hidden `space-builds/ohw6wffg` folder was not listed.
 
-No model was connected, so the assistant's side was played by a temporary `agents/admin` work key on this trial and the real CLI task flow: `factkeep pull` claimed `sys/tasks/2027-01-01-a369ba61ca69/space-u2a01t4y`, the task folder contained the folder artifact at `inputs/space-builds/u2a01t4y/sources.folder` with all three files, the plan was written as `outputs/space-builds/u2a01t4y/plan.md`, and `factkeep push --done` sent **`space-builds/u2a01t4y/plan` version 1** from `agents/admin`. The build page then showed **Plan for “Supplier desk”** with Pricing, Suppliers and Invoices under Suppliers, “3 files to bring in”, the assistant's own words, **Create the space** and **Ask for changes**.
+**Hand over.** Pressing **Hand over** showed the toast “Handed over”, State **To do**, Who admin; the log shows `POST /v1/do/task.give 200` from `people/mac`. No plan was approved by the app and no build page existed.
 
-**Ask for changes.** Pressing it, typing “Put the invoices in a folder called Billing instead of Suppliers, and add a short overview page for the shop.” and **Send to the assistant** made a second task (`POST /v1/do/task.assign 200`, count 2) and the page said **“The assistant is revising the plan…”**. Pulling the follow-up task (`space-u2a01t4y-wfrl`) and pushing **version 2** from `agents/admin` brought the revised plan: Overview as a new page, Invoices under **Billing**, Suppliers unchanged. No new space existed yet.
+**The plan in the normal flow.** No model was connected, so the assistant was played by a temporary `agents/admin` work key in Tea room and the real CLI task flow: `factkeep pull` claimed `sys/tasks/2027-01-01-80510a5cb91f/job`, whose TASK.md had the normal plan instructions (“Write no page yet, and only the plan… `factkeep plan give scratch/plan.md`”) and the files under `inputs/space-builds/ohw6wffg/sources.folder/`. Version 1 was given with one step, **Build the Tea room space**. The task page showed **Its plan** linking to `/pages/set-up-this-space/plan`; the plan page was the ordinary one: **Version 1**, the note about writing places, **Approve and start / Later**, **What happens with your yes — One task begins**, and the **What should be different?** comment.
 
-**Approval.** **Create the space** made **“Supplier desk” with 6 pages**, no key, at `/s/0b3ccc549da1f55c/home`. The space held Billing/Invoices, Suppliers/Suppliers, Pricing, Overview, the home page **Supplier desk** and an ordinary **What this space is for** page — with the instruction and purpose in it. Sources were unchanged; two spaces existed after (Tea shop, Supplier desk). The plan page (v3) and brief (v2) were in the trash; the hidden folder of files stayed hidden, and the My space list showed no `space-builds` entry.
+The comment “Please name where the step writes, including every page and folder from the top (pricing, suppliers, home, about), so the task may write them.” was sent in that box; the log shows `POST /v1/do/plan.change 200` from `people/mac`. Admin pulled again, read the comment under “What was said beside the plan”, and gave **version 2** with `Writes: Pricing, Suppliers, Invoices, Home, About` (`plan.give 200`). The plan page refreshed to **Version 2** with the standard “Someone else changed this plan… **I read it**” line; **I read it** was pressed, then **Approve and start** (`plan.start 200`). The toast said **“You said yes. The work begins.”**; the task page said **“The work goes on, 0 of 1 done”**, the plan was shown as **Approved**, and **Tasks from the plan** listed **Build the Tea room space** (`sys/tasks/2027-01-01-39b1160db670/build-the-tea-room-space`).
 
-**Second AI build, Tea counter.** After moving the purpose from `handbook/purpose` to `about`, a short build was walked: loose `Pricing.md`, instruction “Keep the price page at the top of the space.”, build `p5opbhl9`, task pulled and plan version 1 pushed by `agents/admin`, approved → **Made “Tea counter” with 3 pages**. Home showed only **What this space is for**, **Tea counter** and **Pricing**; no “waits for you”, no Team/Company frame. Its plan (v2) and brief (v2) were trashed and the folder artifact stayed hidden.
+**Admin builds the space.** Admin pulled that ordinary step task (its inputs included the hidden folder of files and the task page), wrote `outputs/pricing.md`, `outputs/suppliers/suppliers.md`, `outputs/suppliers/invoices.md` (byte-for-byte copies of the inputs), `outputs/home.md` and `outputs/about.md`, and pushed with `--done`. The push produced **five drafts** waiting for a yes, as any agent result does. Today said **5 things wait for you** — What this space is for → About, Tea room → Home, Pricing, Invoices → Suppliers / Invoices, Suppliers → Suppliers / Suppliers. **Go through them** showed each with **Yes / No, and say why**; five **Yes** in turn ended at **“That is all — 5 yes”**.
 
-**Space menu.** With the new build, the space menu's **New space** opened `/s/d9872b476364e7fc/create-space` with no “Your key” dialog; the file inputs were hidden.
+The space then had **What this space is for** (`about`), **Tea room** (`home`), **Pricing**, and **Suppliers** with **Invoices** and **Suppliers**. The Pricing page read “Spring tea is 2.10. Evening tea is 2.25. Mint is 1.90.”, approved by Mac. The onboarding task and its plan remained as pages under Tasks. The 10 source files were byte-identical before and after; the hidden `space-builds/ohw6wffg/sources` folder was not in the space's page list. No key was shown at any point.
 
-Screenshots were saved beside the other walkthrough shots, as `01-first-open-home.webp`, `15-create-space-files.webp`, `16-create-space-ai.webp`, `17-create-space-waiting.webp`, `18-create-space-plan.webp`, `19-create-space-done.webp`, `20-create-space-home.webp` and `21-create-space-plain.webp`.
+Screenshots, beside the other walkthrough shots: `01-first-open-home.webp`, `15-create-space-ai.webp`, `16-onboarding-task.webp`, `17-task-handed-over.webp`, `18-plan-review.webp`, `19-plan-approved.webp`, `20-results-waiting.webp`, `21-tea-room-home.webp`, `22-tea-room-pricing.webp`, `23-plain-done.webp`.
 
 ## Not run
 
-- **No real model wrote the plan.** No model, key or runner was connected to the trial. The task, its inputs, the plan page, the follow-up task, the approval and the creation were real, with `agents/admin` doing the assistant's part through `factkeep pull`/`push`. Running the built-in admin or DeepAgent with a model, and making sure its prompt follows this plan format, is still to do.
-- The setup of DeepAgent or a window agent (Claude Code, Codex) and a real `Let it work in a window` connection were not exercised; only the existing task/agent stack was used.
-- Read-only and writing members' refusal screens are covered by static tests, not walked with real people of those roles.
-- Only Markdown, `.png` and `.csv` were walked. PDF, Office and larger files go through the same file-page path but were not sent.
-- Large numbers of files, over the server's file-size limit, and a build where several pages fail were not walked end to end.
+- **No real model wrote the plan or the pages.** No model, key or runner was connected to the trial. Admin was played by a temporary `agents/admin` key with `factkeep pull`, `factkeep plan give` and `factkeep push --done`; the task, hand-over, plan page, comment, approval, step task, drafts and approvals were real. Running the built-in admin or DeepAgent with a model against the onboarding page is still to do; the page now asks it to name every place it writes.
+- Setting up DeepAgent or a window agent (Claude Code, Codex) was not exercised, and no other assistant was chosen: a brand-new space has only its built-in admin.
+- The AI walk used Markdown attachments only (Suppliers and Pricing). Pictures, CSV and the rest are covered by the plain copy's tests and by the assistant's instructions; an assistant bringing a non-Markdown file in as a file page was not walked.
+- Read-only and writing members' refusal screens are static tests, not walked with real people of those roles.
+- Large numbers of files, over the server's file-size limit and partial failures were not walked.
+- The hidden folder of files is never listed and was not removed after the work; it stays as an input of the task.
 - The packed desktop walks were not run: `verify` prints “not run: the walks of the packed desktop app, see desktop/tests/packed.rs”.
-- Nothing was pushed, tagged or released; the trial app and its data were temporary.
+- Nothing was pushed, tagged or released.

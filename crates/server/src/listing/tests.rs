@@ -18,6 +18,7 @@ fn a_draft_is_in_no_list() {
     }
 }
 
+/// Scenario: create-a-space: The hidden build area is hidden from lists
 #[test]
 fn a_build_page_is_hidden_but_can_be_saved() {
     let key = Key::parse("space-builds/abc/plan").unwrap();

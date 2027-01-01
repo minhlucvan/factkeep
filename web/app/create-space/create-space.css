@@ -1,4 +1,4 @@
-/* The working, done and copy blocks shared with Bring in notes; the feature keeps its own copy so it loads alone. */
+/* The shared working and done blocks of Bring in notes; kept here so Create a space loads alone. */
 .bring {
   display: grid;
   gap: 18px;
@@ -146,8 +146,7 @@
   gap: 6px;
 }
 .create-name > span,
-.create-instruction > span,
-.create-change label > span {
+.create-instruction > span {
   color: var(--soft);
   font-size: 0.75rem;
   font-weight: 650;
@@ -165,8 +164,7 @@
   font-size: 1rem;
 }
 .create-name input:focus,
-.create-instruction textarea:focus,
-.create-change textarea:focus {
+.create-instruction textarea:focus {
   border-color: var(--act);
   outline: none;
 }
@@ -278,48 +276,16 @@
   gap: 14px;
   padding-top: 4px;
 }
-.create-pick {
-  display: grid;
-  gap: 6px;
+.create-assistant-line {
   margin: 0;
-  padding: 0;
-  border: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
 }
-.create-pick legend {
-  margin-bottom: 4px;
-  color: var(--soft);
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.create-assistant {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--bg);
-  cursor: pointer;
-}
-.create-assistant input {
-  margin-top: 3px;
-}
-.create-assistant > span {
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-.create-assistant .soft {
-  font-size: 0.84rem;
-}
-.create-instruction,
-.create-change label {
+.create-instruction {
   display: grid;
   gap: 5px;
 }
-.create-instruction textarea,
-.create-change textarea {
+.create-instruction textarea {
   width: 100%;
   padding: 9px 11px;
   border: 1px solid var(--line);
@@ -346,130 +312,11 @@
   min-height: 38px;
   padding-inline: 18px;
 }
-.create-asked {
-  margin: 0;
-  padding: 10px 14px;
-  border-inline-start: 3px solid var(--line);
-  color: var(--soft);
-}
-.create-asked p {
-  margin: 3px 0 0;
-  color: var(--ink);
-  white-space: pre-wrap;
-}
-.create-wait h2 {
-  margin: 0 0 6px;
-  font-size: 1.06rem;
-}
-.create-wait p {
-  margin: 0 0 12px;
-  max-width: 42em;
-  line-height: 1.55;
-}
-.create-plan {
-  display: grid;
-  gap: 14px;
-  padding: 18px 20px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--bg);
-}
-.create-plan-head h2 {
-  margin: 0 0 3px;
-  font-size: 1.22rem;
-}
-.create-plan-head p {
-  margin: 0;
-  font-size: 0.875rem;
-}
-.create-purpose {
-  margin: 0;
-  max-width: 46em;
-  font-size: 1rem;
-  line-height: 1.55;
-}
-.create-plan h3 {
-  margin: 0 0 6px;
-  color: var(--soft);
-  font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.create-plan-pages {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.create-plan-pages li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 8px;
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  font-size: 0.9rem;
-}
-.create-folder {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--side);
-  color: var(--soft);
-  font-size: 0.74rem;
-}
-.create-key {
-  font-size: 0.78rem;
-}
-.create-origin {
-  flex-basis: 100%;
-  color: var(--soft);
-  font-size: 0.8rem;
-}
-.create-left ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-inline-start: 18px;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-.create-count {
-  margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.5;
-}
-.create-human {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 8px 12px;
-}
-.create-human summary {
-  cursor: pointer;
-  color: var(--soft);
-  font-size: 0.875rem;
-}
-.create-human pre {
-  margin: 10px 0 4px;
-  white-space: pre-wrap;
-  font: inherit;
-  font-size: 0.875rem;
-  line-height: 1.55;
-}
-.create-change {
-  display: grid;
-  gap: 10px;
-}
 .create-done {
   margin-top: 0;
 }
 @media (max-width: 640px) {
   .create-files {
-    padding: 14px 12px;
-  }
-  .create-plan {
     padding: 14px 12px;
   }
   .create-actions .button {

@@ -1,42 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 
-import type { Agents, SpaceMade, Tasks } from "../../client/shapes.ts";
+import type { SpaceMade } from "../../client/shapes.ts";
 import { Sign } from "../../design/signs.tsx";
 import { Page } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
-import { AGENTS } from "../questions.ts";
-import { useAnswer, useGoing, useSpace, type Going } from "../using.tsx";
-import { letters, nameOf, whyOf } from "../words.ts";
-import {
-  BUILD_TASKS,
-  askForChanges,
-  dropBuild,
-  makeSpace,
-  markdownOf,
-  openSpace,
-  pageReadOf,
-  readKept,
-  startBuild,
-  type PageRead,
-} from "./build.ts";
-import {
-  briefKey,
-  buildScope,
-  cleanPath,
-  createSpaceAndCopy,
-  createSpaceFromPlan,
-  planKey,
-  readBrief,
-  readPlan,
-  scanSources,
-  withoutSource,
-  wordsOfKey,
-  type BuildMeta,
-  type CopyResult,
-  type Plan,
-  type PlanResult,
-  type Source,
-} from "./space.ts";
+import { useGoing, useSpace, type Going } from "../using.tsx";
+import { letters, whyOf } from "../words.ts";
+import { makeSpace, openSpace, prepareOnboarding } from "./build.ts";
+import { cleanPath, createSpaceAndCopy, scanSources, withoutSource, type CopyResult, type Source } from "./space.ts";
 import "./create-space.css";
 
 const MAX_NAME = 100;
@@ -118,20 +89,18 @@ export type FormProps = {
   /** For a test, or for a link that already holds files. */
   startWith?: readonly Source[];
   startAi?: boolean;
-  startAgent?: string;
   startInstruction?: string;
 };
 
-/** Name, files, and perhaps an assistant to plan a new space. */
-export function CreateSpaceForm({ startWith, startAi = false, startAgent, startInstruction = "" }: FormProps) {
+/** Name, files, and perhaps an onboarding task for the assistant of the new space. */
+export function CreateSpaceForm({ startWith, startAi = false, startInstruction = "" }: FormProps) {
   const space = useSpace();
   const { me } = space;
-  const { link, go, settle } = useGoing();
+  const { link, settle } = useGoing();
   const [sources, setSources] = useState<Source[]>(() => (startWith ? [...startWith] : []));
   const scan = useMemo(() => scanSources(sources), [sources]);
   const [name, setName] = useState("");
   const [ai, setAi] = useState(startAi);
-  const [agent, setAgent] = useState<string | undefined>(startAgent);
   const [instruction, setInstruction] = useState(startInstruction);
   const [stage, setStage] = useState<Stage>("form");
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -143,13 +112,9 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
   const folderInput = useRef<HTMLInputElement>(null);
   const filesInput = useRef<HTMLInputElement>(null);
   const may = me.role === "manage";
-  const { value: agentList } = useAnswer<Agents>(may && ai ? AGENTS : null);
-  const agents = agentList?.agents ?? [];
-  const chosen = agent ?? (agents.find((one) => one.agent === "agents/admin")?.agent ?? agents[0]?.agent);
   const canPlain = name.trim().length > 0;
-  const canAi = name.trim().length > 0 && chosen !== undefined && (instruction.trim().length > 0 || scan.attachments.length > 0);
+  const canAi = name.trim().length > 0 && (instruction.trim().length > 0 || scan.attachments.length > 0);
 
-  // A person may pick files, then type, then turn AI on or off; nothing is sent until the button is pressed.
   const addPicked = (picked: File[], fromFolder: boolean, reset: () => void) => {
     reset();
     if (picked.length === 0) return;
@@ -184,7 +149,6 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
     setSources([]);
     setName("");
     setAi(false);
-    setAgent(undefined);
     setInstruction("");
     setProgress({ done: 0, total: 0 });
     setMade(undefined);
@@ -200,8 +164,9 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
       return file ? [{ path: one.path, file }] : [];
     });
   const createPlain = async () => {
-    if (!canPlain || scan.attachments.length > 0 && picked().length !== scan.attachments.length) {
-      if (scan.attachments.length > 0 && picked().length !== scan.attachments.length) setWhy("A file is no longer here. Add the files again.");
+    if (!canPlain) return;
+    if (scan.attachments.length > 0 && picked().length !== scan.attachments.length) {
+      setWhy("A file is no longer here. Add the files again.");
       return;
     }
     setWhy("");
@@ -232,7 +197,7 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
     }
   };
   const beginAi = async () => {
-    if (!canAi || chosen === undefined) return;
+    if (!canAi) return;
     const list = picked();
     if (list.length !== scan.attachments.length) {
       setWhy("A file is no longer here. Add the files again.");
@@ -242,17 +207,16 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
     setProgress({ done: 0, total: list.length });
     setStage("working");
     try {
-      const id = letters(8);
-      await startBuild({
-        space,
-        id,
-        name,
-        agent: chosen,
-        instruction,
-        picked: list,
-        onProgress: (done, total) => setProgress({ done, total }),
-      });
-      go(`/create-space?build=${id}`);
+      const outcome = await prepareOnboarding(
+        {
+          makeSpace: (words) => makeSpace(space, words),
+          open: openSpace,
+          onProgress: (done, total) => setProgress({ done, total }),
+        },
+        { id: letters(8), name, instruction, picked: list },
+      );
+      // The new space comes first, and its task page is the next thing the person sees.
+      window.location.assign(`/s/${outcome.made.address}/pages/${outcome.page}`);
     } catch (error) {
       setWhy(whyOf(error));
       setStage("form");
@@ -332,45 +296,34 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
                     <input type="checkbox" checked={ai} onChange={(event) => { setAi(event.target.checked); setWhy(""); }} />
                     <span>
                       <b>Start with AI</b>
-                      <span className="soft">Let an assistant read the files and write a plan first. You approve the plan before the space is made.</span>
+                      <span className="soft">Make the space, then hand its onboarding task to AI. Factkeep creates the space first and puts a real task in it, with your files as inputs. You read the task, then tap Hand over when you are ready.</span>
                     </span>
                   </label>
                   {ai && (
                     <div className="create-ai-options">
-                      <fieldset className="create-pick">
-                        <legend>Which assistant?</legend>
-                        {agents.length === 0 ? (
-                          <p className="soft">Looking for the assistants of this space…</p>
-                        ) : (
-                          agents.map((one) => (
-                            <label key={one.agent} className="create-assistant">
-                              <input type="radio" name="assistant" checked={chosen === one.agent} onChange={() => setAgent(one.agent)} />
-                              <span>
-                                <b>{nameOf(one.agent)}</b>
-                                {one.job && <span className="soft"> — {one.job}</span>}
-                              </span>
-                            </label>
-                          ))
-                        )}
-                      </fieldset>
+                      <p className="create-assistant-line">
+                        <b>Assistant: admin</b> <span className="soft">— the built-in assistant of the new space.</span>
+                      </p>
                       <label className="create-instruction">
-                        <span>What should the assistant do?</span>
+                        <span>What should the space be for?</span>
                         <textarea
                           value={instruction}
                           rows={4}
                           maxLength={MAX_INSTRUCTION}
-                          placeholder="What is this space for? What should it arrange, keep or leave out?"
-                          aria-label="What should the assistant do?"
+                          placeholder="What is this space for? What should the assistant arrange, keep or leave out?"
+                          aria-label="What should the space be for?"
                           onChange={(event) => { setInstruction(event.target.value); setWhy(""); }}
                         />
                       </label>
-                      <p className="soft create-ai-hint">The assistant gets a task with these files and writes a plan. You will see the plan before anything is made.</p>
+                      <p className="soft create-ai-hint">
+                        After you press <b>Create space and task</b>, the new space opens with the task <b>Set up this space</b>. Hand it over to admin there. Admin writes a plan first; you approve the plan; then admin builds the space. You can edit the task page before you hand it over.
+                      </p>
                     </div>
                   )}
                 </section>
                 <div className="create-actions">
                   <button type="button" className="button main" disabled={ai ? !canAi : !canPlain} onClick={() => void (ai ? beginAi() : createPlain())}>
-                    {ai ? "Start with AI" : "Create space"}
+                    {ai ? "Create space and task" : "Create space"}
                   </button>
                   <a className="button quiet" {...link("/home")}>
                     Back to Home
@@ -380,8 +333,12 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
             )}
             {stage === "working" && (
               <div className="bring-working" role="status" aria-live="polite">
-                <h2>{ai ? `Getting “${name.trim() || "the space"}” ready for the assistant…` : `Making “${name.trim() || "the space"}”…`}</h2>
-                <p>{ai ? `Uploading ${countOf(progress.total, "file", "files")}. Keep this page open.` : `${progress.done} of ${progress.total} files copied. Keep this page open.`}</p>
+                <h2>{ai ? `Creating “${name.trim() || "the space"}” and its onboarding task…` : `Making “${name.trim() || "the space"}”…`}</h2>
+                <p>
+                  {ai
+                    ? `Uploading ${countOf(progress.total, "file", "files")} and preparing the task. Keep this page open.`
+                    : `${progress.done} of ${progress.total} files copied. Keep this page open.`}
+                </p>
                 <progress className="bring-progress" value={progress.done} max={Math.max(progress.total, 1)} aria-label="Files copied" />
               </div>
             )}
@@ -414,309 +371,9 @@ export function CreateSpaceForm({ startWith, startAi = false, startAgent, startI
   );
 }
 
-export type BuildProps = { id: string };
-
-/** One build: wait for the assistant's plan, review it, ask for changes or create the space from it. */
-export function Build({ id }: BuildProps) {
-  const space = useSpace();
-  const { me } = space;
-  const { link, settle } = useGoing();
-  const briefQ = pageReadOf(briefKey(id));
-  const planQ = pageReadOf(planKey(id));
-  const { value: briefValue } = useAnswer<PageRead>(briefQ);
-  const { value: planValue } = useAnswer<PageRead>(planQ);
-  const { value: tasksValue } = useAnswer<Tasks>(BUILD_TASKS);
-  const [stage, setStage] = useState<Stage>("form");
-  const [baseVersion, setBaseVersion] = useState(0);
-  const [feedback, setFeedback] = useState("");
-  const [isAsking, setAsking] = useState(false);
-  const [isSending, setSending] = useState(false);
-  const [progress, setProgress] = useState({ done: 0, total: 0 });
-  const [made, setMade] = useState<{ made: SpaceMade; result: PlanResult }>();
-  const [why, setWhy] = useState("");
-  useEffect(() => {
-    const timer = setInterval(() => {
-      for (const question of [briefQ, planQ, BUILD_TASKS]) space.answers.again(question);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [space, briefQ, planQ]);
-  const may = me.role === "manage";
-  const brief = markdownOf(briefValue);
-  const meta: BuildMeta | undefined = brief ? readBrief(brief) : undefined;
-  const planWords = markdownOf(planValue);
-  const version = planValue?.version ?? 0;
-  const read = planWords !== undefined && meta ? readPlan(planWords, meta.files, meta.name) : undefined;
-  const isRevising = baseVersion > 0 && version <= baseVersion;
-  const buildTasks = (tasksValue?.lines ?? []).filter((one) => one.scope === buildScope(id));
-  const finishedWithout = planWords === undefined && buildTasks.some((one) => one.stage === "done" || one.stage === "dropped");
-  const create = async () => {
-    if (!meta || !read?.plan || stage === "working") return;
-    setWhy("");
-    setProgress({ done: 0, total: read.plan.pages.length + 2 });
-    setStage("working");
-    try {
-      const outcome = await createSpaceFromPlan(
-        {
-          createSpace: (words) => makeSpace(space, words),
-          open: openSpace,
-          read: (sha256) => readKept(me.workspace, sha256),
-          onProgress: (done, total) => setProgress({ done, total }),
-        },
-        meta,
-        read.plan,
-      );
-      settle(me.workspace);
-      await dropBuild(space, [
-        { key: briefKey(id), version: briefValue?.version ?? 0 },
-        { key: planKey(id), version },
-      ]);
-      setMade(outcome);
-      setStage("done");
-    } catch (error) {
-      setWhy(whyOf(error));
-      setStage("form");
-    }
-  };
-  const sendChanges = async () => {
-    if (!meta || feedback.trim() === "" || isSending) return;
-    setSending(true);
-    setWhy("");
-    try {
-      await askForChanges(space, meta, version, feedback);
-      setBaseVersion(version);
-      setAsking(false);
-      setFeedback("");
-    } catch (error) {
-      setWhy(whyOf(error));
-    }
-    setSending(false);
-  };
-  if (!may) {
-    return (
-      <Page look={LOOKS.createSpace} title="Create a space" short="Create a space">
-        <div className="bring create">
-          <NotYours role={me.role} link={link} />
-        </div>
-      </Page>
-    );
-  }
-  const again = (
-    <a className="button line" {...link("/create-space")}>
-      Start over
-    </a>
-  );
-  return (
-    <Page look={LOOKS.createSpace} title="Create a space" short="Create a space">
-      <div className="bring create" data-create-build={id}>
-        {made && <Finished made={made.made} result={made.result} link={link} />}
-        {!made && stage === "working" && (
-          <div className="bring-working" role="status" aria-live="polite">
-            <h2>Making “{read?.plan?.title ?? meta?.name ?? "the space"}”…</h2>
-            <p>
-              {progress.done} of {progress.total} pages written. Keep this page open.
-            </p>
-            <progress className="bring-progress" value={progress.done} max={Math.max(progress.total, 1)} aria-label="Pages written" />
-          </div>
-        )}
-        {!made && stage !== "working" && (
-          <>
-            {why && (
-              <p className="bring-error" role="alert">
-                {why}
-              </p>
-            )}
-            {!meta ? (
-              <div className="bring-working" role="status" aria-live="polite">
-                <h2>Reading the build…</h2>
-                <p>The files and the assistant's task are kept in this space. This takes a moment.</p>
-              </div>
-            ) : (
-              <>
-                <p className="bring-copy">
-                  <Sign name="agent" />
-                  <span>
-                    <b>New space: {meta.name}.</b> {nameOf(meta.agent)} is planning it from {countOf(meta.files.length, "file", "files")}.
-                  </span>
-                </p>
-                {meta.instruction.trim() !== "" && (
-                  <blockquote className="create-asked">
-                    <span className="soft">What you asked for</span>
-                    <p>{meta.instruction}</p>
-                  </blockquote>
-                )}
-                {planWords === undefined ? (
-                  finishedWithout ? (
-                    <div className="create-wait" role="status">
-                      <h2>The assistant finished without writing a plan</h2>
-                      <p>{nameOf(meta.agent)} ended the task, and the plan page is not there. Nothing was made.</p>
-                      <div className="create-actions">{again}</div>
-                    </div>
-                  ) : (
-                    <div className="bring-working create-wait" role="status" aria-live="polite">
-                      <h2>{nameOf(meta.agent)} is planning “{meta.name}”…</h2>
-                      <p>The assistant has a task with the files. When it writes the plan, it appears here for you to read. You can close this page; the task waits for the assistant.</p>
-                      <div className="create-actions">{again}</div>
-                    </div>
-                  )
-                ) : isRevising ? (
-                  <div className="bring-working create-wait" role="status" aria-live="polite">
-                    <h2>The assistant is revising the plan…</h2>
-                    <p>It has your words and the previous plan. The new plan appears here when it is ready.</p>
-                  </div>
-                ) : read === undefined ? (
-                  <div className="create-wait" role="status">
-                    <h2>Reading the plan…</h2>
-                  </div>
-                ) : read.why !== undefined || read.plan === undefined ? (
-                  <div className="create-plan">
-                    <h2>The plan cannot be used yet</h2>
-                    <p className="bring-error" role="alert">
-                      {read.why ?? "The plan has no list for the app that it can read."}
-                    </p>
-                    {read.human !== "" && (
-                      <details className="create-human" open>
-                        <summary>What the assistant wrote</summary>
-                        <pre>{read.human}</pre>
-                      </details>
-                    )}
-                    {changes({ isAsking, isSending, feedback, setAsking, setFeedback, send: sendChanges })}
-                    {!isAsking && <div className="create-actions">{again}</div>}
-                  </div>
-                ) : (
-                  <PlanReview
-                    plan={read.plan}
-                    human={read.human}
-                    meta={meta}
-                    isAsking={isAsking}
-                    isSending={isSending}
-                    feedback={feedback}
-                    setAsking={setAsking}
-                    setFeedback={setFeedback}
-                    send={sendChanges}
-                    create={() => void create()}
-                    again={again}
-                  />
-                )}
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </Page>
-  );
-}
-
-type ChangesAsk = { isAsking: boolean; isSending: boolean; feedback: string; setAsking: (on: boolean) => void; setFeedback: (words: string) => void; send: () => Promise<void> };
-
-function changes({ isAsking, isSending, feedback, setAsking, setFeedback, send }: ChangesAsk) {
-  if (!isAsking) return null;
-  return (
-    <div className="create-change" role="group" aria-label="What should be different?">
-      <label>
-        <span>What should be different?</span>
-        <textarea value={feedback} rows={3} maxLength={MAX_INSTRUCTION} placeholder="Keep the prices together, and put the invoices under Suppliers." aria-label="What should be different?" onChange={(event) => setFeedback(event.target.value)} />
-      </label>
-      <div className="create-actions">
-        <button type="button" className="button main" disabled={feedback.trim() === "" || isSending} onClick={() => void send()}>
-          {isSending ? "Sending…" : "Send to the assistant"}
-        </button>
-        <button type="button" className="button quiet" onClick={() => { setAsking(false); setFeedback(""); }}>
-          Never mind
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export type PlanReviewProps = {
-  plan: Plan;
-  human: string;
-  meta: BuildMeta;
-  isAsking: boolean;
-  isSending: boolean;
-  feedback: string;
-  setAsking: (on: boolean) => void;
-  setFeedback: (words: string) => void;
-  send: () => Promise<void>;
-  create: () => void;
-  again: ReactNode;
-};
-
-/** The plan, what the space will hold, and the two answers. */
-export function PlanReview({ plan, human, meta, isAsking, isSending, feedback, setAsking, setFeedback, send, create, again }: PlanReviewProps) {
-  const brought = plan.pages.filter((page) => (page as { from?: string }).from !== undefined);
-  const written = plan.pages.filter((page) => (page as { text?: string }).text !== undefined);
-  return (
-    <div className="create-plan">
-      <header className="create-plan-head">
-        <h2>Plan for “{plan.title}”</h2>
-        <p className="soft">Written by {nameOf(meta.agent)}. Nothing is made until you press Create the space.</p>
-      </header>
-      {plan.purpose !== "" && <p className="create-purpose">{plan.purpose}</p>}
-      <section className="create-holding" aria-label="What the space will hold">
-        <h3>What the space will hold</h3>
-        {plan.pages.length === 0 ? (
-          <p className="soft">No pages yet. The home page and the purpose page are still written.</p>
-        ) : (
-          <ul className="create-plan-pages">
-            {plan.pages.map((page) => {
-              const source = (page as { from?: string }).from;
-              const cut = page.key.indexOf("/");
-              const where = cut < 0 ? "" : wordsOfKey(page.key.slice(0, cut));
-              return (
-                <li key={page.key}>
-                  {where !== "" && <span className="create-folder">{where}</span>}
-                  <b>{page.title}</b>
-                  <span className="soft create-key">{page.key}</span>
-                  <span className="create-origin">{source !== undefined ? `from ${source}` : "new page written by the assistant"}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-      {plan.leftOut.length > 0 && (
-        <section className="create-left" aria-label="What stays out">
-          <h3>What stays out</h3>
-          <ul>
-            {plan.leftOut.map((one) => (
-              <li key={one.from}>
-                <bdi>{one.from}</bdi>
-                {one.why !== "" && <span className="soft"> — {one.why}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <p className="soft create-count">
-        {countOf(brought.length, "file", "files")} to bring in{written.length > 0 && `, ${countOf(written.length, "new page", "new pages")} written by the assistant`}. The home page and the page that says what this space is for are added too.
-      </p>
-      {human !== "" && (
-        <details className="create-human">
-          <summary>The assistant’s plan in its own words</summary>
-          <pre>{human}</pre>
-        </details>
-      )}
-      {changes({ isAsking, isSending, feedback, setAsking, setFeedback, send })}
-      {!isAsking && (
-        <div className="create-actions">
-          <button type="button" className="button main" onClick={create}>
-            Create the space
-          </button>
-          <button type="button" className="button line" onClick={() => setAsking(true)}>
-            Ask for changes
-          </button>
-          {again}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Create a space, or open the build of one that an assistant is planning. */
-export function CreateSpace({ query = new URLSearchParams() }: { query?: URLSearchParams }) {
-  const build = query.get("build");
-  return build ? <Build id={build} /> : <CreateSpaceForm />;
+/** Create a space, or make one with an onboarding task for its assistant. */
+export function CreateSpace() {
+  return <CreateSpaceForm />;
 }
 
 export default CreateSpace;
