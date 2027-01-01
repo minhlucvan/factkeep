@@ -1,8 +1,8 @@
 # canvas_propose
 
-Proposes typed changes to a canvas against the version you saw. A proposal is not a canvas version, and it is not a chat message.
+Proposes typed changes to a canvas against the version you saw.
 
-Needs `work`. A person accepts or rejects the proposal, and the canvas changes only then.
+A proposal is not a canvas version, and it is not a chat message. Needs `work`. A person accepts or rejects the proposal, and the canvas changes only then.
 
 ## Fields
 
