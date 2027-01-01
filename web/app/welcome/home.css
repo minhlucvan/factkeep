@@ -132,6 +132,9 @@
 .home-tour-icon-notes {
   background: var(--blue);
 }
+.home-tour-icon-clean {
+  background: var(--teal);
+}
 .home-tour-copy {
   display: grid;
   gap: 2px;

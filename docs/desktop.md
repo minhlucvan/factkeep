@@ -36,6 +36,14 @@ The notes become ordinary pages under **Pages**, in a folder named after the sou
 
 **This brings in a copy.** The chosen folder stays where it is and is not changed, and later edits in the folder do not come across. Keeping a folder in step is a separate path ([A folder in step](folder.md)). Only `.md` and `.markdown` notes up to 2 MB each come in, up to 500 at a time; pictures, hidden files and folders, `node_modules` and larger files stay out.
 
+## Make a clean space from several folders and files
+
+**Get started** on a new Home, **Settings → Space → Make a clean space** and the Bring in notes page open `/clean-space`. Add one or more folders and individual files. Factkeep lists each source and its Markdown notes, counts the files that stay out, marks names that may hold a private secret or other people's information and leaves them unticked. Type a name for the new space (the default is **Clean space**); nothing is made until **Create space with N notes** is pressed.
+
+The button makes a new space and copies the chosen notes. Each folder source becomes a folder named after it, with its subfolders kept; individual files stand at the top. If a folder name is repeated, the new folder gets a number, such as “Tea notes 2”. Titles and Markdown text are kept, the folders you chose are not changed, and no key is shown. No agent, key or folder rule is made. Someone who may only read or write is told why they cannot make a space; someone who may write gets **Bring in notes** instead.
+
+Only `.md` and `.markdown` notes up to 2 MB each come in, up to 500 together. Pictures, hidden files and folders, `node_modules` and larger files stay out. This pass arranges by source and keeps the words as they are; AI organisation is not connected yet and will be offered later with a real assistant or cloud account.
+
 ## Close it, or quit it
 
 | You do | The window | Your agents |

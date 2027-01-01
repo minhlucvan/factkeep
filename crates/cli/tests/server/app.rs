@@ -740,13 +740,14 @@ fn the_app_has_every_address_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /bring-in /graph /home /journal /kinds /marketplace /new /pages /pages/ /people /plugins /plugins/ /start /t/ \
+    let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /bring-in /clean-space /graph /home /journal /kinds /marketplace /new /pages /pages/ /people /plugins /plugins/ /start /t/ \
                 /tasks /tips /today /tour /trash /trust /trust/ /w/\">";
     for path in [
         "/activity",
         "/agents",
         "/agents/x",
         "/bring-in",
+        "/clean-space",
         "/graph",
         "/home",
         "/journal",

@@ -93,6 +93,7 @@ export const LOOKS = {
   space: { sign: "home", tone: "teal" },
   home: { sign: "home", tone: "teal" },
   bringIn: { sign: "folder", tone: "blue" },
+  cleanSpace: { sign: "home", tone: "teal" },
   today: { sign: "sun", tone: "yellow" },
   graph: { sign: "graph", tone: "teal" },
   people: { sign: "people", tone: "blue" },

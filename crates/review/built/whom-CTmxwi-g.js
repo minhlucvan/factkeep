@@ -1,1 +1,0 @@
-import{W as e}from"./looks-BdtYUwDE.js";import{O as t,a as n,u as r}from"./using-00w6LRJE.js";function i(i=!0){let{me:a}=r(),{value:o}=n(i?e:null);return{people:(o?.members??[]).filter(({name:e,stands:n})=>!t(e)&&e!==a.name&&n!==`out`).map(({name:e})=>e)}}export{i as t};

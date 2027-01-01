@@ -17,6 +17,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
+- [[D-a-clean-space-is-a-new-space-copy]]: A clean space is a new space made from a reviewed copy (proposed)
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-pdf-stands-in-a-closed-frame]]: A PDF is read by PDF.js, in a frame that has no login and no network (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
@@ -125,6 +126,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/bring-notes-in-without-an-agent/proposal|bring-notes-in-without-an-agent]]
 - [[changes/build-apps-in-a-space/proposal|build-apps-in-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
+- [[changes/create-a-clean-space-from-sources/proposal|create-a-clean-space-from-sources]]
 - [[changes/decide-in-today/proposal|decide-in-today]]
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
 - [[changes/describe-properties/proposal|describe-properties]]

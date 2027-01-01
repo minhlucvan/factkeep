@@ -103,6 +103,20 @@ export function Home() {
                   <Sign name="open" />
                 </span>
               </a>
+              {me.role === "manage" && (
+                <a className="home-tour" {...link("/clean-space")}>
+                  <span className="home-tour-icon home-tour-icon-clean">
+                    <Sign name="home" />
+                  </span>
+                  <span className="home-tour-copy">
+                    <b>Make a clean space</b>
+                    <span className="soft">Pick folders and files. Factkeep arranges a copy in a new space.</span>
+                  </span>
+                  <span className="home-tour-go">
+                    <Sign name="open" />
+                  </span>
+                </a>
+              )}
             </section>
           ) : (
             <p className="home-tour-quiet">

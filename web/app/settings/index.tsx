@@ -171,6 +171,13 @@ function ThisSpace({ onGo }: Goes) {
           Open
         </Way>
       </Setting>
+      {me.role === "manage" && (
+        <Setting name="Make a clean space" says="A new space from folders and files">
+          <Way to="/clean-space" onGo={onGo}>
+            Open
+          </Way>
+        </Setting>
+      )}
       {rules?.keys.map((key) => <FolderLine key={key} rule={key} onGo={onGo} />)}
       {me.role === "manage" && (
         <Setting name="New space" says="Its own pages, people and rights">

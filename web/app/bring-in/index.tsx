@@ -9,6 +9,7 @@ import { useAnswer, useGoing, useSpace, type Going } from "../using.tsx";
 import { placeName, whyOf } from "../words.ts";
 import { MOST_NOTES, cleanPath, importNotes, scanOf, startsTicked, withoutSource, type ImportResult, type Scan } from "./plan.ts";
 import "./bring-in.css";
+export { CleanSpace } from "./clean-space.tsx";
 
 export type ReviewProps = {
   scan: Scan;
@@ -245,6 +246,11 @@ export function BringIn() {
                 )}
               </div>
             )}
+            {stage === "choose" && me.role === "manage" && (
+              <p className="bring-other">
+                Have several folders or files? <a {...link("/clean-space")}>Make a clean space</a>.
+              </p>
+            )}
             {stage === "review" && scan && (
               <>
                 {why && (
@@ -290,6 +296,7 @@ export function BringIn() {
             type="file"
             multiple
             tabIndex={-1}
+            aria-hidden="true"
             aria-label="Choose a folder of Markdown notes"
             onChange={pick}
           />

@@ -155,3 +155,17 @@ test("an everyday Home keeps Bring in notes within reach", () => {
   expect(html.indexOf("Prices")).toBeLessThan(html.indexOf("Bring in notes from a folder"));
   expect(html).not.toContain("Get started");
 });
+
+/// Scenario: clean-space: A new space offers Make a clean space
+test("a new space offers Make a clean space from Get started", () => {
+  const html = renderHome({});
+  expect(html).toContain("Get started");
+  expect(html).toContain("Make a clean space");
+  expect(html).toContain('href="/clean-space"');
+  expect(html).not.toContain("Add an assistant");
+  expect(html).not.toContain("Sign in");
+  expect(html).not.toContain("Keep your key");
+  expect(html).not.toContain("Your key");
+  expect(html).not.toContain("account");
+  expect(html).not.toContain("/marketplace");
+});

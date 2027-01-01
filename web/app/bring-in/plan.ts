@@ -71,14 +71,18 @@ export function scanOf(picked: readonly Picked[]): Scan {
 /** The notes that start ticked: the ones whose names are not marked as possibly private. */
 export const startsTicked = (scan: Scan): Set<string> => new Set(scan.notes.filter(({ risky }) => !risky).map(({ path }) => path));
 
-/** The name of the new folder below `Pages` for a source, free of what is there and of scopes the app uses. */
-export function prefixFor(source: string, existing: readonly string[]): string {
+/** A free top-level name from these words, avoiding names already taken and scopes the app uses. */
+export function freeTop(source: string, taken: ReadonlySet<string>): string {
   const base = nameFrom(source);
-  const taken = new Set(existing.map((key) => key.split("/")[0]));
   for (let turn = 1; ; turn++) {
     const name = turn === 1 ? base : `${base}-${turn}`;
     if (!taken.has(name) && !RESERVED.has(name)) return name;
   }
+}
+
+/** The name of the new folder below `Pages` for a source, free of what is there and of scopes the app uses. */
+export function prefixFor(source: string, existing: readonly string[]): string {
+  return freeTop(source, new Set(existing.map((key) => key.split("/")[0] ?? "")));
 }
 
 /** The words after the front matter, or all of them when there is none. */
