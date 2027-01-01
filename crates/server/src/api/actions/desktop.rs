@@ -4,19 +4,26 @@
 use std::sync::Arc;
 
 use axum::Extension;
-use axum::extract::{Request, State};
+use axum::extract::{RawQuery, Request, State};
 
 use crate::Server;
 use crate::api::actions::{Did, It, act_as};
+use crate::api::reads::asked::asked;
 use crate::caller::Caller;
 use crate::desktop::{self, DesktopDone, Pending};
-use crate::routes::{Answered, Json};
+use crate::routes::{Answered, Json, Nothing};
 
 type Asker = Extension<Caller>;
 type Here = State<Arc<Server>>;
 
 /// GET /v1/desktop/next: what waits for the desktop app of this space, and that it is there now.
-pub(crate) async fn next(State(server): Here, Extension(caller): Asker) -> Answered<Pending> {
+pub(crate) async fn next(
+    State(server): Here,
+    Extension(caller): Asker,
+    RawQuery(query): RawQuery,
+) -> Answered<Pending> {
+    // Like every read of the table: an unknown name in the address is said, not passed over.
+    let Nothing {} = asked(query.as_deref().unwrap_or_default())?;
     let own = Arc::clone(&server);
     let pending = caller.run(&server, move |caller| desktop::take(&own, caller)).await?;
     Ok(Json(pending))
