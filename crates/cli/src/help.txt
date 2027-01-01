@@ -59,7 +59,7 @@ For a team; --help has more:
   mandate  Approve ahead
   query    TOOL 'QUESTION'
   runner   Answer for tools
-  launch   Open Claude Code or Codex with an agent's access
+  launch   Open Claude Code or Codex for an agent
   plugin   test FOLDER
   agent    pull NAME
   hook     For a plugin
