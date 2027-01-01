@@ -2,6 +2,7 @@
 
 mod args;
 mod briefs;
+mod canvas;
 mod jobs;
 mod mandates;
 pub(crate) mod office;
@@ -568,6 +569,7 @@ pub fn run(command: TeamCommand, desktop: &Desktop) -> Result<Said, Problem> {
         TeamCommand::Job { command } => jobs::job(command, desktop)?,
         TeamCommand::Plan { command } => jobs::plan(command, desktop)?,
         TeamCommand::Thread { command } => briefs::thread(command, desktop)?,
+        TeamCommand::Canvas { command } => canvas::run(command, desktop)?,
         TeamCommand::TakeBack { key, decision } => {
             let ask = TakeBack { id: None, key: Some(key.clone()), decision };
             let back = desktop.office_to_write()?.take_back(&ask)?;

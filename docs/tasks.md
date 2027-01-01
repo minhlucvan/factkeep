@@ -64,6 +64,16 @@ There is only one set of tasks. Each of these places shows the same ones, so not
 
 **A project** is a page with its tasks on it. Choose **Project** in the window [New page](pages.md#begin-a-page).
 
+## Tasks from a canvas
+
+**Give work from a canvas.** On a canvas, select elements or a frame, or select nothing for the whole canvas, open the **Give work** tab and press **Give work**. The task is ordinary, and it carries the canvas key and exact version, the selected element IDs and their data, a snapshot file, and the linked facts at pinned versions among its inputs. A later canvas version changes none of those inputs. A person who may only read cannot give work, and nothing is stored.
+
+**A selection is context, not a wall.** It tells the agent what to look at; it does not narrow what the agent may read. An agent key can still read the whole space, and the snapshot is readable by members of the space and not by another space. The handoff says so. If the requester may not read a fact that the selection names, the snapshot and the task leave it out, and the card says that it is not readable.
+
+**Create tasks from a page made from a canvas.** A page made from a canvas can be approved by a person, and then tasks can come from it: open the page, and press **Create tasks** under **Tasks**. Give each a **Task title**, **What to do**, and, if you want, **For which agent**; press **Add another task** for more. The page must be approved by a person first, and every task is ordinary: its inputs name the page and the canvas at their pinned versions, and it shows on the page, in the task board and on the canvas. A reader, an agent, or a page that is not approved is refused. [Pages](pages.md#a-page-from-a-canvas) explains approval and the plan view.
+
+**A task's state goes back to the page and the canvas.** A change of state shows where the page and the canvas are shown, and the link to the task resolves to it. A task that is done shows done; a task that waits for a person, or that failed, says so and is not marked done. There is no second tracker. When the canvas moves after tasks exist, the page says stale, the tasks and their links remain, and a person can update the page.
+
 ## Change a task while an agent works on it
 
 You can change the words. The agent is told, and its result says whether it followed the old words or the new ones. You cannot give the task to somebody else meanwhile, or tick it off. **Dropped** takes it away from the agent.
@@ -77,5 +87,7 @@ You can change the words. The agent is told, and its result says whether it foll
 - **"Builder tried it 3 times, and nothing came."** No agent tries it again by itself. Change the words of the task, or drop it.
 - **You cannot move a task.** It belongs to somebody else. You can move your own, those that you asked for, and those that are for nobody. Who [may say yes](people.md#what-each-may-do) can move all of them.
 - **You cannot move it to "Waits for a yes".** Nobody can do that by hand. It comes when the result is there.
+- **There is no "Create tasks".** The page made from a canvas waits for a person who may approve, or you may only read. A person approves the page first.
+- **A task from a canvas does not fit.** The task keeps the canvas version that it was given. To hand over a newer sketch, give work again from the newer version or update the page first.
 
 For work that goes the same way each time, see [Work that comes again](repeated-work.md). For tasks that wait for each other, see [A team of agents](agent-team.md#5-one-task-after-another).

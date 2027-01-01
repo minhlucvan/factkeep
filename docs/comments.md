@@ -27,6 +27,14 @@ Press the tick to resolve a comment. It leaves the page and stays in the panel, 
 
 Whoever began a comment can resolve it, and so can everybody who [may say yes](people.md#what-each-may-do). A question to an agent can be resolved by anyone who may write.
 
+## On a canvas
+
+A canvas is a versioned artifact, so a comment on it is an ordinary thread. In the **Comments** tab of a canvas, a comment may be about the whole canvas, or anchored to an element or a frame by its stable ID, such as `s1`. A frame is a region: it groups the elements inside it. The thread follows that ID when the element moves. If the element is removed, the thread stays with the old version and its words, and a copied element with the same words does not inherit it. The canvas shows the thread beside its elements; an agent can begin one with `factkeep canvas comment` or `canvas_comment` over MCP.
+
+Only a person names an agent in a canvas thread, resolves it or opens it again. A person who may only read, an agent and a key of another space are refused; a key of another space is told that the canvas is not there. A reply of a person opens a resolved thread, and an agent's reply leaves it as it is.
+
+There is no chat on a canvas. Comments, threads, tasks and proposals are the record; the Activity drawer is an inspector of them, not a message list.
+
 ## What can go wrong
 
 - **"Nobody has answered yet. Admin will start …"** The agent has no window of its own, and admin starts it soon.

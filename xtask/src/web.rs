@@ -31,6 +31,9 @@ const PDF: &str = "app/pdf/";
 const FOR_THE_PDF: &[&str] = &["pdfjs-dist"];
 /// Every folder may use this in a file that ends with `.test.ts` or `.test.tsx`.
 const FOR_TESTS: &str = "vitest";
+/// A test may read a file of the app where it stands, as the canvas style test reads its CSS. No test is built, so
+/// nothing of Node comes into the app.
+const READS_IN_TEST: &str = "node:fs";
 
 /// Only this file asks the server.
 const ASKS: &str = "client/wire";
@@ -189,7 +192,7 @@ fn wrong_package(source: &Source, packages: &[&str], used: &str) -> Option<(Stri
     let is_fine = packages.contains(&&*name)
         || (source.path.starts_with(EDITOR) && FOR_THE_EDITOR.contains(&&*name))
         || (source.path.starts_with(PDF) && FOR_THE_PDF.contains(&&*name))
-        || (source.is_test() && name == FOR_TESTS);
+        || (source.is_test() && (name == FOR_TESTS || name == READS_IN_TEST));
     let fix = "do it in a folder that may use it, and pass the result in; widening MAY_USE in xtask/src/web.rs needs a \
                decision note";
     (!is_fine).then(|| (format!("it may not use the package `{name}`"), fix))
@@ -242,6 +245,10 @@ fn wrong_file(source: &Source, ours: &[&str], used: &str) -> Option<(String, &'s
 fn imports(text: &str) -> Vec<(usize, Result<&str, &str>)> {
     let mut found = Vec::new();
     for at in places(text, "from") {
+        // A hyphenated name such as `canvas-from` ends in `from`; the keyword never follows a hyphen.
+        if text.as_bytes()[..at].last() == Some(&b'-') {
+            continue;
+        }
         let rest = after_gap(&text[at + 4..]);
         // After `from` the language allows no backtick. If a colon follows, this is the name of a field: `"from": 1`.
         let is_name = |name: &&str| !rest.starts_with('`') && !name.trim_start().starts_with(':');
@@ -347,6 +354,8 @@ const HEARS_KEYS: &[(&str, &str)] = &[
     ("app/page/first-keys.ts", "it keeps the letters that are typed before a new page is there"),
     ("app/heights.ts", "any key says that a person took over, whichever it is"),
     ("app/page/aim.ts", "any key says that a person took over, whichever it is"),
+    // Presenting shows one frame over the page and leaves the editor behind; next, previous and exit are its keys.
+    ("app/canvas/present.tsx", "it hears the arrows and Escape while a frame is presented"),
 ];
 
 /// One place hears the keys of the whole page. The others would not know when someone writes or has a menu open.
@@ -390,6 +399,13 @@ const HAND_ONLY: &[(&str, &str, &str)] = &[
     ("app/page/editor/menu.tsx", "role=\"menuitem\"", "the arrows go through the menu"),
     ("app/page/editor/menu.tsx", "role=\"option\"", "the arrows go through the list while one writes"),
     ("app/page/panel.tsx", "<a key={key} href={href}", "the lists below the drawing have the same links"),
+    // Double-click opens a card with the pointer; a chosen card also has an Open button in the selected element panel,
+    // which the outline reaches with Tab and Enter.
+    (
+        "app/canvas/surface.tsx",
+        "onDoubleClick={() => onOpenCard",
+        "a selected card opens from the selected element panel with a button the outline reaches with keys",
+    ),
 ];
 
 /// Whatever takes a click is reached with Tab, or stands in [`HAND_ONLY`] with its way.
@@ -814,6 +830,11 @@ mod tests {
         passes(direction, "web/client/a.ts", "const a = { \"from\": 1, \"by\": \"ana\" };");
         passes(direction, "web/client/a.ts", "const a = {\"from\":\"x\"};");
         passes(direction, "web/client/a.ts", "/** One line, from `from` to `version`. */");
+        passes(
+            direction,
+            "web/app/canvas/handoff.tsx",
+            "<section className=\"canvas-from\" aria-label={isPlan ? \"Plan\" : \"From the canvas\"}>",
+        );
         fails(direction, "web/client/a.ts", 1, "export * as \"x\"from\"react\";", "`react`");
         fails(direction, "web/client/a.ts", 1, "export { a }from'react';", "`react`");
         fails(direction, "web/client/a.ts", 1, "const a = import(`react`);", "`react`");
@@ -877,6 +898,19 @@ mod tests {
             1,
             "import x from \"../../../crates/x.json\";",
             "outside of `web`",
+        );
+    }
+
+    /// A test may read a file of the app with Node; the app itself may not.
+    #[test]
+    fn a_test_may_read_a_file_of_the_app_with_node() {
+        passes(direction, "web/app/canvas/access.test.tsx", "import { readFileSync } from \"node:fs\";");
+        fails(
+            direction,
+            "web/app/canvas/editor.tsx",
+            1,
+            "import { readFileSync } from \"node:fs\";",
+            "`node:fs`",
         );
     }
 

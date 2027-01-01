@@ -32,7 +32,7 @@ fn the_manual_fits_the_key_and_nothing_stored_changes_it() {
     let ana = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
     let all = topics(&look(&server, &agent, ""));
-    assert_eq!(all.len(), 22, "{all:?}");
+    assert_eq!(all.len(), 25, "{all:?}");
     let theirs = topics(&look(&server, &guest, ""));
     assert!(
         !theirs.iter().any(|topic| ["push", "write", "claim", "task"].contains(&topic.as_str())),
@@ -99,9 +99,14 @@ fn a_wrong_form_names_the_topic() {
             refused["hint"].as_str().unwrap_or_default().to_owned(),
         )
     };
-    for (tool, given) in
-        [("push", json!({"document": []})), ("get", json!({"key": "a"})), ("hold", json!({"do": "renew"}))]
-    {
+    for (tool, given) in [
+        ("push", json!({"document": []})),
+        ("get", json!({"key": "a"})),
+        ("hold", json!({"do": "renew"})),
+        ("canvas_read", json!({"kye": "canvases/launch"})),
+        ("canvas_comment", json!({"key": "canvases/launch", "saw": 1})),
+        ("canvas_propose", json!({"key": "canvases/launch", "saw": 1, "operations": "no"})),
+    ] {
         let (code, hint) = hint(tool, given);
         assert_eq!(code, "invalid", "{tool}");
         assert!(hint.contains("`manual`") && hint.contains(&format!("`{tool}`")), "{tool}: {hint}");
@@ -171,6 +176,11 @@ fn each_example_is_taken() {
     server.write(&ana, "shops/may", &json!(443), "supported").is(200);
     server.write(&ana, "sales/report", &json!("All shops were open"), "supported").is(200);
     server.write(&ana, "stock/plates", &json!(3), "supported").is(200);
+    // A canvas, to read, to comment on and to propose against.
+    let canvas = json!({"_artifact": {"title": "Launch sketch", "body": {"canvas": {"format": 1, "elements": [
+        {"id": "s1", "at": {"x": 0.0, "y": 0.0, "width": 220.0, "height": 120.0}, "kind": {"sticky": {"text": "Who is it for?"}}}
+    ]}}}});
+    server.write(&ana, "canvases/launch", &canvas, "supported").is(200);
     for (saw, value) in [(None, 441), (Some(1), 442), (Some(2), 443)] {
         let mut change =
             json!({"key": "sales/may", "value": value, "text": "units sold", "kind": "asserted"});

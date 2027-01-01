@@ -2,6 +2,8 @@
 
 A **view** shows numbers, rows and charts from the pages of a space, always as they are now, and always with the rights of whoever looks. It stands under **Views**, below **Company**, as soon as you may read one. A view is a page of its own, with a file that says what it reads, works out and shows. It can use Factkeep's looks, or HTML whose scripts stay off until a person trusts that version: [Trusted HTML](trusted-html.md).
 
+A **plan page** made from a canvas is not one of these views. It is an ordinary page with a plan template and a **Sources** part, shown at its own address above its own text. [Pages](pages.md#a-page-from-a-canvas) explains it.
+
 ## Make a view
 
 1. Open **Views** and press **New view**. The button stands there when the space has an agent that can work.

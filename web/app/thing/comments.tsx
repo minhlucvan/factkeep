@@ -34,13 +34,13 @@ export function Comments({ review: { comments, comments_hidden }, me, decides, o
 
 const MOST = 300;
 function OneComment({ one: { at, then, lost, words, yours, by, recorded_at }, me }: { one: Comment; me: string }) {
-  const about = at && ("cell" in at ? `${at.cell.row}, ${at.cell.column}` : "element" in at ? `Part ${at.element}` : (then ?? at.passage.quote));
+  const about = at && ("cell" in at ? `${at.cell.row}, ${at.cell.column}` : "element" in at ? `Part ${at.element}${then ? `: ${then}` : ""}` : (then ?? at.passage.quote));
   return (
     <>
       {about && (
         <blockquote>
           <bdi>{about.length > MOST ? `${about.slice(0, MOST)}…` : about}</bdi>
-          {lost && <span className="soft"> (no longer in the text)</span>}
+          {lost && <span className="soft"> ({at && "element" in at ? "no longer on the canvas" : "no longer in the text"})</span>}
         </blockquote>
       )}
       <p>

@@ -13,3 +13,13 @@ test("what was said about a stored thing stands on its page, and who decides can
   expect(drawn([comment], false)).not.toContain("Settle");
   expect(drawn([])).toBe("");
 });
+
+test("a comment on a canvas element names it and keeps its old words when it is removed", () => {
+  const anchored = { ...comment, at: { element: "s1" }, then: "Who is it for?", lost: false };
+  const at = drawn([anchored]);
+  expect(at).toContain("Part s1: Who is it for?");
+  expect(at).not.toContain("no longer on the canvas");
+  const gone = drawn([{ ...anchored, lost: true, now: null }]);
+  expect(gone).toContain("Part s1: Who is it for?");
+  expect(gone).toContain("no longer on the canvas");
+});

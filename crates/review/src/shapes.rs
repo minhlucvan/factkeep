@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use factkeep_contract::{
-    Act, CommitId, Dependency, Evidence, FactId, How, Key, Kind, Period, Place, Ruling, Status, Timestamp,
-    Version,
+    Act, Canvas, CommitId, Dependency, Evidence, FactId, How, Key, Kind, Period, Place, Ruling, Status,
+    Timestamp, Version,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -131,6 +131,8 @@ pub enum Form {
     File,
     /// A folder of files.
     Folder,
+    /// A canvas.
+    Canvas,
 }
 
 /// How a version stands.
@@ -278,6 +280,9 @@ pub struct ArtifactShown {
     /// The file, if it is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<FileInfo>,
+    /// The canvas, if it is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub canvas: Option<Canvas>,
     /// Where the first cited facts stand in the content.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cites: Option<Vec<CiteShown>>,

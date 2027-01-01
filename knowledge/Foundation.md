@@ -32,7 +32,7 @@ flowchart LR
 - **An ontology, or a schema language of our own.**
 - **A search database.** An index is a surface that can be thrown away.
 - **Connectors that `rclone` already covers.**
-- **A visual designer, a word processor or a dashboard.**
+- **A visual designer, a general design tool, a word processor or a dashboard.** A canvas over the ledger for thinking and collaboration that can become pages and tasks is a narrow exception; it is not a design tool, a template library, a notes editor, a chat or a canvas-to-plan funnel ([[D-a-canvas-over-the-ledger]]).
 - **Accounts, more databases and SDKs before a real user needs one.**
 
 ## What would prove each idea

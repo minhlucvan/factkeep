@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_app::{Change, Fields, Source, fits_their_kinds};
 use factkeep_contract::{
-    Artifact, Body, Bundle, Dependency, Drafted, Evidence, Expected, Fact, HandIn, Input, Key, Kind, Mandate,
-    Recipe, Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip, Version, Write, mark,
+    Artifact, Body, Bundle, CanvasProposal, Dependency, Drafted, Evidence, Expected, Fact, HandIn, Input,
+    Key, Kind, Mandate, Recipe, Record, Stands, State, Status, Store, StoreError, Suggestion, Task, Tip,
+    Version, Write, mark,
 };
 use factkeep_core::looks_like_a_key;
 use serde_json::Value;
@@ -51,6 +52,17 @@ impl<S: Store> Team<S> {
         unnamed: Option<&Unnamed>,
     ) -> Result<Pushed, Error> {
         self.may_work(who, "pushing").await?;
+        if is_agent(who) {
+            for made in &push.artifacts {
+                let fact = Fact::new(made.artifact.clone(), Kind::Derived, Status::Proposed);
+                if matches!(Artifact::read(&fact), Some(Ok(Artifact { body: Body::Canvas(_), .. }))) {
+                    return Err(Error::Invalid(format!(
+                        "`{}` is a canvas: an agent does not push a canvas directly: propose the change with the canvas tool",
+                        made.key
+                    )));
+                }
+            }
+        }
         let push = &self.led_on(push).await?;
         let edited;
         let (push, changes) = if push.edits.is_empty() {
@@ -217,7 +229,10 @@ impl<S: Store> Team<S> {
                 return wrong(problem);
             }
             if is_ours(key) && !(is_draft(key) && push.artifacts.iter().any(|made| made.key == *key)) {
-                if is_below(key, Suggestion::SCOPE) || is_below(key, HandIn::SCOPE) {
+                if is_below(key, Suggestion::SCOPE)
+                    || is_below(key, HandIn::SCOPE)
+                    || is_below(key, CanvasProposal::SCOPE)
+                {
                     return wrong(only_through(key));
                 }
                 return wrong(format!(
@@ -666,6 +681,11 @@ fn change(
     named: Option<&[Input]>,
     pushed: impl Fn(&Key) -> bool,
 ) -> Change {
+    // A canvas rests on the facts its cards pin, which the shared change path adds to the version. So a plain save
+    // leaves out the sources of the version before, and the cards of this one say what it rests on.
+    let is_canvas = Artifact::read(&Fact::new(made.artifact.clone(), Kind::Derived, Status::Proposed))
+        .and_then(Result::ok)
+        .is_some_and(|artifact| matches!(artifact.body, Body::Canvas(_)));
     let rests_on = match holding {
         // What was learned is not worked out from the inputs, so a newer one does not make it stale.
         _ if is_tip(&made.artifact) => Vec::new(),
@@ -678,6 +698,7 @@ fn change(
             sources(&holding.task.inputs, own)
         }
         None if named.is_some() => Vec::new(),
+        None if is_canvas => Vec::new(),
         None => {
             let mut links = before.map(|record| record.fact.rests_on.clone()).unwrap_or_default();
             // The plugin brought the version before, and not this one.
@@ -697,11 +718,12 @@ fn change(
         Kind::Asserted
     };
     let source = |link: Dependency| Source { key: link.key, version: Some(link.version) };
+    let keep_sources = !(is_canvas && holding.is_none() && named.is_none());
     let set = Fields {
         value: Some(from_file(&made.artifact, before)),
         kind: Some(kind),
         status: Some(Status::Supported),
-        rests_on: Some(rests_on.into_iter().map(source).chain(more).collect()),
+        rests_on: keep_sources.then(|| rests_on.into_iter().map(source).chain(more).collect()),
         evidence: Some(task.into_iter().collect()),
         ..Fields::default()
     };

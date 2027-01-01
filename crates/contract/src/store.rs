@@ -336,6 +336,14 @@ pub enum StoreError {
         /// What is wrong, and what to do.
         problem: String,
     },
+    /// A canvas proposal is not whole, or it is in no place for one.
+    #[error("`{key}`: {problem}")]
+    WrongCanvasProposal {
+        /// The fact.
+        key: Key,
+        /// What is wrong, and what to do.
+        problem: String,
+    },
     /// The key is in a place of Factkeep's own that this version does not know.
     #[error(
         "`{0}` cannot be written, because `sys` and everything below it is reserved for Factkeep: use a key that \

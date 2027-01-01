@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Refusal } from "../../client/wire.ts";
 import type { Called, Page as PageShown, Reviewed, Role, TextFile } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { CanvasFromPanel, CanvasRead } from "../canvas/index.ts";
 import { Compared } from "../comparing/index.tsx";
 import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
@@ -38,8 +39,11 @@ export function Thing({ name, query }: { name: string; query: URLSearchParams })
   const question = newestOf(name, asked);
   const { value: newest, why } = useAnswer<Reviewed>(question);
   const [seen, setSeen] = useState<{ question: string; review: Reviewed }>();
-  // What this person did with a file themself is no news to them, such as another name or a way out of the trash.
-  if (newest?.file && seen?.question === question && seen.review.version < newest.version && isMine(newest, me.name)) setSeen({ question, review: newest });
+  // A canvas with words that are not saved yet must not be swapped for a newer version, even one of this same person.
+  const [canvasDirty, setCanvasDirty] = useState(false);
+  // What this person did with a file or a canvas themself is no news to them. A canvas that was just saved is shown at once,
+  // so the next change goes on top of the version that was just written.
+  if ((newest?.file || (newest?.kind === "canvas" && !canvasDirty)) && seen?.question === question && seen.review.version < newest.version && isMine(newest, me.name)) setSeen({ question, review: newest });
   const { shown: value, isOlder } = whatIsShown(seen?.question === question ? seen.review : undefined, newest);
   if (value && (value !== seen?.review || question !== seen.question)) setSeen({ question, review: value });
   const { part, why: whyNoPart } = useBesideYes(true);
@@ -65,7 +69,7 @@ export function Thing({ name, query }: { name: string; query: URLSearchParams })
       </Page>
     );
   }
-  return <One key={`${name}@${value.version}`} name={name} review={value} asked={asked} question={question} parts={part} onNewer={isOlder && newest ? () => setSeen({ question, review: newest }) : undefined} />;
+  return <One key={`${name}@${value.version}`} name={name} review={value} asked={asked} question={question} parts={part} onNewer={isOlder && newest ? () => setSeen({ question, review: newest }) : undefined} onCanvasDirty={setCanvasDirty} />;
 }
 
 const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
@@ -74,7 +78,7 @@ const isMissing = (why: unknown): boolean => why instanceof Refusal && why.statu
 const newestOf = (key: string, { version, since }: Asked): string =>
   version ? reviewOf(key, version, since) : `/api/artifact?${new URLSearchParams({ key, ...(since && { since: String(since) }) })}`;
 
-const looksLike = (key: string) => (isHandbook(key) ? LOOKS.agent : isFolder(key) ? { sign: "folder", tone: "grey" } as const : lookOf(key, {}));
+const looksLike = (key: string, kind?: string) => (kind === "canvas" ? { sign: "board", tone: "grey" } as const : isHandbook(key) ? LOOKS.agent : isFolder(key) ? { sign: "folder", tone: "grey" } as const : lookOf(key, {}));
 const wayTo = (key: string, space: string, called: Called["names"] = {}): Step[] =>
   isHandbook(key) ? [{ name: "Members", to: "/people" }, { name: nameOf(key), to: `/${key}` }]
   : isMandate(key) ? [{ name: "Mandates", to: "/trust?mandates" }]
@@ -83,14 +87,15 @@ const wayTo = (key: string, space: string, called: Called["names"] = {}): Step[]
   : tipsBeside(key) !== undefined ? [{ name: "Tips", to: tipsBeside(key)! }]
   : parents(key).map((one) => ({ name: called[one] ?? placeName(one), to: folderAddress(one) }));
 
-function One({ name, review, asked, question, parts, onNewer }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes; /** Shows the newer version, if one came while this one was read. */ onNewer: (() => void) | undefined }) {
+function One({ name, review, asked, question, parts, onNewer, onCanvasDirty }: { name: string; review: Reviewed; asked: Asked; question: string; parts: BesideYes; /** Shows the newer version, if one came while this one was read. */ onNewer: (() => void) | undefined; /** Tells whether this canvas holds words that are not saved yet. */ onCanvasDirty: (dirty: boolean) => void }) {
   const { me } = useSpace();
   const { version, latest, before, standing, decision, unreadable } = review;
   const title = nameOfThing(review);
   const { value: called } = useAnswer<Called>(calledOf(name.startsWith("sys/") ? [] : parents(name)));
   const address = (version: number, more = "") => `/w/${name}?v=${version}${more}`;
   const since = asked.since ?? undefined;
-  const older = since ?? before ?? (version > 1 ? version - 1 : null);
+  // A canvas has no words to mark, so it offers no comparison of its versions here.
+  const older = review.kind === "canvas" ? null : (since ?? before ?? (version > 1 ? version - 1 : null));
   const isOld = version !== latest;
   const isFile = review.file !== undefined && !name.startsWith("sys/");
   const stored = useStoredFile(isFile && !isOld ? name : null, version);
@@ -98,7 +103,7 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
   const mayWrite = me.role !== "read" && !isOld && !isAway;
   return (
     <Page
-      look={looksLike(name)}
+      look={looksLike(name, review.kind)}
       title={title}
       {...(isFile && mayWrite && { heading: <FileTitle review={review} title={title} stored={stored} question={question} /> })}
       way={wayTo(name, me.title, called?.names)}
@@ -109,7 +114,7 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
           {isFile && <FileMenu review={review} title={title} mayWrite={mayWrite} />}
         </>
       }
-      isWide={asked.isBeside || (review.file !== undefined && ["Excel", "CSV"].includes(kindOf(review.file.name)))}
+      isWide={asked.isBeside || review.kind === "canvas" || (review.file !== undefined && ["Excel", "CSV"].includes(kindOf(review.file.name)))}
     >
       <div className="told">
       <p className="soft">
@@ -142,7 +147,7 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
       {unreadable === undefined && <parts.Marked review={review} />}
       <parts.Warnings review={review} />
       <Doubt name={name} title={title} version={version} review={unreadable === undefined ? review : undefined} />
-      {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} isOlder={onNewer !== undefined} />}
+      {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} isOlder={onNewer !== undefined} onCanvasDirty={onCanvasDirty} />}
       {!asked.isStored && (
         <p className="soft small">
           <To to={address(version, "&stored=1")}>How it is stored</To>
@@ -154,7 +159,7 @@ function One({ name, review, asked, question, parts, onNewer }: { name: string; 
 }
 
 /** Its content for people, and below it the yes. That comes only when all that it is about could be read. */
-function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes; isOlder: boolean }) {
+function Read({ review, asked, question, parts, isOlder, onCanvasDirty }: { review: Reviewed; asked: Asked; question: string; parts: BesideYes; isOlder: boolean; /** Tells whether this canvas holds words that are not saved yet. */ onCanvasDirty: (dirty: boolean) => void }) {
   const { me } = useSpace();
   const { key, kind, version } = review;
   // Nobody compares what only they wrote with their own version before it, unless they ask for that.
@@ -173,7 +178,7 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
   const seen = () => setRead((now) => new Set([...now, ""]));
   const rule = ruleIn(stored);
   const strange = rule ? strangeIn(rule) : [];
-  const isReady = isRule || isTip ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : review.frame || review.file ? read.has("") : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
+  const isReady = isRule || isTip ? stored !== undefined && (since === null || before !== undefined || whyNotBefore !== undefined) : kind === "canvas" ? review.canvas !== undefined : review.frame || review.file ? read.has("") : kind !== "folder" || files.all.slice(0, OPEN).every(({ path }) => read.has(path));
   if ((isRule || isTip) && !isReady) return <Waiting why={why} />;
   const was = ruleIn(before);
   const tip = isTip ? tipIn(stored) : undefined;
@@ -197,10 +202,13 @@ function Read({ review, asked, question, parts, isOlder }: { review: Reviewed; a
         )}
         <TipWords tip={tip} {...(since !== null && older && { older })} />
       </>
+    ) : kind === "canvas" ? (
+      <CanvasRead review={review} onDirty={onCanvasDirty} />
     ) : kind === "folder" && files.all.length ? (
       <Files review={review} since={since} all={files} aim={asked.aim} onRead={(path) => setRead((now) => new Set([...now, path]))} onHidden={hide} />
     ) : (
       <>
+        <CanvasFromPanel review={review} />
         {!asked.isBeside && <Value review={review} />}
         {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} who={review.by} onRead={seen} onTold={() => setTold(true)} onHidden={() => hide("")} /> : review.frame && <MadePage at={{ name: key, version }} kind="page" onRead={seen} />}
         {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : !isOwn && (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isTold)} isWhole />}

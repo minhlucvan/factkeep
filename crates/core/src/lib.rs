@@ -2,6 +2,7 @@
 
 mod artifact;
 mod bundles;
+mod canvas;
 mod collections;
 mod editing;
 mod face;
@@ -64,6 +65,9 @@ pub use artifact::{
     left_out_but, number, page_changes, problems, standing, that_stand, verdicts, weight,
 };
 pub use bundles::{LONGEST_RUN, MOST_FOUND, answer_problem, bundle_problem};
+pub use canvas::{
+    CanvasOutline, OutlineElement, ProposalProblem, apply_proposal, canvas_outline, canvas_sources,
+};
 pub use collections::{
     Answer, Column, Gone, Group, PageRow, Seen, answered, arranged, columns, gone, repeats, seen, without,
 };

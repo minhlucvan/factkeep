@@ -108,7 +108,7 @@ pub fn blocks(body: &Body) -> Vec<Block> {
             };
             grid(vec!["File".into(), "Bytes".into(), "SHA-256".into()], files.iter().map(row).collect())
         }
-        Body::Html(_) | Body::File(_) => Vec::new(),
+        Body::Html(_) | Body::File(_) | Body::Canvas(_) => Vec::new(),
     }
 }
 

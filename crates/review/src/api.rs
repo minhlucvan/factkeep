@@ -424,6 +424,7 @@ async fn content<S: Store>(
         Body::Markdown(text) | Body::Html(text) => (files::PLAIN, text.into_bytes()),
         Body::Table(table) => (files::PLAIN, json!(table).to_string().into_bytes()),
         Body::Json(value) => (files::PLAIN, value.to_string().into_bytes()),
+        Body::Canvas(canvas) => (files::PLAIN, json!(canvas).to_string().into_bytes()),
         Body::Folder(files) => (files::PLAIN, json!(files).to_string().into_bytes()),
         Body::File(file) => {
             if let Some(location) =

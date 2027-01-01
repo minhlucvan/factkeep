@@ -1017,7 +1017,9 @@ fn every_example_in_the_help_works() {
 fn the_help_is_short_and_whole() {
     let here = folder();
     let help = out(&run(here.path(), &["--help"]));
-    assert!(help.chars().count() < 3_000, "{} characters", help.chars().count());
+    // The owner approved 3,300 on 1 January 2027 for the canvas command.
+    assert!(help.chars().count() < 3_300, "{} characters", help.chars().count());
+    assert!(help.contains("canvas"), "the help names the canvas command");
     assert!(help.lines().all(|line| line.chars().count() <= 120), "{help}");
     let add = out(&run(here.path(), &["add", "--help"]));
     for list in add.split("[possible values: ").skip(1) {

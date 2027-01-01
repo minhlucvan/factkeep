@@ -399,6 +399,7 @@ fn put_text(
             *table = edited(edited_words, table, old).ok_or(DocumentError::NoTable)?;
         }
         Body::Json(_) => return Err(DocumentError::OnlyRead("data in JSON")),
+        Body::Canvas(_) => return Err(DocumentError::OnlyRead("a canvas")),
         Body::File(_) | Body::Folder(_) => put_file(done, file, edited_words.text.clone().into_bytes()),
     }
     Ok(())
@@ -522,6 +523,7 @@ fn open(artifact: &Artifact, file: Option<&str>, bring: &mut Bring<'_>) -> Resul
         Body::Html(words) => return text("a page in HTML", words.clone(), false),
         Body::Table(table) => return text("a table, as CSV", to_csv(table), false),
         Body::Json(value) => return text("data in JSON", format!("{value:#}\n"), false),
+        Body::Canvas(_) => return Err(DocumentError::NoWords("a canvas".into())),
         Body::File(_) | Body::Folder(_) => match named(artifact, file)? {
             Some(found) => found,
             None => return Err(DocumentError::NoPart("this document has no file".into())),

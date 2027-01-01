@@ -93,6 +93,8 @@ pub(crate) struct Entry {
     depth: u32,
     pub after: Vec<Key>,
     inputs: Vec<Key>,
+    /// Every input that it ever named, also after it is over, so that a canvas or page still sees it.
+    all_inputs: Vec<Key>,
     locks: Vec<Key>,
     tries: u32,
     state: State,
@@ -352,6 +354,9 @@ pub(crate) struct Index {
     last_in_run: HashMap<Key, CommitId>,
     /// The tasks of each run, the oldest first.
     steps: HashMap<Key, BTreeSet<Age>>,
+    /// The artifacts that rest on each key, and the keys that each artifact rests on.
+    resting: HashMap<Key, BTreeSet<Key>>,
+    rests: HashMap<Key, Vec<Key>>,
     /// The steps that promise each artifact, and the tasks that gave it and need a yes.
     promised: HashMap<Key, BTreeSet<Key>>,
     /// What lies where playbooks are, whatever it holds.
@@ -573,6 +578,13 @@ impl Index {
 
     /// A new version can be something else, so nothing of the old one may stay.
     fn forget(&mut self, key: &Key) {
+        if let Some(old) = self.rests.remove(key) {
+            for source in old {
+                if let Some(resting) = self.resting.get_mut(&source) {
+                    resting.remove(key);
+                }
+            }
+        }
         self.unreadable.remove(key);
         self.rests_on_drafts.remove(key);
         self.locks.remove(key);
@@ -688,6 +700,7 @@ impl Index {
             }
         }
         let is_asked_for = !task.tips.used.is_empty() || task.step.is_some() || task.needs_yes;
+        let all_inputs: Vec<Key> = task.inputs.iter().map(|input| input.key.clone()).collect();
         let by_hand = ByHand {
             page: task.page,
             on_no_page: task.on_no_page,
@@ -743,6 +756,7 @@ impl Index {
             after: task.after,
             // Only a task that can still start is held up by an input.
             inputs: if over { Vec::new() } else { task.inputs.into_iter().map(|input| input.key).collect() },
+            all_inputs,
             locks: task.locks,
             tries: task.tries,
             state: task.state,
@@ -833,6 +847,13 @@ impl Index {
                 self.pages_by_age.insert((commit, key.clone()));
             }
             self.pages.insert(key.clone(), page);
+            let sources: Vec<Key> = fact.rests_on.iter().map(|link| link.key.clone()).collect();
+            for source in &sources {
+                self.resting.entry(source.clone()).or_default().insert(key.clone());
+            }
+            if !sources.is_empty() {
+                self.rests.insert(key.clone(), sources);
+            }
         }
         if waits_for_a_yes(&fact) {
             self.drafts_by_age.insert((commit, key.clone()));
@@ -1097,6 +1118,36 @@ impl Index {
     /// The tasks that are not over, the oldest first.
     fn live(&self) -> impl Iterator<Item = (&Key, &Entry)> {
         self.live.iter().filter_map(|(.., key)| Some((key, self.entry(key)?)))
+    }
+
+    /// The tasks that are not over and name this key in their inputs, stand on it, or follow it. The oldest first.
+    pub(crate) fn open_tasks_of(&self, key: &Key) -> impl Iterator<Item = (&Key, &Entry)> {
+        let of = key.clone();
+        self.live().filter(move |(_, entry)| {
+            entry.inputs.contains(&of)
+                || entry.by_hand.as_deref().is_some_and(|hand| {
+                    hand.page.as_ref() == Some(&of) || hand.own_page.as_ref() == Some(&of)
+                })
+                || entry.follows.as_ref() == Some(&of)
+        })
+    }
+
+    /// The tasks that name this key in an input, stand on it, were opened as it, at any stage, the newest first.
+    pub(crate) fn tasks_naming(&self, key: &Key) -> impl Iterator<Item = (&Key, &Entry)> {
+        let of = key.clone();
+        self.all.iter().filter_map(move |(_, _, key)| {
+            let entry = self.tasks.get(key)?;
+            let names = entry.all_inputs.contains(&of)
+                || entry.by_hand.as_deref().is_some_and(|hand| {
+                    hand.page.as_ref() == Some(&of) || hand.own_page.as_ref() == Some(&of)
+                });
+            names.then_some((key, &**entry))
+        })
+    }
+
+    /// The artifacts that rest on this key and are not in the trash, by key.
+    pub(crate) fn resting_on(&self, key: &Key) -> Vec<Key> {
+        self.resting.get(key).into_iter().flatten().filter(|page| !self.is_gone(page)).cloned().collect()
     }
 
     /// The tasks that this caller can claim now, the oldest first. One that only sees gets no more than questions.

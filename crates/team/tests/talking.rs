@@ -8,14 +8,15 @@ use std::sync::Arc;
 use common::{World, agent, ana, at, block_on, key, made, new, nothing, who};
 use factkeep_contract::{Act, Fact, FactId, Key, Kind, Place, State, Status, Store, Version};
 use factkeep_team::shapes::{
-    AskPage, BeginThread, CloseQuestion, Judge, MakeWork, Mentioned, NewTask, Push, Reply, ReplyInThread,
-    Role, SaidInThread, SeenBy, Thread, Threads, ThreadsAsk, TurnThread, Who,
+    AskPage, BeginThread, CloseQuestion, Judge, Made, MakeWork, Mentioned, NewTask, Push, Reply,
+    ReplyInThread, Role, SaidInThread, SeenBy, Thread, Threads, ThreadsAsk, TurnThread, Who,
 };
 use factkeep_team::{Error, Team};
 use serde_json::json;
 
 over_both! {
     a_thread_on_marked_words
+    a_thread_on_a_canvas_element
     someone_who_only_reads
     a_closed_page
     a_reply_to_a_reply
@@ -42,6 +43,7 @@ over_both! {
 }
 
 const PAGE: &str = "shop/launch";
+const CANVAS: &str = "canvases/launch";
 
 fn tom() -> Who {
     who("people/tom", Role::Work, "page")
@@ -57,6 +59,30 @@ fn write<S: Store>(world: &World<S>, name: &str, saw: Option<u64>, text: &str) {
 
 fn with_page<S: Store>(world: &World<S>) {
     write(world, PAGE, None, "We open 42 shops.");
+}
+
+fn canvas_at(x: f64) -> serde_json::Value {
+    json!({"_artifact": {"title": "Launch sketch", "body": {"canvas": {"format": 1, "elements": [
+        {"id": "s1", "at": {"x": x, "y": 0.0, "width": 220.0, "height": 120.0}, "kind": {"sticky": {"text": "Who is it for?"}}}
+    ]}}}})
+}
+
+fn with_canvas<S: Store>(world: &World<S>) {
+    let artifact = canvas_at(0.0);
+    let made = Made { key: key(CANVAS), saw: None, artifact };
+    world.push(&ana(), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();
+}
+
+fn canvas_begins(at: Option<Place>, text: &str) -> BeginThread {
+    BeginThread {
+        id: None,
+        key: Some(key(CANVAS)),
+        saw: Version(1),
+        text: text.into(),
+        at,
+        mentions: Vec::new(),
+        shown: None,
+    }
 }
 
 fn judge(act: Act, text: &str) -> Judge {
@@ -169,6 +195,36 @@ fn a_thread_on_marked_words<S: Store>(world: World<S>) {
         assert!(matches!(begin(&world, &ana(), &wrong), Err(Error::Invalid(_))), "{wrong:?}");
     }
     assert_eq!(threads(&world, &tom(), false).open, 1);
+}
+
+/// Scenario: canvas-threads: A comment on a sticky
+/// Scenario: canvas-threads: The element moves
+fn a_thread_on_a_canvas_element<S: Store>(world: World<S>) {
+    with_canvas(&world);
+    let began =
+        begin(&world, &ana(), &canvas_begins(Some(Place::Element("s1".into())), "Is this right?")).unwrap();
+    reply(&world, &tom(), &began.thread, "I think so", &[]).unwrap();
+    let on_canvas = |resolved: bool| {
+        block_on(world.team.threads(&tom(), &ThreadsAsk { page: key(CANVAS), resolved })).unwrap()
+    };
+    let all = on_canvas(false);
+    let thread = &all.threads[0];
+    assert_eq!(thread.at, Some(Place::Element("s1".into())));
+    assert_eq!(thread.about, Version(1));
+    assert_eq!(texts(thread), ["Is this right?", "I think so"]);
+
+    // The same element ID stays the anchor when the sticky moves to a new version.
+    let moved = Made { key: key(CANVAS), saw: Some(Version(1)), artifact: canvas_at(80.0) };
+    world.push(&ana(), &Push { artifacts: vec![moved], ..nothing(None) }).unwrap();
+    let thread = &on_canvas(false).threads[0];
+    assert_eq!((&thread.at, &thread.about), (&Some(Place::Element("s1".into())), &Version(1)));
+    assert!(
+        matches!(
+            begin(&world, &ana(), &canvas_begins(Some(Place::Element("gone".into())), "Where?")),
+            Err(Error::Invalid(_))
+        ),
+        "a removed element cannot anchor a new comment"
+    );
 }
 
 /// Scenario: page-threads: Someone who only reads

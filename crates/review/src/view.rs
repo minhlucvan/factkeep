@@ -350,12 +350,16 @@ impl<S: Store> Desk<S> {
             frame: false,
             source: None,
             file: None,
+            canvas: None,
             cites: None,
             cites_hidden: None,
             problems: None,
             comments: Vec::new(),
             comments_hidden: 0,
         };
+        if let Some(Ok(Artifact { body: Body::Canvas(canvas), .. })) = Artifact::read(&record.fact) {
+            view.canvas = Some(canvas);
+        }
         self.content(&mut view, record, old, &reviewed.versions, &comments);
         if old.is_some_and(|old| old.fact != record.fact) && says_nothing(&view) {
             view.not_compared = Some(
@@ -854,6 +858,7 @@ fn kind(fact: &Fact) -> Form {
             Body::Json(_) => Form::Data,
             Body::File(_) => Form::File,
             Body::Folder(_) => Form::Folder,
+            Body::Canvas(_) => Form::Canvas,
         },
     }
 }
