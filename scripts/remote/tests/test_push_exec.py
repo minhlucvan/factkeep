@@ -8,7 +8,7 @@ import re
 import unittest
 from pathlib import Path
 
-from support import RemoteTestCase, commit_file, git_text, init_repo, run_git, write_file
+from support import RemoteTestCase, commit_file, git_text, init_repo, make_fake_tool, run_git, write_file
 
 ADDR1 = "owner@build-1.example.invalid"
 
@@ -264,6 +264,71 @@ class RunTests(RemoteTestCase):
         self.assertEqual(code, 0, err + json.dumps(data))
         self.assertEqual(data["status"], "planned")
         self.assertFalse((self.tmux_state / "fk-build-1-fix-123-run.json").exists())
+
+
+    def test_run_script_includes_node24_detection_and_node_bin(self) -> None:
+        from factkeep_remote.remote_scripts import NODE_DETECT, run_script as build_run_script
+
+        script = build_run_script(
+            git_dir="~/Projects/factkeep.git",
+            worktree_root="~/Projects/factkeep-wt",
+            task="fix-123",
+            argv=["node", "-v"],
+            detach=False,
+            timeout_s=0,
+            apply=True,
+            machine_id="build-1",
+            disk_fail_kib=0,
+            disk_warn_kib=0,
+            node_bin="~/node24/bin/node",
+        )
+        self.assertIn("NODE_CFG='~/node24/bin/node'", script)
+        self.assertIn(NODE_DETECT, script)
+        self.assertLess(script.index("NODE_CFG="), script.index("ARGV="))
+        self.assertIn('export PATH="$MANAGED_PNPM_BIN:$NODE_DIR:$PATH"', script)
+        self.assertIn("v24.*", script)
+
+    def test_run_here_prefers_nvm_node24_over_path_node18(self) -> None:
+        old_bin = self.tmp / "old-node"
+        make_fake_tool(old_bin, "node", 'if [ "$1" = "--version" ] || [ "$1" = "-v" ]; then echo v18.19.1; else echo "$@"; fi')
+        nvm_bin = self.home / ".nvm" / "versions" / "node" / "v24.24.0" / "bin"
+        make_fake_tool(nvm_bin, "node", 'if [ "$1" = "--version" ] || [ "$1" = "-v" ]; then echo v24.24.0; else echo "$@"; fi')
+        make_fake_tool(nvm_bin, "pnpm", "echo 12.28.0")
+        self.env["PATH"] = str(old_bin) + os.pathsep + self.env["PATH"]
+        self.env.pop("FACTKEEP_REMOTE_BUILD_1_NODE_BIN", None)
+        code, data, err = self.run_cli_json(self.run_args("--apply", "--", "/bin/sh", "-c", "command -v node; node -v; pnpm -v"))
+        self.assertEqual(code, 0, err + json.dumps(data))
+        lines = data["output"].splitlines()
+        self.assertEqual(len(lines), 3, data["output"])
+        self.assertEqual(lines[0], str(nvm_bin / "node"))
+        self.assertEqual(lines[1], "v24.24.0")
+        self.assertEqual(lines[2], "12.28.0")
+        self.assertNotIn("v18.19.1", data["output"])
+
+    def test_run_machine_mode_honors_configured_node_bin(self) -> None:
+        old_bin = self.tmp / "old-node"
+        make_fake_tool(old_bin, "node", 'if [ "$1" = "--version" ] || [ "$1" = "-v" ]; then echo v18.19.1; else echo "$@"; fi')
+        configured_bin = self.tmp / "configured-node" / "bin"
+        make_fake_tool(configured_bin, "node", 'if [ "$1" = "--version" ] || [ "$1" = "-v" ]; then echo v24.24.0; else echo "$@"; fi')
+        make_fake_tool(configured_bin, "pnpm", "echo 12.28.0")
+        self.env["PATH"] = str(old_bin) + os.pathsep + self.env["PATH"]
+        self.env.pop("FACTKEEP_REMOTE_BUILD_1_NODE_BIN", None)
+        write_file(
+            self.repo / ".env",
+            "FACTKEEP_REMOTE_MACHINES=build-1=owner@build-1.example.invalid\n"
+            "FACTKEEP_REMOTE_BUILD_1_NODE_BIN=%s\n"
+            "FACTKEEP_REMOTE_DISK_FAIL_GIB=0\nFACTKEEP_REMOTE_DISK_WARN_GIB=0\n" % configured_bin,
+        )
+        code, data, err = self.run_cli_json(
+            ["run", "--task", "fix-123", "--machine", "build-1", "--apply", "--", "/bin/sh", "-c", "command -v node; node -v; pnpm -v"]
+        )
+        self.assertEqual(code, 0, err + json.dumps(data))
+        lines = data["output"].splitlines()
+        self.assertEqual(len(lines), 3, data["output"])
+        self.assertEqual(lines[0], str(configured_bin / "node"))
+        self.assertEqual(lines[1], "v24.24.0")
+        self.assertEqual(lines[2], "12.28.0")
+        self.assertNotIn("v18.19.1", data["output"])
 
 
 class AgentTests(RemoteTestCase):

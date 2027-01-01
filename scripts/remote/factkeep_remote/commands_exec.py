@@ -76,6 +76,7 @@ def run_command(args: Any, runtime: Any) -> int:
         machine_id=target.machine_id,
         disk_fail_kib=failed_kib,
         disk_warn_kib=warn_kib,
+        node_bin=target.node_bin or "",
     )
     proc = run_script(runtime, target, script, timeout=(timeout_s + 120 if timeout_s and not detach else None))
     before, raw, after = split_output(proc.stdout)

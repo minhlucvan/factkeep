@@ -1181,6 +1181,7 @@ def run_script(
     machine_id: str,
     disk_fail_kib: int,
     disk_warn_kib: int,
+    node_bin: str = "",
 ) -> str:
     assignments = {
         "GIT_DIR_RAW": git_dir,
@@ -1194,8 +1195,12 @@ def run_script(
         "DISK_FAIL_KIB": str(int(disk_fail_kib)),
         "DISK_WARN_KIB": str(int(disk_warn_kib)),
         "TAIL_BYTES": str(int(OUTPUT_TAIL_BYTES)),
+        "NODE_CFG": node_bin,
     }
     text = _path_header(assignments)
+    # The command may run node/pnpm/tests; pin Node 24.x first on PATH exactly like
+    # status/agent/bootstrap, so a default Node 18 on non-interactive SSH is not used.
+    text += NODE_DETECT
     text += WORKTREE_PARSER
     text += _clean_worktree_checks()
     text += r"""
