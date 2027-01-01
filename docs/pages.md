@@ -11,9 +11,24 @@ Everything that you write in Factkeep is a page: a note, a plan, a list of produ
    - **Say what you need,** and press **Send**. An agent writes it: see [Let an agent write](brief.md).
    - **Empty page,** or one of the [kinds](kinds.md) of your company. A kind brings its own text and properties.
    - **Tasks,** a page that is only a list or a board of [tasks](tasks.md).
+   - **From a canvas,** open the **Pages** tab of the canvas and press **New page**: see [A page from a canvas](#a-page-from-a-canvas).
 3. "in", at the top of the window, says where the page goes. Press it to choose another place.
 
 Hold Alt while you press the plus, and an empty page opens at once.
+
+## A page from a canvas
+
+A canvas is a versioned artifact of elements and frames. From it you can make an ordinary page: open the canvas, choose the **Pages** tab, and press **New page**. Give it a **Title**, a **Page key**, and **What the page is for**: **Plan**, **Summary**, **Decision**, **Brief** or **Free page**.
+
+What you selected on the canvas is pinned with the page; if you selected nothing, the whole canvas is pinned. Making a page never makes a task and never changes the canvas. The page opens at its ordinary address and tab, with its own history, comments, links, search and permissions.
+
+**The page says where it came from.** It names the canvas at the version it used and lists the element IDs it came from, such as "From the canvas Launch sketch at version 7. Elements used: s1, s2." Its **Sources** part links to that version of the canvas, and the canvas's **Pages** tab lists the page, so the links resolve both ways. The page names the canvas version and its elements as a whole. A passage cannot cite a canvas element: the existing citation place is not a place in the page, so there is no per-passage provenance. [Limits](limits.md#canvas) has the rest.
+
+**A plan page is a page with the plan view.** **Plan** shows the goal, what is known, the approach, open questions, sources, tasks and the human check as its page content. It is not a new kind of page, body or overlay: it stands at the page's own address and tab, you edit its text and tasks as on any page, and each save is a new page version. **Summary**, **Decision**, **Brief** and **Free page** make ordinary pages and no plan.
+
+**When the canvas moves, the page is stale.** A newer canvas version marks the page stale, and its sources still name the old version. A banner says "The canvas moved on to version 8. This page pins version 7 and still names it." Someone who may write can press **Update to version 8**. That makes a new page version naming version 8, the old page version stays, and the page is no longer stale from that change.
+
+**A person approves the page, and then tasks can come from it.** Only a person who may approve sees **Approve page**; an agent cannot approve the page, and the page waits for a person who may approve. Only after a person approved the version can a person who may work or approve press **Create tasks** on the page. Every task is ordinary, names the page and the canvas at their pinned versions in its inputs, and shows on the page, in the task board and on the canvas. [Tasks](tasks.md#tasks-from-a-canvas) has the details. A person who may only read opens the page with its page features, but is not offered New page, Approve page or Create tasks; asking for one is refused.
 
 ## Write
 

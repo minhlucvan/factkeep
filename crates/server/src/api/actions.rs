@@ -20,6 +20,7 @@ use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
 
 pub(crate) mod briefs;
+pub(crate) mod canvas;
 pub(crate) mod collections;
 pub(crate) mod following;
 pub(crate) mod hand_ins;

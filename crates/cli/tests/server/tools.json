@@ -417,6 +417,103 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
+      "description": "Read a canvas as an outline: its elements, words, frames and references, in parts.",
+      "inputSchema": {
+        "properties": {
+          "after": {
+            "description": "The ID of the last element of the part before.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The canvas.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "How many elements to show, 1 to 100. Without it, 50.",
+            "type": "integer"
+          },
+          "version": {
+            "description": "The version to read. Without it, the newest.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "canvas_read"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Comment on a canvas or one of its elements, anchored to its stable ID. It is a thread, not a chat.",
+      "inputSchema": {
+        "properties": {
+          "element": {
+            "description": "One element or frame, by its stable ID. Without it the whole canvas.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The canvas.",
+            "type": "string"
+          },
+          "saw": {
+            "description": "The version you read.",
+            "type": "integer"
+          },
+          "text": {
+            "description": "What you want to say.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "saw",
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "canvas_comment"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Propose typed changes to a canvas against the version you saw. A person accepts or rejects them.",
+      "inputSchema": {
+        "properties": {
+          "key": {
+            "description": "The canvas that it changes.",
+            "type": "string"
+          },
+          "operations": {
+            "description": "The typed changes, in order.",
+            "items": {},
+            "type": "array"
+          },
+          "saw": {
+            "description": "The version of the canvas that the agent saw.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "saw",
+          "operations"
+        ],
+        "type": "object"
+      },
+      "name": "canvas_propose"
+    },
+    {
+      "annotations": {
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
       "description": "Search facts and pages. Start here. Without words it lists them all.",
       "inputSchema": {
         "properties": {

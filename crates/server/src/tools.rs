@@ -14,9 +14,9 @@ use factkeep_review::OnlyPeople;
 use factkeep_team::shapes::{
     Ask, AskViewGuide, Assign, Assigned, BeginThread, BeginTry, ClaimAsk, Claimed, EditedPage, Follow,
     Followable, FollowedPage, GivePlan, GiveUp, Given, HandOver, Held, Inbox, Line, LockedPage, Made,
-    NameResult, NewTask, NewWords, NotHere, OrderText, PageSteps, PlaybookLine, PlaybooksAsk, Push, Pushed,
-    Query, ReadDocument, Reply, ReplyInThread, Role, RunsAsk, SaveView, SawBox, SendBack, Skip, Start, Stop,
-    SuggestPages, Thread, ThreadAnswer, TryView, Trying, Who,
+    NameResult, NewTask, NewWords, NotHere, OrderText, PageSteps, PlaybookLine, PlaybooksAsk, ProposeCanvas,
+    Push, Pushed, Query, ReadCanvas, ReadDocument, Reply, ReplyInThread, Role, RunsAsk, SaveView, SawBox,
+    SendBack, Skip, Start, Stop, SuggestPages, Thread, ThreadAnswer, TryView, Trying, Who,
 };
 use factkeep_team::{JobWants, announced, results_below};
 use pollster::block_on;
@@ -215,11 +215,24 @@ struct ClaimShown {
     held: Value,
 }
 
-const NAMES: [&str; 9] = ["map", "inbox", "claim", "read", "push", "assign", "hold", "query", "playbook"];
+const NAMES: [&str; 12] = [
+    "map",
+    "inbox",
+    "claim",
+    "read",
+    "push",
+    "assign",
+    "hold",
+    "query",
+    "playbook",
+    "canvas_read",
+    "canvas_comment",
+    "canvas_propose",
+];
 
 /// Whether this caller has such a tool.
 pub(crate) fn is_one(name: &str, role: Role) -> bool {
-    NAMES.contains(&name) && (role >= Role::Work || matches!(name, "map" | "inbox" | "read"))
+    NAMES.contains(&name) && (role >= Role::Work || matches!(name, "map" | "inbox" | "read" | "canvas_read"))
 }
 
 /// Their names for this role, for the manual.
@@ -238,6 +251,18 @@ fn tool(name: &'static str, role: Role) -> Tool {
         "inbox" => ("See tasks you can claim now.", takes::<InboxInput>()),
         "claim" => ("Take a task with all you need, or null if none is ready.", takes::<ClaimInput>()),
         "read" => ("Read a document, or a `file` or `part` of it.", takes::<ReadInput>()),
+        "canvas_read" => (
+            "Read a canvas as an outline: its elements, words, frames and references, in parts.",
+            takes::<ReadCanvas>(),
+        ),
+        "canvas_comment" => (
+            "Comment on a canvas or one of its elements, anchored to its stable ID. It is a thread, not a chat.",
+            takes::<CanvasCommentInput>(),
+        ),
+        "canvas_propose" => (
+            "Propose typed changes to a canvas against the version you saw. A person accepts or rejects them.",
+            takes::<ProposeCanvas>(),
+        ),
         "push" => {
             ("Hand in documents or changes, all or nothing. `done` ends your task.", takes::<PushInput>())
         }
@@ -253,7 +278,7 @@ fn tool(name: &'static str, role: Role) -> Tool {
             takes::<HoldInput>(),
         ),
     };
-    let reads = matches!(name, "map" | "inbox" | "read");
+    let reads = matches!(name, "map" | "inbox" | "read" | "canvas_read");
     let hints = ToolAnnotations::new().open_world(false);
     // What MCP takes for granted is left out: that a tool writes, and that one which only reads destroys nothing.
     let hints = if reads { hints.read_only(true) } else { hints.destructive(false) };
@@ -316,6 +341,19 @@ struct ReadInput {
     /// The `next_from` it gave
     #[serde(default)]
     from: usize,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct CanvasCommentInput {
+    /// The canvas.
+    key: Key,
+    /// The version you read.
+    saw: Version,
+    /// What you want to say.
+    text: String,
+    /// One element or frame, by its stable ID. Without it the whole canvas.
+    element: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -624,6 +662,27 @@ pub(crate) async fn call(
                 shown
             }
             "read" => read(space, who, input(given)?)?,
+            "canvas_read" => {
+                let ask: ReadCanvas = input(given)?;
+                json!(block_on(space.team.read_canvas(who, &ask))?)
+            }
+            "canvas_comment" => {
+                let CanvasCommentInput { key, saw, text, element } = input(given)?;
+                let ask = BeginThread {
+                    id: None,
+                    key: Some(key),
+                    saw,
+                    text,
+                    at: element.map(factkeep_contract::Place::Element),
+                    mentions: Vec::new(),
+                    shown: None,
+                };
+                json!(block_on(space.team.begin_thread(who, &ask))?)
+            }
+            "canvas_propose" => {
+                let ask: ProposeCanvas = input(given)?;
+                json!(block_on(space.team.propose_canvas(who, &ask))?)
+            }
             "push" => {
                 let writes = if who.role == Role::Work { Writes::Proposals } else { Writes::All };
                 let given: PushInput = input(given)?;

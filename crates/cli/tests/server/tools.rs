@@ -70,7 +70,7 @@ fn a_reader_sees_no_tool_that_writes() {
     let server = folder.serve();
     assert_eq!(
         names(&server, &reader),
-        ["map", "inbox", "read", "find", "get", "explain", "history", "check", "manual"]
+        ["map", "inbox", "read", "canvas_read", "find", "get", "explain", "history", "check", "manual"]
     );
     let given = json!({"changes": [{"key": "a", "value": 1, "kind": "observed"}]});
     let held = json!({"task": "sys/tasks/a", "claim": 1});
@@ -80,6 +80,8 @@ fn a_reader_sees_no_tool_that_writes() {
         ("push", json!({"held": held, "note": "x"})),
         ("assign", json!({"tasks": []})),
         ("hold", json!({"held": held, "do": "renew"})),
+        ("canvas_comment", json!({"key": "canvases/launch", "saw": 1, "text": "No"})),
+        ("canvas_propose", json!({"key": "canvases/launch", "saw": 1, "operations": []})),
     ] {
         let refused = server.tool(&reader, tool, &given).unwrap_err();
         assert!(refused["error"]["message"].as_str().unwrap().contains("no tool"), "{refused}");
@@ -91,7 +93,7 @@ fn a_reader_sees_no_tool_that_writes() {
 }
 
 /// The most that each tool may take, so that one that grows is named. All together have less than the sum.
-const SHARES: [(&str, usize); 16] = [
+const SHARES: [(&str, usize); 19] = [
     ("map", 200),
     ("inbox", 230),
     ("claim", 330),
@@ -108,6 +110,9 @@ const SHARES: [(&str, usize); 16] = [
     ("check", 350),
     ("write", 1_900),
     ("manual", 240),
+    ("canvas_read", 600),
+    ("canvas_comment", 600),
+    ("canvas_propose", 600),
 ];
 
 /// Scenario: mcp-over-http: The tools are few
@@ -133,7 +138,7 @@ fn the_tools_are_short() {
             );
         }
         let size = listed.to_string().len();
-        assert!(size < 9_700, "{size} characters");
+        assert!(size < 12_000, "{size} characters");
     }
     let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}});
     let said = server.rpc(&key, "initialize", &hello).json()["result"]["instructions"].to_string();
@@ -464,6 +469,9 @@ fn a_name_that_no_tool_has_is_refused_with_the_nearest() {
         ("check", "scoep", "scope"),
         ("write", "chagnes", "changes"),
         ("manual", "tpoic", "topic"),
+        ("canvas_read", "versoin", "version"),
+        ("canvas_comment", "kye", "key"),
+        ("canvas_propose", "kye", "key"),
     ];
     let mut all = names(&server, &agent);
     all.sort();

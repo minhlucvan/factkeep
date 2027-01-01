@@ -13,8 +13,8 @@ use factkeep_review::{
 };
 use factkeep_team::Error;
 use factkeep_team::shapes::{
-    KindOfPage, KindProperty, LedHere, LockedPage, Made, PageOfJob, Push, Pushed, Role, Unfit, ValueWaits,
-    WorkPage,
+    CanvasPageShown, KindOfPage, KindProperty, LedHere, LockedPage, Made, PageOfJob, Push, Pushed, Role,
+    Unfit, ValueWaits, WorkPage,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -226,6 +226,9 @@ pub(crate) struct Shown {
     /// The pages that lead here by a property of their kind.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     led_here: Vec<LedHere>,
+    /// What a page made from a canvas says of where it comes from, its approval and its tasks. Absent for other pages.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    handoff: Option<CanvasPageShown>,
 }
 
 /// What stands above the text of a page.
@@ -845,5 +848,6 @@ fn shown(caller: &Caller, record: &Record, newest: Version, history: &[Record]) 
         kind_unknown: of.is_none(),
         kind: of.as_ref().and_then(|of| Some(of.kinds.told(of.kind.as_ref()?))),
         led_here: of.map(|of| of.led_here).unwrap_or_default(),
+        handoff: crate::comparing::handoff_of(caller, record.now(), Some(record.version)),
     })
 }

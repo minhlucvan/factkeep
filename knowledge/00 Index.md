@@ -17,6 +17,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
+- [[D-a-canvas-over-the-ledger]]: A canvas over the ledger, for thinking together and becoming pages and tasks (active)
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-pdf-stands-in-a-closed-frame]]: A PDF is read by PDF.js, in a frame that has no login and no network (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
@@ -112,6 +113,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/accept-by-mandate/proposal|accept-by-mandate]]
+- [[changes/add-canvas/proposal|add-canvas]]
 - [[changes/add-from-a-marketplace/proposal|add-from-a-marketplace]]
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-sources/proposal|add-sources]]

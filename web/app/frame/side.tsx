@@ -43,7 +43,8 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
   const list = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLDivElement>(null);
   const here = hereOf(place) ?? place.path;
-  const isAtTasks = useIsAtTasks(hereOf(place));
+  // A thing stored at `/w/` is never a page of text, so asking for it as one only makes a missing page.
+  const isAtTasks = useIsAtTasks(place.path.startsWith("/w/") ? null : hereOf(place));
   // Whoever moved the list finds it where it was. Only a page that is out of sight comes into it.
   useEffect(() => {
     const show = () => list.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });

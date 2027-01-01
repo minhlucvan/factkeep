@@ -44,6 +44,19 @@ pub fn look_for_new_keys(
             return Err(DocumentError::KeyFile(cut(name)));
         }
         let mut note = |says| unseen.push(DocumentNote { file: file.map(str::to_owned), says });
+        // A canvas is JSON: its words are looked at, but it is not opened as a document of parts.
+        if let Body::Canvas(canvas) = &artifact.body {
+            let text = serde_json::to_string(canvas).unwrap_or_default();
+            let old = old.and_then(|old| match &old.body {
+                Body::Canvas(canvas) => serde_json::to_string(canvas).ok(),
+                _ => None,
+            });
+            let line = added_key("", &text).and_then(|_| added_key(old.as_deref().unwrap_or(""), &text));
+            if let Some(line) = line {
+                return Err(refusal(name, Some(line)));
+            }
+            continue;
+        }
         match open(artifact, file, bring)? {
             Held::Text { text, .. } => {
                 let line = added_key("", &text).and_then(|_| {

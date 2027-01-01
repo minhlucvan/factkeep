@@ -215,6 +215,11 @@ A person approves one with `approve`, and then every agent gets it. Until then o
         #[command(subcommand)]
         command: ThreadCommand,
     },
+    /// Read a canvas, comment on it or one of its elements, or propose typed changes to it
+    Canvas {
+        #[command(subcommand)]
+        command: CanvasCommand,
+    },
     /// Take back your own yes or no, while nothing has followed from it. Only for a person who may approve
     #[command(after_help = "Example: factkeep take-back reports/weekly --decision 2")]
     TakeBack {
@@ -721,6 +726,9 @@ Example: factkeep thread begin shop/launch@7 'Is this still right?' --quote '42 
         /// The words on the page that it is about
         #[arg(long, value_name = "WORDS")]
         quote: Option<String>,
+        /// The element or frame on the page or canvas that it is about
+        #[arg(long, value_name = "ID", conflicts_with = "quote")]
+        element: Option<String>,
         /// Whom it is for. Give it once for each
         #[arg(long = "name", value_name = "NAME", value_parser = Key::parse)]
         names: Vec<Key>,
@@ -748,6 +756,48 @@ Example: factkeep thread begin shop/launch@7 'Is this still right?' --quote '42 
     OpenAgain {
         #[arg(value_parser = Key::parse)]
         thread: Key,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum CanvasCommand {
+    /// Read a canvas as an outline
+    #[command(after_help = "Example: factkeep canvas read canvases/launch")]
+    Read {
+        #[arg(value_parser = Key::parse)]
+        key: Key,
+        /// The version to read. Without it, the newest
+        #[arg(long, value_name = "VERSION", value_parser = version)]
+        version: Option<Version>,
+        /// The ID of the last element of the part before
+        #[arg(long, value_name = "ID")]
+        after: Option<String>,
+        /// How many elements to show, 1 to 100. Without it, 50
+        #[arg(long)]
+        limit: Option<usize>,
+    },
+    /// Comment on a canvas, or on one element or frame of it
+    #[command(
+        after_help = "Example: factkeep canvas comment canvases/launch@1 'Is this right?' --element s1"
+    )]
+    Comment {
+        /// The canvas and the version that you read
+        page: Source,
+        text: String,
+        /// The element or frame that it is about. Without it, the whole canvas
+        #[arg(long, value_name = "ID")]
+        element: Option<String>,
+    },
+    /// Propose typed changes against the version you read. It waits for a person
+    #[command(
+        after_help = "Example: factkeep canvas propose canvases/launch@1 --ops '[{\"op\": \"remove\", \"id\": \"s1\"}]'"
+    )]
+    Propose {
+        /// The canvas and the version that you read
+        page: Source,
+        /// The operations as JSON, or - for standard input
+        #[arg(long, value_name = "JSON")]
+        ops: String,
     },
 }
 

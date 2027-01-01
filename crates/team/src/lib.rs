@@ -8,6 +8,7 @@ mod artifact;
 mod asking;
 mod briefing;
 mod by_hand;
+mod canvas;
 mod claiming;
 mod control;
 mod correcting;

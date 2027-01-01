@@ -46,6 +46,7 @@ For a team; each --help has more:
   hand-over Give it on
   reply    Answer on a page
   thread   Talk on a page
+  canvas   Read, comment or propose on a canvas
   brief    Ask for pages
   job      Give a job
   plan     Its plan

@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use factkeep_contract::{
-    At, Dependency, Drafted, Expected, Fact, FactId, Key, Meant, Period, Recipe, Record, Ruling, Status,
-    Store, StoreError, Version, Write, belongs_to_tasks,
+    Artifact, At, Body, Dependency, Drafted, Expected, Fact, FactId, Key, Kind, Meant, Period, Recipe,
+    Record, Ruling, Status, Store, StoreError, Version, Write, belongs_to_tasks,
 };
 
-use factkeep_core::no_key_in_a_recipe;
+use factkeep_core::{canvas_sources, no_key_in_a_recipe};
 
 use crate::kinds::fits_their_kinds;
 use crate::locks::unlocked;
@@ -80,6 +80,24 @@ impl<S: Store> Facts<S> {
         if changes.is_empty() {
             return Err(Error::Invalid("the batch is empty: give at least one change".into()));
         }
+        // A canvas rests on the facts its cards pin. Its versions say which ones they name, so a card that leaves the
+        // canvas leaves its source too; a card without a version pins nothing.
+        let mut all = changes.to_vec();
+        for change in &mut all {
+            let Some(value) = &change.set.value else { continue };
+            let fact = Fact::new(value.clone(), Kind::Derived, Status::Proposed);
+            let Some(Ok(Artifact { body: Body::Canvas(canvas), .. })) = Artifact::read(&fact) else {
+                continue;
+            };
+            let mut sources: Vec<Source> = change.set.rests_on.take().unwrap_or_default();
+            for card in canvas_sources(&canvas) {
+                if !sources.iter().any(|one| one.key == card.key) {
+                    sources.push(Source { key: card.key, version: Some(card.version) });
+                }
+            }
+            change.set.rests_on = Some(sources);
+        }
+        let changes: &[Change] = &all;
         let mut waiting: BTreeMap<&Key, &Change> = BTreeMap::new();
         for change in changes {
             if waiting.insert(&change.key, change).is_some() {
@@ -158,6 +176,18 @@ impl<S: Store> Facts<S> {
                 None => None,
             };
             let now = current.get(&change.key);
+            // A canvas that this reader cannot read is not saved over: a newer format or a damaged one may hold what
+            // this reader does not know, and a new version over it would silently replace it.
+            if let Some(record) = now
+                && change.set.value.is_some()
+                && record.fact.value["_artifact"]["body"].get("canvas").is_some()
+                && let Some(Err(problem)) = Artifact::read(&record.fact)
+            {
+                return Err(Error::Invalid(format!(
+                    "`{}` is a canvas that this reader cannot read: {problem}. It was not changed, and nothing was saved over it",
+                    change.key
+                )));
+            }
             let links = links.map(|links| match now {
                 Some(now) => names.as_spelled(links, &now.fact.rests_on),
                 None => links,

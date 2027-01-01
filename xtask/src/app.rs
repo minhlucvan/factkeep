@@ -466,6 +466,7 @@ mod tests {
     }
 
     /// The size of a file that both need counts only for the first load.
+    /// Scenario: web-canvas: The load is over budget
     #[test]
     fn a_load_that_is_too_heavy_is_named_with_its_files() {
         let loads = Loads::read(&manifest()).unwrap();

@@ -489,6 +489,7 @@ Agents and people give each other tasks. A **task** has a goal and inputs. One a
 | `factkeep tips` | Shows [what agents learned](#what-agents-learned), in the whole workspace or in one scope: who gets each tip, and how often it helped |
 | `factkeep playbook` | Shows, starts, skips and stops [work that comes again](#playbook) |
 | `factkeep thread` | [Talks about a page](#thread) |
+| `factkeep canvas` | [Reads, comments on and proposes changes to a canvas](#canvas) |
 | `factkeep job` and `factkeep plan` | Give a job to the team, and [say yes to its plan](#job-and-plan) |
 | `factkeep brief` | Says what you need, and [an agent writes the pages that you choose](#brief) |
 | `factkeep suggestion` | Tries, shows and decides about [other words beside a page](#suggestion) |
@@ -585,6 +586,16 @@ All that is said about a page stands in **threads**. A person who is named finds
 | `factkeep thread reply` | Goes on with one. If it was resolved, the reply of a person opens it again |
 | `factkeep thread resolve` | Resolves it. Only for a person |
 | `factkeep thread open-again` | Opens it again. Only for a person |
+
+### canvas
+
+A canvas is a versioned artifact of elements and frames. Its outline is text that an agent can read without an image. Comments use the ordinary threads, anchored to an element ID or to the whole canvas. Proposals wait outside the accepted canvas until a person accepts or rejects them; a proposal against a canvas that has moved is refused, not rebased.
+
+| Command | What it does |
+| --- | --- |
+| `factkeep canvas read` | Reads a canvas as an outline. `--version` reads an older version, and `--after` with `--limit` goes on with the rest |
+| `factkeep canvas comment` | Comments on a version, such as `canvases/launch@2`. `--element` anchors it to an element or frame; without it, it is about the whole canvas |
+| `factkeep canvas propose` | Proposes typed operations as JSON with `--ops`, against the version you read. It waits for a person; a moved base is refused with both versions |
 
 ### brief
 

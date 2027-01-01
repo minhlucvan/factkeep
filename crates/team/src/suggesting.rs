@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use factkeep_app::{fits_their_kinds, to_csv};
 use factkeep_contract::{
-    Act, Artifact, Body, Dependency, Evidence, Expected, Fact, FactId, FileRef, HandIn, Key, Kind, Mandate,
-    Message, Record, Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct, TryState,
-    Version, Write, Wrote,
+    Act, Artifact, Body, CanvasProposal, Dependency, Evidence, Expected, Fact, FactId, FileRef, HandIn, Key,
+    Kind, Mandate, Message, Record, Review, SaidOfTry, Status, Store, StoreError, Suggestion, Tried, TryAct,
+    TryState, Version, Write, Wrote,
 };
 use factkeep_core::{
     Approval, NotNow, OnlyPeople, WordEdits, approval, artifacts, asks, asks_the_same, can, judged, once,
@@ -60,6 +60,11 @@ pub(crate) fn only_through(key: &Key) -> String {
         return format!(
             "`{key}` is a space that somebody handed in: read it with `factkeep space show`, and hand in files with \
              `factkeep space hand-in`"
+        );
+    }
+    if is_below(key, CanvasProposal::SCOPE) {
+        return format!(
+            "`{key}` is a canvas proposal: make one with the canvas propose tool, and a person accepts or rejects it"
         );
     }
     format!("`{key}` changes only when someone claims, pushes or answers")
@@ -460,7 +465,7 @@ impl<S: Store> Team<S> {
                 wrong(format!("`{key}` is no folder, so it has no `{path}`: leave out `path`"))
             }
             (Body::Markdown(_) | Body::Html(_) | Body::Table(_), None) => Ok((artifact, None)),
-            (Body::Json(_) | Body::File(_), None) => {
+            (Body::Json(_) | Body::File(_) | Body::Canvas(_), None) => {
                 wrong(format!("`{key}` is no text for people, and only words can be tried"))
             }
         }

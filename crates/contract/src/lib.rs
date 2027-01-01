@@ -8,6 +8,7 @@ mod address;
 mod artifact;
 mod author;
 mod bundle;
+mod canvas;
 mod cell;
 mod changed;
 mod collection;
@@ -54,6 +55,10 @@ pub use author::{Author, MAX_NAME};
 pub use bundle::{
     AnswerFact, AppPart, Bundle, BundlePage, Event, GivenAnswer, GivenFact, Harness, Mark, Marks, On,
     Question, RuleYes, Tool, ToolAnswer, ToolRequest, Trigger,
+};
+pub use canvas::{
+    Canvas, CanvasAt, CanvasElement, CanvasKind, CanvasOp, CanvasPoint, CanvasProposal, CanvasProposalAct,
+    CanvasProposalDecision, CanvasProposalStatus, CanvasShape,
 };
 pub use cell::{Cell, CellAt, CellBlock, CellValue, InvalidCell, sheet_in_address};
 pub use collection::{

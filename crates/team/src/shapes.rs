@@ -17,6 +17,7 @@ use serde_json::Value;
 use crate::files::Hash;
 
 mod briefs;
+mod canvas;
 mod collections;
 mod deciding;
 mod following;
@@ -38,6 +39,13 @@ mod views;
 
 pub use briefs::{
     AskBrief, BriefAsk, BriefIs, BriefShown, Briefs, ChangeBrief, DropBrief, SuggestPages, WriteBrief,
+};
+pub use canvas::{
+    ActivityAgent, ApproveCanvasPage, ApprovedPage, CanvasActivity, CanvasActivityAsk, CanvasEntry,
+    CanvasEntryKind, CanvasOutlineElement, CanvasPageLink, CanvasPageShown, CanvasPageView,
+    CanvasProposalDone, CanvasProposalShown, CanvasProposals, CanvasProposalsAsk, CanvasShown,
+    CreateCanvasTasks, DecideCanvasProposal, NewCanvasPage, NewPage, ProposeCanvas, ReadCanvas,
+    UndoCanvasProposal, UpdateCanvasPage,
 };
 pub use collections::{
     ChangeCollection, ChangedCollection, CollectionChange, FrameChange, LockedPage, PropertyFit, WorkOut,
@@ -103,8 +111,8 @@ pub use suggestions::{
 };
 
 pub use tasks::{
-    AddResult, ChangeTask, ChangedTask, MoveTask, MovedTask, MyTasks, MyTasksAsk, NewWords, OpenTask,
-    OpenedTask, TaskIs,
+    AddResult, ChangeTask, ChangedTask, GiveCanvas, GivenCanvas, MoveTask, MovedTask, MyTasks, MyTasksAsk,
+    NewWords, OpenTask, OpenedTask, TaskIs,
 };
 pub use threads::{
     AskedAgent, BeginThread, Mentioned, ReplyInThread, Said, SaidInThread, Thread, Threads, ThreadsAsk,

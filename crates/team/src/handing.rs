@@ -4,13 +4,16 @@
 //! it over. Once anybody else wrote there, also one who may hand it over, nothing after that is an order before somebody
 //! hands the page over again. So nobody gives an agent orders in the name of another one.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use factkeep_contract::{
-    Applied, Artifact, Body, BoxSeen, Dependency, Expected, Fact, Follows, Input, Key, PageOrder, Plan,
-    Record, Review, State, Status, Store, Task, Value, Version,
+    Applied, Artifact, At, Body, BoxSeen, CanvasElement, CanvasKind, Dependency, Expected, Fact, Follows,
+    Input, Key, PageOrder, Plan, Record, Review, State, Status, Store, Task, Value, Version,
 };
 use factkeep_core::{OnlyPeople, applied, ticks, with_ticks};
+use serde_json::json;
 
 use crate::asking::is_agent;
 use crate::by_hand::{keep_the_claim, said, written};
@@ -20,8 +23,9 @@ use crate::leaving::{is_trashed, page_in};
 use crate::names::{FOLDER, path_of};
 use crate::planning::last_holder;
 use crate::shapes::{
-    Around, BoxShown, ChangedSince, FollowedPage, GiveTask, Line, Made, Missing, NewWords, NotHere,
-    OrderShown, OrderText, PageAt, PageInside, Push, Role, SawBox, TaskIs, Who, WorkPage,
+    Around, Assign, BoxShown, ChangedSince, FollowedPage, GiveCanvas, GiveTask, GivenCanvas, Line, Made,
+    Missing, NewWords, NotHere, OrderShown, OrderText, PageAt, PageInside, Push, Role, SawBox, TaskIs, Who,
+    WorkPage,
 };
 use crate::team::{ROUNDS, Team, role};
 use crate::{Error, Moved};
@@ -62,6 +66,7 @@ fn ending_of(made: &Value) -> String {
         Some(Body::Html(_)) => ".html".into(),
         Some(Body::Table(_)) => ".csv".into(),
         Some(Body::Json(_)) => ".json".into(),
+        Some(Body::Canvas(_)) => ".json".into(),
         Some(Body::Folder(_)) => FOLDER.into(),
         Some(Body::File(file)) => {
             file.name.rsplit_once('.').map(|(_, ending)| format!(".{ending}")).unwrap_or_default()
@@ -779,5 +784,182 @@ fn told_of_new_words(task: &mut Task, version: Version) {
     keep_the_claim(task, version);
     if let State::Claimed(claim) = &mut task.state {
         claim.words = claim.words.or(Some(version));
+    }
+}
+
+impl<S: Store> Team<S> {
+    /// Gives work from a canvas as an ordinary task. The task pins the canvas at the version that was read, a snapshot
+    /// file of the selection, and each linked fact that the requester may read at its version. Needs `work`, and a person.
+    pub async fn give_canvas(&self, who: &Who, ask: &GiveCanvas) -> Result<GivenCanvas, Error> {
+        self.may(who, Role::Work, "giving work from a canvas")?;
+        if is_agent(who) {
+            return Err(Error::OnlyPeople { agent: who.name.clone(), what: "giving work from a canvas" });
+        }
+        self.refresh().await?;
+        let (key, wanted) = (&ask.canvas.key, ask.canvas.version);
+        let versions = self.history(std::slice::from_ref(key)).await?.concat();
+        let record = versions
+            .iter()
+            .find(|record| record.version == wanted)
+            .ok_or_else(|| Error::NotFound(key.clone()))?;
+        let id = record.id.clone().ok_or_else(|| Error::NotFound(key.clone()))?;
+        if !self.reads_page(who, &id) {
+            return Err(Error::NotFound(key.clone()));
+        }
+        let artifact = Artifact::read(&record.fact)
+            .ok_or_else(|| Error::NotFound(key.clone()))?
+            .map_err(|problem| Error::Invalid(format!("`{key}` cannot be read: {problem}")))?;
+        let Artifact { title, body, .. } = artifact;
+        let Body::Canvas(canvas) = body else {
+            return Err(Error::Invalid(format!("`{key}` is no canvas: only a canvas gives work this way")));
+        };
+
+        // The selection: the named elements and frames, their frames that hold them, and what a chosen frame holds.
+        let elements = &canvas.elements;
+        let by_id: BTreeMap<&str, &CanvasElement> =
+            elements.iter().map(|one| (one.id.as_str(), one)).collect();
+        for chosen in &ask.elements {
+            if !by_id.contains_key(chosen.as_str()) {
+                return Err(Error::Invalid(format!(
+                    "`{chosen}` is not an element or frame of `{key}`: read the canvas first"
+                )));
+            }
+        }
+        let requested: BTreeSet<&str> = ask.elements.iter().map(String::as_str).collect();
+        let mut chosen: BTreeSet<String> = BTreeSet::new();
+        if ask.elements.is_empty() {
+            chosen.extend(elements.iter().map(|one| one.id.clone()));
+        } else {
+            for element in elements {
+                let mut seen = BTreeSet::new();
+                let mut at = Some(element.id.as_str());
+                while let Some(now) = at {
+                    if !seen.insert(now) {
+                        break;
+                    }
+                    if requested.contains(now) {
+                        chosen.insert(element.id.clone());
+                        break;
+                    }
+                    at = by_id.get(now).and_then(|one| one.frame.as_deref());
+                }
+            }
+            let held: Vec<String> = chosen.iter().cloned().collect();
+            for one in held {
+                let mut seen = BTreeSet::new();
+                let mut at = by_id.get(one.as_str()).and_then(|element| element.frame.as_deref());
+                while let Some(now) = at {
+                    if !seen.insert(now) {
+                        break;
+                    }
+                    chosen.insert(now.to_owned());
+                    at = by_id.get(now).and_then(|element| element.frame.as_deref());
+                }
+            }
+        }
+
+        // A card whose fact the requester may not read is left out, key and version and all.
+        let mut needed: Vec<Key> = Vec::new();
+        for element in elements.iter().filter(|one| chosen.contains(&one.id)) {
+            if let CanvasKind::Card { key, version: None } = &element.kind
+                && self.a_fact_for(who, key).is_ok()
+                && !needed.contains(key)
+            {
+                needed.push(key.clone());
+            }
+        }
+        let newest: BTreeMap<Key, Version> = self
+            .store()
+            .get_many(&needed, At::Latest)
+            .await?
+            .into_iter()
+            .flatten()
+            .map(|record| (record.now().clone(), record.version))
+            .collect();
+
+        let mut shown = Vec::new();
+        let mut selected = Vec::new();
+        let mut facts: BTreeMap<Key, Version> = BTreeMap::new();
+        for element in elements {
+            if !chosen.contains(&element.id) {
+                continue;
+            }
+            let mut value =
+                serde_json::to_value(element).map_err(|problem| Error::Invalid(problem.to_string()))?;
+            if let CanvasKind::Card { key, version } = &element.kind {
+                let readable = self.a_fact_for(who, key).is_ok();
+                let pinned = if readable { version.or_else(|| newest.get(key).copied()) } else { None };
+                if let Some(version) = pinned {
+                    facts.insert(key.clone(), version);
+                } else {
+                    value["kind"] = json!({"card": {"readable": false}});
+                }
+            }
+            selected.push(element.id.clone());
+            shown.push(value);
+        }
+        let linked: Vec<Dependency> =
+            facts.into_iter().map(|(key, version)| Dependency::new(key, version)).collect();
+
+        let snapshot = json!({
+            "canvas": {"key": key, "version": wanted, "title": title},
+            "selected": selected,
+            "elements": shown,
+            "linked": linked.iter().map(|one| json!({"key": one.key, "version": one.version})).collect::<Vec<_>>(),
+            "note": "A selection is context, not a wall: an agent key can still read the whole space, and this snapshot is readable by members of the space.",
+        });
+        let bytes =
+            serde_json::to_vec_pretty(&snapshot).map_err(|problem| Error::Invalid(problem.to_string()))?;
+        let encoded = BASE64_STANDARD.encode(&bytes);
+        let snapshot_key = Key::parse(&format!("{key}/snapshots/{}", ask.task.name)).map_err(|problem| {
+            Error::Invalid(format!("the snapshot cannot be named after `{}`: {problem}", ask.task.name))
+        })?;
+        let file = json!({"file": {"name": "snapshot.json", "media": "application/json", "bytes": {"base64": encoded}}});
+        let artifact = json!({"_artifact": {"title": format!("Snapshot of {key} at version {}", wanted.0), "body": file}});
+        let pushed = self
+            .push(
+                who,
+                &Push {
+                    artifacts: vec![Made { key: snapshot_key.clone(), saw: None, artifact }],
+                    ..Push::default()
+                },
+            )
+            .await?;
+        let snapshot = match pushed.written.into_iter().find(|one| one.key == snapshot_key) {
+            Some(one) => one,
+            None => {
+                let record = self
+                    .store()
+                    .get_many(std::slice::from_ref(&snapshot_key), At::Latest)
+                    .await?
+                    .into_iter()
+                    .flatten()
+                    .next()
+                    .ok_or_else(|| Error::Invalid("the snapshot was not written".into()))?;
+                Dependency::new(snapshot_key.clone(), record.version)
+            }
+        };
+
+        let mut task = ask.task.clone();
+        let mut inputs = vec![
+            Input { key: key.clone(), version: Some(wanted), newest: false },
+            Input { key: snapshot.key.clone(), version: Some(snapshot.version), newest: false },
+        ];
+        for one in &linked {
+            if !inputs.iter().any(|input| input.key == one.key) {
+                inputs.push(Input { key: one.key.clone(), version: Some(one.version), newest: false });
+            }
+        }
+        for one in task.inputs.drain(..) {
+            if !inputs.iter().any(|input| input.key == one.key) {
+                inputs.push(one);
+            }
+        }
+        task.inputs = inputs;
+        let made = self.assign(who, &Assign { tasks: vec![task], from: None }).await?;
+        let made =
+            made.tasks.first().cloned().ok_or_else(|| Error::Invalid("the task was not made".into()))?;
+        let task = self.line(&made).await?;
+        Ok(GivenCanvas { task, snapshot, facts: linked })
     }
 }

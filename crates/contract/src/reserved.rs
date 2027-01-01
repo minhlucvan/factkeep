@@ -6,8 +6,8 @@
 use serde_json::Value;
 
 use crate::{
-    Drafted, Folder, HandIn, Key, Lock, Marks, Member, Message, Ruling, Run, Steps, StoreError, Suggestion,
-    Tally, Task, Tip,
+    CanvasProposal, Drafted, Folder, HandIn, Key, Lock, Marks, Member, Message, Ruling, Run, Steps,
+    StoreError, Suggestion, Tally, Task, Tip,
 };
 
 pub(crate) const ARTIFACT: &str = "_artifact";
@@ -23,6 +23,7 @@ pub(crate) const MEMBER: &str = "_member";
 pub(crate) const RULING: &str = "_ruling";
 pub(crate) const TALLY: &str = "_tally";
 pub(crate) const SUGGESTION: &str = "_suggestion";
+pub(crate) const CANVAS_PROPOSAL: &str = "_canvas_proposal";
 pub(crate) const EDGE: &str = "_edge";
 pub(crate) const MESSAGE: &str = "_message";
 pub(crate) const HAND_IN: &str = "_hand_in";
@@ -66,6 +67,7 @@ const VALUES: &[&str] = &[
     RULING,
     TALLY,
     SUGGESTION,
+    CANVAS_PROPOSAL,
     MESSAGE,
     HAND_IN,
     VIEW,
@@ -85,6 +87,7 @@ const PLACES: &[&str] = &[
     Drafted::SCOPE,
     Tally::SCOPE,
     Suggestion::SCOPE,
+    CanvasProposal::SCOPE,
     Message::SCOPE,
     HandIn::SCOPE,
     VIEWS_KEPT,
@@ -119,6 +122,19 @@ pub(crate) fn check(key: &Key, value: &Value) -> Result<(), StoreError> {
     }
     if let Some(problem) = about_mandates(key, value) {
         return Err(StoreError::WrongMandate { key: key.clone(), problem });
+    }
+    let at = CanvasProposal::of(key).is_some();
+    let problem = match (CanvasProposal::read_value(value), at) {
+        (Some(Err(error)), _) => Some(format!("it is not a whole canvas proposal: {error}")),
+        (Some(Ok(_)), false) => {
+            Some(format!("a canvas proposal lies at `{}/<canvas-id>/<agent>/<n>`", CanvasProposal::SCOPE))
+        }
+        (Some(Ok(one)), true) => one.problem(),
+        (None, true) => Some(format!("only a canvas proposal lies here: write `{CANVAS_PROPOSAL}`")),
+        (None, false) => None,
+    };
+    if let Some(problem) = problem {
+        return Err(StoreError::WrongCanvasProposal { key: key.clone(), problem });
     }
     let fields = value.as_object().filter(|fields| fields.len() == 1);
     match fields.and_then(|fields| fields.keys().next()) {
@@ -168,6 +184,7 @@ pub fn belongs_to_tasks(key: &Key) -> bool {
         Member::SCOPE,
         Drafted::SCOPE,
         Suggestion::SCOPE,
+        CanvasProposal::SCOPE,
         Message::SCOPE,
         HandIn::SCOPE,
         Tally::SCOPE,
@@ -258,7 +275,7 @@ pub fn check_move(from: &Key, to: &Key) -> Result<(), StoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Key;
+    use crate::{FactId, Key};
 
     fn key(text: &str) -> Key {
         Key::parse(text).unwrap()
@@ -284,5 +301,30 @@ mod tests {
             assert_eq!(desk_view_name(&key(other)), None, "{other}");
         }
         assert!(is_kept(&page) && belongs_to_tasks(&page), "the team alone writes a desk");
+    }
+
+    #[test]
+    fn a_canvas_proposal_lives_only_in_its_place() {
+        let id = FactId::parse("F1042-K9F2A7QX3M").unwrap();
+        let agent = key("agents/writer");
+        let value = serde_json::json!({"_canvas_proposal": {
+            "canvas": "canvases/launch", "base": 2,
+            "operations": [{"op": "remove", "id": "s1"}],
+            "author": "agents/writer", "status": "pending"
+        }});
+        let at = crate::CanvasProposal::key(&id, &agent, 1);
+        assert!(check(&at, &value).is_ok());
+        for wrong in [
+            key("canvases/launch"),
+            key("sys/canvas-proposals"),
+            key("sys/canvas-proposals/not-an-id/agents/writer/1"),
+            key("sys/canvas-proposals/f1042-k9f2a7qx3m/agents/writer/0"),
+        ] {
+            assert!(matches!(check(&wrong, &value), Err(StoreError::WrongCanvasProposal { .. })), "{wrong}");
+        }
+        assert!(matches!(
+            check(&at, &serde_json::json!({"_canvas_proposal": {"canvas": "canvases/launch"}})),
+            Err(StoreError::WrongCanvasProposal { .. })
+        ));
     }
 }

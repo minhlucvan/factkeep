@@ -32,7 +32,7 @@ pub fn weight(body: &Body) -> u64 {
         Body::Markdown(text) => text.len() as u64,
         // Its size and its hash are shown beside each path.
         Body::Folder(files) => files.keys().map(|path| 3 * ROW + path.len() as u64).sum(),
-        Body::Html(_) | Body::File(_) => 0,
+        Body::Html(_) | Body::File(_) | Body::Canvas(_) => 0,
     }
 }
 

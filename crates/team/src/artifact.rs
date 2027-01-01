@@ -44,6 +44,10 @@ pub(crate) fn lay(body: Body) -> Result<Laid, String> {
         Body::Html(page) => text(".html", page),
         Body::Table(table) => text(".csv", to_csv(&table)),
         Body::Json(value) => text(".json", format!("{value:#}\n")),
+        Body::Canvas(canvas) => {
+            let words = serde_json::to_string_pretty(&canvas).map_err(|error| error.to_string())?;
+            text(".json", words)
+        }
         Body::File(File { name, bytes, .. }) => {
             let source = match bytes {
                 Bytes::Outside { sha256, size } => outside(sha256, size)?,

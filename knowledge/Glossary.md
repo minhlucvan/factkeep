@@ -31,6 +31,9 @@ One word for each thing, in code, specs and talk.
 | Mandate | A yes that a person gives ahead of time: which changes count at once, after which checks, and until when | |
 | Accepted | Taken over under a mandate. No person looked at it, so it is not approved | |
 | Artifact | A document, page, table, data, file or folder made from facts. It is a fact itself | work, output |
+| Canvas | A versioned artifact of elements, frames and references, with stable element IDs. Elements are not facts. A canvas has no chat and no public link | board, whiteboard |
+| Canvas proposal | A typed change to a canvas that waits for a person's yes. It stands outside the accepted canvas versions; a moved base is refused, not rebased | suggestion, draft |
+| Canvas snapshot | A file with the selected canvas elements and the linked facts the requester may read, carried as a task input. A selection is context, not a wall: a member of the space may read it, another space may not | image |
 | Collection | The pages below one key, shown together with their properties | database, folder view |
 | Property | A field in the front matter of a page | attribute, metadata |
 | View | One way to look at a collection: how it is drawn, with its conditions, order and groups | |

@@ -68,6 +68,7 @@ fn lines(body: &Body) -> Vec<String> {
             &text
         }
         Body::File(file) => return vec![file.name.clone()],
+        Body::Canvas(_) => return Vec::new(),
         body => body,
     };
     let mut lines = Vec::new();

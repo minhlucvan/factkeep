@@ -22,6 +22,10 @@ pub fn covered(root: &Path) -> io::Result<Vec<Finding>> {
     for file in notes::files(&root.join("crates"), "rs")? {
         tested.extend(marked(&std::fs::read_to_string(file)?));
     }
+    // The build's own checks are tests too: a budget or a guard can be the test of a scenario.
+    for file in notes::files(&root.join("xtask/src"), "rs")? {
+        tested.extend(marked(&std::fs::read_to_string(file)?));
+    }
     for test in web::tests(root)? {
         tested.extend(marked(&test));
     }

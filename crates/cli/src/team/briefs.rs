@@ -119,11 +119,15 @@ pub fn thread(command: ThreadCommand, desktop: &Desktop) -> Result<Said, Problem
             let _ = writeln!(said, "{} open, {} resolved", all.open, all.resolved);
             Said::new(said, json!(all))
         }
-        ThreadCommand::Begin { page: Source { key, version }, text, quote, names } => {
+        ThreadCommand::Begin { page: Source { key, version }, text, quote, element, names } => {
             let saw = version.ok_or_else(|| {
                 Error::Invalid(format!("say which version of `{key}` you read, such as {key}@3"))
             })?;
-            let at = quote.map(|quote| Place::Passage { quote, before: String::new(), after: String::new() });
+            let at = if let Some(element) = element {
+                Some(Place::Element(element))
+            } else {
+                quote.map(|quote| Place::Passage { quote, before: String::new(), after: String::new() })
+            };
             let ask = BeginThread { id: None, key: Some(key), saw, text, at, mentions: names, shown: None };
             said(&desktop.office_to_write()?.begin_thread(&ask)?)
         }
@@ -155,7 +159,9 @@ fn one(thread: &Thread) -> String {
     let Version(about) = thread.about;
     let is = thread.resolved.as_ref().map(|by| format!(", resolved by {}", visible(&by.by)));
     let mut text = format!("{}  about version {about}{}\n", thread.thread, is.unwrap_or_default());
-    if let Some(Place::Passage { quote, .. }) = &thread.at {
+    if let Some(Place::Element(id)) = &thread.at {
+        let _ = writeln!(text, "  on the part “{}”", visible(id));
+    } else if let Some(Place::Passage { quote, .. }) = &thread.at {
         let _ = writeln!(text, "  on “{}”", visible(quote));
     }
     for said in &thread.said {
