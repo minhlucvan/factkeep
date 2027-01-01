@@ -7,7 +7,7 @@ use crate::keys::origin;
 pub fn sign_in(server: &Server, key: &str) -> String {
     let answer =
         server.ask("POST", "/sign-in", &origin(&server.address), format!("key={key}").as_bytes()).is(303);
-    assert_eq!(answer.header("location"), Some("/today"));
+    assert_eq!(answer.header("location"), Some("/home"));
     let cookie = answer.header("set-cookie").unwrap();
     for part in ["HttpOnly", "SameSite=Strict", "Path=/"] {
         assert!(cookie.contains(part), "{cookie}");
@@ -103,8 +103,8 @@ fn signing_in_leads_to_the_page_that_was_opened() {
         assert_eq!(wanted(&no_person), leads);
         assert!(!wrong.contains("fk_0") && !no_person.contains(&agent));
         let answer = enter(&server, leads, &key).is(303);
-        // Whoever asked for no page in particular begins with their day.
-        let there = if leads == "/" { "/today" } else { leads };
+        // Whoever asked for no page in particular begins at Home.
+        let there = if leads == "/" { "/home" } else { leads };
         assert_eq!(answer.header("location"), Some(there));
         assert!(!answer.head.contains(&key), "{}", answer.head);
         let cookie = answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
@@ -167,7 +167,7 @@ fn signing_in_leads_to_no_foreign_place() {
         "",
     ] {
         let answer = enter(&server, to, &key).is(303);
-        assert_eq!(answer.header("location"), Some("/today"), "{to:?}");
+        assert_eq!(answer.header("location"), Some("/home"), "{to:?}");
         assert!(
             answer.head.matches("et-cookie").count() + answer.head.matches("et-Cookie").count() == 1,
             "{to:?}"

@@ -26,7 +26,7 @@ use crate::keys::{KeyLine, hash};
 use crate::page::{bare, read_form};
 use crate::refused::Refused;
 use crate::web::{escaped, send};
-use crate::{Server, body, start};
+use crate::{Server, body};
 
 /// How long the link for the first space works.
 const LINK_MINUTES: i64 = 10;
@@ -151,12 +151,10 @@ pub(crate) async fn make(State(server): State<Arc<Server>>, request: Request) ->
     // `None` in it stands for a key that ended meanwhile, and here none was needed.
     let Some(Some((line, secret))) = server.blocking(make).await? else { return Ok(gone()) };
     let place = place(&line.workspace);
-    let address = address(&server, &headers, &line.workspace);
     let page = [
         ("{person}", line.name.as_str()),
         ("{key}", &secret),
         ("{place}", &place),
-        ("{admin}", &start::admin(&address, space.trim())),
         // What a person typed comes last, so nothing in it is taken for a place to fill.
         ("{space}", space.trim()),
     ];

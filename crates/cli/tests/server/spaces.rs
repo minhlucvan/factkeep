@@ -108,6 +108,7 @@ fn write(server: &Server, cookie: &str, path: &str, fact: &str) -> Answer {
 }
 
 /// Scenario: spaces: Someone begins
+/// Scenario: first-day: A space made in a browser opens Home
 #[test]
 fn the_first_space_is_made_in_the_browser() {
     let new = New::start();
@@ -122,7 +123,8 @@ fn the_first_space_is_made_in_the_browser() {
     let done = new.send(new.code(), "Zoë Đặng", "Larkmoor <b>Seeds</b>").is(200);
     let (page, cookie) = (done.text(), cookie(&done));
     let key = key(&page);
-    assert!(page.contains("people/zoe-dang") && page.contains("factkeep start admin"), "{page}");
+    assert!(page.contains("people/zoe-dang") && page.contains("id=\"key\""), "{page}");
+    assert!(!page.contains("factkeep start admin") && !page.contains("Open Claude"), "{page}");
     assert!(page.contains("Larkmoor &lt;b&gt;Seeds") && !page.contains("<b>"), "{page}");
 
     let me = get(&new.server, &cookie, "/v1/me").is(200).json();
@@ -133,8 +135,10 @@ fn the_first_space_is_made_in_the_browser() {
     assert_eq!(new.server.with(&key, "GET", "/v1/me", b"").is(200).json()["workspace"], space);
     assert!(page.contains(&format!("/s/{space}")), "{page}");
     get(&new.server, &cookie, &format!("/s/{space}/")).is(200);
-    // The next thing that they need is the box for the code of admin, which is on the page of a new space.
-    assert!(page.contains(&format!("name=\"to\" value=\"/s/{space}/pages\"")), "{page}");
+    // The next thing that they need is the open space, and Home is where it leads.
+    assert!(page.contains(&format!("name=\"to\" value=\"/s/{space}/home\"")), "{page}");
+    let opened = sign_in(&new.server, None, &key, &format!("/s/{space}/home")).is(303);
+    assert_eq!(opened.header("location"), Some(&*format!("/s/{space}/home")));
 
     // Neither the key nor the code is anywhere else.
     let log = new.server.log.lock().unwrap().join("\n");
@@ -144,6 +148,7 @@ fn the_first_space_is_made_in_the_browser() {
 }
 
 /// Scenario: spaces: The link is used again
+/// Scenario: first-day: A bad name makes no space
 #[test]
 fn the_link_works_once() {
     let mut new = New::start();
@@ -328,7 +333,7 @@ fn a_refusal_does_not_say_whether_there_is_a_space() {
     }
     server.with(&agent, "GET", "/s/acme/v1/me", b"").is(200);
     let page = sign_in(&server, None, &person, "/s/beta/w/reports/may").is(303);
-    assert_eq!(page.header("location"), Some("/s/acme/today"), "the key opens another space than the link");
+    assert_eq!(page.header("location"), Some("/s/acme/home"), "the key opens another space than the link");
 }
 
 /// Scenario: spaces: Someone makes a second space

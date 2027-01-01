@@ -1,0 +1,97 @@
+import type { HandIns, Places as Answer, Today as Day } from "../../client/shapes.ts";
+import { Sign } from "../../design/signs.tsx";
+import { Page, Waiting, addressOf, isApart } from "../frame/index.tsx";
+import { LOOKS, lookOf } from "../looks.ts";
+import { useNewPage } from "../new-page.tsx";
+import { HAND_INS, TODAY, placesIn } from "../questions.ts";
+import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { waitsForMe } from "../waits.ts";
+import { many, nameOf, namesIn } from "../words.ts";
+import "./home.css";
+
+/** So many pages stand at Home before the side list has the rest. */
+const MOST = 8;
+
+const hello = (now: Date): string => (now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening");
+
+/** What a person sees first: a way to write, their pages, and only what waits when something does. */
+export function Home() {
+  const { me } = useSpace();
+  const { link } = useGoing();
+  const open = useNewPage();
+  const { value, why } = useAnswer<Answer>(placesIn(""));
+  const { value: day } = useAnswer<Day>(TODAY);
+  const decides = me.role === "approve" || me.role === "manage";
+  const { value: handed } = useAnswer<HandIns>(decides ? HAND_INS : null);
+  const waiting = day ? waitsForMe(day, decides, handed?.hand_ins) : 0;
+  const pages = (value?.places ?? []).filter(({ key }) => !isApart(key));
+  const nameOfPlace = namesIn(value?.places ?? []);
+  const shown = pages.slice(0, MOST);
+  const isNew = pages.length === 0;
+  const write = () => open?.("", { isAtOnce: true });
+  return (
+    <Page look={LOOKS.home} title="Home" short="Home">
+      <div className="home" data-home>
+        {waiting > 0 && (
+          <section className="home-waits" aria-label="Waiting for you">
+            <p>
+              <b>{waiting === 1 ? "1 thing waits for you." : `${waiting} things wait for you.`}</b>
+            </p>
+            <a className="button line" {...link("/today")}>
+              Open Today
+            </a>
+          </section>
+        )}
+        <section className="home-hello">
+          <h2>{isNew ? "Welcome to Factkeep" : `${hello(new Date())}, ${nameOf(me.name)}`}</h2>
+          <p className="lead">{isNew ? "Write anything here. It saves as you go, and every version is kept." : "Pick up where you left off, or start something new."}</p>
+          {open && (
+            <div className="home-acts">
+              <button type="button" className="button main" onClick={write}>
+                Write a page
+              </button>
+            </div>
+          )}
+        </section>
+        {!value ? (
+          <Waiting why={why} />
+        ) : isNew ? (
+          <section className="home-pages" aria-labelledby="home-start">
+            <h2 id="home-start">Get started</h2>
+            <p className="home-quiet">Nothing else is needed. When you want more, you can add it later.</p>
+            <a className="home-way" {...link("/marketplace")}>
+              <Sign name="agent" />
+              <span>
+                <b>Add an assistant</b>
+                <span className="soft">Optional. It reads your pages and suggests. Nothing changes without your yes.</span>
+              </span>
+            </a>
+          </section>
+        ) : (
+          <>
+            <section className="home-pages" aria-labelledby="home-pages">
+              <h2 id="home-pages">Your pages</h2>
+              <ul className="home-list">
+                {shown.map(({ key, page, below }) => (
+                  <li key={key}>
+                    <a className="home-page" {...link(addressOf(key, page))}>
+                      <Sign name={lookOf(key, page).sign} />
+                      <bdi>{nameOfPlace(key)}</bdi>
+                      {below > 0 && <span className="soft small">{many(below, "page")}</span>}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              {pages.length > shown.length && <p className="home-quiet">{`${pages.length - shown.length} more are in the side list.`}</p>}
+            </section>
+            <p className="home-quiet">
+              Want a hand? <a {...link("/marketplace")}>Add an assistant</a> — optional, whenever you want.
+            </p>
+          </>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+export default Home;

@@ -31,7 +31,7 @@ fn a_window_signs_in_once_with_a_code() {
     let elsewhere = [("Origin", "https://evil.example")];
     assert!(server.ask("POST", "/sign-in", &elsewhere, form.as_bytes()).header("set-cookie").is_none());
     let answer = enter(server, &code).is(303);
-    assert_eq!(answer.header("location"), Some("/today"));
+    assert_eq!(answer.header("location"), Some("/home"));
     let cookie = answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
     assert_eq!(get(server, &cookie, "/v1/me").is(200).json()["name"], "people/ana");
     assert!(enter(server, &code).is(200).header("set-cookie").is_none(), "it works once");
@@ -83,7 +83,7 @@ fn a_window_opens_the_spaces_of_its_person_only() {
         folder,
     ]);
     let answer = enter(server, &code(&space)).is(303);
-    assert_eq!(answer.header("location"), Some(&*format!("{}/today", space.place)));
+    assert_eq!(answer.header("location"), Some(&*format!("{}/home", space.place)));
     let cookie = answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
     let spaces = get(server, &cookie, "/v1/spaces").is(200).json();
     let mut addresses: Vec<_> = spaces["spaces"]

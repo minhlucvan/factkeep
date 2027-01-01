@@ -1,0 +1,69 @@
+# Spec Delta
+
+## Purpose
+
+First open and every day in a personal space: the space already exists, Home is where a person writes and continues, and the frame stays calm until a team, an assistant or a folder is asked for.
+
+## ADDED Requirements
+
+### Requirement: The first open is already a space
+On a computer where the desktop app has never run, opening the app SHALL make one local space, sign the window in, and show Home. It MUST NOT ask for a folder, a name, a terminal, a code, a key, an agent or a checklist before the person can write. On every later start it SHALL show the same space and still ask for none of these.
+
+#### Scenario: The first open asks nothing
+- **GIVEN** a clean data folder of the desktop app, and no `factkeep` on `PATH`
+- **WHEN** the app is opened
+- **THEN** the window shows Home in a local space, and no folder chooser, form, terminal prompt, code field, key or setup checklist appears
+
+#### Scenario: A returning window lands on Home
+- **GIVEN** a local space that holds a page
+- **WHEN** the app is opened again
+- **THEN** the window is at Home, the page is still there, and no setup is shown
+
+### Requirement: A space made in a browser opens Home without an agent step
+After a person makes the first space in a browser, the ready page SHALL show that the space is ready, the key once, and one button to open the space. It MUST NOT show an admin prompt, a code or a folder instruction. Signing in with the key SHALL lead to Home.
+
+#### Scenario: A space made in a browser opens Home
+- **GIVEN** a server with no space and its first-space link
+- **WHEN** a person sends a name and a space name to `/begin`, and signs in with the key the page showed
+- **THEN** the answer has no admin prompt or code, and the sign-in leads to the space's Home
+
+#### Scenario: A bad name makes no space
+- **GIVEN** the first-space link
+- **WHEN** the form sends a name with no usable letters
+- **THEN** the answer says what is wrong beside the form, and no space is made
+
+### Requirement: Home is where a person writes and continues
+Home SHALL offer one action that makes a page and opens it for writing, and SHALL list the person's own pages and folders. It SHALL show what waits for the person only when at least one thing waits, and MUST link to Today then. A person who may only read MUST see no writing action.
+
+#### Scenario: Home offers a page and lists the pages
+- **GIVEN** a personal space with a page titled “Prices”
+- **WHEN** Home is opened
+- **THEN** it has a “Write a page” action and lists “Prices”, with no waiting section when nothing waits
+
+#### Scenario: What waits shows only when something waits
+- **GIVEN** Home and two things waiting for the person
+- **WHEN** Home is opened
+- **THEN** Home says that two things wait and links to Today
+
+#### Scenario: Someone who may only read
+- **GIVEN** a person who may only read
+- **WHEN** Home is opened
+- **THEN** there is no “Write a page” action, and the pages are still listed
+
+### Requirement: A personal space has a calm frame
+A space with one person, no assistant other than the built-in `agents/admin`, and no connected folder SHALL show a calm side list and space page: no Team or Company groups, no four-step “Set up” checklist, no “Set up this space” link and no list of who is here. A space with another member, an added assistant or a connected folder SHALL keep those as before.
+
+#### Scenario: A personal space has a calm side list
+- **GIVEN** a personal space
+- **WHEN** the side list is drawn
+- **THEN** it has Home, Today, Graph, the pages and Settings, and no Members, Tasks, Journal, Handbook, Policies or Mandates, and no setup checklist
+
+#### Scenario: A team space keeps its frame
+- **GIVEN** a space with another person or an added assistant
+- **WHEN** the side list and the space page are drawn
+- **THEN** Members, Tasks and Journal stand at the side, the Company pages are reachable, and the setup checklist is unchanged
+
+#### Scenario: A page in a personal space carries no draft or approval line
+- **GIVEN** a personal space, and a page that its one person wrote
+- **WHEN** the page is open
+- **THEN** no “Draft, only you wrote here”, no “Nobody has approved it yet” and no “Approve” button stand below its title

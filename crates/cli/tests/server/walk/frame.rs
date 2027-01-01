@@ -213,7 +213,7 @@ fn the_frame_says_what_each_thing_is() {
         "link \"Graph\"",
         "heading \"Spaces\" level=2",
         "button \"Pages in Teas\" expanded=true",
-        "button \"New page in Spaces\"",
+        "button \"New page in Pages\"",
         "heading \"Company\" level=2",
         "heading \"Team\" level=2",
         "link \"Members\"",
@@ -312,7 +312,7 @@ fn the_keyboard_never_gets_lost() {
         "New page",
         "Today",
         "Graph",
-        "New page in Spaces",
+        "New page in Pages",
         "Pages in Teas",
         "Teas",
         "More for Teas",
@@ -1218,7 +1218,7 @@ fn forty_agents_push_nothing_away() {
     assert_eq!(lefts[0], lefts[1]);
     has(&tab.browser.heard(), "heading \"Pages\"");
     sized(&mut tab.browser, 1130, 900);
-    // The first places stand directly below "Spaces", as in the design. A few of them begin open, and can be closed.
+    // The first places stand directly below "Pages", as in the design. A few of them begin open, and can be closed.
     let first =
         "[...document.querySelectorAll('#side li > .row:not(:has(.deep)) a')].map((it) => it.innerText)";
     tab.go("/pages", &format!("{first}.length === 5 && document.querySelector('#side .deep')"));

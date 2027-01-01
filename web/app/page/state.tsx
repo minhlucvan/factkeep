@@ -29,6 +29,8 @@ type Own = {
   work?: { key: string; title: string } | undefined;
   /** What people call these, by key. */
   called?: Readonly<Record<string, string>> | undefined;
+  /** The space has one person and no assistant, so a page of one's own asks for no approval. */
+  personal?: boolean;
 };
 
 /** Who wrote the words that stand there. Whoever asks for the trash or for the way back adds a version with the same words,
@@ -43,19 +45,23 @@ function writerOf({ by, asks, approved, version, history }: Page): Author | unde
 
 /** The one line below a title: how the page stands, who wrote it, and where it is kept. What needs an answer has a box of
  * its own below the line. */
-export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, isWork = false, signed, called = {} }: Own) {
+export function State({ page, stands, me, decides, onApprove, work, isList = false, isSaid = false, isWork = false, signed, called = {}, personal = false }: Own) {
   const { from_file: file } = page;
   const by = writerOf(page);
   const agent = by?.agent && isAgent(by.agent) ? by.agent : undefined;
   const isOld = page.version !== page.newest;
   const isUnwritten = (isList || page.work !== undefined) && page.version === 0;
   const isQuiet = isUnwritten || (isSaid && !page.trashed) || (isWork && !signed && stands === "nothing" && !page.trashed);
+  // In a space with one person and no assistant, a page of one's own is no draft waiting for a yes. Approvals stay where
+  // an assistant or a team asks for them.
+  const isOwn = personal && !page.asks && !agent && !work && !page.approved && !isOld && !page.trashed && page.version > 0;
+  if (isOwn && !page.kind && !file) return null;
   if (isQuiet && !page.kind && !work && !file && !agent && !page.asks) return null;
   return (
     <div className="state">
       {page.kind && <OfKind kind={page.kind} />}
-      {!isOld && !isQuiet && <Standing {...{ page, stands, me, decides, signed, called }} />}
-      {!isOld && !page.trashed && !isWork && stands === "nothing" && page.version > 0 && onApprove && (
+      {!isOld && !isQuiet && !isOwn && <Standing {...{ page, stands, me, decides, signed, called }} />}
+      {!isOld && !isOwn && !page.trashed && !isWork && stands === "nothing" && page.version > 0 && onApprove && (
         <button type="button" className="lk" onClick={onApprove}>
           Approve
         </button>

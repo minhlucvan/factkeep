@@ -207,15 +207,16 @@ impl Drop for Place {
 const SEEN: &str = "for (let i = 0; i < 200 && !document.body.innerText.includes('New page'); i++) await new Promise(r => setTimeout(r, 50));";
 
 /// Scenario: desktop-app: A later start
+/// Scenario: first-day: A returning window lands on Home
 #[test]
 #[ignore = "needs the packed app"]
 fn a_packed_app_shows_the_space_and_stays_signed_in() {
     let place = Place::new("shows");
     let script = format!(
-        "{SEEN} const me = await fetch('/v1/me'); return [me.status, document.body.innerText.includes('New page'), document.cookie, location.origin].join(' ')"
+        "{SEEN} const me = await fetch('/v1/me'); return [me.status, location.pathname, document.body.innerText.includes('New page'), document.cookie, location.origin].join(' ')"
     );
     let first = place.run(&script, &[]);
-    assert!(first.starts_with("200 true  http://127.0.0.1:"), "{first}");
+    assert!(first.starts_with("200 /home true  http://127.0.0.1:"), "{first}");
     assert_eq!(place.run(&script, &[]), first, "a later start has the same address, and asks for no key");
 }
 
@@ -282,16 +283,17 @@ const ASKS: &str =
     r#"{"tasks":[{"name":"peas","title":"Count the peas","goal":"One number","for":"agents/reporter"}]}"#;
 
 /// Scenario: desktop-app: The first start
+/// Scenario: first-day: The first open asks nothing
 #[test]
 #[ignore = "needs the packed app"]
-fn a_first_start_asks_for_a_folder_and_shows_the_page_that_makes_a_space() {
+fn a_first_start_makes_a_space_and_shows_home() {
     let place = Place::empty("first");
-    let script = "for (let i = 0; i < 200 && !document.querySelector('[name=code]')?.value; i++) await new Promise(r => setTimeout(r, 50));
-        return [document.querySelector('[name=space]').value, document.querySelector('[name=code]').value.length > 20].join('|')";
-    let told = place.run(script, &[("FACTKEEP_TRIAL_ANSWERS", "folder=/work/Fernhill & Sons")]);
-    assert_eq!(told, "Fernhill & Sons|true");
-    // Whoever chooses none writes the name on the page.
-    assert_eq!(place.run(script, &[]), "|true");
+    let script = "for (let i = 0; i < 400 && !document.querySelector('[data-home]'); i++) await new Promise(r => setTimeout(r, 50));
+        return [location.pathname, !!document.querySelector('[data-home]'), document.body.innerText.includes('Welcome to Factkeep'),
+            !!document.querySelector('[name=code]'), !!document.querySelector('.steps'), document.body.innerText.includes('Set up ')].join('|')";
+    assert_eq!(place.run(script, &[]), "/home|true|true|false|false|false");
+    let workspaces = fs::read_dir(place.folder().join("workspaces")).unwrap().count();
+    assert_eq!(workspaces, 1, "the app made one local space");
     assert!(!place.read("data/server.log").contains("/begin#"), "the link stays in no file");
 }
 

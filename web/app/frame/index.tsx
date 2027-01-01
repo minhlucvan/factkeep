@@ -9,4 +9,5 @@ export { addressOf, Company, isApart, wayTo } from "./places.tsx";
 export { usePlaceActs, usePlaceMenu, writeTitle } from "./place-menu.tsx";
 export { footOf, movedSays, placeItems, putInto, targetsFor, type OnePlace } from "./place-items.ts";
 export { NewSpace } from "./account.tsx";
+export { isPersonalSpace, usePersonalSpace } from "./personal.ts";
 export { SignOut, useSignOut } from "./me.tsx";

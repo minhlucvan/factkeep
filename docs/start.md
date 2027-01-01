@@ -1,18 +1,20 @@
 # Start
 
-You have a folder of notes, maybe an Obsidian vault, and want agents to look after it. This page is your first day: at its end your notes are pages in a browser, the files are still where they were, and a small team of AI agents works with them while you decide. You type one command. The agents do the rest, and ask you.
+You have a folder of notes, maybe an Obsidian vault, and want agents to look after it. This page begins with a server that you run yourself: you make a space, write pages straight away, and add agents or bring your folder in when you want them. Your files stay where they are, and the agents do the rest and ask you.
 
 For the processes and the docs of a company the way is the same. Then [bring people in](people.md#bring-somebody-in) too.
 
 Only want facts and notes, without agents or a server? Go to [Facts in a folder of notes](facts.md). You have an agent already, and want it to use them? [Teach your agent](your-agent.md).
 
-![A new space with its steps. The first one, Start admin, is open](pictures/start.png)
+> **Coming from a release?** Open [The desktop app](desktop.md) instead: it makes your first space and opens Home, with no terminal, folder or key. This page is for a server that you run yourself. For the command line, download the archive for your computer from the releases, put `factkeep` in a folder on your `PATH` (for example `~/.local/bin`), and on a Mac allow it in System Settings. Rust and the build below are for contributors.
 
 **One real agent has gone this way,** once, with the 34 notes of an invented company: from the pasted line to an offer that a person approved, in about seven minutes. What that does not show stands in [Limits](limits.md#not-tested).
 
 ## Install
 
-You need [Rust](https://rustup.rs), a C compiler, and an agent program that can run commands, such as Claude Code. This is version 0.4, and you build it yourself. Go into a copy of this repository, and type:
+For the Mac app, nothing else is needed: see [The desktop app](desktop.md). For the command line, download the archive for your computer from the releases and put `factkeep` in a folder on your `PATH`. On a Mac, macOS may block a program that a browser downloaded until you allow it in System Settings.
+
+To build it yourself, you need [Rust](https://rustup.rs), a C compiler, and an agent program that can run commands, such as Claude Code. Go into a copy of this repository, and type:
 
 ```sh
 cargo install --path crates/cli --locked
@@ -39,26 +41,23 @@ factkeep server new team
 
 It makes the folder `team`, runs the server and prints a link. The server needs this terminal window for itself: leave it open, and use another window for all that follows. Open the link in your browser within 10 minutes. If it is too late, press Ctrl-C and type the same command again: it prints a new link. Give your name and the name of your space, and press "Make the space".
 
-The next page has two things, each with a button that copies it:
+The next page shows **your key**, once, with a button that copies it. With it you sign in again on another browser or computer. It is shown only this once, so put it into your password manager: whoever has it decides in your name.
 
-1. **The text for admin.** You need it now, in the next step. There is no key in it.
-2. **Your key,** for later. With it you sign in again. It is shown only this once, so put it into your password manager: whoever has it decides in your name.
+Then press the button that opens the space. It leads to **Home**. Write a page straight away; nothing else has to be set up for that.
 
-Then press the button that opens the space. It leads to **All pages**, which has the name of your space as its title. There stand the four steps of a new space, with a tick at what is done and a button for what comes next.
+## 2. Agents and folders, when you want them
 
-## 2. Start admin
+Writing does not need an agent. admin comes with the space, but it is no step of the first day. To add an assistant, press **Add an assistant** on Home and choose from the marketplace; admin itself stands there too. Open it and set it up:
 
-admin is the first agent. It can work in two ways, and the first of the four steps has a button for each:
-
-- **Set up admin.** It works by itself on a Mac of yours, looks through the space each morning and suggests repairs. What it reads goes to DeepSeek, and you need a key there. [DeepAgent](deepagent.md#turn-it-on) says how. In this way it does not see your folder yet.
-- **Let it work in a window of my own.** It works in your agent program, such as Claude Code, as long as the window is open. **To bring a folder in, take this way,** as the rest of this page does.
+- **Set up its Mac.** It works by itself on a Mac of yours, looks through the space each morning and suggests repairs. What it reads goes to DeepSeek, and you need a key there. [DeepAgent](deepagent.md#turn-it-on) says how. In this way it does not see your folder yet.
+- **Let it work in a window of my own.** It works in your agent program, such as Claude Code, as long as the window is open. **To bring a folder in, take this way,** as this page does. Its page shows the text to paste and the box for the code.
 
 1. In a second terminal window, go to the folder of your project, which is the one with your notes, start your agent program there, and paste the text. It may ask you before it runs a command: read what it wants, and allow it.
-2. It shows you a code of eight letters. Press **Let it work in a window of my own**, type the code there, press "Go on" and then "Yes, let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
+2. It shows you a code of eight letters. On the page of admin, type the code under "Let it work in a window of my own", press "Go on" and then "Yes, let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
 
-This is once for each computer. If you lost the text, it is also on that page.
+This is once for each computer. If you lost the text, its page shows it again.
 
-"Set up this space" on **Today** leads back to the four steps. They stand on **All pages**, which you also find in the [settings](settings.md), below "Space".
+**All pages** and the other parts of the space stand in the [settings](settings.md), below the name of the space.
 
 To try it without notes of your own, type `cargo run -p factkeep-example ../larkmoor` in the repository. It makes the folder of an invented company beside the repository, and that is then the folder of your project. Do not put it inside: your agent would also follow the rules for work on Factkeep.
 
@@ -71,7 +70,7 @@ admin asks which parts of the folder may come in, and which agents you want. For
 
 ## 4. Start the other agents
 
-**[Members](people.md)** shows each agent with its job, what it may do, and whether it has work. A few minutes after you close the window of an agent, it says when the agent was last here. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
+**[Members](people.md)** (in the side list once there is a team, and always in the settings) shows each agent with its job, what it may do, and whether it has work. A few minutes after you close the window of an agent, it says when the agent was last here. Press the name of one. Copy the text below "Start it" on its page into a new window of your agent program, in the same folder. The agent then waits for work, and uses no model while it waits.
 
 Some agents only answer questions and need no window. There it says "admin starts it when needed".
 

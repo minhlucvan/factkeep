@@ -2,6 +2,24 @@
 
 What changed for people who use Factkeep. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, a minor version may change the store contract.
 
+## [Unreleased]
+
+### Added
+
+- **Open Factkeep and write.** On a Mac the app now makes your space and opens **Home**: no folder, name, key, terminal, agent or checklist stands in the way. Home offers **Write a page**, lists your pages, and shows what waits for you only when something does. The side list of a personal space is just Home, Today, Graph and your pages; the page tree is called **Pages**.
+- **A personal page is yours, not a draft.** In a space with one person and no assistant, a page you write no longer says “Draft, only you wrote here” or asks you to approve it. Approvals stay where an agent or a team asks for them.
+- **A simpler first day in the browser.** A new space opens Home from one **Open** button. The ready page shows your key once and nothing about admin, a code or a folder.
+
+### Changed
+
+- **Home is the landing page.** Signing in and starting the app lead to Home; **Today** stays the desk for approvals, the week and the news, at `/today`.
+- **The app starts its server before the window opens,** so a first start lands on Home and a later start stays signed in.
+
+### Not in this entry yet
+
+- The tour space, direct folder import, the one-sheet assistant setup and the phone pairings are still to come before 0.5.0.
+
+
 ## [0.4.0] - 2026-12-31
 
 ### Added

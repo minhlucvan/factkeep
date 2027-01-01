@@ -3,12 +3,12 @@
 ## ADDED Requirements
 
 ### Requirement: Opening the app is enough
-The app SHALL start a server on this computer, sign its window in, and show the space, without a terminal, a key or an address. The server SHALL answer only this computer.
+The app SHALL start a server on this computer, make its first space when there is none, sign its window in, and show the space's Home, without a terminal, a key or an address. The server SHALL answer only this computer.
 
 #### Scenario: The first start
 - **GIVEN** a computer on which Factkeep never ran
 - **WHEN** a person opens the app
-- **THEN** the window shows the page that makes the first space
+- **THEN** the window shows Home of one local space, and asks for no folder, name, key, terminal, code or agent
 
 #### Scenario: A later start
 - **GIVEN** an app with a space

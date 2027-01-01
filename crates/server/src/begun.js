@@ -1,5 +1,5 @@
-// A "Copy" for the text to paste and one for the key. Without a script both can still be selected.
-for (const [id, name, main] of [["admin", "the text for admin", true], ["key", "your key", false]]) {
+// A "Copy" for the key. Without a script it can still be selected.
+for (const [id, name, main] of [["key", "your key", false]]) {
   const words = document.getElementById(id);
   const button = document.createElement("button");
   const said = document.createElement("span");

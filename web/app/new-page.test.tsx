@@ -70,10 +70,10 @@ test("a page can go to each first place, to the one of the plus, and to none", (
   const places = [listed("shop", "Shop"), listed("teas", "Teas"), listed("agents", "agents"), listed("handbook", "How we work")];
   expect(choicesOf(places, "shop").map(({ id, name, isChosen }) => [id, name, isChosen])).toEqual([
     ["shop", "Shop", true],
-    ["", "Spaces, on its own", false],
+    ["", "Pages, on its own", false],
     ["teas", "Teas", false],
     ["handbook", "How we work", false],
   ]);
-  expect(choicesOf(places, "teas/zhu", listed("teas/zhu", "Zhu")).map(({ name }) => name)).toEqual(["Zhu", "Spaces, on its own", "Shop", "Teas", "How we work"]);
+  expect(choicesOf(places, "teas/zhu", listed("teas/zhu", "Zhu")).map(({ name }) => name)).toEqual(["Zhu", "Pages, on its own", "Shop", "Teas", "How we work"]);
   expect(choicesOf(places, "")[0]).toMatchObject({ id: "", isChosen: true });
 });

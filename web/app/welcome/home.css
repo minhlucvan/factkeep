@@ -1,0 +1,137 @@
+.home {
+  display: grid;
+  gap: 26px;
+  max-width: 720px;
+  margin-top: 4px;
+}
+.home-hello {
+  display: grid;
+  gap: 10px;
+}
+.home-hello h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.home-hello .lead {
+  max-width: 34em;
+  margin: 0;
+  color: var(--soft);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.home-acts {
+  margin-top: 6px;
+}
+.home-pages {
+  display: grid;
+  gap: 8px;
+}
+.home-pages > h2 {
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.home-pages > .home-quiet {
+  margin-top: 2px;
+}
+.home-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline: -12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.home-page:hover {
+  background: var(--hover);
+}
+.home-page .i {
+  flex: none;
+  color: var(--soft);
+}
+.home-page bdi {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.home-page .soft {
+  margin-inline-start: auto;
+}
+.home-way {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-inline: -12px;
+  padding: 12px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.home-way:hover {
+  background: var(--hover);
+}
+.home-way > .i {
+  flex: none;
+  margin-top: 2px;
+  color: var(--soft);
+}
+.home-way > span {
+  display: grid;
+  gap: 2px;
+}
+.home-way b {
+  font-weight: 550;
+}
+.home-way .soft {
+  line-height: 1.45;
+}
+.home-waits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--side);
+}
+.home-waits p {
+  margin: 0;
+}
+.home-quiet {
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.90625rem;
+  line-height: 1.55;
+}
+.home-quiet a {
+  color: var(--act);
+}
+@media (max-width: 800px) {
+  .home {
+    gap: 22px;
+    padding-top: 4px;
+  }
+  .home-hello h2 {
+    font-size: 1.5rem;
+  }
+  .home-page, .home-way {
+    margin-inline: -6px;
+    padding-inline: 6px;
+  }
+}

@@ -30,9 +30,12 @@ pub fn noted(to: &Url) -> bool {
     file.and_then(|mut file| writeln!(file, "{to}")).is_ok()
 }
 
-/// Leaves the keyboard to the person at the computer.
+/// Leaves the keyboard to the person at the computer. A test that wants to look at the window with the system's own tools
+/// sets `FACTKEEP_TRIAL_VISIBLE` to keep it in the list of apps.
 pub fn behind(app: &mut App) {
-    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    if env::var_os("FACTKEEP_TRIAL_VISIBLE").is_none() {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
 }
 
 /// Whether a test drives the app, so that no question of the system may stand in its way.

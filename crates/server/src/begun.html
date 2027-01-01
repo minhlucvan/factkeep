@@ -8,18 +8,14 @@
 <span class="pic green"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h13l-3 4 3 4H5"/></svg></span>
 <h1>{space} is ready</h1>
 <p class="soft">You look after it. Your name here is <code>{person}</code>.</p>
-<h2>1. Now: start admin</h2>
-<p>admin came with the space. It brings your folder in and prepares the other agents. It approves nothing. Open Claude
-Code in the folder of your project, and paste this. There is no key in it.</p>
-<pre id="admin" tabindex="0">{admin}</pre>
-<h2>2. For later: keep your key</h2>
-<p>You do not need it now. With it you sign in again, here or on another computer. It is shown only this once, so put it
-into your password manager.</p>
+<h2>1. Keep your key</h2>
+<p>With it you sign in again, here or on another computer. It is shown only this once, so put it into your password
+manager.</p>
 <pre id="key" tabindex="0">{key}</pre>
-<h2>3. Open the space</h2>
-<p>admin shows you a code of eight letters. Type it on the page that opens.</p>
+<h2>2. Open your space</h2>
+<p>Start writing. You can bring in a folder or add an assistant later, whenever you want.</p>
 <form method="post" action="/sign-in">
-  <input type="hidden" name="to" value="{place}/pages">
+  <input type="hidden" name="to" value="{place}/home">
   <input name="username" value="{person}" autocomplete="username" readonly hidden>
   <input name="key" type="password" value="{key}" autocomplete="new-password" readonly hidden>
   <div class="acts"><button>Open {space}</button></div>

@@ -4,7 +4,7 @@ import type { Accepted, AllAlike, Aside, Beginning as Space, BriefShown, Doubt, 
 import { Label } from "../../design/label.tsx";
 import { isSign, Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
-import { Page, useRecentPages, Waiting } from "../frame/index.tsx";
+import { Page, usePersonalSpace, useRecentPages, Waiting } from "../frame/index.tsx";
 import { StoppedThemselves } from "../harness/index.ts";
 import { toPage } from "../heights.ts";
 import { pageAddress, whoDid } from "../journal/index.tsx";
@@ -548,7 +548,8 @@ function Recent() {
 function Beginning() {
   const { value } = useAnswer<Space>(BEGINNING);
   const steps = useGoing().link("/pages");
-  if (!value?.is_new || value.folders?.some(({ approved, pages }) => approved && pages > 0)) return null;
+  const personal = usePersonalSpace();
+  if (personal !== false || !value?.is_new || value.folders?.some(({ approved, pages }) => approved && pages > 0)) return null;
   return (
     <p className="set-up">
       <a href={steps.href} onClick={steps.onOpen}>

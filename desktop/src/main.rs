@@ -12,7 +12,7 @@ mod window;
 
 use std::error::Error;
 use std::fs::{File, OpenOptions};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -96,12 +96,17 @@ fn open(app: &mut App) -> Done<()> {
         process::exit(0);
     }
     let program = env::current_exe()?.with_file_name("factkeep");
-    // Only a new space takes its name from the folder. Whoever chooses none writes the name on the page.
-    let chosen = if server::has_space(&data) { None } else { mac::folder() };
+    // A new space begins without a page of setup: the app gives it its first name. It can be renamed in Settings.
+    let name = first_name();
+    // Before the window opens, the server is ready and a new app's local space is made. Then the window's own first
+    // page is Home, and the sign-in goes out before the web view finishes loading its empty shell page. A cookie set
+    // after that load may be left out of the first navigation, which would show the sign-in page.
+    let started = prepare_server(&program, &data, &name).ok().flatten();
+    let has_server = started.is_some();
     app.manage(Shell {
         program,
         data,
-        server: Mutex::default(),
+        server: Mutex::new(started),
         line: Line::default(),
         is_ending: AtomicBool::new(false),
         _only: only,
@@ -109,18 +114,34 @@ fn open(app: &mut App) -> Done<()> {
     #[cfg(feature = "trial")]
     trial::behind(app);
     window::open(app.handle())?;
+    if has_server {
+        // Right away, on this thread, while the window still loads its own empty page.
+        window::enter(app.handle())?;
+    }
     let handle = app.handle().clone();
     // Not on the thread that draws: the engine needs that one to take the cookie.
-    thread::spawn(move || {
-        watch(&handle, chosen.and_then(|folder| Some(folder.file_name()?.to_str()?.to_owned())))
-    });
+    thread::spawn(move || watch(&handle, name));
     let handle = app.handle().clone();
     thread::spawn(move || news::listen(&handle));
     Ok(())
 }
 
+/// Starts the server before the window opens, and makes a new app's first space. The person and the title come from the
+/// app, so no page of setup stands in the way. If anything goes wrong, the watcher starts again and says why.
+fn prepare_server(program: &Path, data: &Path, name: &str) -> Result<Option<Server>, Trouble> {
+    let (server, first) = Server::start(program, data)?;
+    if let Some(link) = first {
+        let port = server.port;
+        // A system name that the server cannot take falls back to a simple one, and the space still opens.
+        if line::make_first_space(port, &link, name, "My space").is_err() {
+            line::make_first_space(port, &link, "You", "My space").map_err(Trouble::from)?;
+        }
+    }
+    Ok(Some(server))
+}
+
 /// Starts the server, shows it, and starts it again if it ends by a fault.
-fn watch(app: &AppHandle, mut called: Option<String>) {
+fn watch(app: &AppHandle, name: String) {
     let shell = app.state::<Shell>();
     let mut starts: Vec<Instant> = Vec::new();
     while !shell.is_ending.load(Ordering::SeqCst) {
@@ -144,7 +165,15 @@ fn watch(app: &AppHandle, mut called: Option<String>) {
                 drop(shell.server().take());
                 return Ok(());
             }
-            window::enter(app, first.as_deref(), called.take().as_deref()).map_err(Trouble::from)
+            // The first start makes the local space itself. No folder, no form, no code on a page.
+            if let Some(link) = first {
+                let port = shell.port().ok_or_else(|| Trouble::new("The server has no port."))?;
+                // A system name that the server cannot take falls back to a simple one, and the space still opens.
+                if line::make_first_space(port, &link, &name, "My space").is_err() {
+                    line::make_first_space(port, &link, "You", "My space")?;
+                }
+            }
+            window::enter(app).map_err(Trouble::from)
         });
         if let Err(trouble) = shown {
             drop(shell.server().take());
@@ -169,6 +198,20 @@ pub fn quit(app: &AppHandle) {
         shell.ends();
         app.exit(0);
     });
+}
+
+/// The name that a new local space gives its first person: the system's own when it has one, else `You`.
+fn first_name() -> String {
+    for flag in ["-F", "-un"] {
+        let said = process::Command::new("id").arg(flag).output();
+        if let Ok(said) = said {
+            let name = String::from_utf8_lossy(&said.stdout).trim().to_owned();
+            if !name.is_empty() {
+                return name;
+            }
+        }
+    }
+    "You".into()
 }
 
 const STOPS: &str = "Quitting stops the server on this Mac. What an agent has not handed in goes on when you open Factkeep again.";

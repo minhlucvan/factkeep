@@ -1,0 +1,32 @@
+# Open without setup
+
+## Why
+
+The released first run is a setup wizard before it is a notes app: a folder chooser, a name and team form, a terminal agent with a pasted prompt and an 8-letter code, a folder rule, agent handbooks, and an empty Today with a four-step checklist — all before a person can write a page. The owner's verdict on 1 January 2027: “this flow is poor as hell… people can use the app right the way and no need to do anything… the space, agent can be set up any time.”
+
+A Factkeep space does not need a folder to exist: its pages live in SQLite in the app's data folder. The folder chooser on first start only gives the space its name. The rest of the app already holds the pieces for a Notion-like first day (spaces, pages, Today, search, editor), but the first screen is an approval inbox, the side list teaches nine governance concepts, and setup is the gate.
+
+## What Changes
+
+- **The desktop app opens on Home of a local space.** On a clean data folder the app makes its own space (`My space`) and signs the window in. No folder chooser, name/team form, terminal, code, key, agent or setup checklist stands in the way. The system account's name is the person's name when it is usable; otherwise it is `You`.
+- **Home is the landing page.** It greets a new space and offers **Write a page**; lists the person's pages; shows what waits for them only when something waits, with a link to Today. Today stays the review desk for approvals. The default of `/` and `/sign-in` becomes `/home`.
+- **A space made in a browser opens Home without an agent step.** The ready page shows the space is ready, the key once, and one **Open** button. It no longer shows an admin prompt, a code or a folder instruction. The key stays copyable.
+- **A personal space has a calm side list and gentle pages.** A space with one person, no assistant other than the built-in `agents/admin`, and no connected folder hides the Team and Company groups, the four-step checklist, the Today “Set up this space” link, the space overview's PeopleHere, and the “Draft, only you wrote here / Approve” line on a page of one's own. Home, Search, New page, Today, Graph, pages, favourites and Settings remain, and the page tree is called **Pages**. A space with another member, an added assistant or a connected folder keeps the full frame, checklist and approvals as before.
+- **Optional setup stays reachable.** Home shows a quiet **Add an assistant** link to `/marketplace`. The dedicated tour, notes import and one-sheet assistant flows come in later changes of 0.5; they are not part of this change.
+- **Docs and tests follow.** `docs/desktop.md` first start and the relevant `docs/start.md` lines describe the zero-setup start; the first-start desktop test and sign-in tests assert Home and no setup.
+
+## Capabilities
+
+### New Capabilities
+
+- `first-day`: what a person gets on first open and every day in a personal space: a space that exists, Home, a way to write, and a calm frame.
+
+### Modified Capabilities
+
+None. The `desktop-app` promise lives in the still-open change `open-in-a-window`; its “The first start” scenario is updated there to Home, because this change replaces the page that made the first space.
+
+## Impact
+
+- **Where:** `desktop/` (own Cargo workspace; it talks to the bundled `factkeep` binary over local HTTP and adds no import rule), `crates/server` (the `/begin`, `/begun` pages, the sign-in default and the app's route list), `web/app` (Home, side list, first steps, Today, space page, route list).
+- **No new crate, no new import rule.** No store, contract or protocol change.
+- **Not in this change:** the tour space, templates, direct folder import without an agent, the one-sheet assistant flow, a new visual design, iPhone pairing, and the version/CHANGELOG bump. Each is a separate change before 0.5 is released. Existing team spaces, agents and folder sync keep working.

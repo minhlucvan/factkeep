@@ -1,6 +1,6 @@
 import type { Places } from "../../client/shapes.ts";
 import { Line, Lines } from "../../design/line.tsx";
-import { addressOf, isApart, Page, Waiting } from "../frame/index.tsx";
+import { addressOf, isApart, Page, usePersonalSpace, Waiting } from "../frame/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { PeopleHere } from "../people/index.tsx";
 import { placesIn } from "../questions.ts";
@@ -15,10 +15,11 @@ export { Start } from "./start.tsx";
 /** The page of a space: who is here, how far it is with its first steps, and what stands in it. */
 export function SpacePage() {
   const { me } = useSpace();
+  const isPersonal = usePersonalSpace();
   return (
     <Page look={LOOKS.space} title={me.title}>
-      <PeopleHere />
-      <FirstSteps />
+      {isPersonal !== true && <PeopleHere />}
+      {isPersonal !== true && <FirstSteps />}
       <HowTheWorkRuns />
       <Below />
     </Page>

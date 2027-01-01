@@ -60,6 +60,20 @@ test("whoever decides can approve in the line, and only where nobody has said an
   expect(drawn()).not.toContain("Approve<");
 });
 
+/// Scenario: first-day: A page in a personal space carries no draft or approval line
+test("a page in a personal space carries no draft or approval line", () => {
+  const may = { decides: true, onApprove: () => undefined, personal: true };
+  expect(plain(drawn({ ...may, me: "people/ben" }))).toBe("");
+  expect(drawn({ ...may, me: "people/ben" })).not.toContain("Approve");
+  // A page that came from a folder still says where it is kept, and nothing of a draft.
+  const kept = drawn({ ...may, me: "people/ben", page: page({ from_file: { folder: "fernhill", path: "notes.md" } }) });
+  expect(kept).not.toContain("Draft");
+  expect(kept).not.toContain("Approve");
+  // A team space and an assistant's page keep the line and the button.
+  expect(plain(drawn({ ...may, personal: false, me: "people/ben" }))).toContain("Draft, only you wrote here");
+  expect(drawn({ ...may, personal: false, me: "people/ben" })).toContain(">Approve</button>");
+});
+
 test("the line says which agent wrote it and from which work it came", () => {
   const html = drawn({ page: page({ by: { agent: "agents/writer" } }), work: { key: "website/14", title: "Release 14" } });
   expect(plain(html)).toBe("Nobody has approved it yet Written by writer From Release 14");

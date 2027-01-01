@@ -12,6 +12,7 @@ import { toPage } from "../heights.ts";
 import { To } from "../link.tsx";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { lastPart, many, nameOf, setupAddress } from "../words.ts";
+import { usePersonalSpace } from "../frame/index.tsx";
 
 const ADMIN = "agents/admin";
 /** That an agent came in is no change of a page, so nobody tells it. As long as the steps are there, they are asked again. */
@@ -26,7 +27,10 @@ export function FirstSteps() {
   const { me } = useSpace();
   const { place } = useGoing();
   const [isHidden, setHidden] = useState(() => areStepsHidden(place.before));
+  const personal = usePersonalSpace();
   if (me.role !== "approve" && me.role !== "manage") return null;
+  // A personal space has no setup to do. The full steps stay for a team or an agent space.
+  if (personal !== false) return null;
   const hide = () => {
     hideSteps(place.before);
     setHidden(true);

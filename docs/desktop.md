@@ -20,11 +20,11 @@ The second command prints where the app is. The first build takes some minutes a
 
 ## The first start
 
-1. Choose the folder that you and your agents work in. It gives your space its name.
-2. Write your name, and make the space.
-3. Go on with the steps on the page. **Your files do not come in by themselves:** an agent looks through the folder and suggests what may come in, and you say yes. [A folder in step](folder.md) says how.
+Open Factkeep. It makes your first space, **My space**, and opens **Home**. No folder, name, key, terminal or agent stands in the way.
 
-Choose **Cancel** if you have no folder yet, and write the name of the space yourself.
+Press **Write a page** and type. It saves as you go, and its versions are kept. **Your pages** on Home lists what you wrote.
+
+Everything else can wait until you want it: make another space or rename this one in the space menu, add an assistant from Home, invite people from Settings, and bring a folder of notes in step later ([A folder in step](folder.md)). The space lives in the data folder below; a folder that you connect stays where it is.
 
 ## Close it, or quit it
 

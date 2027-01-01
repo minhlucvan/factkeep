@@ -1,0 +1,41 @@
+# Design
+
+## The first space is made by the app
+
+The desktop app talks to its bundled `factkeep` over loopback HTTP (`desktop/src/line.rs`). On a clean data folder `server new` prints the one-time `/begin#code` link. Instead of opening that page, the shell SHALL read the code from the link, POST `code`, `name` and `space=My space` to `/begin` with the page's own origin, and then sign in as usual. The link never reaches the window and the code stays out of logs.
+
+The person's name is the system account's full name when `/usr/bin/id -F` gives one that the server's `person()` accepts; otherwise the account name when it is accepted; otherwise `You`. Spaces still seed the handbook and the dormant `agents/admin`, so nothing in the server model changes; a personal space simply does not show them.
+
+**Rejected:** keep the folder chooser and prefill its name. The chooser is the first wall, and the chosen folder is not storage — the workspace is SQLite in the app's data folder. It also implies a sync that is not made until later.
+
+**Rejected:** a modal welcome wizard. The owner asked for “use right the way”; a wizard asks questions before content and can be dismissed without a result. Home is a page, and starter content (the tour) will be real pages in a later change.
+
+## Landing on Home
+
+A new `/home` route is added to the app's page list (`crates/server/src/web.rs`, `web/app/app.tsx`). The default target of `/` and of `/sign-in` without a page becomes `/home` (`crates/server/src/page.rs`), and the window sign-in uses the same default. The “Open” button on `/begun` posts `to={place}/home`.
+
+The still-open `open-in-a-window` change owns the `desktop-app` capability; its “The first start” scenario is updated in the same working tree so that its archive does not promise the old page. This change adds `first-day` and modifies no living spec.
+
+Today remains at `/today` and keeps its review queue, its week and its news. It is no longer what a person first sees. This keeps bookmarks, tasks and agent decisions where they are and makes the first screen content-first.
+
+Home reads `placesIn("")`, filters the apart keys (`handbook`, `policies`, `mandates`, `types`, `views`, `skills`, `agents`) exactly as the side list does, and shows the person's pages and folders. It uses `useNewPage` with `isAtOnce` so **Write a page** makes an empty page and opens it for typing in one press. It reads `TODAY` (and `HAND_INS` for those who may approve) and uses `waitsForMe` so its waiting count is the same number as the badge at the side; with zero it shows no waiting section. For now it carries one quiet optional link, **Add an assistant**, to `/marketplace`; the tour and notes import arrive with their own changes.
+
+**Rejected:** make Today content-first and keep its name. Today is the review desk; its week, news and groups are used by agent work. One surface with two meanings would blur both. **Reversible if:** people keep typing `/today` or the review desk loses its home.
+
+## A personal space
+
+`isPersonalSpace(members, agents, folders)` is a pure function in `web/app/frame/personal.ts`: true when there is at most one member, no agent other than `agents/admin` that is approved or waits, and no folder rule with an approved part and pages (`folders` from `/v1/team/beginning`). The built-in `agents/admin` is seeded in every space and is ignored here; a connected folder or any added assistant makes the space full again.
+
+The side list uses it to hide the whole Team group and `<Company />`; `Kept`, favourites, pages, Today, Graph, Search and New page stay. `SpacePage` hides `PeopleHere`, `FirstSteps` and `HowTheWorkRuns` in a personal space, and Today's `Beginning` link returns null there. `FirstSteps` itself stays for team spaces so that their setup is unchanged. `docs` and tests follow.
+
+**Rejected:** store a “kind” on a space. A space becomes a team space when a person, an assistant or a folder is added; a stored kind would need a migration and would be wrong when the first member arrives. **Rejected:** hide the Team group always. Existing spaces with agents or folders need it; the condition keeps them whole.
+
+**Reversible if:** a single person with policies or a handbook but no agents or folders needs those rows at the side; then show Company when any of its pages exists, or add a “Show team pages” setting.
+
+## The browser first run
+
+`begin.html` drops the admin bullet and speaks of the space, not only a team. `space.rs::make` stops substituting `{admin}`, and `begun.html` becomes: ready → keep the key → open the space. `begun.js` keeps the copy button for the key only. `seed::fill` is untouched, so `agents/admin` and `handbook/how-we-work` still exist for agents and teams; the ready page and Home simply do not make the person set them up.
+
+## What does not change
+
+Trust rules, approver rights, the server/CLI, the store, the existing space pages and their routes, the first-step flow for team spaces and the current visual system. Later 0.5 changes add the tour, app-owned notes import and the one-sheet assistant; none are promised by this change.

@@ -132,7 +132,7 @@ export function usePlaceActs({ key, name, isMandate: isOne }: Pick<OnePlace, "ke
     },
     move: (to: string) =>
       does(async () => {
-        const { goal, got } = await keys.changed({ is: "move", to, name: to ? placeName(to) : "Spaces" }, putInto(key, to, (goal) => put(key, goal)));
+        const { goal, got } = await keys.changed({ is: "move", to, name: to ? placeName(to) : "Pages" }, putInto(key, to, (goal) => put(key, goal)));
         follow(key, goal);
         const back = async () => {
           await put(goal, key);

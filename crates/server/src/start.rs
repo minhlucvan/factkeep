@@ -108,11 +108,6 @@ fn joins(address: &str, space: &str, name: &str, run: &str) -> String {
     )
 }
 
-/// What a person pastes to start the first agent of the space at this address.
-pub(crate) fn admin(address: &str, space: &str) -> String {
-    agent(address, space, ADMIN)
-}
-
 /// What the page asks for.
 pub(crate) fn ways() -> Ways {
     let ways = WAYS.iter();

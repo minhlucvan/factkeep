@@ -333,12 +333,12 @@ pub(crate) async fn sign_in(
     }
     let (cookie, many) = server.sessions.sign_in(&headers, &line, server.clock())?;
     let (asked, rest) = to.map_or((None, "/"), split);
-    // Whoever asked for no page in particular begins with their day. The board stays where it is.
-    let rest = if rest == "/" { "/today" } else { rest };
+    // Whoever asked for no page in particular begins with Home. Today and the board stay where they are.
+    let rest = if rest == "/" { "/home" } else { rest };
     let place = place(&line.workspace);
     // The key may open another space than the link that was followed. Then its own space is the only good answer.
     let to = match asked {
-        Some(asked) if asked != line.workspace => format!("{place}/today"),
+        Some(asked) if asked != line.workspace => format!("{place}/home"),
         None if many == 1 => rest.to_owned(),
         _ => format!("{place}{rest}"),
     };
@@ -358,8 +358,7 @@ async fn sign_window_in(
         server.blocking(move |server| Ok(server.folder.window_opens(&code)?)).await?
     };
     let Some(first) = lines.first() else { return Ok(ask_for_key(Asking::First, None)) };
-    let to =
-        if lines.len() == 1 { "/today".to_owned() } else { format!("{}/today", place(&first.workspace)) };
+    let to = if lines.len() == 1 { "/home".to_owned() } else { format!("{}/home", place(&first.workspace)) };
     let (mut headers, mut cookie) = (headers.clone(), None);
     // The first one comes last, because `/` leads to the space of the last one.
     for line in lines.iter().rev() {

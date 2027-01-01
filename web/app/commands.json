@@ -34,6 +34,7 @@
   { "id": "settings", "name": "Settings", "keys": ["mod+,"], "sign": "settings", "also": "look colours dark light account computers sign out", "where": "everywhere" },
   { "id": "plugins", "name": "Connect a plugin", "sign": "plug", "also": "tools", "where": "everywhere", "from": "work", "careful": true },
   { "id": "today", "name": "Go to Today", "short": "Today", "keys": ["g t"], "sign": "sun", "also": "waits", "where": "everywhere" },
+  { "id": "home", "name": "Go to Home", "short": "Home", "keys": ["g h"], "sign": "home", "also": "start welcome pages", "where": "everywhere" },
   { "id": "pages", "name": "Go to the pages", "short": "Pages", "keys": ["g p"], "sign": "doc", "also": "spaces", "where": "everywhere" },
   { "id": "tasks", "name": "Go to the tasks", "short": "Tasks", "keys": ["g k"], "sign": "list", "also": "work board", "where": "everywhere" },
   { "id": "agents", "name": "Go to the agents", "short": "Agents", "keys": ["g a"], "sign": "agent", "where": "everywhere" },
