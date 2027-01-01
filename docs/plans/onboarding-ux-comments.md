@@ -10,8 +10,11 @@ The owner's comments on [onboarding-ux.md](onboarding-ux.md) and its [HTML view]
 
 **Steps:** S1.1 (Make your space), S1.2 (“… is ready”), S1.3 (Home of a new space); the desktop first run (A in the map) already makes “My space” and opens Home, so the browser first day would speak the same way as the desktop. The /begin form and the ready page that follow it are the same first screen.
 
-**What I read as open (for the owner to settle, or for the change to propose):**
+**Addendum, 2 January 2027, 00:33 — what stays inside.** Asked whether the first screen inside is a welcome screen of its own, Home as it is today (Welcome + Start here + Company + Get started) or Today, and whether Start here, the Company starters and Get started stay there, the owner said: **“có giữ”**.
+
+So **Start here, the Company starter pages and Get started stay** on that first screen; with the three kept, the first screen inside is Home as it is today — Welcome to Factkeep, Start here, Company (About the company, How we work here, Products and services) and Get started (the tour, Bring in notes, Create a space). The question of a separate welcome screen, or of Today, as the very first screen is not settled by this; the reading above keeps Home as it is now, and a welcome/Today step before it, if wanted, is a separate choice.
+
+**What I still read as open (for the owner to settle, or for the change to propose):**
 - What the first screen offers: a sign-in, for a person who already has a space or comes from another device, with a way to just go in, or no screen at all and straight into the space.
 - What the first space is called (e.g. “My space”), and whether the person can rename it later.
-- What the first screen inside is: a welcome screen of its own, Home as it is today (S1.3: Welcome, Start here, Company, Get started), or Today; and whether Start here, the Company starters and Get started stay there.
 - Where the link with /begin#code goes, if the first screen no longer asks for a name and a space name.
