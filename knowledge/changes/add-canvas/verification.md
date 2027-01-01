@@ -758,10 +758,21 @@ reported `canvas_page_approve` without a person rule. The route in
 only a person who may approve can approve a page made from a canvas, as the canvas-handoff spec
 requires. The omission was already on the `add-canvas` branch.
 
+The run on commit `5c039479` then passed `verify` on `ubuntu-latest` (format, lint, checks, app,
+all workspace tests and the strict spec check). Its macOS job was still queued when the pull
+request base changed and was cancelled; a rerun of that job was queued. The Windows job failed
+only in three tests of `launch::tests` in `crates/cli/src/launch.rs`, which assumed Unix names:
+`child_env` looked up `NO_PROXY` and `no_proxy` separately (on Windows the two are one
+case-insensitive name, so one value was lost twice), the test helper compared variable names with
+case, and the whole-path test used `/opt/...`, which is not an absolute path on Windows. Now
+`child_env` gathers the proxy names from the entries that are present and keeps one
+case-insensitive entry on Windows, the test helper uses the same case rule as the program, and
+the test's whole path is a Windows path on Windows. The next CI run tests this on every system.
+
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.
 - **2.1–2.6 stay open.** The red runs that were kept are the ones recorded above (contract validation, proposal shape, manual pages, handoff linked facts); there is no recorded red run for every scenario of each capability, and this round did not invent them.
-- **7.4 stays open.** `cargo xtask verify` has not passed: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4, now into `release/0.6`; its CI runs the full `cargo xtask verify` on the merged tree. The first ubuntu runs stopped at the two base lint errors, the manual topic line, and the missing person rule for `canvas_page_approve`, all fixed above. The run on the final head had not finished when this was written.
+- **7.4 stays open.** `cargo xtask verify` has not passed in a run recorded here: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4, now into `release/0.6`; its CI runs the full `cargo xtask verify` on the merged tree. The first ubuntu runs stopped at the two base lint errors, the manual topic line and the missing person rule for `canvas_page_approve`; on commit `5c039479` the ubuntu `verify` passed. That run's Windows job failed in three `launch::tests` and its macOS job was cancelled while queued; both are addressed above, and the run on the final head had not finished when this was written.
 - The built app files (`crates/review/built`, 569 files) are part of the commit; `web/node_modules` remains a local ignored symlink for `app --check`.
 - The workspace test step of `cargo xtask verify` stopped at the runner wall failures and did not complete; the canvas, server, documents and OpenAPI tests that this change owns passed separately.

@@ -118,12 +118,6 @@ fn same(a: &str, b: &str) -> bool {
     if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b }
 }
 
-fn get(env: &[(OsString, OsString)], name: &str) -> Option<OsString> {
-    env.iter()
-        .find(|(known, _)| known.to_str().is_some_and(|known| same(known, name)))
-        .map(|(_, value)| value.clone())
-}
-
 fn set(env: &mut Vec<(OsString, OsString)>, name: &str, value: OsString) {
     match env.iter_mut().find(|(known, _)| known.to_str().is_some_and(|known| same(known, name))) {
         Some((_, old)) => *old = value,
@@ -157,14 +151,36 @@ pub fn child_env(inherited: &[(OsString, OsString)], given: &[LaunchedEnv]) -> V
         .filter(|(name, _)| name.to_str().is_none_or(|name| !scrubbed(name)))
         .cloned()
         .collect();
-    let before: Vec<OsString> =
-        ["NO_PROXY", "no_proxy"].into_iter().filter_map(|name| get(&env, name)).collect();
+    let before: Vec<OsString> = env
+        .iter()
+        .filter(|(name, _)| {
+            name.to_str().is_some_and(|name| same(name, "NO_PROXY") || same(name, "no_proxy"))
+        })
+        .map(|(_, value)| value.clone())
+        .collect();
     let no_proxy = with_loopback(&before);
     for entry in given {
         set(&mut env, &entry.name, OsString::from(&entry.value));
     }
-    set(&mut env, "NO_PROXY", no_proxy.clone());
-    set(&mut env, "no_proxy", no_proxy);
+    if cfg!(windows) {
+        // A Windows environment has one `NO_PROXY`, whatever the case of its name: keep one entry.
+        let mut kept = false;
+        env.retain(|(name, _)| {
+            let is_no_proxy = name.to_str().is_some_and(|name| same(name, "NO_PROXY"));
+            if !is_no_proxy {
+                return true;
+            }
+            if kept {
+                return false;
+            }
+            kept = true;
+            true
+        });
+        set(&mut env, "NO_PROXY", no_proxy);
+    } else {
+        set(&mut env, "NO_PROXY", no_proxy.clone());
+        set(&mut env, "no_proxy", no_proxy);
+    }
     env
 }
 
@@ -265,7 +281,7 @@ mod tests {
 
     fn value_of(env: &[(OsString, OsString)], name: &str) -> Option<String> {
         env.iter()
-            .find(|(known, _)| known.to_str() == Some(name))
+            .find(|(known, _)| known.to_str().is_some_and(|known| same(known, name)))
             .and_then(|(_, value)| value.to_str())
             .map(str::to_owned)
     }
@@ -340,11 +356,9 @@ mod tests {
             program_of(&words(&["claude", "-p", "Hello"])).unwrap(),
             ("claude".into(), "claude".into(), vec!["-p".into(), "Hello".into()])
         );
-        let (program, executable, rest) = program_of(&words(&["/opt/invented/bin/codex", "run"])).unwrap();
-        assert_eq!(
-            (program.as_str(), executable.as_str(), rest),
-            ("codex", "/opt/invented/bin/codex", vec!["run".into()])
-        );
+        let whole = if cfg!(windows) { r"C:\opt\invented\bin\codex" } else { "/opt/invented/bin/codex" };
+        let (program, executable, rest) = program_of(&words(&[whole, "run"])).unwrap();
+        assert_eq!((program.as_str(), executable.as_str(), rest), ("codex", whole, vec!["run".into()]));
         for bad in ["sh", "/bin/sh", "/bin/claude-other", ""] {
             assert!(program_of(&words(&[bad])).is_err(), "{bad}");
         }
