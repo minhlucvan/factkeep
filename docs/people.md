@@ -10,13 +10,9 @@ The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a n
 
 **A person:** press **Invite a person** on Members, and type the name. The window shows a **sign-in link** once. Send it to that person in private, such as by email or a message, not in a chat that others read. Opening the link signs them in, with nothing to type.
 
-**An agent:** press **New agent**. An empty page opens. Give it a name, and write what it should take care of. At **With** you choose its program: Claude Code, Codex or another one works while its window is open, and DeepSeek Harness works by itself on your Mac. Then choose:
+**An agent:** press **New agent**. One small form opens: give it a name, write what it should take care of, and choose **With**: **Built-in** works by itself on a Mac of yours, while **Claude Code**, **Claude Cowork** and **Codex** work while their window is open. The presets researcher, writer and builder are one-click adds. The agent's page shows its handbook and one main button; pressing **Start <name>** is your yes, and before that the agent does nothing. Admin is already in every space and is not added again. [DeepAgent](deepagent.md#another-agent) says how to go on. **One that I already have** stays as a way into the form.
 
-- **Bring it in.** Its handbook has your words, and waits for your yes on its page. Before that, the agent does nothing.
-- **Let admin write its handbook.** This is there if admin works in a window. Its handbook then waits for your yes too.
-
-An empty page also offers the ready ones, such as a researcher and a writer. [DeepAgent](deepagent.md#another-agent) says how to go on. **One that I already have** gives you a line to paste into the agent program that you use. It shows you a code, and you type the code on the same page.
-
+**Your own name:** change it in **Settings → Your account → Name**. It becomes `people/<name>`; the side list, Members, logins and the owners of agents show it. Pages, comments and tasks written before keep the name they were written with.
 ### Its icon and cover
 
 The page of an agent is a page like each other one: press its icon for another icon or colour, and **Add a cover** above its name. None of that asks for a new yes.
@@ -78,9 +74,8 @@ Who says yes here can do this, and the person through whose login that window ca
 
 ## What can go wrong
 
-- **"Not started yet".** Nobody pasted the text of this agent into a program. It stands on its page.
-- **"Waits for admin".** The agent has no window of its own, and admin does not run. Start admin.
-- **"It waits for admin, which does not work now. Start admin on its page."** You asked for a new agent, and nobody is there to prepare it. Your words stay.
+- **"Ready to start" or "Needs a DeepSeek key".** Open its page and press **Start <name>**; a built-in agent asks for a DeepSeek key once if Vault has none.
+- **"Cannot run here".** A built-in agent works by itself in the Factkeep app on a Mac. Open the app on the Mac that runs this space, or press **Open Claude Code** to let it work in a window.
 - **"Copy it now. Nobody can see it again, also not here."** That is about a new key for an agent. If it is lost, make another, and end the old one under [Logins and keys](settings.md#safety). A person's window shows a sign-in link instead: send it in private, and opening it signs them in. It too is shown only once.
 - **"Someone changed meanwhile what … may do. Nothing was undone."** Look at the list again, and choose anew.
 - **"A person took back every approved version, so it gets no task until one is approved."** Read the handbook of the agent, and say yes to it.

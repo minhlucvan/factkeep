@@ -51,7 +51,9 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1235 filtered ou
 
 **The tour, page and Home tests together.** `pnpm --dir web exec vitest run app/tour app/page app/welcome`: `Test Files 66 passed (66)`, `Tests 447 passed (447)`.
 
-**All web tests.** `pnpm --dir web test`: `Test Files 230 passed (230)`, `Tests 1390 passed (1390)` (run while stage 2 and C3 were green in the tree; the lead runs the final suite again in verify).
+**All web tests.** `node_modules/.bin/vitest run --root web --reporter dot` (the same command `cargo xtask app` runs) in the committed tree: `Tests 1390 passed (1390)`. An earlier `pnpm --dir web test` printed the same counts (230 files, 1390 tests) before the pictures were added; a later `pnpm --dir web test` hung in its package-manager wrapper, so the direct vitest run was used.
+
+**Repository checks.** The check run on the committed tree (`cargo xtask check`, saved to `/tmp/fk-check-final.txt`) printed `ok` for all 17 checks, including `web`, `web words`, `scenarios` and `private`.
 
 **Review and xtask.** `cargo test -p factkeep-review --locked` passed 31 tests (including the new `a_picture_is_a_webp_of_its_own` and the WebP-aware built-file checks). `cargo test -p xtask --locked app::` passed 8 tests (including a WebP in the licence-check test).
 

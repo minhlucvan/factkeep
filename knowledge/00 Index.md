@@ -49,6 +49,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
 - [[D-office-files-stay-whole]]: The real Office file is the truth, and our own small reader changes it (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
+- [[D-one-page-one-click]]: One page for every agent, and one click to set it up (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-paste-first-manager-if-wanted]]: One pasted text is enough to start, and a manager is a choice (active)

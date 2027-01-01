@@ -7,7 +7,7 @@ Press the wheel at the foot of the side list. One window has three parts: **You*
 ## You
 
 - **Look:** light, dark, or as your computer has it. Only in this browser.
-- **Your account:** your name, what you may do, and **Sign out**. You stay signed in for seven days at most. Then you need a new sign-in link from the person who looks after the space (there are no accounts yet).
+- **Your account:** your name, what you may do, and **Sign out**. Press **Edit** beside **Name** to change your name; it becomes `people/<name>`, you stay signed in, and your favourites, aside and seen marks move with you. You stay signed in for seven days at most; then you need a new sign-in link from the person who looks after the space (there are no accounts yet).
 - **Your computers:** see below.
 
 **Single letters as keys** turns keys such as Y and G off, for example if you speak to your computer. All of them are in the box too, with ⌘K or Ctrl+K.
@@ -26,7 +26,7 @@ A computer can propose and take tasks for 90 days. It can never say yes.
 
 ## Space
 
-- **Space:** its name, the handbook, all pages in one table.
+- **Space:** its name, the handbook, all pages in one table. Press **Edit** beside **Name** to rename the space for everyone (1 to 60 letters on one line).
 - **Members** and **Agents:** the same as [Members](people.md). Agents also has **Tips**, what agents learned at their work. You can refuse one.
 - **Plugins:** see below.
 - **Safety:** see below.
@@ -69,4 +69,6 @@ Two pages hold the keys and the model, and what else an agent may use lives on i
 - **A vault page says that its key is missing or cannot be read.** On a Mac, unlock the login Keychain. On a server, point `FACTKEEP_VAULT_KEY_FILE` at the key file that made the vault. Without its master key the vault refuses to read or change; the rest of the server keeps working.
 - **A vault entry, route or an agent's model cannot be removed or changed.** The message names the agents, the route or the default model that still use it, or says that somebody changed it first. Look at the list again.
 - **A route change asks for a yes.** Adding a provider to a route that agents use needs it, because calls may then go to that provider. Say yes to save the change.
+- **"This name is taken"**, or a name is refused. Another person or agent already has that name (ended keys count too), or the name has no letters from a to z or is over 60 characters. Nothing changed.
+- **An old page, comment or task still shows your old name.** Renaming moves your login and your own state; what was written before keeps the name it was written with, and a task that was for your old name stays there until it is given again.
 - **You ended your own last login.** Open a sign-in link from the person who looks after the space, or ask them for one. Whoever runs the server [makes a new one](server.md#keys).

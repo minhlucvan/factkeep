@@ -26,3 +26,7 @@ The app does not run a custom build page, does not approve a plan, and does not 
 - People want to pick another assistant for a new space. Then create the new space with that agent (or copy it in) before the task, and offer the choice again; until then the built-in admin is the only real one.
 - Assistants cannot follow the onboarding wording well enough to plan and build. Then add a skill for the task to admin's handbook and keep the same task, plan and hand-over; do not bring back a custom build page.
 - The app needs a deterministic result when no assistant is connected. Then offer a plain copy (which Create a space already has) and keep AI as the opt-in task flow.
+
+## Amended, 2 January 2027 (owner comment C3)
+
+Creating a space is one dialog over Home: a name, a prompt prefilled with the default, folders and files, then how it is made — a plain space, or With AI (Built-in starts on the task at once; Claude gets a prompt and its task waits in To do). The space is still made before the task; the task **Set up this space** holds the prompt and files, is handed and plan-first. The old Start with AI checkbox, the separate page and the “Assistant: admin” line are gone; old `/create-space` links lead to the dialog. See `create-a-space-in-one-form` and `D-one-page-one-click`.

@@ -41,23 +41,19 @@ factkeep server new team
 
 It makes the folder `team`, runs the server and prints a link. The server needs this terminal window for itself: leave it open, and use another window for all that follows. Open the link in your browser within 10 minutes. If it is too late, press Ctrl-C and type the same command again: it prints a new link. There is no form to fill in: the link signs this browser in as **You** in **My space** and opens **Home**.
 
-You stay signed in on this browser for a week. No key is shown or asked for. On a server you run yourself, another browser or computer signs in with a sign-in link from the person who looks after the space: opening the link signs that browser in, with nothing to type. There are no accounts yet; an email one-time link or a passkey comes with accounts. The desktop app needs no sign-in at all.
+You stay signed in on this browser for a week. No key is shown or asked for. On a server you run yourself, another browser or computer signs in with a sign-in link from the person who looks after the space: opening the link signs that browser in, with nothing to type. There are no accounts yet; an email one-time link or a passkey comes with accounts. The desktop app needs no sign-in at all. **You** and **My space** can be changed later in **Settings**: the space name under **Space → Name**, your own under **You → Your account → Name**.
 
 **Home** is where you land. Write a page straight away; nothing else has to be set up for that. A new space comes with a **Company** section at the side: a **Handbook** of starter pages (**About the company**, **Products and services**, **How we work here**) that ask what to fill in, plus Policies and Mandates. It also starts with **Start here**, a page of your own that asks what you want to write down first. Home lists Start here under **Your pages** and the handbook until you write another page; change or remove them as any page. A space with no page of its own that was made before this version, or with `factkeep server workspace add`, gets the same starter pages once, the first time a person opens it in the app.
 
 ## 2. Agents and folders, when you want them
 
-Writing does not need an agent. admin comes with the space, but it is no step of the first day. Assistants are not in the first day while their setup moves to a normal account sign-in. On a server you run yourself, the marketplace still stands in the settings under **Plugins**; admin itself stands there too. Open it and set it up:
+Writing does not need an agent. admin comes with the space, but it is no step of the first day. Every agent has one page; its **With** says how it works: **Built-in** works by itself on a Mac of yours, while **Claude Code**, **Claude Cowork** and **Codex** work in a window that you keep open. The handbook and the main button stand on the page: pressing **Start admin** (or **Start researcher**) is your yes to the handbook and the program, and before that the agent does nothing.
 
-- **Set up its Mac.** It works by itself on a Mac of yours, looks through the space each morning and suggests repairs. What it reads goes to DeepSeek, and you need a key there. [DeepAgent](deepagent.md#turn-it-on) says how. In this way it does not see your folder yet.
-- **Let it work in a window of my own.** It works in your agent program, such as Claude Code, as long as the window is open. **To bring a folder in, take this way,** as this page does. Its page shows the text to paste and the box for the code.
+**Built-in, in one click.** In the Factkeep desktop app, press **Start** on the agent's page. If no DeepSeek key is saved yet, it asks for one once, with a link to where to get it; the key is kept in Vault and never shown again. The app prepares the runner and starts it, with a daily limit of 5 million tokens; nothing else is asked. On a browser away from the desktop app a built-in agent cannot be prepared: the page says so and offers Claude. What an agent reads goes to the model's maker (DeepSeek for a built-in agent; Claude's maker for Claude).
 
-1. In a second terminal window, go to the folder of your project, which is the one with your notes, start your agent program there, and paste the text. It may ask you before it runs a command: read what it wants, and allow it.
-2. It shows you a code of eight letters. On the page of admin, type the code under "Let it work in a window of my own", press "Go on" and then "Yes, let it in". Do this only for a code that your own agent shows you: whoever sends you one wants to get in with your name.
+**Claude, in one click.** Press **Open Claude Code** (or **Open Claude Cowork** for a Cowork agent). On the desktop app the program opens with the prompt; in a browser the page shows the prompt with **Copy prompt**. The prompt says how to join the space and which work waits; it holds no key. Claude works while its window stays open. If the program is not there, the page says so and you can copy the prompt.
 
-This is once for each computer. If you lost the text, its page shows it again.
-
-**All pages** and the other parts of the space stand in the [settings](settings.md), below the name of the space.
+**All pages**, the folder, the agents and what each may use stand in the [settings](settings.md), below the name of the space. `factkeep runner setup` in a terminal stays the advanced way to prepare a Mac; [DeepAgent](deepagent.md#turn-it-on) says how.
 
 To try it without notes of your own, type `cargo run -p factkeep-example ../larkmoor` in the repository. It makes the folder of an invented company beside the repository, and that is then the folder of your project. Do not put it inside: your agent would also follow the rules for work on Factkeep.
 

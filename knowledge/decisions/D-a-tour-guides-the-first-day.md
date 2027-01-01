@@ -24,3 +24,7 @@ The first-day help is a five-step walkthrough at `/tour`, offered from **Get sta
 - People want to write, change and approve inside a sample without touching their own pages. Then add a clearly marked demo space with its own sample content and a way to remove it, and keep `/tour` as the introduction.
 - People do not find or finish the tour, or a stored “seen” mark is wanted. Then record it per person, let the first-day card retire, and move the tour under Help while keeping the quiet link on Home.
 - The static examples feel too passive. Then make one optional real action inside a dedicated demo space, not inside the person's own space.
+
+## Amended, 2 January 2027 (owner comment C2)
+
+The tour is now a guide to real features: six steps, each with a real screen picture, two to four sentences and a **Try it** action that opens the real feature (write a page, search, a page's history, bring in notes, hand work, make a space or open Settings). A reader sees the steps without the write or create actions. It still adds no page, sends no request on view and asks for no account, key or setup. See `teach-real-features-in-the-tour` and `D-one-page-one-click`.

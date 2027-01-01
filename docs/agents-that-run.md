@@ -19,7 +19,7 @@ An agent can work without a window that somebody keeps open. A small program of 
 
 ## Turn it on
 
-**For admin and the agents that come with Factkeep,** [DeepAgent](deepagent.md#turn-it-on) shows the short way: one command on the Mac, a code in the page, and one yes. `factkeep runner setup` asks the same questions in a terminal. [The guide of the DeepSeek Harness](../kits/dsh/README.md) has every line by hand.
+**In the desktop app,** open an agent's page and press **Start**: the app prepares the runner and starts it with defaults (5 million tokens a day) and asks only for a DeepSeek key if Vault has none. `factkeep runner setup` stays the advanced way in a terminal: it asks for privacy, the download and the daily limit, and [DeepAgent](deepagent.md#turn-it-on) shows the one-command path with a code in the page and one yes. [The guide of the DeepSeek Harness](../kits/dsh/README.md) has every line by hand.
 
 In short, two people's words are needed before a harness runs:
 

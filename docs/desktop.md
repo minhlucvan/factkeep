@@ -2,6 +2,8 @@
 
 Open Factkeep like any other program on your Mac. The app is free and needs no account, sign-in or key. It has the server inside, so you need no terminal, no address and no key. There is no login screen yet; when accounts and cloud arrive, signing in will be optional — the local desktop stays free and account-free, and those who choose to log in will use a normal account (an email one-time link or passcode, or a passkey), never a key.
 
+Agents in the app are one click: **Start** on an agent's page prepares a built-in agent's runner for you and asks only for a DeepSeek key if none is saved; a Claude agent's **Open Claude Code** opens the program with the prompt. No terminal, Mac chooser or code stands in the way.
+
 A download for Apple silicon and Intel Macs comes with each release: the file for Apple silicon ends in `aarch64-apple-darwin.zip`, and the one for Intel in `x86_64-apple-darwin.zip`. Unzip it, move `Factkeep.app` to Applications, and open it. Only macOS is tried.
 
 **The app is not signed by Apple.** macOS blocks it when a browser downloaded it, until you allow it in System Settings. The same is true of the program for the command line.
