@@ -1,0 +1,52 @@
+diff -ruN mobile/swift/Mvp/main.swift /tmp/fk-r15-swiftui-spike/Mvp/main.swift
+--- mobile/swift/Mvp/main.swift	2026-12-31 11:29:37
++++ /tmp/fk-r15-swiftui-spike/Mvp/main.swift	2026-12-31 11:55:27
+@@ -24,6 +24,12 @@
+ 
+ enum FKRunMode { case gui, smoke, snapshot, guiSmoke, liveSmoke, liveThreadSmoke, liveSearchSmoke, liveJournalSmoke, liveGraphSmoke, liveMembersSmoke, liveTrustSmoke, liveHistorySmoke, liveTasksSmoke, liveEditSmoke, liveSnapshot, help }
+ 
++// Desktop-eval spike only (scratch copy, not the product): the host window and fixture
++// snapshot content size are desktop-sized by default, overridable for the renders.
++// The product host keeps its 390x844 phone-shaped content size.
++let fkSpikeContentWidth = CGFloat(Double(ProcessInfo.processInfo.environment["FK_SPIKE_WIDTH"] ?? "") ?? 1200)
++let fkSpikeContentHeight = CGFloat(Double(ProcessInfo.processInfo.environment["FK_SPIKE_HEIGHT"] ?? "") ?? 900)
++
+ let fkHelpText = [
+     "Factkeep MVP — host-native SwiftUI demo over the Rust core",
+     "",
+@@ -463,7 +469,7 @@
+     let app = NSApplication.shared
+     app.setActivationPolicy(.prohibited)
+ 
+-    let size = NSSize(width: 390, height: 844)
++    let size = NSSize(width: fkSpikeContentWidth, height: fkSpikeContentHeight)
+     var files: [String] = []
+     var inkCounts: [String: Int] = [:]
+     let minimumInk = 250
+@@ -528,7 +534,7 @@
+     }
+ 
+     func applicationDidFinishLaunching(_ notification: Notification) {
+-        let contentRect = NSRect(x: 0, y: 0, width: 390, height: 844)
++        let contentRect = NSRect(x: 0, y: 0, width: fkSpikeContentWidth, height: fkSpikeContentHeight)
+         let window = NSWindow(
+             contentRect: contentRect,
+             styleMask: [.titled, .closable, .miniaturizable],
+@@ -541,7 +547,7 @@
+         hosting.frame = NSRect(origin: .zero, size: contentRect.size)
+         hosting.autoresizingMask = [.width, .height]
+         window.contentView = hosting
+-        window.setContentSize(NSSize(width: 390, height: 844))
++        window.setContentSize(NSSize(width: fkSpikeContentWidth, height: fkSpikeContentHeight))
+         window.appearance = options.appearance.nsAppearance
+         window.center()
+         window.makeKeyAndOrderFront(nil)
+@@ -725,7 +731,7 @@
+             exit(1)
+         }
+         let size = content.bounds.size
+-        let ok = window.isVisible && abs(size.width - 390) < 0.5 && abs(size.height - 844) < 0.5
++        let ok = window.isVisible && abs(size.width - fkSpikeContentWidth) < 0.5 && abs(size.height - fkSpikeContentHeight) < 0.5
+         var report: [String: Any] = [
+             "ok": ok,
+             "mode": "gui-smoke",

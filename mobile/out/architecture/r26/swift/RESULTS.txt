@@ -1,0 +1,19 @@
+=== R26 Swift: response-cookie acceptance (M-05) + Keychain accessibility (L-02)
+date: 2026-12-31 23:39:21
+binary: mobile/core/target/mvp/factkeep-mvp
+size=39669616
+ad82df21f8ee6b60193ad5ded85017bd88a844f06b9e1b83cf0d88113e7fa319
+
+--- web-cookie-smoke (pure picker check; no network)
+{"ok":true,"loopback":"factkeep-4940","tls":"__Host-factkeep","mixed":"__Host-factkeep","none":true}
+exit=0
+
+--- fixture --smoke (regression)
+{"checks":[{"name":"initState","ok":true},{"name":"selectedDay","ok":true},{"name":"coreStateMatches","ok":true},{"name":"inboxTab","ok":true},{"name":"openItem","ok":true},{"name":"approve","ok":true},{"name":"backAtRoo
+exit=0
+
+--- --web snapshots over the HTTP loopback lab (regression; R21 flow)
+{"count":8,"files":["\/tmp\/fk-r26-websnap\/web-signin-light.png","\/tmp\/fk-r26-websnap\/web-signin-dark.png","\/tmp\/fk-r26-websnap\/web-today-light.png","\/tmp\/fk-r26-websnap\/web-today-dark.png","\/tmp\/fk-r26-websnap\/web-page-light.png","\/tmp\/fk-r26-websnap\/web-page-dark.png","\/tmp\/fk-r26-websnap\/web-search-light.png","\/tmp\/fk-r26-websnap\/web-search-dark.png"],"ink":{"web-page-dark":90255,"web-page-light":89813,"web-search-dark":59665,"web-search-light":59490,"web-signin-dark":66464,"web-signin-light":66662,"web-today-dark":138603,"web-today-light":138688},"location":"\/today",
+exit=0; 8 PNGs (signin/today/page/search x light/dark)
+
+--- not run: --web over HTTPS on macOS (the lab CA is not in the macOS trust store), iOS build (no Xcode), Keychain round-trip (OSStatus 100001).
