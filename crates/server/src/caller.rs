@@ -379,6 +379,15 @@ async fn opened(
         if let Some(agent) = agent {
             check_place(&workspace, &agent)?;
         }
+        // A person who opens the app on a space that was made before the starter pages finds them there once, if
+        // the space has no page of its own. A key or an agent alone does not fill a space: only a browser session
+        // does, and a space that is already marked costs one look at its folder.
+        if in_browser
+            && let Err(error) =
+                crate::seed::once(&server.folder.workspace(&name), &name, &workspace, server.folder.keys())
+        {
+            eprintln!("factkeep: workspace {name}: {error}");
+        }
         Ok(workspace)
     };
     let workspace = server.blocking(open).await?;

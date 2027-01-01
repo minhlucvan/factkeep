@@ -140,8 +140,9 @@ impl Folder {
     ) -> Result<Option<(KeyLine, String)>, Error> {
         let address = random()?[..16].to_owned();
         self.add_workspace(&address)?;
-        let filled = Workspace::open(&self.workspace(&address), "", &self.clock, &self.keys)
-            .and_then(|space| seed::fill(&space, person));
+        let path = self.workspace(&address);
+        let filled = Workspace::open(&path, "", &self.clock, &self.keys)
+            .and_then(|space| seed::fill(&path, &space, person));
         let made = filled.and_then(|()| self.keys.add_space(&address, title, person, from));
         if !matches!(made, Ok(Some(_))) {
             // It was made a moment ago, nobody has a key to it, and its name is in no answer.
@@ -254,6 +255,12 @@ impl Folder {
                 copy_database(&settings, &to.join(crate::access::db::SETTINGS_FILE))?;
             }
             copy_files(&from.join(FILES), &to.join(FILES))?;
+            // The mark that the starter pages were put into the space travels with it, so a restored space is not
+            // filled a second time.
+            let started = from.join(seed::STARTED);
+            if started.is_file() {
+                fs::copy(&started, to.join(seed::STARTED)).map_err(|error| unusable(&started, &error))?;
+            }
             sync(&to)?;
         }
         sync(&unfinished.join(WORKSPACES))?;

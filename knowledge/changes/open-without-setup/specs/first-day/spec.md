@@ -41,7 +41,7 @@ The desktop app SHALL work with no account, sign-in or key. A new personal space
 - **THEN** no sign-in form, key, account prompt or “Add an assistant” entry appears, and “Write a page” is offered
 
 ### Requirement: Home is where a person writes and continues
-Home SHALL offer one action that makes a page and opens it for writing, and SHALL list the person's own pages and folders. In a space with no page of its own, it SHALL also show the pages of the Company handbook under a **Company** heading before **Get started**. It SHALL show what waits for the person only when at least one thing waits, and MUST link to Today then. A person who may only read MUST see no writing action.
+Home SHALL offer one action that makes a page and opens it for writing, and SHALL list the person's own pages and folders. In a space with no page of its own other than the starter page Start here, it SHALL also show the pages of the Company handbook under a **Company** heading before **Get started**, with Start here under **Your pages**. It SHALL show what waits for the person only when at least one thing waits, and MUST link to Today then. A person who may only read MUST see no writing action.
 
 #### Scenario: Home offers a page and lists the pages
 - **GIVEN** a personal space with a page titled “Prices”

@@ -24,7 +24,9 @@ Open Factkeep. It makes your first space, **My space**, and opens **Home**. No f
 
 Press **Write a page** and type. It saves as you go, and its versions are kept. **Your pages** on Home lists what you wrote.
 
-A new space also comes with a **Company** section at the side and a **Handbook** of starter pages: **About the company**, **Products and services** and **How we work here**. They ask what to fill in, and invent nothing. Until you write a page of your own, Home lists them under **Company**; change or remove them like any other page.
+A new space also comes with a **Company** section at the side and a **Handbook** of starter pages: **About the company**, **Products and services** and **How we work here**. They ask what to fill in, and invent nothing. It also starts with one page of your own, **Start here**, which asks what you want to write down first. Until you write another page, Home lists Start here under **Your pages** and the handbook under **Company**; change or remove any of them like any other page.
+
+A space that has no page of its own but was made before this version, or was made with `factkeep server workspace add`, gets the same starter pages once, the first time you open it in the app. A space that already has a page of its own is left as it is, and a starter page you remove does not come back.
 
 New here? **Get started** on Home offers **Take the 3-minute tour**: five short steps through writing, history and how helpers ask first. It adds no page to your space. Skip it whenever you like, or take it again from the quiet link below your pages on Home.
 

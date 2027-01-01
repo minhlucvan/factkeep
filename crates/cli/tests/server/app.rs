@@ -654,8 +654,11 @@ fn the_activity_says_who_did_what() {
     let agent = folder.key("acme", "agents/writer", "work").1;
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    let key = assign(&server, &person, &json!([task("a", &[])])).remove(0);
     let ana = Browser::new(&server, &person);
+    // A workspace made outside the app gets its starter pages when a person first opens it in the app; after that,
+    // the activity is about the work itself.
+    assert_eq!(ana.get("/api/home").status, 200);
+    let key = assign(&server, &person, &json!([task("a", &[])])).remove(0);
     let first = ana.get("/api/activity").is(200).json();
     assert_eq!(first["changed"][0]["key"], json!(key));
     assert_eq!(
@@ -824,7 +827,12 @@ fn a_broken_store_tells_the_page_nothing_of_the_inside() {
             std::fs::write(&path, vec![7; old.len()]).unwrap();
         }
     }
-    let answer = ana.get("/api/artifact?key=reports%2Fa");
+    // A page that the space has, so that the answer must come from the store that is now broken.
+    // A new server opens the store again and finds it broken.
+    drop(server);
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let answer = ana.get("/v1/page?key=start-here");
     answer.refused(500, "storage");
     let text = answer.text();
     assert!(!text.contains("facts.db") && !text.contains("database") && !text.contains("sql"), "{text}");

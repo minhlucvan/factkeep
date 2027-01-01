@@ -219,7 +219,20 @@ fn another_page_can_do_nothing_with_the_cookie() {
     server.ask("POST", "/mcp", &ours, b"{}").refused(401, "no_key");
     let found = get(&server, &cookie, "/v1/me").is(200);
     assert!(found.header("access-control-allow-origin").is_none());
-    assert_eq!(server.post(&key, "/v1/store/scan", &json!({"page": {"limit": 9}})).json()["keys"], json!([]));
+    // The first look in the app put the starter pages there; none of the refused calls wrote anything else.
+    assert_eq!(
+        server.post(&key, "/v1/store/scan", &json!({"page": {"limit": 9}})).json()["keys"],
+        json!([
+            "handbook/about",
+            "handbook/how-we-work",
+            "handbook/offer",
+            "start-here",
+            "sys/reviews/handbook/about/decision",
+            "sys/reviews/handbook/how-we-work/decision",
+            "sys/reviews/handbook/offer/decision",
+            "sys/reviews/start-here/decision"
+        ])
+    );
 }
 
 /// Scenario: server: The key of a signed-in person is ended

@@ -1,17 +1,26 @@
-//! What a new space starts with in its handbook, and that these pages are ordinary pages.
+//! What a new or blank space starts with: its handbook, a page of the person's own, and the mark that keeps them.
+
+use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
 use crate::client::{Folder, Server};
+use crate::keys::origin;
 use crate::spaces::Space;
 use crate::starting::{approve, begun};
 
-/// The starter pages of a new space, by key and title.
+/// The starter pages of a new space's handbook, by key and title.
 const STARTERS: [(&str, &str); 3] = [
     ("handbook/about", "About the company"),
     ("handbook/how-we-work", "How we work here"),
     ("handbook/offer", "Products and services"),
 ];
+
+/// The page of the person's own that a new space starts with, by key and title.
+const OWN: (&str, &str) = ("start-here", "Start here");
+
+/// The file in a workspace folder that says the starter pages were put into this space (or that it was looked at).
+const MARK: &str = "starters";
 
 /// A page opened by a program: its title, its words and how it stands.
 fn read(server: &Server, key: &str, page: &str) -> Value {
@@ -35,9 +44,50 @@ fn listed(server: &Server, key: &str) -> Vec<(String, String, Value)> {
         .collect()
 }
 
-/// The pairs of key and title of the starter pages.
+/// The pages of the person's own at the top of the space, outside the apart places, with their titles and approval.
+fn own(server: &Server, key: &str) -> Vec<(String, String, Value)> {
+    let told = server.with(key, "GET", "/v1/pages", b"").is(200).json();
+    told["places"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no list of pages: {told}"))
+        .iter()
+        .filter(|one| {
+            let key = one["key"].as_str().unwrap();
+            let root = key.split('/').next().unwrap_or(key);
+            !["handbook", "policies", "mandates", "types", "views", "skills", "agents"].contains(&root)
+        })
+        .map(|one| {
+            (
+                one["key"].as_str().unwrap().to_owned(),
+                one["page"]["title"].as_str().unwrap_or("").to_owned(),
+                one["page"]["checked"].clone(),
+            )
+        })
+        .collect()
+}
+
+/// The pairs of key and title of the handbook starter pages.
 fn starters() -> Vec<(String, String)> {
     STARTERS.iter().map(|(key, title)| ((*key).to_owned(), (*title).to_owned())).collect()
+}
+
+/// Signs a browser in with this key, as the app does, and gives its cookie.
+fn browse(server: &Server, key: &str) -> String {
+    let signed =
+        server.ask("POST", "/sign-in", &origin(&server.address), format!("key={key}").as_bytes()).is(303);
+    signed.header("set-cookie").unwrap().split(';').next().unwrap().to_owned()
+}
+
+/// One answer of the app, in the space that this browser is signed in to.
+fn app(server: &Server, cookie: &str, path: &str) -> Value {
+    server.ask("GET", path, &[("Cookie", cookie)], b"").is(200).json()
+}
+
+/// The folder of the space on disk, inside the server folder of the test.
+fn workspace_of(space: &Space) -> PathBuf {
+    let me = space.server.with(&space.key, "GET", "/v1/me", b"").is(200).json();
+    let address = me["workspace"].as_str().unwrap();
+    space.temp.path().join("team").join("workspaces").join(address)
 }
 
 /// Scenario: company-starters: A new space has starter pages
@@ -166,24 +216,201 @@ fn starter_pages_are_ordinary_pages() {
     assert!(trash["pages"].as_array().unwrap().iter().any(|one| one["key"] == "handbook/offer"), "{trash}");
 }
 
-/// Only a space made with a person gets starter pages: a bare workspace and an existing space keep their pages.
+/// Scenario: company-starters: A new space starts with a page of your own
 #[test]
-fn a_bare_workspace_and_an_existing_space_keep_their_pages() {
+fn a_new_space_starts_with_a_page_of_your_own() {
+    let (space, _someone) = begun();
+    let other = space.server.post(&space.key, "/v1/spaces", &json!({"name": "Other"})).is(200).json();
+    let other = other["secret"].as_str().unwrap().to_owned();
+    for (label, key) in
+        [("a space made in the browser", space.key.clone()), ("a space made through /v1/spaces", other)]
+    {
+        // Start here stands in the person's own pages, and not in the handbook.
+        let pages = own(&space.server, &key);
+        assert_eq!(
+            pages.iter().map(|(key, title, _)| (key.as_str(), title.as_str())).collect::<Vec<_>>(),
+            [(OWN.0, OWN.1)],
+            "{label}"
+        );
+        assert_eq!(
+            (&pages[0].2["by"], &pages[0].2["no_yes"], &pages[0].2["look"]),
+            (&json!("people/ana"), &json!(false), &json!(false)),
+            "{label}: {}",
+            pages[0].2
+        );
+        let handbook: Vec<_> = listed(&space.server, &key).into_iter().map(|(page, ..)| page).collect();
+        assert_eq!(handbook, ["handbook/about", "handbook/how-we-work", "handbook/offer"], "{label}");
+        // Everybody in the space may read it, also a person who may only read.
+        let reader = space
+            .server
+            .post(&key, "/v1/do/key.add", &json!({"name": "people/bo", "role": "read"}))
+            .is(200)
+            .json();
+        let reader = reader["secret"].as_str().unwrap();
+        for who in [key.as_str(), reader] {
+            let shown = read(&space.server, who, OWN.0);
+            assert_eq!(
+                (&shown["text"]["title"], &shown["version"], &shown["newest"]),
+                (&json!(OWN.1), &json!(1), &json!(1)),
+                "{label}: Start here as {who}"
+            );
+            assert_eq!(
+                (&shown["review"]["standing"], &shown["text"]["standing"]),
+                (&json!("approved"), &json!("approved")),
+                "{label}: Start here as {who}"
+            );
+        }
+    }
+}
+
+/// Scenario: company-starters: The page of your own asks, and invents nothing
+#[test]
+fn the_page_of_your_own_asks_and_invents_nothing() {
+    let (space, _someone) = begun();
+    let shown = read(&space.server, &space.key, OWN.0);
+    let text =
+        shown["text"]["markdown"].as_str().unwrap_or_else(|| panic!("no words in Start here: {shown}"));
+    for heading in ["What do you want to write down?", "What happens to it?", "## To fill in"] {
+        assert!(text.contains(heading), "Start here has no `{heading}`: {text}");
+    }
+    let asks = text.split_once("## To fill in").unwrap().1;
+    assert!(asks.contains('?'), "Start here does not ask what to fill in: {text}");
+    assert!(!text.chars().any(|c| c.is_ascii_digit()), "Start here holds a digit: {text}");
+    for sign in ["$", "€", "£", "USD", "EUR", "usd", "eur"] {
+        assert!(!text.contains(sign), "Start here holds the price sign `{sign}`: {text}");
+    }
+}
+
+/// Scenario: company-starters: A blank space gets the starter pages once
+/// Scenario: company-starters: A key alone does not fill a blank space
+#[test]
+fn a_blank_space_gets_the_starter_pages_once() {
     let folder = Folder::new();
     let ana = folder.key("acme", "people/ana", "manage").1;
     let server = folder.serve();
-    // `factkeep server workspace add` made acme without a person: it has no handbook.
+    // A key alone does not fill the space: the starter pages wait for a person in the app.
     assert!(listed(&server, &ana).is_empty());
-    assert_eq!(server.with(&ana, "GET", "/v1/page?key=handbook/about", b"").status, 404);
-    // A space made beside it gets the starter pages.
-    let made = server.post(&ana, "/v1/spaces", &json!({"name": "New"})).is(200).json();
-    let newer = made["secret"].as_str().unwrap().to_owned();
-    let shown: Vec<_> = listed(&server, &newer).into_iter().map(|(key, title, _)| (key, title)).collect();
+    assert!(own(&server, &ana).is_empty());
+    // `factkeep server workspace add` made acme with no pages and no mark: the first browser look fills it.
+    let cookie = browse(&server, &ana);
+    let pages = app(&server, &cookie, "/v1/pages?in=handbook");
+    let listed_now = pages["places"].as_array().unwrap_or_else(|| panic!("no list of pages: {pages}"));
+    let shown: Vec<_> = listed_now
+        .iter()
+        .map(|one| {
+            (one["key"].as_str().unwrap().to_owned(), one["page"]["title"].as_str().unwrap().to_owned())
+        })
+        .collect();
     assert_eq!(shown, starters());
-    // Opening the server again adds none to the existing workspace and none to the space that had them.
+    for one in listed_now {
+        let checked = &one["page"]["checked"];
+        assert_eq!(
+            (&checked["by"], &checked["no_yes"], &checked["look"]),
+            (&json!("people/ana"), &json!(false), &json!(false)),
+            "{one}"
+        );
+    }
+    let pages = own(&server, &ana);
+    assert_eq!(
+        pages.iter().map(|(key, title, _)| (key.as_str(), title.as_str())).collect::<Vec<_>>(),
+        [(OWN.0, OWN.1)]
+    );
+    let shown = read(&server, &ana, OWN.0);
+    assert_eq!(
+        (&shown["text"]["title"], &shown["version"], &shown["review"]["standing"]),
+        (&json!(OWN.1), &json!(1), &json!("approved"))
+    );
+    // The built-in admin comes with a space made in the app; a workspace that already exists gets no agent.
+    assert_eq!(server.with(&ana, "GET", "/v1/page?key=agents/admin", b"").status, 404);
+    // The space is marked, and opening the server again adds no second copy.
+    let mark = folder.path.join("workspaces").join("acme").join(MARK);
+    assert!(mark.is_file(), "the space is not marked: {}", mark.display());
     drop(server);
     let server = folder.serve();
-    assert!(listed(&server, &ana).is_empty(), "an existing space gets no starter pages");
-    let shown: Vec<_> = listed(&server, &newer).into_iter().map(|(key, title, _)| (key, title)).collect();
-    assert_eq!(shown, starters());
+    // A new browser look finds the space marked, and adds no second copy.
+    let cookie = browse(&server, &ana);
+    let pages = app(&server, &cookie, "/v1/pages?in=handbook");
+    let again: Vec<_> = pages["places"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            (one["key"].as_str().unwrap().to_owned(), one["page"]["title"].as_str().unwrap().to_owned())
+        })
+        .collect();
+    assert_eq!(again, starters());
+    let pages = own(&server, &ana);
+    assert_eq!(
+        pages.iter().map(|(key, title, _)| (key.as_str(), title.as_str())).collect::<Vec<_>>(),
+        [(OWN.0, OWN.1)]
+    );
+    let shown = read(&server, &ana, OWN.0);
+    assert_eq!((&shown["version"], &shown["newest"]), (&json!(1), &json!(1)));
+}
+
+/// Scenario: company-starters: A space that already has a page of its own gets none
+#[test]
+fn a_space_that_already_has_a_page_of_its_own_gets_none() {
+    let mut space = Space::start();
+    // A space from before had a page of its own, and no starter pages it never got.
+    let push = json!({"artifacts": [{"key": "prices", "artifact": {"_artifact": {"title": "Prices",
+        "body": {"markdown": "# Prices\n\nA bag of seed is five coins.\n"}}}}]});
+    space.server.post(&space.key, "/v1/team/push", &push).is(200);
+    approve(&space, "prices", 1).is(200);
+    for (page, saw) in [("handbook/offer", 1), (OWN.0, 1)] {
+        space.server.post(&space.key, "/v1/do/page.trash", &json!({"key": page, "saw": saw})).is(200);
+    }
+    let mark = workspace_of(&space).join(MARK);
+    assert!(mark.is_file(), "a space made now is marked: {}", mark.display());
+    std::fs::remove_file(&mark).unwrap();
+    // Opening it again in the app looks at it once: nothing comes back, because the space has Prices of its own.
+    space.server.stop();
+    space.server.ended();
+    let restarted = Server::start(&space.temp.path().join("team"), &[]);
+    let cookie = browse(&restarted, &space.key);
+    let _ = app(&restarted, &cookie, "/v1/pages");
+    let left: Vec<_> = listed(&restarted, &space.key).into_iter().map(|(key, ..)| key).collect();
+    assert_eq!(left, ["handbook/about", "handbook/how-we-work"]);
+    let pages = own(&restarted, &space.key);
+    assert_eq!(
+        pages.iter().map(|(key, title, _)| (key.as_str(), title.as_str())).collect::<Vec<_>>(),
+        [("prices", "Prices")],
+        "Start here or a Company page came back"
+    );
+    assert!(mark.is_file(), "the space is marked when it is looked at");
+    let prices = read(&restarted, &space.key, "prices");
+    assert_eq!(prices["text"]["title"], "Prices");
+}
+
+/// Scenario: company-starters: A removed starter page does not come back
+#[test]
+fn a_removed_starter_page_does_not_come_back() {
+    let mut space = Space::start();
+    for (page, saw) in [(OWN.0, 1), ("handbook/about", 1)] {
+        space.server.post(&space.key, "/v1/do/page.trash", &json!({"key": page, "saw": saw})).is(200);
+    }
+    space.server.stop();
+    space.server.ended();
+    let restarted = Server::start(&space.temp.path().join("team"), &[]);
+    let left: Vec<_> =
+        listed(&restarted, &space.key).into_iter().map(|(key, title, _)| (key, title)).collect();
+    assert_eq!(
+        left,
+        [
+            ("handbook/how-we-work".to_owned(), "How we work here".to_owned()),
+            ("handbook/offer".to_owned(), "Products and services".to_owned())
+        ]
+    );
+    let pages = own(&restarted, &space.key);
+    assert!(pages.is_empty(), "Start here came back: {pages:?}");
+    for (page, title) in
+        [("handbook/how-we-work", "How we work here"), ("handbook/offer", "Products and services")]
+    {
+        let shown = read(&restarted, &space.key, page);
+        assert_eq!(
+            (&shown["text"]["title"], &shown["version"], &shown["review"]["standing"]),
+            (&json!(title), &json!(1), &json!("approved")),
+            "{page}"
+        );
+    }
 }

@@ -293,15 +293,22 @@ fn pages_are_listed_place_by_place() {
     let stranger = folder.key("beta", "people/bo", "manage").1;
     let server = folder.serve();
     let ana = Person::new(&server, &key);
-    assert_eq!(listed(&ana.get("/api/pages")), []);
+    // A person who opens a blank workspace in the app finds its handbook and Start here there, once.
+    let row = |key: &str, title: &str, below| (key.to_owned(), title.to_owned(), below);
+    assert_eq!(listed(&ana.get("/api/pages")), [row("handbook", "-", 3), row("start-here", "Start here", 0)]);
     page(&server, &key, "teas/green", "Green tea", "Mild");
     page(&server, &key, "teas/black/assam", "Assam", "Strong");
     page(&server, &key, "teas", "Our teas", "All of them");
     page(&server, &key, "teapots", "Teapots", "Round");
     page(&server, &key, "teas-old", "Old teas", "Gone");
     server.write(&key, "teas/count", &json!(3), "proposed").is(200);
-    let row = |key: &str, title: &str, below| (key.to_owned(), title.to_owned(), below);
-    let first = [row("teapots", "Teapots", 0), row("teas", "Our teas", 2), row("teas-old", "Old teas", 0)];
+    let first = [
+        row("handbook", "-", 3),
+        row("start-here", "Start here", 0),
+        row("teapots", "Teapots", 0),
+        row("teas", "Our teas", 2),
+        row("teas-old", "Old teas", 0),
+    ];
     assert_eq!(listed(&ana.get("/api/pages")), first);
     let below = ana.get("/api/pages?in=teas");
     assert_eq!(
@@ -321,7 +328,11 @@ fn pages_are_listed_place_by_place() {
     assert_eq!(listed(&ana.get("/api/pages?in=teas")), [row("teas/black", "-", 1)]);
     // Another workspace is another wall.
     let bo = Person::new(&server, &stranger);
-    assert_eq!(listed(&bo.get("/api/pages")), []);
+    assert_eq!(
+        listed(&bo.get("/api/pages")),
+        [row("handbook", "-", 3), row("start-here", "Start here", 0)],
+        "only the starter pages of its own workspace"
+    );
     assert_eq!(bo.get("/api/pages/find?words=tea")["total"], 0);
 }
 

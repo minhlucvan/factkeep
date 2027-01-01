@@ -740,9 +740,9 @@ fn admin_starts_where_the_steps_are() {
     };
     tab.go("/pages", "document.querySelector('.steps a.button.main')");
     tab.until("document.querySelector('.pages-here')");
-    // The handbook stands under Company at the side, and is no page of this space.
+    // The handbook stands under Company at the side, and is no page of this space; the page of one's own, Start here, is.
     let below = "[...document.querySelector('.pages-here').parentElement.children].slice(-2).map((it) => it.innerText)";
-    assert_eq!(tab.run(below), json!(["Pages", "There are no pages yet."]));
+    assert_eq!(tab.run(below), json!(["Pages", "Start here"]));
     let words = tab.run("document.body.innerText").to_string();
     assert!(!words.contains("stranger") && !words.contains(one["code"].as_str().unwrap()), "{words}");
 

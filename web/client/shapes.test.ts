@@ -343,9 +343,18 @@ const samples = /* samples */ {
       {
         "at": "2026-02-06T09:00:00Z", "by": { "agent": "agents/writer", "session": "run-1" }, "commit": 1, "id": "F1-V3H4V3H402",
         "is": "artifact", "key": "teas/zhu", "status": "proposed", "title": "Zhu", "version": 1
+      },
+      {
+        "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "begin" }, "commit": 1, "id": "F1-V3H4V3H403",
+        "is": "artifact", "key": "start-here", "status": "supported", "title": "Start here", "version": 1
+      },
+      {
+        "act": "approve", "at": "2026-02-06T09:00:00Z", "by": { "person": "people/ana", "session": "begin" }, "commit": 2,
+        "id": "F2-V3H4V3H404", "is": "review", "key": "sys/reviews/start-here/decision",
+        "of": { "key": "start-here", "version": 1 }, "status": "supported", "version": 1, "words": ""
       }
     ],
-    "since": 0, "total": 1, "upto": 1
+    "since": 0, "total": 3, "upto": 2
   },
   "tips": {
     "scopes": { "teas": 1 },

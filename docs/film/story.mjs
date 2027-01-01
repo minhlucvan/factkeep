@@ -460,7 +460,7 @@ export const flows = [
     ] },
 
   { id: 'first-day', isBare: true, scale: 1.0, first: 'A new space,<br>on its first day.', who: 'One name. Then a page of your own.', last: 'Your first page,<br>and the company beside you.', note: NOTE, needs: ['/v1/spaces'],
-    see: 'A person makes a new space from the space menu and lands on its Home: Welcome to Factkeep, Write a page, the Company pages and Get started. They open About the company, write a page of their own, and Home lists it under Your pages while Company stays at the side.',
+    see: 'A person makes a new space from the space menu and lands on its Home: Welcome to Factkeep, Write a page, Your pages with Start here, the Company pages and Get started. They open Start here, then About the company and add a line, write a page of their own, and Home lists their pages while Company stays at the side.',
     before: async o => {
       const { world } = o; await world.does('ana', 'page.save', { key: 'prices', title: 'Prices', text: '# Prices\n\nOur prices from January.\n' }); await world.yes('prices');
       await o.open('/home'); await o.see('Prices');
@@ -477,12 +477,21 @@ export const flows = [
           await o.press({ css: 'a', has: 'Open Larkmoor Seeds' }, 300);
           await o.see('Welcome to Factkeep'); await o.see('Take the 3-minute tour'); await o.see('Bring in notes'); await o.see('Create a space');
           await o.until('the Company pages at Home', () => o.fr(`return !!document.querySelector('#home-company') && !!document.querySelector('#home-start')`), 8000);
+          await o.until('the page of your own at Home', () => o.fr(`return !!document.querySelector('#home-pages') && [...document.querySelectorAll('.home-pages a')].some(a => a.innerText.includes('Start here'))`), 8000);
           await o.w(400); await o.still();
-          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 130)`); await o.w(700); await o.still();
-          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 230)`); await o.w(800);
-          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 110)`); await o.w(800);
+          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 190)`); await o.w(700); await o.still();
+          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 240)`); await o.w(800);
+          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 140)`); await o.w(800);
+        } },
+      { seconds: 4.6, words: 'Start here is a page of your own.',
+        play: async o => {
+          await o.press({ css: 'main a', has: 'Start here' }, 400);
+          await o.see('This page is yours.'); await o.see('What do you want to write down?'); await o.see('To fill in');
+          await o.w(500); await o.still();
+          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 170)`); await o.w(800); await o.still();
         } },
       { seconds: 4.8, words: 'Company pages are there to begin with.',
+        before: async o => { await o.press({ css: '#side a', is: 'Home' }, 300); await o.see('Welcome to Factkeep'); },
         play: async o => {
           await o.press({ css: 'main a', has: 'About the company' }, 400); await o.see('What we do');
           await o.w(250);
@@ -506,7 +515,7 @@ export const flows = [
           await o.until('the page is saved', () => o.fr(`return document.querySelector('#saved')?.textContent==='Saved' && [...document.querySelectorAll('#side a')].some(a => a.innerText.includes('Spring seed list'))`), 12000);
           await o.w(300); await o.still();
         } },
-      { seconds: 3.6, words: 'Home lists your page. Company stays at the side.',
+      { seconds: 3.6, words: 'Home lists your pages. Company stays at the side.',
         before: async o => { await o.press({ css: '#side a', is: 'Home' }, 300); },
         play: async o => {
           await o.see('Spring seed list');

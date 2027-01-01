@@ -12,6 +12,9 @@ import "./home.css";
 /** So many pages stand at Home before the side list has the rest. */
 const MOST = 8;
 
+/** The page that a new space starts with, of the person's own. A space with only it is still new. */
+const STARTER = "start-here";
+
 const hello = (now: Date): string => (now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening");
 
 /** What a person sees first: a way to write, their pages, and only what waits when something does. */
@@ -30,7 +33,7 @@ export function Home() {
   const starters = handbook?.places ?? [];
   const nameOfStarter = namesIn(starters);
   const shown = pages.slice(0, MOST);
-  const isNew = pages.length === 0;
+  const isNew = pages.every(({ key }) => key === STARTER);
   const write = () => open?.("", { isAtOnce: true });
   return (
     <Page look={LOOKS.home} title="Home" short="Home">
@@ -59,7 +62,7 @@ export function Home() {
         {!value ? (
           <Waiting why={why} />
         ) : (
-          !isNew && (
+          pages.length > 0 && (
             <section className="home-pages" aria-labelledby="home-pages">
               <h2 id="home-pages">Your pages</h2>
               <ul className="home-list">
@@ -80,7 +83,7 @@ export function Home() {
         {value && isNew && starters.length > 0 && (
           <section className="home-pages" aria-labelledby="home-company">
             <h2 id="home-company">Company</h2>
-            <p className="home-quiet">Start here. Every person and helper in this space reads these; fill them in as you go.</p>
+            <p className="home-quiet">Every person and helper in this space reads these; fill them in as you go.</p>
             <ul className="home-list">
               {starters.map(({ key, page }) => (
                 <li key={key}>

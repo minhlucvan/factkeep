@@ -53,8 +53,8 @@ fn a_person_goes_through_the_graph_with_keys_only() {
     assert_eq!(tab.run(loaded), false, "it comes only when somebody opens it");
     tab.tab_to("Graph");
     tab.browser.press(&["Enter"]);
-    // The three handbook pages are in each new space.
-    tab.until(&format!("{ALL}?.startsWith('8 things, 3 lines')"));
+    // The three handbook pages and Start here are in each new space.
+    tab.until(&format!("{ALL}?.startsWith('9 things, 3 lines')"));
     assert_eq!(tab.run(loaded), true);
 
     tab.browser.press(&["/"]);
