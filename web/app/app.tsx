@@ -41,11 +41,7 @@ const MARKET = new Part(() => import("./market/index.tsx"));
 const KINDS = new Part(() => import("./kinds/index.tsx"));
 const VIEWS = new Part(() => import("./views/index.tsx"));
 /** The way to a new canvas comes after the first load, because most pages are not canvases. */
-const CANVAS_BUTTON = coming(() => import("./canvas/index.ts"));
-function NewCanvasAdd() {
-  const { part } = CANVAS_BUTTON(true);
-  return part ? <part.NewCanvasButton /> : null;
-}
+const CANVAS = coming(() => import("./canvas/index.ts"));
 /** The part that an address needs. The app waits for it before it draws anything, so the way back finds its height. */
 const partOf = ({ path, query }: Place) => (path.startsWith("/agents/") || path.startsWith("/plugins/") ? AGENTS : path === "/home" ? HOME : path === "/tour" ? TOUR : path === "/bring-in" ? BRING_IN : path === "/create-space" ? CREATE_SPACE : path === "/today" ? (query.has("learn") ? LESSON : TODAY) : path === "/start" ? SPACE : path.startsWith("/w/") ? THING : path === "/people" ? (query.has("new") ? AGENTS : PEOPLE) : path === "/pages" && !query.has("find") && !placeIn(path, query) ? SPACE : path === "/graph" ? GRAPH : path === "/kinds" ? KINDS : isView(placeIn(path, query) ?? "") ? VIEWS : path === "/marketplace" ? MARKET : (path === "/pages" && query.has("find")) || path.startsWith("/trust/") || path.startsWith("/t/") || ["/tasks", "/new", "/journal", "/tips", "/activity", "/agents", "/trust"].includes(path) ? REST : undefined);
 
@@ -185,6 +181,7 @@ function Inside({ space }: { space: Space }) {
   useEffect(() => asksAhead(space, going.place.before), [space, going.place.before]);
   useEffect(() => hearCopies(), []);
   useEffect(() => catchesFiles((says) => setSaid({ says })), []);
+  const { part: canvas } = CANVAS(true);
 
   const { state } = space.access;
   if (state.is === "covered") {
@@ -217,7 +214,7 @@ function Inside({ space }: { space: Space }) {
       <GoingContext value={going}>
         <TellingContext value={telling}>
           <NewPageWindow><TabsHolder value={tabs}><Openings onTab={onTab}>
-          <Frame at={at} adds={<><NewPageButton /><NewCanvasAdd /></>} makes={makeNamed} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
+          <Frame at={at} adds={<><NewPageButton />{canvas && <canvas.NewCanvasButton />}</>} makes={makeNamed} news={space.isAway ? "The server does not answer. This page tries again by itself." : news} onNews={space.isAway ? undefined : () => setNews("")}>
             {drawn(place)}
           </Frame>
           </Openings></TabsHolder></NewPageWindow>
