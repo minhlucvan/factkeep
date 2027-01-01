@@ -10,6 +10,6 @@ These screens show the target of [the concept](../../secrets-models-and-profiles
 | A daily limit on a window agent | A window agent launched with a profile is uncapped on a free desktop; runner agents keep `tokens_per_day` |
 | A cloud account, hosted models, billing, sync and a shared space vault | The vault is server-side and sealed, so a self-hosted or future cloud server can use it. Accounts, hosted models, billing, sync and a shared space vault are not in this pass |
 
-The desktop app updater is its own pending change, [update-the-desktop-app](../../../../knowledge/changes/update-the-desktop-app/proposal.md); it is not part of this pass either. The Vault card of a cloud account ([07-vault-cloud.png](07-vault-cloud.png)) is a target screen, not a screen that ships now.
+The desktop app updater is its own change, [update-the-desktop-app](../../../../knowledge/changes/archive/2027-01-01-update-the-desktop-app/proposal.md), built and archived after this pass; it is not part of the secrets, models and profiles change. The Vault card of a cloud account ([07-vault-cloud.png](07-vault-cloud.png)) is a target screen, not a screen that ships now.
 
 Open [mockup.html](mockup.html) to click through the screens: `?screen=vault`, `models`, `profiles`, `profile`, `add-service`, `launch` and `vault-cloud`.

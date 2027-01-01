@@ -68,6 +68,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-the-app-stands-on-a-client]]: The app stands on a client, and is built with React (proposed)
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
 - [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
+- [[D-the-desktop-updates-itself]]: The desktop shell updates its own bundle from a signed release manifest, and only the owner holds the signing key (active)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (superseded)
 - [[D-the-wall-is-ours]]: An agent that runs by itself stands behind a wall of ours, and people write to it on its page (active)
@@ -101,6 +102,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/asking/spec|asking]]: 24 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
 - [[specs/command-line/spec|command-line]]: 24 scenarios
+- [[specs/desktop-update/spec|desktop-update]]: 24 scenarios
 - [[specs/edge-stores/spec|edge-stores]]: 16 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
 - [[specs/mcp-over-http/spec|mcp-over-http]]: 14 scenarios
@@ -181,7 +183,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/tell-who-wrote-a-value/proposal|tell-who-wrote-a-value]]
 - [[changes/trash-needs-a-yes/proposal|trash-needs-a-yes]]
 - [[changes/try-something-better/proposal|try-something-better]]
-- [[changes/update-the-desktop-app/proposal|update-the-desktop-app]]
 - [[changes/use-by-keyboard/proposal|use-by-keyboard]]
 - [[changes/write-documents-like-artifacts/proposal|write-documents-like-artifacts]]
 - [[changes/write-from-a-brief/proposal|write-from-a-brief]]

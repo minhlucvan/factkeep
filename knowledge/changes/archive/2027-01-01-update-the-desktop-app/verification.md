@@ -22,8 +22,8 @@ On 1 January 2027, on the Apple silicon Mac of this session (macOS 27.0.1), in t
 | Run | Result |
 | --- | --- |
 | `cargo xtask update-key` | wrote `desktop/update-key.txt` (base64 of the 32-byte public key) and the private key outside the repository; a second run refuses until `--replace` |
-| `cargo test -p xtask --locked` | 62 passed, 0 failed |
-| `cargo xtask check` | 18 checks ok, including the new `update key` |
+| `cargo test -p xtask --locked` | 65 passed, 0 failed (includes the release-workflow and manual-download tests and the extended scenario scan) |
+| `cargo xtask check` | 18 checks ok, including the new `update key`; the `scenarios` check reads `desktop/` and `xtask/` code and tests too |
 | `cargo clippy -p xtask --all-targets --locked -- -D warnings` | clean |
 | `cargo test --manifest-path desktop/Cargo.toml --quiet --locked --offline` | 27 passed, 0 failed, 19 ignored (the packed walks) |
 | `cargo fmt --manifest-path desktop/Cargo.toml --check` | clean |
@@ -94,6 +94,8 @@ not run: the walks of the packed desktop app, see desktop/tests/packed.rs
 verify passed
 ```
 
+**Archiving.** Before the archive the `scenarios` check was extended to read code and tests under `desktop/` and `xtask/` (never a build folder), with a unit test of its own; the four release scenarios got markers and tests (`A draft release` and `Manual download still works` as new tests in `xtask/src/update.rs`, `A manifest made by hand` and `The signing key is missing` on the existing manifest and missing-secret tests). `cargo test -p xtask --locked` then had 65 passed and `cargo xtask check` 18 ok. The decision note `D-the-desktop-updates-itself` was written, and `cargo xtask archive update-the-desktop-app` was run: verify passed before and after, and the change moved into `knowledge/changes/archive/`.
+
 ```text
 VERIFY_EXIT=0
 ```
@@ -114,5 +116,4 @@ The walk's temporary folders, apps, servers and scripts were removed afterwards.
 - **No real pointer click on the dialogs.** The dialogs were answered through the existing trial answers of a trial build; the menu item was clicked through System Events; the key, the manifest and the signature were real. A release build (without the `trial` feature) was not clicked through by hand; its hooks are compiled out and `cargo xtask check` holds it.
 - **No notarized or Developer ID-signed app.** The app is ad-hoc signed and not notarized, as before; an update is verified by Factkeep's update key, its size and SHA-256, the version and the app's own code signature, not by Apple. A first install from a browser still needs the allow step; a Mac can treat a replaced, not-notarized app more strictly on some versions.
 - **No Windows or Linux app.** Only macOS is built, and a non-macOS build says that Factkeep updates itself on macOS only.
-- **`cargo xtask archive update-the-desktop-app` was not run.** The change stays open for the owner to read (the workflow follow-up in tasks.md). For a later archive, note that the `scenarios` check scans only `crates/` and `web/` for `/// Scenario:` markers today; the new markers of `desktop/` and `xtask/` tests are not seen there yet, and the four release-workflow scenarios (`A draft release`, `The signing key is missing`, `A manifest made by hand`, `Manual download still works`) do not live in the desktop tests.
 - **Nothing was pushed, tagged, released or published.**

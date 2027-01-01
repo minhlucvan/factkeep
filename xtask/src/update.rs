@@ -607,6 +607,7 @@ mod tests {
         assert!(!root.join(PUBLIC_KEY).exists());
     }
 
+    /// Scenario: desktop-update: A manifest made by hand
     #[test]
     fn release_manifest_writes_sizes_hashes_and_a_verifying_signature() {
         let signed = test_key();
@@ -664,6 +665,7 @@ mod tests {
         verify_signature(&committed, &bytes, &signature_text).unwrap();
     }
 
+    /// Scenario: desktop-update: The signing key is missing
     #[test]
     fn release_manifest_needs_the_secret_notes_and_both_zips() {
         let signed = test_key();
@@ -810,5 +812,76 @@ mod tests {
         fs::create_dir_all(root.join("target")).unwrap();
         fs::write(root.join("target/leak.txt"), format!("{}\n", secret_text(&signed))).unwrap();
         assert!(key_check(root).unwrap().is_empty());
+    }
+
+    /// Scenario: desktop-update: A draft release
+    #[test]
+    fn the_draft_job_writes_the_manifest_and_attaches_it_beside_the_release_files() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../.github/workflows/release.yml");
+        let workflow = fs::read_to_string(&path).unwrap();
+        let draft = workflow.split_once("\n  draft:\n").expect("the workflow has a draft job").1;
+        // Only a reviewer of the release environment can reach the update key.
+        assert!(
+            draft.contains("environment: release"),
+            "the draft job does not wait in the release environment"
+        );
+        // A missing key stops the job before any draft is made, and names the secret.
+        let secret_step =
+            draft.find("The update key secret is there").expect("the draft job checks the secret first");
+        let secret_end = draft[secret_step..].find("- name:").map_or(draft.len(), |at| secret_step + at);
+        let check = &draft[secret_step..secret_end];
+        assert!(check.contains("secrets.FACTKEEP_UPDATE_KEY"), "{check}");
+        assert!(check.contains("-z \"$FACTKEEP_UPDATE_KEY\""), "{check}");
+        assert!(check.contains("exit 1"), "{check}");
+        assert!(check.contains(SECRET), "{check}");
+        // The manifest is made from the tagged repository, the downloaded zips and notes.md, and attached with dist/*.
+        let manifest =
+            draft.find("cargo xtask release-manifest").expect("the draft job runs release-manifest");
+        assert!(secret_step < manifest, "the secret is checked before the manifest is made");
+        assert!(draft[..manifest].contains("actions/checkout"), "the tagged repository is not checked out");
+        assert!(draft.contains("secrets.FACTKEEP_UPDATE_KEY"), "release-manifest gets no key");
+        assert!(draft.contains("sha256sum factkeep-* > SHA256SUMS"), "SHA256SUMS changed");
+        let create = draft.find("gh release create").expect("the draft job creates the release");
+        assert!(draft[create..].contains("dist/*"), "the manifest is not attached with the other files");
+        // The manifest and its signature are written next to the zips, in dist/.
+        let dist = draft.find("path: dist").expect("the artifacts are downloaded into dist/");
+        assert!(dist < manifest, "the manifest is made before the zips are there");
+    }
+
+    /// Scenario: desktop-update: Manual download still works
+    #[test]
+    fn a_manual_download_gets_the_same_zips_and_checksums_and_only_the_manifest_beside_them() {
+        let signed = test_key();
+        let folder = repo(&signed);
+        let root = folder.path();
+        let dist = make_dist(root, VERSION);
+        let notes = write_notes(root);
+        // What a release held before this change: the two zips and SHA256SUMS.
+        let mut before: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut checksums = String::new();
+        for target in TARGETS {
+            let name = format!("factkeep-desktop-{VERSION}-{target}.zip");
+            let bytes = fs::read(dist.join(&name)).unwrap();
+            let sha: String = Sha256::digest(&bytes).iter().map(|byte| format!("{byte:02x}")).collect();
+            checksums.push_str(&format!("{sha}  {name}\n"));
+            before.push((name, bytes));
+        }
+        fs::write(dist.join("SHA256SUMS"), &checksums).unwrap();
+        release_manifest(root, &dist, &notes, VERSION, PUBLISHED, &secret_text(&signed)).unwrap();
+        // Each zip and SHA256SUMS are the same bytes, so a manual download still works as it did.
+        for (name, bytes) in &before {
+            assert_eq!(&fs::read(dist.join(name)).unwrap(), bytes, "{name}");
+        }
+        assert_eq!(fs::read_to_string(dist.join("SHA256SUMS")).unwrap(), checksums);
+        // The manifest and its signature are only added beside them.
+        let mut names: Vec<String> = fs::read_dir(&dist)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        let mut wanted: Vec<String> = before.iter().map(|(name, _)| name.clone()).collect();
+        wanted.extend(["latest.json".to_owned(), "latest.json.sig".to_owned(), "SHA256SUMS".to_owned()]);
+        wanted.sort();
+        assert_eq!(names, wanted);
     }
 }

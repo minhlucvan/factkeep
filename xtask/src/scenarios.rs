@@ -25,6 +25,13 @@ pub fn covered(root: &Path) -> io::Result<Vec<Finding>> {
     for test in web::tests(root)? {
         tested.extend(marked(&test));
     }
+    // The shell and the repository's own commands keep promises too. Only their code and tests are read, never a
+    // build folder that may stand beside them.
+    for folder in ["desktop/src", "desktop/tests", "xtask/src", "xtask/tests"] {
+        for file in notes::files(&root.join(folder), "rs")? {
+            tested.extend(marked(&std::fs::read_to_string(file)?));
+        }
+    }
     Ok(compare(&living, &known, &tested))
 }
 
@@ -150,6 +157,31 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
         let found: Vec<_> = found.iter().map(|finding| &*finding.at).collect();
         assert_eq!(found, ["knowledge/specs, web: C"]);
+    }
+
+    /// The shell and the repository's own commands mark their tests in the same way.
+    #[test]
+    fn a_test_above_the_desktop_or_xtask_keeps_a_promise_too() {
+        let root = std::env::temp_dir().join(format!("factkeep-desktop-tests-{}", std::process::id()));
+        let write = |file: &str, text: &str| {
+            let file = root.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        write(
+            "knowledge/specs/shell/spec.md",
+            "#### Scenario: A\n\n#### Scenario: B\n\n#### Scenario: C\n\n#### Scenario: D\n",
+        );
+        write("desktop/src/update.rs", "/// Scenario: shell: A\n");
+        write("desktop/tests/packed.rs", "  /// Scenario: shell: B\n");
+        write("xtask/src/update.rs", "/// Scenario: shell: C\n");
+        // A build folder beside them is not read, and neither is a marker in another kind of file.
+        write("desktop/target/debug/x.rs", "/// Scenario: shell: D\n");
+        write("desktop/src/notes.md", "/// Scenario: shell: D\n");
+        let found = covered(&root).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        let found: Vec<_> = found.iter().map(|finding| &*finding.at).collect();
+        assert_eq!(found, ["knowledge/specs, shell: D"]);
     }
 
     /// A promise may go only when an open change names it and says why.
