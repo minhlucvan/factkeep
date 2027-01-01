@@ -23,6 +23,8 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 - **The desktop app updates itself.** A newer release is offered shortly after the window opens, once a day while the app runs, and under **Check for Updates…**; **Update** downloads the release for this Mac's processor and checks the signed manifest, its size and SHA-256, the app's code signature and version before replacing the bundle; **Restart Now** stops the server cleanly (asking first if an agent is at work) and opens the new version, and **Later** keeps the old one running until the next start. Data and pages stay; the previous app is kept at `updates/previous/Factkeep.app` until the new version has started. The app is still not notarized by Apple.
 - **A release carries `latest.json` and `latest.json.sig`.** `cargo xtask release-manifest` makes the manifest from the two desktop zips and `notes.md` and signs it with the update key; `cargo xtask update-key` makes that keypair once and keeps the private key outside the repository, for the `FACTKEEP_UPDATE_KEY` secret of the release environment. `cargo xtask check` holds the committed public key and refuses a private key in the repository.
 
+- **The README shows 0.5 in motion.** Two new films: a new space opens on Home with its Company starter pages, a starter page is filled in and a first page written; Settings → Access saves a provider key and a service token, names a route, gives a profile its route and the GitHub grant, and opens Claude Code with the profile's command.
+
 ### Changed
 
 - **Home is the landing page.** Signing in and starting the app lead to Home; **Today** stays the desk for approvals, the week and the news, at `/today`.

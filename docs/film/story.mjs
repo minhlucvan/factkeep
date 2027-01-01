@@ -459,6 +459,122 @@ export const flows = [
         } },
     ] },
 
+  { id: 'first-day', isBare: true, scale: 1.0, first: 'A new space,<br>on its first day.', who: 'One name. Then a page of your own.', last: 'Your first page,<br>and the company beside you.', note: NOTE, needs: ['/v1/spaces'],
+    see: 'A person makes a new space from the space menu and lands on its Home: Welcome to Factkeep, Write a page, the Company pages and Get started. They open About the company, write a page of their own, and Home lists it under Your pages while Company stays at the side.',
+    before: async o => {
+      const { world } = o; await world.does('ana', 'page.save', { key: 'prices', title: 'Prices', text: '# Prices\n\nOur prices from January.\n' }); await world.yes('prices');
+      await o.open('/home'); await o.see('Prices');
+    },
+    beats: [
+      { seconds: 6.2, words: 'A new space starts with a name.', face: true,
+        play: async o => {
+          await o.press({ css: 'button.nav.space' }, 300); await o.press({ css: '[role=menuitem]', has: 'New space' }, 350);
+          await o.until('the create form', () => o.isThere({ css: 'input[aria-label="Name of the new space"]' }));
+          await o.press({ css: 'input[aria-label="Name of the new space"]' }, 100);
+          await o.type('Larkmoor Seeds', 28); await o.w(300); await o.still();
+          await o.press({ css: 'button', is: 'Create space' }, 300);
+          await o.until('the new space is made', () => o.fr(`return document.body.innerText.includes('Open Larkmoor Seeds')`), 12000);
+          await o.press({ css: 'a', has: 'Open Larkmoor Seeds' }, 300);
+          await o.see('Welcome to Factkeep'); await o.see('Take the 3-minute tour'); await o.see('Bring in notes'); await o.see('Create a space');
+          await o.until('the Company pages at Home', () => o.fr(`return !!document.querySelector('#home-company') && !!document.querySelector('#home-start')`), 8000);
+          await o.w(400); await o.still();
+          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 130)`); await o.w(700); await o.still();
+          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 230)`); await o.w(800);
+          await o.fr(`document.querySelector('#scroll')?.scrollBy(0, 110)`); await o.w(800);
+        } },
+      { seconds: 4.8, words: 'Company pages are there to begin with.',
+        play: async o => {
+          await o.press({ css: 'main a', has: 'About the company' }, 400); await o.see('What we do');
+          await o.w(250);
+          const took = await o.fr(`const p=[...document.querySelectorAll('main p')].find(e => e.innerText.includes('Say in a few plain sentences')); if (!p) return false; const area = p.closest('[contenteditable]'); if (!area) return false; area.focus(); const range = document.createRange(); range.selectNodeContents(p); const pick = getSelection(); pick.removeAllRanges(); pick.addRange(range); return true;`);
+          if (!took) throw Error('the placeholder under What we do is not there');
+          await o.w(200); await o.type('Larkmoor Seeds sells vegetable seeds to market gardeners.', 20);
+          await o.w(500); await o.key('Escape');
+          await o.until('the line is saved', () => o.fr(`return document.querySelector('#saved')?.textContent==='Saved' && document.body.innerText.includes('Larkmoor Seeds sells vegetable seeds')`), 10000);
+          await o.w(200); await o.calm({ css: 'main button, main a', has: 'Yes, take it' });
+          await o.until('the page takes the new text', () => o.fr(`return !document.body.innerText.includes('Yes, take it') && document.querySelector('#saved')?.textContent==='Saved'`), 10000);
+          await o.w(300); await o.still();
+        } },
+      { seconds: 5.0, words: 'Then write a page of your own.',
+        before: async o => { await o.press({ css: '#side a', is: 'Home' }, 300); await o.see('Welcome to Factkeep'); },
+        play: async o => {
+          await o.press({ css: 'main button', is: 'Write a page' }, 350);
+          await o.until('the new page', () => o.fr(`return !!document.querySelector('textarea[aria-label="Title"]')`), 8000); await o.w(300);
+          await o.type('Spring seed list', 26); await o.key('Enter'); await o.w(250);
+          await o.type('Broad beans and sweet peas arrive in March.', 22); await o.w(500);
+          await o.key('Escape');
+          await o.until('the page is saved', () => o.fr(`return document.querySelector('#saved')?.textContent==='Saved' && [...document.querySelectorAll('#side a')].some(a => a.innerText.includes('Spring seed list'))`), 12000);
+          await o.w(300); await o.still();
+        } },
+      { seconds: 3.6, words: 'Home lists your page. Company stays at the side.',
+        before: async o => { await o.press({ css: '#side a', is: 'Home' }, 300); },
+        play: async o => {
+          await o.see('Spring seed list');
+          await o.until('the page stands under Your pages', () => o.fr(`return !!document.querySelector('.home-pages') && [...document.querySelectorAll('.home-pages a')].some(a => a.innerText.includes('Spring seed list'))`), 8000);
+          await o.until('the Company section gives way', () => o.fr(`return !document.querySelector('#home-company')`), 6000);
+          await o.see('Company', '#side'); await o.mouse({ css: '#side h2', has: 'Company' }); await o.w(700); await o.still();
+        } },
+    ] },
+
+  { id: 'access', isBare: true, first: 'Keys, routes,<br>and one profile.', who: 'One profile gives an agent its route and its services.', last: 'One route, one service,<br>and the command.', note: NOTE,
+    needs: ['/v1/do/vault.add', '/v1/do/route.add', '/v1/do/profile.add', '/v1/do/profile.change', '/v1/do/agent.profile.set'],
+    see: 'Settings → Access: a model provider and a service go into the Vault, a route names the model, a profile gets the route and the GitHub grant, and the agent’s page opens Claude Code with it.',
+    before: async o => {
+      const { world } = o; await world.does('ana', 'collection.change', { in: 'agents/builder', what: { page: { program: 'claude-code' } } });
+      await o.open('/home'); await o.press({ css: 'button', is: 'Settings' }, 400); await o.press({ css: 'button', is: 'Vault' }, 400); await o.see('SERVICES');
+    },
+    beats: [
+      { seconds: 4.4, words: 'A provider key goes into the Vault.',
+        play: async o => {
+          await o.press({ css: 'button', has: 'Add a service' }, 400); await o.see('Factkeep knows these services');
+          await o.press({ css: 'button', has: 'DeepSeek' }, 300); await o.see('The router adds this key to model calls');
+          await o.press({ css: '.dialog input[type=password]' }, 150); await o.type('sk-invented-deepseek-key', 28); await o.still();
+          await o.calm({ css: 'button', is: 'Save key' }); await o.see('Key saved'); await o.w(400);
+        } },
+      { seconds: 3.4, words: 'A service token too. Neither is read back.',
+        play: async o => {
+          await o.press({ css: 'button', has: 'Add a service' }, 400); await o.see('Factkeep knows these services');
+          await o.press({ css: '.dialog input[type=password]' }, 150); await o.type('invented-github-token', 26); await o.still();
+          await o.calm({ css: 'button', is: 'Save token' }); await o.see('Saved'); await o.w(600); await o.still();
+        } },
+      { seconds: 4.0, words: 'A route names the model.',
+        before: async o => { await o.press({ css: 'button', is: 'Models' }, 400); await o.see('ROUTES'); },
+        play: async o => {
+          await o.press({ css: 'button', has: 'New route' }, 400); await o.see('A route tries its models in order');
+          await o.press({ css: 'input[placeholder="Fast"]' }, 150); await o.type('Smart', 40);
+          await o.press({ css: 'button', has: 'Add model' }, 350); await o.see('DeepSeek · deepseek-flash'); await o.still();
+          await o.calm({ css: 'button', is: 'Add route' }); await o.see('Words may go to DeepSeek'); await o.w(500); await o.still();
+        } },
+      { seconds: 4.6, words: 'A profile gets the route.',
+        before: async o => { await o.press({ css: 'button', is: 'Profiles' }, 400); await o.see('New profile'); },
+        play: async o => {
+          await o.press({ css: 'button', is: 'New profile' }, 400); await o.see('A profile is one model route');
+          await o.press({ css: 'input[placeholder="Coder"]' }, 150); await o.type('Coder', 40);
+          await o.press({ css: 'input[placeholder="Code, files and GitHub."]' }, 150); await o.type('Code, files and GitHub.', 28);
+          await o.press({ css: 'button', is: 'Model' }, 300); await o.press({ css: '[role=menuitem]', has: 'Smart' }, 350);
+          await o.still();
+          await o.fr(`document.querySelector('.dialog')?.scrollTo(0, 9999)`); await o.w(400);
+          await o.press({ css: 'button', is: 'Add profile' }, 300);
+          await o.see('Code, files and GitHub.'); await o.see('Smart'); await o.w(500); await o.still();
+        } },
+      { seconds: 4.4, words: 'The GitHub grant comes with its host.',
+        play: async o => {
+          await o.press({ css: 'button', is: '+ Add' }, 400); await o.see('Give something to Coder');
+          await o.press({ css: 'button', has: 'GitHub' }, 300); await o.see('GITHUB_TOKEN'); await o.still();
+          await o.calm({ css: 'button', is: 'Give it' }); await o.see('Environment'); await o.see('api.github.com'); await o.w(500);
+          await o.fr(`document.querySelector('#scroll')?.scrollTo(0, 190)`); await o.w(500); await o.still();
+        } },
+      { seconds: 5.6, words: 'The agent’s page opens Claude Code with its profile.', face: true,
+        before: async o => { await o.open('/agents/builder?at=settings'); await o.see('Default'); },
+        play: async o => {
+          await o.press({ css: 'button', is: 'Profile: Default' }, 350);
+          await o.calm(async () => { await o.press({ css: '[role=menuitem]', has: 'Coder' }, 0); });
+          await o.see('Coder'); await o.see('Saved. The router adds it to model calls; the agent never sees it.');
+          await o.w(400); await o.press({ css: 'button', is: 'Open Claude Code' }, 400);
+          await o.see('factkeep launch coder -- claude'); await o.see('GITHUB_TOKEN'); await o.w(800); await o.still();
+        } },
+    ] },
+
   { id: 'keys', noMouse: true, most: 4e6, scale: 1.2, first: 'A day<br>without a mouse.', who: 'G T is Today. Y is yes.', last: 'All of it with keys.<br>All of it with a mouse too.', note: NOTE,
     see: 'A person reads what an agent wrote, asks about it, says yes, hands over work and changes four pages, and never touches the mouse.',
     before: async o => {

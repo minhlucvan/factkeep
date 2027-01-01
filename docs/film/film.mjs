@@ -182,7 +182,7 @@ try {
     const rest = now.end - Date.now(); if (!STILLS) { if (rest > 0) await W(rest); else if (rest < -300) log(`  longer by ${(-rest / 1000).toFixed(1)} s`); }
     left.push([id, n + 1, 'program', '']); now = null;
   }
-} catch (e) { failed = true; left.push([id, left.length + 1, 'failed', e.message.split('\n')[0]]); log('FAILED', id, e.message.slice(0, 500)); await picture(`${pictures}/${id}-failed.png`).catch(() => { }); }
+} catch (e) { failed = true; left.push([id, left.length + 1, 'failed', e.message.split('\n')[0]]); log('FAILED', id, e.message.slice(0, 500)); if (world.said.trim()) log('the server said:', world.said.trim().slice(-600)); await picture(`${pictures}/${id}-failed.png`).catch(() => { }); }
 if (wrong.length) log('errors in the page:', [...new Set(wrong)].slice(0, 5));
 if (STILLS || failed) { fs.writeFileSync(`${pictures}/${id}.json`, J(left)); process.exit(failed ? 1 : 0); }
 await st('card', cardOf(true), true); await W(200); await st('says', true); await W(1700); await st('says', false); await W(300);
