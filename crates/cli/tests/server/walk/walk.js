@@ -1729,8 +1729,9 @@ async function spaces(step) {
     is("no choice", !one("#main select") && !lines().some((it) => pressIn(it, "sees")));
     await load("/pages");
     await openSpaces("acme");
-    await until("the spaces", () => all("[role=menuitem]").some((it) => it.textContent === "Add one with a key") && spaceIn("acme"));
+    await until("the spaces", () => all("[role=menuitem]").some((it) => it.textContent === "Settings of this space") && spaceIn("acme"));
     is("nothing to make one", !all("[role=menuitem]").some((it) => /^(New space|Invite)/.test(it.textContent)));
+    is("no key to add one", !all("[role=menuitem]").some((it) => it.textContent === "Add one with a key"));
   });
 }
 

@@ -341,13 +341,18 @@ fn the_keyboard_never_gets_lost() {
     ];
     assert_eq!(order, wanted);
 
-    // The menu of the space: it opens, Escape closes it, and the last thing in it is to sign out.
+    // The menu of the space: it opens, Escape closes it, and the last thing in it is to make a new space.
     tab.run("document.querySelector('#side .space').focus()");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelectorAll('[role=menuitem]').length > 4");
+    tab.until("document.querySelectorAll('[role=menuitem]').length >= 4");
+    assert_eq!(
+        tab.run("[...document.querySelectorAll('[role=menuitem]')].some((it) => it.textContent === 'Add one with a key')"),
+        false,
+        "a person is not handed a key from the menu"
+    );
     has(&tab.browser.heard(), "menuitem \"acme looks after it , chosen\"");
     tab.browser.press(&["ArrowUp"]);
-    assert_eq!(tab.here(), "Add one with a key");
+    assert_eq!(tab.here(), "New space");
     tab.browser.press(&["Escape"]);
     assert_eq!(tab.here(), "acme");
 

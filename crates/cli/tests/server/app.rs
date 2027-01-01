@@ -98,7 +98,14 @@ fn a_stranger_sees_nothing() {
         assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
         assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
         let stranger = server.ask("GET", path, &[HTML], b"");
-        assert!(!stranger.text().contains("acme") && !has_app(&stranger.text()), "{path}");
+        let words = stranger.text();
+        assert!(
+            words.contains("You are not signed in on this browser")
+                && words.contains("Open the sign-in link"),
+            "{path}: {words}"
+        );
+        assert!(!words.contains("Your key") && !words.contains("type=\"password\""), "{path}: {words}");
+        assert!(!words.contains("acme") && !has_app(&words), "{path}");
     }
     for path in [
         "/api/home",

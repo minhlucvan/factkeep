@@ -490,7 +490,7 @@ fn an_agent_has_pages_of_its_own() {
     tab.until("location.pathname.endsWith('/agents/writer') && [...document.querySelectorAll('.its-space a')].some((it) => it.textContent.includes('What I learned'))");
 }
 
-/// A new agent begins as an empty page, and a new person gets a key. Who may do neither has no button for it.
+/// A new agent begins as an empty page, and a new person gets a sign-in link. Who may do neither has no button for it.
 /// Scenario: agents-as-pages: A person writes what it should do
 #[test]
 #[ignore = "it needs a browser"]
@@ -536,26 +536,36 @@ fn someone_new_comes_in() {
         tab.browser.press(&["Enter"]);
     };
 
-    // A person: a name, and a key that is shown once. They only see, until someone says more in the list.
+    // A person: a name, and a sign-in link that is shown once. They only see, until someone says more in the list.
     choose(&mut tab);
     say(&mut tab, "Ana");
     tab.until("document.querySelector('[role=dialog] [role=alert]')");
     tab.run("document.querySelector('[role=dialog] input').select()");
     say(&mut tab, "Zoë Long");
-    tab.until("document.querySelector('[role=dialog] input')?.value.startsWith('fk_')");
-    let key = tab.run("document.querySelector('[role=dialog] input').value").as_str().unwrap().to_owned();
+    tab.until("document.querySelector('[role=dialog] input')?.value.includes('/sign-in#fk_')");
+    let link = tab.run("document.querySelector('[role=dialog] input').value").as_str().unwrap().to_owned();
+    let key = link.split_once("/sign-in#").expect("the secret stands behind #").1.to_owned();
+    let shown = tab.run("document.querySelector('[role=dialog]').innerText").as_str().unwrap().to_owned();
+    assert!(
+        shown.contains("sign-in link") && shown.contains("private") && !shown.contains("Copy the key"),
+        "{shown}"
+    );
+    assert_eq!(
+        tab.run("[...document.querySelectorAll('[role=dialog] button')].some((it) => it.textContent === 'Copy link')"),
+        true
+    );
     tab.browser.press(&["Escape"]);
     assert_eq!(tab.run("document.querySelector('[role=dialog]') !== null"), true, "nobody can see it again");
-    tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'I have it').click()");
+    tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'Done').click()");
     tab.until("!document.querySelector('[role=dialog]') && [...document.querySelectorAll('#main .lst > li')].some((it) => it.textContent.includes('Zoe Long') && it.textContent.includes('sees'))");
     assert_eq!(tab.here(), "Invite a person");
     assert_eq!(tab.run(&format!("document.documentElement.outerHTML.includes('{key}')")), false);
     choose(&mut tab);
     let box_ = "document.querySelector('[role=dialog] input').value";
-    assert_eq!(tab.run(box_), "", "the key of the one before is gone");
+    assert_eq!(tab.run(box_), "", "the link of the one before is gone");
     tab.browser.press(&["Escape"]);
     tab.until("!document.querySelector('[role=dialog]')");
-    // The key works, and it is not one to manage with.
+    // The secret of the link works, and it is not one to manage with.
     assert!(tab.post_as(&key, "/v1/team/agents", &json!({}))["agents"].is_array());
 
     let guest = tab.door.folder().key(&address, "people/guest", "read").1;

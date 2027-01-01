@@ -30,7 +30,7 @@ A key says who you are and what you may do. [Keys](server.md#keys) explains the 
 
 ## 2. Sign in
 
-**In the browser,** open <http://127.0.0.1:4600> and sign in with your key. This shows it, so that you can copy it:
+**In the browser,** open a sign-in link: <http://127.0.0.1:4600/sign-in#YOUR_KEY>, with your key from above after `#`. Opening it signs this browser in; the sign-in page itself asks for no key. This shows the key, so that you can copy it:
 
 ```sh
 echo "$ANA_KEY"

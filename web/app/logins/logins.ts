@@ -1,5 +1,6 @@
 import type { AtWork, Keys, Role } from "../../client/shapes.ts";
-import { isAgent } from "../words.ts";
+import { signInLinkTitle, signInLinkWords } from "../../design/sign-in-link.ts";
+import { isAgent, nameOf } from "../words.ts";
 
 export type Key = Keys["keys"][number];
 
@@ -44,6 +45,14 @@ export function holdersOf(all: readonly Key[], owners: ReadonlyMap<string, strin
 
 /** The server gives an agent no other right, so none is offered. */
 export const rolesFor = (name: string): Role[] => (isAgent(name.trim()) ? ["work", "read"] : ["work", "read", "approve", "manage"]);
+
+/** What the window that shows a key made by hand calls it: a sign-in link for a person, a key for an agent or a computer. */
+export function madeKeyWords(name: string, origin: string): { title: string; says: string } {
+  const called = nameOf(name);
+  return isAgent(name)
+    ? { title: `The key of ${called}`, says: "Copy it now. Nobody can see it again, also not here." }
+    : { title: signInLinkTitle(called), says: signInLinkWords(called, origin) };
+}
 
 export type AgentAtWork = AtWork["agents"][number];
 

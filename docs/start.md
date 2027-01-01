@@ -90,7 +90,7 @@ To ask something about a page, open it, write in the line **Add a comment**, and
 
 ## The next day
 
-- If the server was stopped, start it with `factkeep server run team`, in the folder that holds `team`. Open the address that it prints, such as `http://127.0.0.1:4600`, and sign in with your key.
+- If the server was stopped, start it with `factkeep server run team`, in the folder that holds `team`. Open the address that it prints, such as `http://127.0.0.1:4600`. If this browser is still signed in, it goes straight in; otherwise open the sign-in link the owner sent, or ask for one.
 - In a new window in the same folder, an agent goes on with one line: "Run `factkeep start agent NAME`, and do what it prints." For admin it is `factkeep start admin`.
 
 ## Begin with one text

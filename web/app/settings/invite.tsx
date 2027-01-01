@@ -4,11 +4,18 @@ import type { KeyMade } from "../../client/shapes.ts";
 import { Box } from "../../design/box.tsx";
 import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
-import { Secret } from "../../design/secret.tsx";
+import { signInLinkTitle, signInLinkWords } from "../../design/sign-in-link.ts";
+import { SignInLink } from "../../design/sign-in-link.tsx";
 import { keyOfPerson, useEveryone, type One } from "../people/index.tsx";
 import { MEMBERS } from "../questions.ts";
 import { useSpace } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
+
+/** The words of Invite a person: the action, and what the window says once the person is made. */
+export const inviteWords = {
+  button: "Make a sign-in link",
+  made: (name: string, origin: string) => ({ title: signInLinkTitle(name), says: signInLinkWords(name, origin) }),
+};
 
 /** A person who comes in. A new agent has a page of its own. */
 export function Invite({ onClose }: { onClose: () => void }) {
@@ -32,17 +39,14 @@ function NewPerson({ onClose, all }: { onClose: () => void; all: readonly One[] 
   if (!made) {
     return (
       <Dialog name="Invite a person" says="They see this space at first. In the list you then choose what they may do." isOpen onOpen={onClose}>
-        <OneLine name="Their name" button="Make a key for them" onSend={add} />
+        <OneLine name="Their name" button={inviteWords.button} onSend={add} />
       </Dialog>
     );
   }
+  const words = inviteWords.made(made.name, location.origin);
   return (
-    <Dialog isHeld name={`The key for ${made.name}`} says={`Give it to ${made.name} in a private way. With it they sign in at ${location.origin}/sign-in. Nobody can see it again, also not here.`} isOpen onOpen={onClose}>
-      <Secret
-        name={`The key for ${made.name}`}
-        words={made.secret}
-        onDone={onClose}
-      />
+    <Dialog isHeld name={words.title} says={words.says} isOpen onOpen={onClose}>
+      <SignInLink name={words.title} from={location.origin} words={made.secret} onDone={onClose} />
     </Dialog>
   );
 }

@@ -12,7 +12,7 @@ You need the program `factkeep`. [Start](start.md#install) says how to install i
 
 The steps below do the same by commands. They suit a server that you set up without a browser. What a team calls its space is a **workspace** here: [Several spaces](#several-spaces) says how the two differ.
 
-### 1. Make the server and your key
+### 1. Make the server
 
 A server is a folder. In it, each team has a **workspace** of its own.
 
@@ -33,7 +33,7 @@ Keep this key now: nobody can see it again. Its id is ...
 fk_...
 ```
 
-The line that begins with `fk_` is your key. Put it into your password manager now.
+The line that begins with `fk_` is your key as the technical owner. Put it into your password manager now. People never type a key: you send them a sign-in link.
 
 ### 2. Run it
 
@@ -54,11 +54,11 @@ curl http://127.0.0.1:4600/healthz
 {"ok": true, "protocol": 1}
 ```
 
-Open <http://127.0.0.1:4600> in a browser and sign in with your key. This is [the web app](#the-web-app), where people do their part.
+Open a sign-in link in a browser: <http://127.0.0.1:4600/sign-in#YOUR_KEY>, with your key from the step above after `#`. Opening the link signs this browser in; a browser that is not signed in asks for such a link. This is [the web app](#the-web-app), where people do their part.
 
 ### 3. Let an agent in
 
-On a computer where a person is logged in, an agent needs no key: [Start](start.md) shows it. Elsewhere it gets one of its own. In the browser, press the name of the space, then "Logins and keys", then "Make a key". The page shows the key once, with the address that the agent needs. A person gets a key in the same way.
+On a computer where a person is logged in, an agent needs no key: [Start](start.md) shows it. Elsewhere it gets one of its own. In the browser, press the name of the space, then "Logins and keys", then "Make a key". The page shows the key once, with the address that the agent needs. A person gets a sign-in link in the same way: opening it signs them in, and no key is shown to them to type or keep.
 
 On the command line:
 
@@ -231,7 +231,7 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-People read, write, give out work and decide in the browser. Sign in at the address of the server with your key. [The guide](README.md) has a page for each thing that a person does there.
+People read, write, give out work and decide in the browser. Sign in at the address of the server by opening a sign-in link that its owner sent; the sign-in page itself asks for no key. [The guide](README.md) has a page for each thing that a person does there.
 
 What whoever runs the server has to know about it:
 
@@ -247,7 +247,7 @@ What whoever runs the server has to know about it:
 
 A space is a wall, and there is none inside it: everyone in a space can read all of its pages. Use another space for what some must not read. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
-- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add one with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/today`.
+- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces; another space joins the list when you open a sign-in link that someone sent you for it. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/today`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
 - **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
 - **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.

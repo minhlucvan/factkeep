@@ -8,7 +8,7 @@ The app says Ana for `people/ana`, and reporter for `agents/reporter`. Press a n
 
 ## Bring somebody in
 
-**A person:** press **Invite a person** on Members, and type the name. The key is shown once. Give it to that person in a private way, not in a chat that others read. They sign in with it.
+**A person:** press **Invite a person** on Members, and type the name. The window shows a **sign-in link** once. Send it to that person in private, such as by email or a message, not in a chat that others read. Opening the link signs them in, with nothing to type.
 
 **An agent:** press **New agent**. An empty page opens. Give it a name, and write what it should take care of. At **With** you choose its program: Claude Code, Codex or another one works while its window is open, and DeepSeek Harness works by itself on your Mac. Then choose:
 
@@ -81,7 +81,7 @@ Who says yes here can do this, and the person through whose login that window ca
 - **"Not started yet".** Nobody pasted the text of this agent into a program. It stands on its page.
 - **"Waits for admin".** The agent has no window of its own, and admin does not run. Start admin.
 - **"It waits for admin, which does not work now. Start admin on its page."** You asked for a new agent, and nobody is there to prepare it. Your words stay.
-- **"Copy it now. Nobody can see it again, also not here."** That is about a new key. If it is lost, make another, and end the old one under [Logins and keys](settings.md#safety).
+- **"Copy it now. Nobody can see it again, also not here."** That is about a new key for an agent. If it is lost, make another, and end the old one under [Logins and keys](settings.md#safety). A person's window shows a sign-in link instead: send it in private, and opening it signs them in. It too is shown only once.
 - **"Someone changed meanwhile what … may do. Nothing was undone."** Look at the list again, and choose anew.
 - **"A person took back every approved version, so it gets no task until one is approved."** Read the handbook of the agent, and say yes to it.
 - **You see no Invite a person.** Only who looks after the space can bring people in.

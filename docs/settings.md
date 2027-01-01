@@ -7,7 +7,7 @@ Press the wheel at the foot of the side list. One window has three parts: **You*
 ## You
 
 - **Look:** light, dark, or as your computer has it. Only in this browser.
-- **Your account:** your name, what you may do, and **Sign out**. You stay signed in for seven days at most. Then you need your key again.
+- **Your account:** your name, what you may do, and **Sign out**. You stay signed in for seven days at most. Then you need a new sign-in link from the person who looks after the space (there are no accounts yet).
 - **Your computers:** see below.
 
 **Single letters as keys** turns keys such as Y and G off, for example if you speak to your computer. All of them are in the box too, with ⌘K or Ctrl+K.
@@ -33,7 +33,7 @@ A computer can propose and take tasks for 90 days. It can never say yes.
 
 ### More than one space
 
-A space is a wall: who is in one sees nothing of another. Inside of it there is no wall. Press the name of the space at the top of the side list to go to another one, to make one, or to add one with a key.
+A space is a wall: who is in one sees nothing of another. Inside of it there is no wall. Press the name of the space at the top of the side list to go to another one, or to make one. Another space joins the list when you open a sign-in link that someone sent you for it.
 
 ### Plugins
 
@@ -47,7 +47,7 @@ A plugin brings something in that your team uses already, such as the numbers of
 
 - **What agents may do alone** leads to the [mandates](mandates.md).
 - **What happened** has each act of people and agents.
-- **Logins and keys** has everything that can come in, and with what. **End it** ends one, at once and for good.
+- **Logins and keys** has everything that can come in, and with what. **End it** ends one, at once and for good. A person's window there shows a sign-in link to send; an agent's shows the key once.
 
 ## Access
 
@@ -69,4 +69,4 @@ Two pages hold the keys and the model, and what else an agent may use lives on i
 - **A vault page says that its key is missing or cannot be read.** On a Mac, unlock the login Keychain. On a server, point `FACTKEEP_VAULT_KEY_FILE` at the key file that made the vault. Without its master key the vault refuses to read or change; the rest of the server keeps working.
 - **A vault entry, route or an agent's model cannot be removed or changed.** The message names the agents, the route or the default model that still use it, or says that somebody changed it first. Look at the list again.
 - **A route change asks for a yes.** Adding a provider to a route that agents use needs it, because calls may then go to that provider. Say yes to save the change.
-- **You ended your own last login.** Sign in with your key. If that is gone too, whoever runs the server [makes a new one](server.md#keys).
+- **You ended your own last login.** Open a sign-in link from the person who looks after the space, or ask them for one. Whoever runs the server [makes a new one](server.md#keys).

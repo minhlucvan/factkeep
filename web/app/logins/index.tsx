@@ -6,6 +6,8 @@ import { Button } from "../../design/button.tsx";
 import { Dialog } from "../../design/dialog.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Secret } from "../../design/secret.tsx";
+import { signInLinkTitle } from "../../design/sign-in-link.ts";
+import { SignInLink } from "../../design/sign-in-link.tsx";
 import { Page, Waiting } from "../frame/index.tsx";
 import { LOOKS } from "../looks.ts";
 import { pageOf } from "../people/index.tsx";
@@ -13,7 +15,7 @@ import { AT_WORK, KEYS, LOGINS, MEMBERS } from "../questions.ts";
 import { toPage } from "../heights.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { ago, dayWords, isAgent, many, MAY, nameOf, whyOf, wholeTime } from "../words.ts";
-import { cameFrom, holdersOf, rolesFor, standsOf, type AgentAtWork, type Holder, type Key } from "./logins.ts";
+import { cameFrom, holdersOf, madeKeyWords, rolesFor, standsOf, type AgentAtWork, type Holder, type Key } from "./logins.ts";
 import "./logins.css";
 
 /** What is logged in through whoever looks, and every agent. For who looks after the space, all keys too. */
@@ -360,6 +362,7 @@ function New({ names }: { names: readonly string[] }) {
   const roles = rolesFor(name);
   // What was chosen for a person may be more than an agent can have.
   const given = roles.includes(role) ? role : "work";
+  const madeWords = made && madeKeyWords(made.key.name, location.origin);
   const close = () => {
     setOpen(false);
     setMade(undefined);
@@ -382,14 +385,14 @@ function New({ names }: { names: readonly string[] }) {
   return (
     <Dialog
       trigger={<Button>Make a key</Button>}
-      name={made ? `The key of ${nameOf(made.key.name)}` : "Make a key"}
-      says={made ? "Copy it now. Nobody can see it again, also not here." : "For someone who cannot log in. A person can be let in from “Members”."}
+      name={madeWords ? madeWords.title : "Make a key"}
+      says={madeWords ? madeWords.says : "For an agent or a computer. A person gets a sign-in link to send privately."}
       isOpen={isOpen}
       onOpen={(next) => (next ? setOpen(true) : close())}
       isHeld={made !== undefined}
     >
       {made ? (
-        <Secret name="The new key" words={made.secret} onDone={close} />
+        <MadeKeyShown name={made.key.name} secret={made.secret} from={location.origin} onDone={close} />
       ) : (
         <form
           onSubmit={(event) => {
@@ -417,5 +420,14 @@ function New({ names }: { names: readonly string[] }) {
         </form>
       )}
     </Dialog>
+  );
+}
+
+/** The key that was just made. */
+export function MadeKeyShown({ name, secret, from, onDone }: { name: string; secret: string; from: string; onDone: () => void }) {
+  return isAgent(name) ? (
+    <Secret name="The new key" words={secret} onDone={onDone} />
+  ) : (
+    <SignInLink name={signInLinkTitle(nameOf(name))} from={from} words={secret} onDone={onDone} />
   );
 }
