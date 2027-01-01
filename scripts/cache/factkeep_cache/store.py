@@ -283,13 +283,14 @@ class TargetStore:
         entries = self.entries()
         remove = {path: size for age, size, path in entries if age <= cutoff}
         if max_bytes is not None:
-            total = sum(size for _, size, _ in entries)
-            for age, size, path in entries:
+            total = sum(size for _, size, path in entries if path not in remove)
+            for _age, size, path in entries:
                 if total <= max_bytes:
                     break
-                if path not in remove:
-                    remove[path] = size
-                    total -= size
+                if path in remove:
+                    continue
+                remove[path] = size
+                total -= size
         return [(path, size) for path, size in remove.items()]
 
     def apply_prune(self, planned: List[Tuple[Path, int]]) -> None:
