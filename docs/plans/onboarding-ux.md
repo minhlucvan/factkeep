@@ -6,9 +6,9 @@ This is not a promise and not a guide yet. It writes down what the 0.5 program d
 
 The same path with the screenshots taken on the walk, the notes beside each step and a comment box under every step is in [onboarding-ux.html](onboarding-ux.html) (its screenshots are in `onboarding-ux/`).
 
-**How it was written.** On 1–2 January 2027 I made a fresh `factkeep server new /tmp/fk-walk/team` on a Mac, opened the link it printed in a new Chrome window (dark look), made the space **Larkmoor Seeds** as **Ana Lee**, and walked the first day with the mouse and keyboard. Steps marked **seen** were looked at on that program; steps marked **code** were read from the app, specs and tests in `web/app`, `crates/` and `knowledge/`, and were not walked in this session. The counting of what is "seen" is exact; the labels in the code steps are quoted from the code.
+**How it was written.** On 1–2 January 2027 I made a fresh `factkeep server new /tmp/fk-walk/team` on a Mac, opened the link it printed in a new Chrome window (dark look), made the space **Larkmoor Seeds** as **Ana Lee**, and walked the first day with the mouse and keyboard. On 2 January the walk went on into settings, agents and AI in the same space, and made a second space, **Fernhill Sensors**, with AI. Steps marked **seen** were looked at on that program; steps marked **code** were read from the app, specs and tests in `web/app`, `crates/` and `knowledge/`, and were not walked in this session. The counting of what is "seen" is exact; the labels in the code steps are quoted from the code.
 
-The walk's own rough places are collected at the end, numbered `N1`–`N12`, each next to the step it belongs to; they are my notes, for the owner to keep or throw away.
+The walk's own rough places are collected at the end, numbered `N1`–`N16`, each next to the step it belongs to; they are my notes, for the owner to keep or throw away.
 
 ## The map
 
@@ -50,7 +50,7 @@ The first page written
    └─ the Company section is gone from Home; Company stays at the side
       └─ "Create a space · Bring in notes from a folder · Take the 3-minute tour"
 
-Working with agents and AI                                                      (mostly code)
+Working with agents and AI                                                      (seen, except S3.3 partly and S3.6)
 ├─ a new agent (Claude Code, Codex, another program) ──► S3.1
 ├─ the built-in admin, in every space ──► S3.2
 ├─ a task, hand work over, a plan first, a yes ──► S3.3
@@ -151,15 +151,15 @@ Beside a page: a star (favourite), comments, history/version panel (open "the pa
 
 The side list's **Trash** lists removed pages; a star keeps a page at hand; folders group pages; comments sit on words; a table or a view of numbers is made from a page's fields (docs/pages.md, docs/views.md, docs/comments.md). Not walked here.
 
-### S2.7 Settings — code
+### S2.7 Settings — seen
 
-The settings dialog is reachable from the palette (Settings ⌘,), from the space menu ("Settings of this space") and from the person's menu at the foot of the side list. It has three groups:
+The settings dialog is reachable from the palette (Settings ⌘,), from the space menu ("Settings of this space") and from the person's menu at the foot of the side list; in the walk it opened from the **Settings** button in the side list. It has three groups:
 
 - **You:** Look · Your account · Your computers.
 - **<the space's name>:** Space · Members · Agents · Plugins · Safety.
 - **Access:** Vault · Models · Profiles.
 
-In a personal space the Team rows stay out of the side list, while settings still has Members and Agents.
+In a personal space the Team rows stay out of the side list, while settings still has Members and Agents. The walk's shot of the dialog is `onboarding-ux/33-settings.webp`; Vault, Models and Profiles are in S3.4 and S3.5.
 
 ### S2.8 The space menu — code
 
@@ -169,17 +169,17 @@ The name at the top of the side list opens: **Your spaces** (each space, to swit
 
 **Bring in notes** (Get started on a new Home; a quiet link on an everyday Home; and Settings → Space) opens `/bring-in`. Choose a folder of Markdown notes, review the names that will come in (names that may hold a secret are left out and counted), and press **Bring in N notes**. Notes come in as a copy; the folder is not changed (docs/start.md, docs/existing-notes.md). Not walked here.
 
-### S2.10 Create a space — code
+### S2.10 Create a space — seen
 
-**Create a space** opens `/create-space`: **Name of the new space**; **Files and folders** with **Add a folder…** and **Add files…** ("Any kind of file: notes, PDFs, pictures, spreadsheets. Nothing yet."); a checkbox **Start with AI**; and **Create space** / **Back to Home**. On its own it makes a new space with the starter pages (S1.3) and copies the files in; the new space opens from "Open <name>".
+**Create a space** opens `/create-space`: "A space of your own. Your folders stay where they are and are not changed."; **Name of the new space** (placeholder "Tea shop"); **Files and folders** with **Add a folder…** and **Add files…** ("Any kind of file: notes, PDFs, pictures, spreadsheets. Nothing yet."); a checkbox **Start with AI**; and **Create space** / **Back to Home**. On its own it makes a new space with the starter pages (S1.3) and copies the files in; the new space opens from "Open <name>". (In this walk the page was seen and the space was made with AI, S2.11; the plain **Create space** press was not made.)
 
-### S2.11 Create a space with AI — code (and the film `first-day`'s neighbour)
+### S2.11 Create a space with AI — seen
 
-Ticking **Start with AI** shows: "**Assistant: admin** — the built-in assistant of the new space.", a textarea **What should the space be for?**, and the hint "After you press **Create space and task**, the new space opens with the task **Set up this space**. Hand it over to admin there. Admin writes a plan first; you approve the plan, and then it builds the space." The button becomes **Create space and task**.
+Ticking **Start with AI** shows: "**Assistant: admin** — the built-in assistant of the new space.", a textarea **What should the space be for?**, and the hint "After you press **Create space and task**, the new space opens with the task **Set up this space**. Hand it over to admin there. Admin writes a plan first; you approve the plan; then admin builds the space. You can edit the task page before you hand it over." The button becomes **Create space and task**.
 
-What it makes: the space first (with the starter pages), the chosen files kept as a hidden handout, and a real task whose own page is **Set up this space** — plan first, not handed over, with the files as its inputs. Its text has **What I want** (the person's words, or "Arrange these files into a clear, calm space of their own."), **Files I brought**, and **How to do it, for the assistant** ("Plan first. Write a plan that says what the space will hold: … Do not write any page yet. After I approve the plan, build the space in this space: …"). The browser goes straight to that task's page.
+In the walk: named the space **Fernhill Sensors**, wrote "A quiet space for Fernhill Sensors: a home page, our products and prices, and our suppliers. Ask me before inventing any price or name.", and pressed **Create space and task**. The browser went to `/s/1c9eae2974364090/pages/set-up-this-space`: **Set up this space** (Who admin, State **Not handed over**, Until, Follows, Page), **What I want** (the person's words), **Files I brought** ("No files. Make the space from what I said above."), and **How to do it, for the assistant** ("Plan first. Write a plan that says what the space will hold: … Do not write any page yet. After I approve the plan, build the space in this space: …"). The new space's side list had Pages (Start here) and Company (Handbook, Policies, Mandates, Kinds), and no Team rows yet. Pressing **Hand over** showed "Handed over." and State **To do**.
 
-On a task's page the person has **Hand over** (and, in the menu, **Hand over, plan first**); before handing over, a change by someone else says "… changed this page while you had it open. Read what is new before you hand it over." with **I read it**. After the hand-over the task waits for the assistant's plan; the plan waits in Today for the person's yes (S3.3).
+On a task's page the person has **Hand over** (and, in the menu, **Hand over, plan first** — not opened in this walk); before handing over, a change by someone else says "… changed this page while you had it open. Read what is new before you hand it over." with **I read it**. After the hand-over the task waits for the assistant's plan; the plan waits in Today for the person's yes (S3.3). The waiting desk was not reached in this walk.
 
 ### S2.12 The next day — code
 
@@ -187,31 +187,43 @@ Open the space again: Home, no setup. Today shows the week and what waits; a tas
 
 ## 3. Agents and AI
 
-### S3.1 A new agent — code
+### S3.1 A new agent — seen
 
-The palette's **New agent** (or Members → New agent) opens a small form: a name, what it does ("about"), and a program with **Claude Code** chosen by default (the menu offers Claude Code, Codex, "Another program"). Creating it opens its agent page. An agent has its own page at `/agents/<name>`: **Give work**, **Start it**, **Bring it back**, **Take it back**, its properties (With — its program, Profile, Model key), and tabs Overview, Inbox, Outbox, Tasks, Journal, Settings. A person says yes to an agent's handbook before it comes in (docs/people.md, docs/your-agent.md).
+The palette's **New agent** (or Members → New agent) opens `/people?new`: **New agent**, breadcrumb Members / New agent; a **Name of the agent** field; **With** (Claude Code by default; the menu offers Claude Code, Codex, Another program) and **Profile** (Default); **What should it take care of?**. Until something is typed the page offers **Or begin with one of these**: researcher, writer, builder (each opens `/marketplace?see=agents/…`), and **One that I already have**. Typing the about line shows **Bring it in** and **Let admin write its handbook** (the second was not pressed).
 
-### S3.2 The built-in admin — code
+In the walk: named it **writer**, wrote "Writes product pages and supplier notes for the seed shop.", pressed **Bring it in**. The browser went to `/agents/writer`: tag **Waits for a yes**, With Claude Code, Profile Default, a yellow banner "Nobody said yes to this agent yet. Is its handbook right?" with **Read it and decide**; the handbook text (Role / How I work / What I ask first / What I never do / What it may do) and `agent.toml` (`place = "writes"`, `window = true`). A **Team** section appeared in the side list (Members, writer, Handbook, Tasks, Journal), and Today said "1 waits for you".
+
+**Read it and decide** opens `/w/agents/writer`, **The handbook of writer** (Version 1): `AGENTS.md`, **What it may do** ("It reads, does tasks and writes pages. It can never say yes. The server holds it to this."), `agent.toml`, and at the bottom **Your yes**: "Yes means that this agent can come in, and that it works by these words. When its folder changes, the new version needs its own yes." with **Yes / No / Comment**. Pressing **Yes** showed "You said yes."; the page then said " said yes" and offered **Take back the yes**, and the agent's tabs (Overview, Inbox, Outbox, Tasks, Journal, Settings) appeared.
+
+An agent has its own page at `/agents/<name>`: **Start it**, its properties (With — its program, Profile, Model key), and tabs Overview, Inbox, Outbox, Tasks, Journal, Settings. A person says yes to an agent's handbook before it comes in (docs/people.md, docs/your-agent.md).
+
+### S3.2 The built-in admin — seen
 
 Every space has **admin** from its first day (`agents/admin`), with its handbook and a folder of its own. In a personal space it is the only assistant, and the Team rows stay hidden; its page is reachable from members/agents or the palette. Its seed sets `place = "writes"` and `window = true` and no program; "In a window" is shown only when an agent has a program and a profile whose route has a saved key (S3.5).
 
-### S3.3 A task, a hand-over, a yes — code
+In the walk `/agents/admin` showed **Not started yet**, Profile Default (no With row), **Start it**, the tabs Overview / Inbox / Outbox / Tasks / Journal / Settings, "Helps the people of this space to begin, and keeps it in order.", **Its pages** (Handbook, New page), and **Write to admin** with Send; no "In a window". Nothing on the page says how admin gets a model or a program (N15).
 
-**New task** (A T) or **Hand work to the team** (H) from the palette, a task's page from a page or the tasks list, and the board list the work. A task's own page is a real page; its person hands it over with **Hand over** or **Hand over, plan first**. An agent that works claims it, asks a question when it needs one, and hands in; the result waits in Today for a person's yes. Until then the desk shows the read-only result and **Yes, take it** / **No, and say why**; the agent never approves its own work (tour step 4, docs/tasks.md).
+### S3.3 A task, a hand-over, a yes — partly
 
-### S3.4 Access: Vault, Models, Profiles — code
+**New task** (A T) or **Hand work to the team** (H) from the palette (both entries were seen in the palette; the dialogs were not opened), a task's page from a page or the tasks list, and the board list the work. A task's own page is a real page; its person hands it over with **Hand over** or **Hand over, plan first**. In the walk the task **Set up this space** (Who admin, State **Not handed over**) said "Handed over." and State **To do** when **Hand over** was pressed.
+
+An agent that works claims it, asks a question when it needs one, and hands in; the result waits in Today for a person's yes. Until then the desk shows the read-only result and **Yes, take it** / **No, and say why**; the agent never approves its own work (tour step 4, docs/tasks.md). The waiting desk was not reached in this walk: no agent had produced a result yet.
+
+### S3.4 Access: Vault, Models, Profiles — seen
 
 **Settings → Access** has three parts:
 
-- **Vault** — "Services" with **+ Add a service** (DeepSeek, Anthropic, OpenAI, OpenRouter or another compatible address for models; GitHub, Stripe, Slack, Notion, Postgres or another for services; also other secrets and values), each saved once and never read back; "The router adds this key to model calls; no agent ever sees it." for a provider key.
-- **Models** — **Routes** with **+ New route**: a Name, a **Door** (Anthropic Messages or OpenAI), and one to eight models added in order; "A route tries its models in order. It uses one door, and every model in it speaks that door."; and **Providers**; "Provider keys never reach an agent. A route falls back when a model fails or runs out. Today: …".
-- **Profiles** — "A profile is one model route, the services it may use, and the hosts it may reach. Give one to each agent once." **New profile**: Name, a line about it, a **Model** route. Its page has **Model**, **Services & secrets** with **+ Add** ("Give something to Coder": choose a service/secret/value, **How the agent gets it**: Environment or tools, **Give it**; e.g. GitHub → `GITHUB_TOKEN`), and **Hosts** (the host the grant may reach, e.g. `api.github.com`).
+- **Vault** — "The keys and values your agents may use. Kept sealed on this server; never shown in pages, logs, or again after you save them."; badge **On this server**. **SERVICES** with **+ Add a service**: for models DeepSeek ("DeepSeek's models, through its Anthropic-compatible address"), Anthropic, OpenAI, OpenRouter, Another provider; for services GitHub, Stripe, Slack, Notion, Postgres, Another service. A provider asks for a Key and **Save key**; a service such as GitHub asks for a Token and **Save token**. In the walk: a DeepSeek key → "DeepSeek is saved.", row "DeepSeek — Key saved — Model provider · 1 profile"; a GitHub token → "GitHub is saved.", row "GitHub — Saved — Service · GITHUB_TOKEN · api.github.com". **OTHER SECRETS & VALUES** has **+ Add a secret** and **+ Add a value** (not walked). "Only managers can change the vault. Values are encrypted at rest and never shown again; replacing a key here changes every profile that uses it at its next start."
+- **Models** — "One door to the models your agents use. Factkeep adds the provider key; an agent only knows its profile."; badge **Router on this Mac**. **ROUTES** with **+ New route**: a Name, a **Door** (Anthropic Messages or OpenAI), "Models, in the order that they are tried" ("No model yet. Add one below."), a provider and a model with **+ Add model**; "A route tries its models in order. It uses one door, and every model in it speaks that door."; and **PROVIDERS**. In the walk: provider DeepSeek, model `deepseek-flash`, route **Smart** ("DeepSeek · deepseek-flash", "Words may go to DeepSeek.", "0 profiles"). "Provider keys never reach an agent. A route falls back when a model fails or runs out. Today: 0 tokens · 0 calls. Limits stay with the computer or account."
+- **Profiles** — "A profile is one model route, the services it may use, and the hosts it may reach. Give one to each agent once." **New profile**: Name, What it is for, a **Model** route (No model route / Smart). Its page has **Model**, **Services & secrets** with **+ Add** ("Give something to Coder": choose a service/secret/value, **How the agent gets it**: Environment or tools, **Give it**; e.g. GitHub → `GITHUB_TOKEN`), **Hosts** (the host the grant may reach, e.g. `api.github.com`), and **Agents using it**. In the walk: before anything was in the Vault, **+ Add** said "There is nothing in the vault to give yet." with **Go to Vault**. With GitHub saved, **+ Add** listed "GitHub GITHUB_TOKEN — Service · its hosts come with it"; **Environment: the agent can read it** was chosen → "GitHub is given to Coder."; the grant showed GitHub Service Environment, **Hosts** `api.github.com` ("From GitHub"), and "used by 1 agent". The Coder profile was made with route **Smart** and description "Code, files and GitHub."
 
-The walk's screenshots of this are the film `access` and its still, `docs/pictures/access.`* (the flow: a DeepSeek key and a GitHub token in Vault, a route "Smart" naming `deepseek-flash`, a profile "Coder" with the route and the GitHub grant, then the agent's page). DeepSeek is reached through the Anthropic Messages door in these recipes, so a Claude Code window can use a DeepSeek key through the router.
+The walk's screenshots of this are `onboarding-ux/34-vault-empty.webp` through `47-profile-coder-grant.webp`; the film `access` and its still, `docs/pictures/access.`* show the same flow. DeepSeek is reached through the Anthropic Messages door in these recipes, so a Claude Code window can use a DeepSeek key through the router.
 
-### S3.5 An agent's profile and "In a window" — code
+### S3.5 An agent's profile and "In a window" — seen
 
-An agent's page shows **Profile** (the name of its profile and its route) and **Model key** ("Saved. The router adds it to model calls; the agent never sees it.", or "A provider in its route has no key yet. Add it in Vault."). A manager can change the profile from the profile row. When the agent's program is Claude Code (or Codex), its profile has a route on that door, and the provider's key is saved, the page has **In a window**: **Open Claude Code** (or **Open Codex**) opens a dialog **Open Claude Code with Coder**: "A new terminal window starts with these settings. Nothing is typed, and no provider key is shown.", the environment names it would get (for example `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `GITHUB_TOKEN`), a warning, and "The command carries no secret: `factkeep launch coder -- claude`", with **Open Claude Code**, **Copy command** and **Cancel**. That pass copies the command for a terminal on this Mac (the dialog says so after Copy).
+An agent's page shows **Profile** (the name of its profile and its route) and **Model key** ("Saved. The router adds it to model calls; the agent never sees it.", or "A provider in its route has no key yet. Add it in Vault."). A manager can change the profile from the profile row. In the walk, the writer's settings tab showed Profile **Default**, **Model key** "Saved. The router adds it to model calls; the agent never sees it.", **In a window** with **Open Claude Code**, **Starts** "When a task for it comes, while its window is open", **May** "Read everything here, and write", **On trial** "No · Put it on trial"; changing Profile to **Coder · Smart** showed "writer uses Coder now." and the agent stayed **Not started yet** with **Start it**.
+
+When the agent's program is Claude Code (or Codex), its profile has a route on that door, and the provider's key is saved, the page has **In a window**: **Open Claude Code** (or **Open Codex**) opens a dialog **Open Claude Code with Coder**: "A new terminal window starts with these settings. Nothing is typed, and no provider key is shown.", the environment names it would get (`ANTHROPIC_BASE_URL` "The Factkeep router for this profile", `ANTHROPIC_AUTH_TOKEN` "A profile key for this profile, not a provider key", `GITHUB_TOKEN` "A token for the repositories this profile may use"), a warning ("Claude Code runs outside Factkeep's wall, so it can read these environment values and reach the network. The provider keys stay in Factkeep: the router adds them to its model calls."), and "The command carries no secret: `factkeep launch coder -- claude`", with **Copy command** and **Cancel** (the browser walk had no Open button; the dialog says "The command is to be run on this Mac: factkeep launch opens the program there."). In the walk the first open of the dialog after granting GitHub to Coder did **not** list `GITHUB_TOKEN`; after the page was loaded again it did (N16).
 
 ### S3.6 The command line and plugins — code
 
@@ -233,9 +245,14 @@ These are the places I would look at first; none is a decision.
 - **N10 (S1.3, S2.2).** The new side list has **Kinds** under Company from the first minute (with Handbook, Policies, Mandates). "Kinds" is a word from the manual; a new person has no way to guess it. Policies and Mandates are empty rooms on the first day.
 - **N11 (S1.1).** After "Make the space", Chrome offered "Save password?" in this walk. It is the browser's, not Factkeep's; still, the sign-in form of a space with no password may be inviting it (autocomplete on the fields).
 - **N12 (S1.3, S2.1).** The address bar shows `/s/f5e01fd352af7ae6/home` — a random 16-hex address a new person sees at once. It is the space's address (the design); saying so in a word would help.
+- **N13 (S3.1).** The New agent page opens with presets (researcher, writer, builder) and "One that I already have" before anything is typed; the page also behaves as an editor page ("Writing. Esc when done"), though there is nothing yet to write. A new person may take the presets for the only thing they can do; the three presets open the marketplace, not a form.
+- **N14 (S3.1).** The handbook decision is a separate page reached only through "Read it and decide"; Yes / No / Comment sit at the bottom of a long text (AGENTS.md, What it may do, agent.toml). A person who wants to say yes has to scroll through the whole file; until then the agent stays "Waits for a yes" with no other marker of what is missing.
+- **N15 (S3.2).** admin's page says **Not started yet** and has Profile Default, no With row, and no "In a window". It offers **Start it** and **Write to admin**, but nothing on the page says how admin gets a model or a program. A new person cannot tell what pressing Start it will run.
+- **N16 (S3.5) — a real bug.** After **Give it** on a profile page, **Open Claude Code** opened from the same loaded page did not list the newly granted `GITHUB_TOKEN`; after the page was loaded again the dialog listed it. The cause was not traced; the dialog on the loaded page kept the old list.
 
 ## Not walked, not tested here
 
 - The desktop app's first run (A), the ready page on a Mac, and the self-update (docs/desktop.md) — not walked in this session; the browser first day was.
-- Bring in notes (S2.9), Create a space and Create a space with AI (S2.10–S2.11), Settings and the space menu (S2.7–S2.8), the history beside a page (S2.5), and the whole of S3 — read from the app, the specs and the tests; not clicked through in this session.
-- No change was made for this document. The program, the spec and the tests are as the 0.5 tree had them; the walk's space is a throwaway server in `/tmp/fk-walk/team`.
+- Bring in notes (S2.9), the space menu (S2.8), the history beside a page (S2.5), Trash, favourites, folders, comments, numbers and views (S2.6), and the next day (S2.12) — read from the app, the specs and the tests; not clicked through in this session.
+- Also not walked: the plain **Create space** press (without AI) and the "Open <name>" link; the New task and Hand work to the team dialogs; the waiting desk for an agent's result (**Yes, take it** / **No, and say why**); **Hand over, plan first**; "Let admin write its handbook"; "One that I already have"; the agent's other tabs; other Vault services, routes and profile grants; **Start it** on an agent; **Copy command** or any launch (nothing was launched; no model was called); the command line and plugins (S3.6).
+- No change was made for this document. The program, the spec and the tests are as the 0.5 tree had them; the walk's spaces are the throwaway server in `/tmp/fk-walk/team`: Larkmoor Seeds (writer brought in and said yes to, admin, DeepSeek and GitHub keys invented and saved, route Smart, profile Coder with the GitHub grant, writer uses Coder) and Fernhill Sensors (made with AI; task Set up this space handed over to admin, State To do).
