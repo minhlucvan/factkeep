@@ -1,0 +1,1 @@
+import{at as e,mt as t,o as n,y as r}from"./using-00w6LRJE.js";var i=t(),a=({at:t})=>i.jsx(`time`,{dateTime:t,title:e(Date.parse(t)),children:r(Date.parse(t),Date.now())});function o({to:e,children:t}){let{href:r,onOpen:a}=n().link(e);return i.jsx(`a`,{href:r,onClick:e=>a(e),children:t})}export{a as n,o as t};
