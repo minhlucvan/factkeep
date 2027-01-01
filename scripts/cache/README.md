@@ -45,7 +45,7 @@ Options for run and key:
 - --task-cache: reuse a successful result with the same key. Only read-only commands belong
   here: checks, tests, clippy, app --check, verify. A command that changes the repository
   (cargo xtask app, archive, doc generators) must not be skipped. A forced run still replaces the
-  stored result when it succeeds.
+  stored result when it succeeds. Do not cache a command that prints secrets: its log is stored.
 - --force: run even when a result is cached.
 - --shared-target / --no-shared-target: choose the L2 layer explicitly. Without a flag, an
   existing CARGO_TARGET_DIR is respected, FACTKEEP_CACHE_SHARED_TARGET=0 disables sharing, and
