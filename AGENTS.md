@@ -21,6 +21,12 @@ cargo xtask verify
 
 Paste what it printed. If something did not run, say so and why.
 
+## Working on another machine
+
+When `.env` lists a remote machine, run code work there by default: the `remote-dev` skill says
+how, and `scripts/remote/remote.py` chooses a reachable machine and syncs through git. The
+owner may say to stay local. [Remote development](docs/remote-dev.md).
+
 ## Changing behaviour
 
 Follow the skill [factkeep-change](.agents/skills/factkeep-change/SKILL.md). In short, and in this order:

@@ -238,6 +238,8 @@ pnpm install
 cargo xtask verify
 ```
 
+Short on local disk, or have a build machine? [Remote development](docs/remote-dev.md) runs code work on a remote Linux machine and syncs through git.
+
 ## Licence
 
 MIT or Apache-2.0, at your choice.

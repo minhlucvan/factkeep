@@ -7,6 +7,8 @@ Thank you for helping. People and agents follow the same rules, and [AGENTS.md](
 3. **Work** in the order AGENTS.md gives. A fix that changes no promise needs only a failing test first.
 4. **Run** `cargo xtask verify` and paste what it printed in the pull request.
 
+Short on local disk or working on another machine? [Remote development](docs/remote-dev.md) runs code work on a remote Linux machine and syncs through git.
+
 CI runs the same command on Linux and macOS, the tests on Windows, and a check of every dependency's licence and known flaws against [deny.toml](deny.toml). On Windows, use WSL for the full check: the folder `openspec` is a symbolic link.
 
 Report a security problem as [SECURITY.md](SECURITY.md) says, not in an issue.
