@@ -207,7 +207,10 @@ python3 scripts/remote/remote.py bootstrap --apply --forward-agent   # temporary
    does not install Node and stops with a blocker when it is missing. It puts the Node 24.x
    directory on the helper's `PATH` (non-interactive SSH otherwise finds Node 18), installs or
    activates `pnpm` 12.28.0 under it if needed (`npm install -g pnpm@12.28.0`, with a user-space
-   fallback prefix), and checks `rg` and the `bwrap` state.
+   fallback prefix), and checks `rg` and the `bwrap` state. If an earlier `pnpm install` ran under
+   Node 18, optional native bindings (for example `@rolldown/binding-linux-x64-gnu`) can be
+   missing; run `pnpm install --force --frozen-lockfile` with Node 24 on `PATH` to reinstate
+   them.
 5. Gets the repository and the GitHub identity, according to the mode:
    - **`github` (default):** verifies `~/.ssh/id_gh` and a matching GitHub login before cloning;
      clones the bare repository at `~/Projects/factkeep.git` from `git@github.com:<slug>.git` with
@@ -419,7 +422,8 @@ force-pushes, deletes branches, or integrates on its own.
    The active task is used when `--task` is omitted; `--machine` and `--task` still override it.
    `--detach` runs the argv in tmux session `fk-<id>-<task>-run`; `--timeout-s N` bounds a
    foreground run; when applied, the command's exit code is the CLI's exit code (1 on failure or
-   timeout).
+   timeout). `run` puts the remote's Node 24.x directory on `PATH`, so build commands see Node
+   24 and pnpm 12.28.0.
 5. **Commit on the remote.** Stage explicit paths only; never `git add -A`, never `git add -f
    .env`. Commit with the repository's identity. Uncommitted work stays on that machine and is not
    visible on the other side.
@@ -668,6 +672,7 @@ guide.
 | Dirty, diverged, or non-fast-forward | Stop with instructions; the owner commits or reconciles; never force or clean. |
 | Disk low or load high | Refuse or warn before heavy work; report usage; ask before deleting anything. |
 | Wrong or missing Node 24.x, pnpm, or `rg` | `bootstrap` does not install Node; install Node 24.x on the machine or set `_NODE_BIN`, then rerun. pnpm 12.28.0 is installed under Node 24 if needed; report the exact path and ask the owner. |
+| A build reports a missing optional native binding (for example `@rolldown/binding-linux-x64-gnu`) | An earlier `pnpm install` likely ran under Node 18 and skipped it. Rerun `pnpm install --force --frozen-lockfile` with Node 24 on `PATH` (the CLI's `run` pins Node 24); then rerun the build or verify. |
 | `push` stops: no GitHub auth in `direct` mode | Use `bring --task <t>` and integrate on the laptop, or give the remote GitHub access: `--forward-agent`/`_FORWARD_AGENT=1` (temporary, trusted machine) or a remote `id_gh`. `fetch` is skipped in `direct` mode; use `send` and `bring`. |
 | `--from-local` chose an unexpected remote base | `<base>` is the pushed local branch's name; pass `--ref <local-ref>` and/or `--base <branch>`. `worktree create` defaults to `origin/<base>` from the recorded base; use `--from origin/<base>` explicitly or check `status` for the remote repository. |
 | `cleanup` refuses a dirty worktree | Commit and `bring` the work first, or run `cleanup` after the worktree is clean. `--discard-dirty` loses uncommitted work, commits, and branches; only on the owner's word. |

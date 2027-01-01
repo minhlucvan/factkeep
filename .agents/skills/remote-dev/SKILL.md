@@ -272,7 +272,10 @@ When the remote must push to GitHub but has no key, `FACTKEEP_REMOTE_<ID>_FORWAR
    defaults to the machine's `_AGENT` (`claude`). One writer per branch.
 4. Work only in the task worktree: edit, search, build, test, and run `cargo xtask verify`
    when the owner wants the full check. Report whether the app comparison ran or was skipped.
-   With active state, `run --apply -- <argv...>` uses the active task.
+   With active state, `run --apply -- <argv...>` uses the active task; `run` puts the remote's
+   Node 24.x on `PATH`. If a build reports a missing optional native binding (for example
+   `@rolldown/binding-linux-x64-gnu`), an earlier `pnpm install` ran under Node 18: run
+   `pnpm install --force --frozen-lockfile` with Node 24 on `PATH`, then retry.
 5. Stage explicit paths only. Never `git add -A` or `git add -f .env`. Commit with the
    repository's identity. Uncommitted work stays on this machine and is not visible on the
    other side.
