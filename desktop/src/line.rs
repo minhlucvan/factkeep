@@ -55,7 +55,7 @@ pub fn sign_in(port: u16, code: &str) -> Done<(String, String)> {
     }
 }
 
-/// Makes the first space of a new server, as the ready page does. The name and the title come from the app, so that
+/// Makes the first space of a new server, as the link does. The name and the title come from the app, so that
 /// nobody has to write them on a page. The link and its code stay on this computer.
 pub fn make_first_space(port: u16, link: &str, name: &str, space: &str) -> Done<()> {
     let code = link.split_once("/begin#").ok_or("the link to begin is not here")?.1;
@@ -65,7 +65,8 @@ pub fn make_first_space(port: u16, link: &str, name: &str, space: &str) -> Done<
     }
     let body = format!("code={}&name={}&space={}", encode(code), encode(name), encode(space));
     let said = ask(port, "POST /begin", None, "application/x-www-form-urlencoded", &body, 30)?;
-    if said.status != 200 {
+    // The server signs this window in and sends it to Home.
+    if said.status != 303 {
         return Err(format!("the first space could not be made: the server said {}.", said.status).into());
     }
     Ok(())

@@ -28,10 +28,28 @@ pub struct Space {
 impl Space {
     pub fn start() -> Self {
         let new = New::start();
-        let key = key(&new.send(new.code(), "Ana", "Seeds").is(200).text());
-        let me = new.server.with(&key, "GET", "/v1/me", b"").is(200).json();
-        let place = format!("/s/{}", me["workspace"].as_str().unwrap());
-        Self { server: new.server, place, key, temp: new.temp }
+        // A space with a person named as the desktop app names one; the browser link itself makes “My space”.
+        let made = new.send(new.code(), "Ana", "Seeds").is(303);
+        let cookie = cookie(&made);
+        let me = get(&new.server, &cookie, "/v1/me").is(200).json();
+        let address = me["workspace"].as_str().unwrap().to_owned();
+        // The first day shows no key. A test that needs one has it made, as the owner's terminal does.
+        let key = said(&[
+            "server",
+            "key",
+            "add",
+            "--workspace",
+            &address,
+            "--name",
+            "people/ana",
+            "--role",
+            "manage",
+            "--dir",
+            &new.folder(),
+        ])
+        .trim()
+        .to_owned();
+        Self { server: new.server, place: format!("/s/{address}"), key, temp: new.temp }
     }
 }
 
@@ -54,6 +72,13 @@ impl New {
         self.server.ask("GET", "/begin", &[HTML], b"")
     }
 
+    /// What the page behind the link sends: the code, and nothing typed.
+    fn enter(&self, code: &str) -> Answer {
+        let form = format!("code={code}&auto=1");
+        self.server.ask("POST", "/begin", &origin(&self.server.address), form.as_bytes())
+    }
+
+    /// What the desktop app sends: the code, and the names that it brings.
     fn send(&self, code: &str, name: &str, space: &str) -> Answer {
         let form = format!("code={code}&name={}&space={}", encoded(name), encoded(space));
         self.server.ask("POST", "/begin", &origin(&self.server.address), form.as_bytes())
@@ -90,12 +115,6 @@ fn cookie(answer: &Answer) -> String {
     answer.header("set-cookie").unwrap().split(';').next().unwrap().to_owned()
 }
 
-/// The key that stands on a page once.
-fn key(page: &str) -> String {
-    let at = page.find("fk_").unwrap_or_else(|| panic!("no key: {page}"));
-    page[at..].chars().take(67).collect()
-}
-
 fn sign_in(server: &Server, cookie: Option<&str>, key: &str, to: &str) -> Answer {
     let mut headers = origin(&server.address).to_vec();
     headers.extend(cookie.map(|cookie| ("Cookie", cookie)));
@@ -109,77 +128,64 @@ fn write(server: &Server, cookie: &str, path: &str, fact: &str) -> Answer {
 
 /// Scenario: spaces: Someone begins
 /// Scenario: first-day: A space made in a browser opens Home
+/// Scenario: first-day: The first page has nothing to fill in
 #[test]
 fn the_first_space_is_made_in_the_browser() {
     let new = New::start();
     let page = new.page().is(200);
     assert!(page.header("content-security-policy").unwrap().contains("default-src 'none'"));
-    assert!(page.text().contains("name=\"name\"") && page.text().contains("name=\"space\""));
-    // The code stands behind `#`, which no browser sends. So it is in no log, and a script of ours puts it into the form.
+    // Nothing to fill in and nothing to save: the page only reads the code behind `#` and sends it on.
+    assert!(!page.text().contains("name=\"name\"") && !page.text().contains("name=\"space\""));
+    assert!(!page.text().contains("name=\"key\"") && !page.text().contains("<form"), "{}", page.text());
+    assert!(page.text().contains("Opening your space") && !page.text().contains("fk_"), "{}", page.text());
+    // The code stands behind `#`, which no browser sends. So it is in no log, and a script of ours sends it on.
     assert!(!page.text().contains(new.code()) && page.text().contains("<script src=\"/begin.js\">"));
     let script = new.server.ask("GET", "/begin.js", &[], b"").is(200);
     assert!(script.header("content-type").unwrap().starts_with("text/javascript"));
     // A browser may load a link before anyone looks at it.
-    let done = new.send(new.code(), "Zoë Đặng", "Larkmoor <b>Seeds</b>").is(200);
-    let (page, cookie) = (done.text(), cookie(&done));
-    let key = key(&page);
-    // The browser is signed in and one button opens Home. No key is shown to save, and no agent is asked for.
-    assert!(
-        !page.contains("Keep your key") && !page.contains("id=\"key\"") && !page.contains("<pre"),
-        "{page}"
-    );
-    assert!(!page.contains("factkeep start admin") && !page.contains("Open Claude"), "{page}");
-    assert!(page.contains("Larkmoor &lt;b&gt;Seeds") && !page.contains("<b>"), "{page}");
-
+    let done = new.enter(new.code()).is(303);
+    assert!(!done.text().contains("fk_"), "{}", done.text());
+    let cookie = cookie(&done);
+    let lead = done.header("location").unwrap().to_owned();
+    let space = lead.strip_prefix("/s/").and_then(|to| to.strip_suffix("/home")).unwrap_or("").to_owned();
+    assert!(space.len() >= 16 && !space.contains("space"), "{space}");
+    // The browser is signed in as “You”, in “My space”, and lands on Home. No key is shown, and no agent is asked for.
     let me = get(&new.server, &cookie, "/v1/me").is(200).json();
-    assert_eq!((&me["name"], &me["role"]), (&json!("people/zoe-dang"), &json!("manage")));
-    assert_eq!(me["title"], "Larkmoor <b>Seeds</b>");
-    let space = me["workspace"].as_str().unwrap();
-    assert!(space.len() >= 16 && !space.contains("lark"), "{space}");
-    assert_eq!(new.server.with(&key, "GET", "/v1/me", b"").is(200).json()["workspace"], space);
-    assert!(page.contains(&format!("/s/{space}")), "{page}");
-    get(&new.server, &cookie, &format!("/s/{space}/")).is(200);
-    // The next thing that they need is the open space, and Home is where it leads.
-    assert!(page.contains(&format!("name=\"to\" value=\"/s/{space}/home\"")), "{page}");
-    let opened = sign_in(&new.server, None, &key, &format!("/s/{space}/home")).is(303);
-    assert_eq!(opened.header("location"), Some(&*format!("/s/{space}/home")));
+    assert_eq!(
+        (&me["name"], &me["role"], &me["title"]),
+        (&json!("people/you"), &json!("manage"), &json!("My space"))
+    );
+    assert_eq!(me["workspace"], space);
+    let home = get(&new.server, &cookie, &format!("/s/{space}/home")).is(200);
+    assert!(home.text().contains("/built/"), "{}", home.text());
+    assert!(!home.text().contains("fk_"), "{}", home.text());
 
-    // Neither the key nor the code is anywhere else.
+    // Neither a key nor the code is anywhere else.
     let log = new.server.log.lock().unwrap().join("\n");
     assert!(!log.contains("fk_") && log.matches(new.code()).count() == 1, "{log}");
     let kept = everything(&new.temp.path().join("team"));
-    assert!(kept.iter().all(|(_, bytes)| !contains(bytes, &key) && !contains(bytes, new.code())));
+    assert!(kept.iter().all(|(_, bytes)| !contains(bytes, "fk_") && !contains(bytes, new.code())));
 }
 
 /// Scenario: spaces: The link is used again
-/// Scenario: first-day: A bad name makes no space
 #[test]
 fn the_link_works_once() {
     let mut new = New::start();
     new.page().is(200);
-    for (name, space) in
-        [("", "Seeds"), ("Ana", " "), ("Ana", "a\u{202e}b"), ("李", "Seeds"), ("Ana", &*"x".repeat(61))]
-    {
-        let page = new.send(new.code(), name, space).is(400);
-        assert!(
-            page.text().contains("role=\"alert\"") && page.header("set-cookie").is_none(),
-            "{name} {space}"
-        );
-    }
     for code in ["", "0", &"0".repeat(64)] {
-        assert!(new.send(code, "Ana", "Seeds").is(410).header("set-cookie").is_none());
+        assert!(new.enter(code).is(410).header("set-cookie").is_none());
     }
     // Another page cannot use the link that a person has open.
-    let form = format!("code={}&name=Ana&space=Seeds", new.code());
+    let form = format!("code={}&auto=1", new.code());
     let elsewhere = [("Origin", "http://example.com")];
     new.server.ask("POST", "/begin", &elsewhere, form.as_bytes()).refused(403, "forbidden");
     // Two clicks at once make one space.
     let made: Vec<Answer> = thread::scope(|scope| {
-        let all: Vec<_> = (0..8).map(|_| scope.spawn(|| new.send(new.code(), "Ana", "Seeds"))).collect();
+        let all: Vec<_> = (0..8).map(|_| scope.spawn(|| new.enter(new.code()))).collect();
         all.into_iter().map(|one| one.join().unwrap()).collect()
     });
-    assert_eq!(made.iter().filter(|answer| answer.status == 200).count(), 1);
-    for page in [new.page(), new.send(new.code(), "Bo", "Other")] {
+    assert_eq!(made.iter().filter(|answer| answer.status == 303).count(), 1);
+    for page in [new.page(), new.enter(new.code()), new.send(new.code(), "Bo", "Other")] {
         let page = page.is(410);
         assert!(page.text().contains("factkeep server new") && page.header("set-cookie").is_none());
     }
@@ -206,10 +212,10 @@ fn a_server_without_a_space_gives_a_new_link() {
     let (server, newer) = begin(&temp.path().join("team"));
     assert_ne!(link, newer);
     server.ask("GET", "/begin", &[HTML], b"").is(200);
-    let form = |link: &str| format!("code={}&name=Ana&space=Seeds", link.split_once('#').unwrap().1);
+    let form = |link: &str| format!("code={}&auto=1", link.split_once('#').unwrap().1);
     let send = |link: &str| server.ask("POST", "/begin", &origin(&server.address), form(link).as_bytes());
     send(&link).is(410);
-    send(&newer).is(200);
+    send(&newer).is(303);
     // A server that was started without this command has no link at all.
     let other = Folder::new().serve();
     other.ask("GET", "/begin", &[HTML], b"").is(410);
@@ -344,9 +350,25 @@ fn a_refusal_does_not_say_whether_there_is_a_space() {
 #[test]
 fn a_second_space_says_nothing_about_others() {
     let new = New::start();
-    let first = new.send(new.code(), "Ana", "Seeds").is(200);
+    let first = new.send(new.code(), "Ana", "Seeds").is(303);
     let cookie_ = cookie(&first);
     let own = origin(&new.server.address)[0];
+    let address = get(&new.server, &cookie_, "/v1/me").is(200).json()["workspace"].as_str().unwrap().to_owned();
+    let ana = said(&[
+        "server",
+        "key",
+        "add",
+        "--workspace",
+        &address,
+        "--name",
+        "people/ana",
+        "--role",
+        "manage",
+        "--dir",
+        &new.folder(),
+    ])
+    .trim()
+    .to_owned();
     let add = |headers: &[(&str, &str)], path: &str, title: &str| {
         new.server.ask("POST", path, headers, json!({"name": title}).to_string().as_bytes())
     };
@@ -354,7 +376,7 @@ fn a_second_space_says_nothing_about_others() {
     let made = add(&[("Cookie", &cookie_), own], "/v1/spaces", "Private").is(200);
     let other = made.json();
     let hers = cookie(&made);
-    let bearer = format!("Bearer {}", key(&first.text()));
+    let bearer = format!("Bearer {ana}");
     let same = add(&[("Authorization", &bearer)], "/v1/spaces", "Private").is(200);
     assert!(same.header("set-cookie").is_none(), "a program has no browser");
     let same = same.json();

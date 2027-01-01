@@ -89,7 +89,7 @@ impl Place {
             "",
             &format!("code={code}&name=Ana&space=Seeds"),
         );
-        assert!(made.starts_with("HTTP/1.0 200"), "{made}");
+        assert!(made.starts_with("HTTP/1.0 303"), "{made}");
         stop(&mut server);
         place
     }

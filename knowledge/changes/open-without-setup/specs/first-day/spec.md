@@ -20,17 +20,30 @@ On a computer where the desktop app has never run, opening the app SHALL make on
 - **THEN** the window is at Home, the page is still there, and no setup is shown
 
 ### Requirement: A space made in a browser opens Home without an agent step
-After a person makes the first space in a browser, the page SHALL sign that browser in and say that the space is ready, with one button that opens it. It MUST NOT show a key to save, an admin prompt, a code or a folder instruction. The button SHALL lead to Home.
+The one-time link that `factkeep server new` prints SHALL sign this browser in, make the first space named “My space” with its person “You”, and land on Home. The page behind the link MUST NOT show a form, a key, an admin prompt, a code or a folder instruction. The desktop app SHALL pass the computer's name and still make “My space”; a name or title it sends that cannot be used SHALL fall back to “You” and “My space”.
 
 #### Scenario: A space made in a browser opens Home
 - **GIVEN** a server with no space and its first-space link
-- **WHEN** a person sends a name and a space name to `/begin`
-- **THEN** the answer signs the browser in, shows no key to save or admin prompt, and its Open button leads to the space's Home
+- **WHEN** a person opens the link
+- **THEN** the answer signs the browser in as “You” in “My space” and leads to Home, with no form, key, ready page or admin prompt
 
-#### Scenario: A bad name makes no space
-- **GIVEN** the first-space link
-- **WHEN** the form sends a name with no usable letters
-- **THEN** the answer says what is wrong beside the form, and no space is made
+#### Scenario: The first page has nothing to fill in
+- **GIVEN** a server with no space and its first-space link
+- **WHEN** the page behind the link is opened, without the code
+- **THEN** no field for a name, a space or a key stands on it, the code is not in the page, and one script of the server sends the code in the link on
+
+### Requirement: A browser without a session is asked for the owner's link
+The sign-in page SHALL NOT ask for a key, an email, a passcode or a passkey. A browser that is not signed in SHALL get a page with no field that says Factkeep has no accounts yet and asks the person to open or ask for the sign-in link that the space's owner sent. A sign-in link SHALL carry its secret behind `#`, which the page sends on; a good key SHALL still sign the browser in.
+
+#### Scenario: A browser that is not signed in is asked for a link
+- **GIVEN** a server and a browser with no session
+- **WHEN** the browser opens the app or the sign-in page
+- **THEN** the page has no field for an email, a passcode, a key or a name, says that Factkeep has no accounts yet, and asks the person to open or ask for the sign-in link that the space's owner sent
+
+#### Scenario: A sign-in link signs the browser in
+- **GIVEN** a person and the secret that a sign-in link the owner sent carries behind `#`
+- **WHEN** the page sends that secret in its hidden form
+- **THEN** the browser is signed in with a cookie scripts cannot read, and the page never shows the secret
 
 ### Requirement: No account, sign-in, key or assistant setup stands in the first day
 The desktop app SHALL work with no account, sign-in or key. A new personal space's Home MUST NOT show a sign-in form, a key, an account prompt or an assistant setup entry. A key for another device and an assistant setup are advanced choices, reached from Settings, never from Home.

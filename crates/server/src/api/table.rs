@@ -2461,7 +2461,6 @@ pub(crate) const ROUTES: &[Route] = &[
         })
     },
     page("GET", "/begin.js", "begin_script", || get(space::script)),
-    page("GET", "/begun.js", "begun_script", || get(space::copying)),
     page("GET", "/begin", "begin", || get(space::open)),
     page("POST", "/begin", "begin_make", || post(space::make)),
     page("GET", "/sign-in", "sign_in_page", || get(page::asked)),

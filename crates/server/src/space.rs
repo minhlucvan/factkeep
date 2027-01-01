@@ -23,9 +23,9 @@ use crate::api::table::ACTIONS;
 use crate::api::unknown::misread;
 use crate::caller::{self, Caller, check_origin};
 use crate::keys::{KeyLine, hash};
-use crate::page::{bare, read_form};
+use crate::page::{bare, lead, read_form};
 use crate::refused::Refused;
-use crate::web::{escaped, send};
+use crate::web::send;
 use crate::{Server, body};
 
 /// How long the link for the first space works.
@@ -34,9 +34,7 @@ const LINK_MINUTES: i64 = 10;
 const MOST_LETTERS: usize = 60;
 
 const BEGIN: &str = include_str!("begin.html");
-const BEGUN: &str = include_str!("begun.html");
 const SCRIPT: &str = include_str!("begin.js");
-const COPY: &str = include_str!("begun.js");
 const GONE: &str = include_str!("gone.html");
 
 /// The space that a request names. It can be any text, and whether there is such a space is nobody's business.
@@ -113,17 +111,17 @@ fn fits(link: Option<&(String, Timestamp)>, code: &str, clock: &Clock) -> bool {
 
 /// The page that a link opens. Looking at it does not use the link up, because some programs look before a person does.
 pub(crate) async fn open(State(server): State<Arc<Server>>) -> Response {
-    if server.link.waits(server.clock()) { ask("", "", "", "") } else { gone() }
+    if server.link.waits(server.clock()) {
+        // The page reads the code behind `#` and sends it on. There is nothing for a person to fill in.
+        with_script(bare(StatusCode::OK, BEGIN.to_owned()))
+    } else {
+        gone()
+    }
 }
 
 /// Puts the code of the link into the form.
 pub(crate) async fn script() -> Response {
     send(Answer::script(SCRIPT))
-}
-
-/// Lets a person copy what the page after making a space shows.
-pub(crate) async fn copying() -> Response {
-    send(Answer::script(COPY))
 }
 
 /// The whole address of a space, as whoever asks reached this server.
@@ -132,7 +130,7 @@ pub(crate) fn address(server: &Server, headers: &HeaderMap, space: &str) -> Stri
     format!("{}://{host}{}", if server.secure { "https" } else { "http" }, place(space))
 }
 
-/// Makes the first space, signs its person in and shows their key.
+/// Makes the first space, signs its person in and opens its Home.
 pub(crate) async fn make(State(server): State<Arc<Server>>, request: Request) -> Result<Response, Refused> {
     let headers = request.headers().clone();
     check_origin(&headers, server.secure)?;
@@ -141,53 +139,21 @@ pub(crate) async fn make(State(server): State<Arc<Server>>, request: Request) ->
     if !server.link.works(&code, server.clock()) {
         return Ok(gone());
     }
-    let (person, title) = match person(&name).and_then(|person| Ok((person, title(&space)?))) {
-        Ok(good) => good,
-        Err(problem) => return Ok(ask(&problem, &code, &name, &space)),
-    };
+    // The first day has no form: a link makes “My space” with a person called “You”. The desktop app passes the
+    // computer's name; a name that cannot be used falls back to “You”, so the first space always opens.
+    let person = person(&name).unwrap_or_else(|_| Key::parse("people/you").expect("a fixed name"));
+    let title = title(&space).unwrap_or_else(|_| "My space".to_owned());
     let make = move |server: &Server| {
         server.link.spend(&code, server.clock(), || Ok(server.folder.add_space(&title, &person, None)?))
     };
     // `None` in it stands for a key that ended meanwhile, and here none was needed.
-    let Some(Some((line, secret))) = server.blocking(make).await? else { return Ok(gone()) };
-    let place = place(&line.workspace);
-    let page = [
-        ("{person}", line.name.as_str()),
-        ("{key}", &secret),
-        ("{place}", &place),
-        // What a person typed comes last, so nothing in it is taken for a place to fill.
-        ("{space}", space.trim()),
-    ];
-    let page = page.iter().fold(BEGUN.to_owned(), |page, (from, to)| page.replace(from, &escaped(to)));
-    let mut response = with_script(bare(StatusCode::OK, page));
-    response.headers_mut().insert(SET_COOKIE, server.sessions.sign_in(&headers, &line, server.clock())?.0);
-    Ok(response)
-}
-
-fn ask(problem: &str, code: &str, name: &str, space: &str) -> Response {
-    let status = if problem.is_empty() { StatusCode::OK } else { StatusCode::BAD_REQUEST };
-    let said = if problem.is_empty() {
-        String::new()
-    } else {
-        format!("<p role=\"alert\">{}</p>", escaped(problem))
-    };
-    // One pass from the back, so nothing that was typed is taken for a place to fill.
-    let mut page = BEGIN.to_owned();
-    for (from, to) in [
-        ("{space}", &escaped(space)),
-        ("{name}", &escaped(name)),
-        ("{code}", &escaped(code)),
-        ("<!--wrong-->", &said),
-    ] {
-        if let Some(at) = page.find(from) {
-            page.replace_range(at..at + from.len(), to);
-        }
-    }
-    with_script(bare(status, page))
+    let Some(Some((line, _secret))) = server.blocking(make).await? else { return Ok(gone()) };
+    let cookie = server.sessions.sign_in(&headers, &line, server.clock())?.0;
+    lead(&format!("{}/home", place(&line.workspace)), Some(cookie))
 }
 
 /// Lets the one script of such a page run. It is ours, and nothing that someone typed can be one.
-fn with_script(mut response: Response) -> Response {
+pub(crate) fn with_script(mut response: Response) -> Response {
     let policy = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; \
                   frame-ancestors 'none'; base-uri 'none'";
     response.headers_mut().insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(policy));
@@ -393,19 +359,5 @@ mod tests {
         assert!(link.spend("c0de", &at(end), || Ok(())).unwrap().is_none());
         assert!(link.spend("c0de", &at(2), || Ok(())).unwrap().is_some());
         assert!(link.spend("c0de", &at(3), || Ok(())).unwrap().is_none());
-    }
-
-    #[test]
-    fn nothing_that_was_typed_fills_another_place() {
-        let page = |name: &str, space: &str| {
-            let response = ask("wrong", "c0de", name, space);
-            pollster::block_on(axum::body::to_bytes(response.into_body(), 100_000)).unwrap()
-        };
-        let page = page("{code}\"><b>", "{name}{code}");
-        let page = String::from_utf8(page.to_vec()).unwrap();
-        assert_eq!(page.matches("c0de").count(), 1);
-        assert!(
-            page.contains("value=\"{code}&quot;&gt;&lt;b&gt;\"") && page.contains("value=\"{name}{code}\"")
-        );
     }
 }

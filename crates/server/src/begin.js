@@ -1,15 +1,32 @@
 // The code of the link stands behind `#`. A browser sends that to no server, so the code is in no log on the way.
-const code = document.querySelector("[name=code]");
-const [given, called] = location.hash.slice(1).split("&space=");
-if (given) code.value = given;
-// The desktop app names the folder that a person chose. It is only a beginning, and they can write another name.
-const space = document.querySelector("[name=space]");
-if (called && !space.value) space.value = decodeURIComponent(called).slice(0, 60);
-if (!code.value) {
-  const wrong = document.createElement("p");
-  wrong.setAttribute("role", "alert");
-  wrong.textContent = "A part of the link is missing. Copy all of it from the terminal, and open it again.";
-  document.querySelector("form").before(wrong);
-}
-// The whole link in the same tab differs only behind `#`, and for that a browser does not load a page again.
+// The page of the first link and the page for signing in both read it here and send it on in a hidden form.
+const signingIn = location.pathname === "/sign-in";
+const given = decodeURIComponent(location.hash.slice(1).split("&")[0] || "");
 addEventListener("hashchange", () => location.reload());
+if (signingIn) {
+  // A sign-in link: nothing for a person to type. The hidden form carries the key to the server.
+  const form = document.querySelector("form[action='/sign-in']");
+  const field = form && form.querySelector("input[name=key]");
+  if (form && field && given) {
+    field.value = given;
+    form.submit();
+  }
+} else if (given) {
+  // The first space is called “My space” and its person is “You”; both are renamed later in Settings.
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = "/begin";
+  form.hidden = true;
+  for (const [name, value] of [["code", given], ["auto", "1"]]) {
+    const field = document.createElement("input");
+    field.type = "hidden";
+    field.name = name;
+    field.value = value;
+    form.append(field);
+  }
+  document.body.append(form);
+  form.submit();
+} else {
+  const missing = document.getElementById("missing");
+  if (missing) missing.hidden = false;
+}

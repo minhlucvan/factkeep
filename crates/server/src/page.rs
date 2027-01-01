@@ -18,7 +18,7 @@ use crate::body;
 use crate::caller::check_origin;
 use crate::keys::{KeyLine, hash, random};
 use crate::refused::Refused;
-use crate::space::{Named, place, split};
+use crate::space::{Named, place, split, with_script};
 use crate::web::{escaped, wanted};
 
 /// How long a person stays signed in.
@@ -35,13 +35,13 @@ const SIGN_IN: &str = include_str!("sign-in.html");
 /// The look of the pages before the app. It stands in each of them, so nothing else has to be asked for.
 const LOOK: &str = include_str!("door.css");
 /// What is wrong stands below the field.
-const WRONG: &str = "<p id=\"why\" role=\"alert\">This key is not good. Look for a missing letter, or ask for a new \
-     key.</p>";
+const WRONG: &str = "<p id=\"why\" role=\"alert\">This link is not good. It may have been used already, or it \
+     has run out. Ask for a new link.</p>";
 
 /// It fits the key of an agent and the login of a computer, because the page takes neither.
-const NO_PERSON: &str = "<p id=\"why\" role=\"alert\">This key belongs to an agent or to a computer. Sign in with \
-     your own key, or ask for one. An agent logs in with <code>factkeep login --as agents/NAME</code>, on a computer \
-     where a person is logged in.</p>";
+const NO_PERSON: &str = "<p id=\"why\" role=\"alert\">This link belongs to an agent or to a computer, not to a \
+     person. Ask the person who looks after this space for a sign-in link. An agent logs in with \
+     <code>factkeep login --as agents/NAME</code>, on a computer where a person is logged in.</p>";
 
 /// How many browsers sign in at once, and how long each may take to send its form.
 const STARTING: usize = 64;
@@ -289,7 +289,7 @@ pub(crate) fn ask_for_key(why: Asking, wanted: Option<&str>) -> Response {
         // Whoever hears the page and stands in the field hears the reason too.
         page = page.replacen("id=\"key\"", "id=\"key\" aria-describedby=\"why\"", 1);
     }
-    bare(status, page.replace("<!--to-->", &to.unwrap_or_default()))
+    with_script(bare(status, page.replace("<!--to-->", &to.unwrap_or_default())))
 }
 
 /// The page that asks for a key, also for someone who is signed in and wants to add a space.
@@ -391,7 +391,7 @@ pub(crate) async fn sign_out(
     lead("/", if is_left { None } else { Some(server.sessions.header("", 0)?) })
 }
 
-fn lead(to: &str, cookie: Option<HeaderValue>) -> Result<Response, Refused> {
+pub(crate) fn lead(to: &str, cookie: Option<HeaderValue>) -> Result<Response, Refused> {
     let to = HeaderValue::from_str(to).map_err(|_| Refused::broken("an address could not be written"))?;
     let mut response = (StatusCode::SEE_OTHER, [(LOCATION, to)]).into_response();
     if let Some(cookie) = cookie {

@@ -23,6 +23,7 @@ pub fn get(server: &Server, cookie: &str, path: &str) -> Answer {
 }
 
 /// Scenario: server: A person signs in
+/// Scenario: first-day: A sign-in link signs the browser in
 #[test]
 fn a_person_signs_in_and_out() {
     let folder = Folder::new();
@@ -31,7 +32,10 @@ fn a_person_signs_in_and_out() {
     let page = server.ask("GET", "/", &[HTML], b"").is(200);
     assert!(page.text().contains("name=\"key\"") && !page.text().contains("acme"));
     assert!(page.header("content-security-policy").unwrap().contains("default-src 'none'"));
-    assert!(!page.text().contains("<script") && !page.text().contains("aria-describedby"));
+    // The page for a browser that is not signed in has no field to fill: it asks for the link the owner sent.
+    assert!(page.text().contains("not signed in") && page.text().contains("Open the sign-in link"));
+    assert!(!page.text().contains("type=\"password\"") && !page.text().contains("Your key"));
+    assert!(page.text().contains("<script src=\"/begin.js\">") && !page.text().contains("aria-describedby"));
     server.ask("GET", "/some/page", &[HTML], b"").is(303);
     let wrong = server.ask("POST", "/sign-in", &origin(&server.address), b"key=fk_0").is(401);
     assert!(wrong.text().contains("not good") && wrong.header("set-cookie").is_none());
@@ -126,7 +130,13 @@ fn an_address_writes_nothing_into_the_page() {
     let path = "/artifacts?q=\"><script>alert(1)</script>&amp;";
     // A browser encodes this in an address. A form can hold it as it is.
     let page = enter(&server, path, "fk_0").is(401).text();
-    assert!(!page.contains("<script") && !page.contains("q=\""), "{page}");
+    // The only script is ours, loaded from this server; what stood in the address is text in the form and runs nothing.
+    assert_eq!(page.matches("<script").count(), 1, "{page}");
+    assert!(
+        page.contains("<script src=\"/begin.js\"></script>") && !page.contains("<script>alert(1)"),
+        "{page}"
+    );
+    assert!(!page.contains("q=\"") && !page.contains("q=\"><"), "{page}");
     assert_eq!(wanted(&page), path);
 }
 
@@ -233,6 +243,43 @@ fn another_page_can_do_nothing_with_the_cookie() {
             "sys/reviews/start-here/decision"
         ])
     );
+}
+
+/// Scenario: first-day: A browser that is not signed in is asked for a link
+#[test]
+fn a_browser_that_is_not_signed_in_is_asked_for_a_link() {
+    let folder = Folder::new();
+    let key = folder.key("acme", "people/ana", "approve").1;
+    let server = folder.serve();
+    for path in ["/", "/sign-in"] {
+        let page = server.ask("GET", path, &[HTML], b"").is(200);
+        let text = page.text();
+        assert!(text.contains("You are not signed in on this browser"), "{path}: {text}");
+        assert!(text.contains("Factkeep has no accounts yet"), "{path}: {text}");
+        assert!(text.contains("Open the sign-in link") && text.contains("ask them for a link"), "{path}: {text}");
+        // Nothing for a person to fill in: no email, passcode, passkey, key or make-space field.
+        for field in [
+            "type=\"email\"",
+            "type=\"password\"",
+            "name=\"email\"",
+            "passcode",
+            "passkey",
+            "name=\"name\"",
+            "name=\"space\"",
+        ] {
+            assert!(!text.contains(field), "{path} has {field}: {text}");
+        }
+        let visible = text.matches("<input").count() - text.matches("type=\"hidden\"").count();
+        assert_eq!(visible, 0, "{path}: {text}");
+        assert!(text.contains("<script src=\"/begin.js\">"), "{path}: {text}");
+        let policy = page.header("content-security-policy").unwrap();
+        assert!(policy.contains("default-src 'none'") && policy.contains("script-src 'self'"), "{path}: {policy}");
+        // The link the owner sends carries the secret behind `#`, which no server logs; it never stands in the page.
+        assert!(!text.contains(&key) && !text.contains("fk_"), "{path}: {text}");
+    }
+    // Someone who opens the sign-in link still gets in: the page sends the secret behind `#` on, and the browser is signed in.
+    let cookie = sign_in(&server, &key);
+    get(&server, &cookie, "/v1/me").is(200);
 }
 
 /// Scenario: server: The key of a signed-in person is ended

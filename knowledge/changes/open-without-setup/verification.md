@@ -65,3 +65,39 @@ The first start made one workspace and showed Home (“Welcome to Factkeep”) w
 - A release build and the GitHub release workflow, signing for distribution and the unpacked release assets. This session used debug and trial builds.
 - Normal cloud accounts, guest spaces on the web, account-based assistants, hosted billing and the phone pairings: planned in `docs/plans/accounts-and-cloud.md`, not built.
 - Windows, Linux and Intel Macs; the phone app.
+
+## C1 revision — the first screen without a form (2 January 2027)
+
+The owner approved the onboarding fix (`docs/plans/onboarding-fix-plan.md`, comments C1–C8) and said “ok implement đi”. C1 revises this change in place. Work was on the same Apple silicon Mac, in the worktree `factkeep-0.5`, branch `release/0.5`; debug test builds with `CARGO_TARGET_DIR=/tmp/fk-check-target`, `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`.
+
+### Red
+
+The new tests were run against the code before the revision (commit `54b26a4a`) in a scratch worktree, with only the three changed test files copied in. They failed as expected:
+
+```text
+test spaces::the_first_space_is_made_in_the_browser ... FAILED
+  assertion failed: !page.text().contains("name=\"name\"") &&
+test spaces::the_link_works_once ... FAILED
+test spaces::a_server_without_a_space_gives_a_new_link ... FAILED
+test spaces::a_second_space_says_nothing_about_others ... FAILED
+test people::a_browser_that_is_not_signed_in_is_asked_for_a_link ... FAILED
+test people::a_person_signs_in_and_out ... FAILED
+test people::an_address_writes_nothing_into_the_page ... FAILED
+test logins::a_login_works_and_decides_nothing ... FAILED
+test result: FAILED. 25 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+The old page had the name and space fields; the old sign-in page had “Your key”; the old `/begin` returned 200 with the ready page and a key; and `/begun.js` still stood in the route list.
+
+### Green
+
+- `cargo test -p factkeep --test server --locked -- spaces:: people::`: 16 passed, 0 failed. `the_first_space_is_made_in_the_browser` checks the page behind the link has no form or field, the code is not in the page, one `/begin.js` sends it on, the answer is a 303 to `/s/<address>/home` with a cookie, `/v1/me` is `people/you`, `manage`, title `My space`, Home loads, and neither the log nor the folder holds `fk_` or the code. `the_link_works_once` checks bad/used links give 410 with no cookie, a foreign origin is refused 403, eight clicks at once make exactly one 303, the used link gives 410 (“factkeep server new”), and one key exists. A named `/begin` (as the desktop sends it) still makes the space, and a server without a space prints a new link. `people::` checks the fieldless fallback for `/` and `/sign-in` (no email, passcode, passkey or visible field; only the hidden form and `/begin.js`; CSP `default-src 'none'` and `script-src 'self'`), a sign-in link's secret still signs in, and the address-injection test now checks the only script is ours.
+- `cargo test -p factkeep --test server --locked -- spaces:: pages:: joining:: keys::`: 52 passed, 0 failed. After the people.rs fallback test was added, `people:: spaces::` ran again: 16 passed.
+- `cargo check -p factkeep-server --lib`: clean (no errors). The full server suite was also run: its failures were only the C5 work in progress (`access::`, `launch::`, `router::`, `set_up::`, `shapes::`, `described::`, `boxed::`), not C1.
+- `cargo test --manifest-path desktop/Cargo.toml` and the packed desktop first-start test were not run in this pass; the desktop change accepts the 303 that `/begin` now answers (commit follows).
+- `cargo xtask check`: run before the commit; no check failures (scenario pairing and links checked).
+
+### Not run yet
+
+- The packed desktop first-start/later-start tests and the ignored browser walks: the packed app must be rebuilt with `cargo xtask app`; the journey walk still types the old form and is updated with the one-click agent story (stage 2).
+- The web tests: C1 changes no web screen; C5 and C7 change them and record their own runs.
