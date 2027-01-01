@@ -32,3 +32,33 @@ So **Start here, the Company starter pages and Get started stay** on that first 
 - **With pictures and text:** the tour should have screenshots or a small mockup of the real screen beside the words (or be a model with ảnh + text), not text bullets alone. The real screens of this space, or a closely matching mockup.
 - **More value to the user:** the tour must leave the person able to do the useful things; value first, not a list of features.
 - **How it is delivered:** open left for the change to propose — a walk inside the real space (the tour drives the person through the pages), a page of steps with pictures and text, or a mix; its length (still about three minutes?); whether it replaces the current five steps or adds to them.
+
+## C3 — Create a space with AI: one form with a default prompt, files, and how to make it
+
+**Owner, 2 January 2027, 01:05:** “trang Create a space with AI, tôi muốn đổi UI có vẻ gần giống modal tạo space nới hiện taik, ta sẽ có 1 input cho prompt mặc định luôn và cho chọn folder/files bên dưới, dứoi nữa là chọn cách tạo 1 là tạo bằng script hoặc process có sẵn, 2 là tạo bằng AI, nếu AI có thể chọn là buildin hoặn local ai như claude, nếu là ai thì sẽ tạo task r hand cho ai, claude thì copy prompt xuống, buildin thì cần setup deepseek key”
+
+**In short:** the Create a space form (S2.10–S2.11) should be reworked — close to the current new-space creation UI — into one form:
+- **A prompt input at the top, with a default prompt already in it** (not only a textarea that appears after ticking a checkbox).
+- **Folder/files below it** — the existing Add a folder… / Add files… picker and the list of what will come in.
+- **Below that, how the space is made:** (1) by a script or a process that is already there, or (2) by AI.
+- **If AI, which AI:** the built-in one, or a local AI such as Claude.
+- **An AI way makes a task and hands it to the AI.** For Claude, copy the prompt down (to paste into Claude). For the built-in one, the DeepSeek key has to be set up.
+
+**Steps:** S2.10 (Create a space), S2.11 (Create a space with AI), S4.9 (a space made with AI hides its Set up), and the setup screens it points at: S4.4/S4.7 (Set up admin — choose the Mac, answer, yes) and S4.8 (the DeepSeek key in Vault, a route, a profile). It replaces the current **Start with AI** branch (Assistant: admin · What should the space be for? · Create space and task) with this form.
+
+**What 0.5 has today (for the change to know):**
+- There is **no separate Create a space with AI page and no modal**: `/create-space` is an ordinary page (opened from Home’s Get started, Settings → Space, the space menu’s New space and Bring in notes) with **Name of the new space**, **Files and folders** (Add a folder…, Add files…), a **Start with AI** checkbox, and **Create space** / **Back to Home**.
+- Ticking **Start with AI** shows “Assistant: admin”, a textarea **What should the space be for?**, the hint about **Set up this space**, and the button becomes **Create space and task**. The space is made first, the files are kept as a hidden handout, and a real task **Set up this space** is created with those files as inputs; the browser goes to that task page.
+- On its own, **Create space** makes the space with the starter pages and copies the files in; the space opens from “Open <name>”.
+- The AI way does not hand over by itself: the person presses **Hand over** on the task page (S2.11). The built-in assistant (admin) needs the **Set up admin** three steps (a Mac, answers in Terminal, a yes) and a DeepSeek key — in Vault/a profile or typed on that Mac (S4.4, S4.7, S4.8). In a space made with AI those steps are hidden (S4.9).
+- There is **no “script or process” way** in 0.5: the plain path only copies files and starter pages. Option 1 has to be defined by the change.
+
+**What I read as the ask, and what it leaves open:**
+- **Default prompt:** the field stands at the top with a default prompt in it, which the person may edit. What the default says is open (e.g. “Set up this space: a home page, …”); is it one default for every space, or one per script / per AI?
+- **“modal tạo space mới hiện tại”:** in 0.5 there is no modal to create a space — New space and Create a space open the `/create-space` page, whose form is a card that reads like a modal. I read it as that current form: keep its look and fields but reorder them as prompt → files → how to make, and maybe show it as a modal. Whether it becomes a modal, and what opens it (Home’s Create a space, the space menu’s New space), is for the owner/change to settle.
+- **The name:** the ask mentions the prompt and the files but not **Name of the new space**. I read the name as still there (above the prompt, as now); or should the space be named from the prompt’s first line?
+- **Option 1 — “script hoặc process có sẵn”:** what are they? A command or script the person already has (in the folder, a template, a recipe), the existing “Create space” process (starter pages + copy), or a playbook that runs after the space is made? How does the person choose (a list, a command line, a file in the folder), and what does running it make? 0.5 has no such option today.
+- **Option 2 — AI:** the choices are the built-in one and a local AI such as Claude. Is Claude the only local one, or Claude Code / Codex / any program? For the local AI, “copy the prompt down”: from a dialog (like Open Claude Code, or the admin window text of S4.6) with a Copy button, or the prompt shown in the form to copy?
+- **“Tạo task rồi hand cho AI”:** for the built-in one, is the task **Set up this space** created and then handed over by hand (as today), or does the form hand it over itself? For Claude in a window of its own, is the copied prompt the text that joins the space and takes the task (like S4.6) or the plan/instruction text? What state is the task left in?
+- **Built-in + DeepSeek key:** where is the key set up — in the same form (a key field / a Vault step), or after creating, on the Set up admin page (S4.4/S4.7/S4.8)? If Vault already has a DeepSeek key and admin already has a profile, skip it? And should the Set up admin steps be reachable from this form and from the new space (S4.9)?
+- **After the click:** script way → open the new space? Claude → copy the prompt and leave the task waiting? Built-in → go to the task, or to Set up admin? And the **Start with AI** checkbox goes away.
