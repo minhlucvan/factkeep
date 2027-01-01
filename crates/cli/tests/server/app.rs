@@ -741,7 +741,7 @@ fn the_app_has_every_address_and_its_files_are_kept() {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
     let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /graph /home /journal /kinds /marketplace /new /pages /pages/ /people /plugins /plugins/ /start /t/ \
-                /tasks /tips /today /trash /trust /trust/ /w/\">";
+                /tasks /tips /today /tour /trash /trust /trust/ /w/\">";
     for path in [
         "/activity",
         "/agents",
@@ -754,6 +754,7 @@ fn the_app_has_every_address_and_its_files_are_kept() {
         "/pages",
         "/people",
         "/today",
+        "/tour",
         "/new",
         "/tasks",
         "/t/2026-02-06-1a2b3c/north",

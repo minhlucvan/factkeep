@@ -9,6 +9,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 - **Open Factkeep and write.** The desktop app is free and needs no account, sign-in or key. On a Mac the app makes your space and opens **Home**: no folder, name, key, terminal, agent, assistant, account or checklist stands in the way. Home offers **Write a page**, lists your pages, and shows what waits for you only when something does. The side list of a personal space is just Home, Today, Graph and your pages; the page tree is called **Pages**.
 - **A personal page is yours, not a draft.** In a space with one person and no assistant, a page you write no longer says “Draft, only you wrote here” or asks you to approve it. Approvals stay where an agent or a team asks for them.
 - **A simpler first day in the browser.** A new space opens Home from one **Open** button. The ready page shows no key, no admin, no code and no folder; the browser is signed in already.
+- **A three-minute tour on Home.** A new space shows **Get started** with **Take the 3-minute tour**: five short steps through writing, history, and how helpers ask first, ending at **Write your first page** or **Back to Home**. An everyday space keeps the tour as a quiet link below its pages. It asks for no account, sign-in, key, folder or assistant and adds no page to your space.
 
 ### Changed
 
@@ -17,7 +18,7 @@ What changed for people who use Factkeep. The format is [Keep a Changelog](https
 
 ### Not in this entry yet
 
-- The tour space, direct folder import, the phone pairings, a normal cloud account with a guest try-first web version and account-based assistant setup are still to come before 0.5.0 or after it. The desktop is already free and account-free.
+- A seeded demo space, direct folder import, the phone pairings, a normal cloud account with a guest try-first web version and account-based assistant setup are still to come before 0.5.0 or after it. The desktop is already free and account-free.
 
 
 ## [0.4.0] - 2026-12-31

@@ -22,6 +22,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
 - [[D-a-space-is-code-underneath]]: A space is a set of files that agents can program, and people see an app (proposed)
+- [[D-a-tour-guides-the-first-day]]: A five-step tour at /tour guides the first day before any seeded demo space (proposed)
 - [[D-a-wall-inside-a-workspace]]: A space is a page with members, and who is no member gets nothing of it (active)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
@@ -113,6 +114,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Open changes
 
 - [[changes/accept-by-mandate/proposal|accept-by-mandate]]
+- [[changes/add-a-three-minute-tour/proposal|add-a-three-minute-tour]]
 - [[changes/add-from-a-marketplace/proposal|add-from-a-marketplace]]
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-sources/proposal|add-sources]]

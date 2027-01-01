@@ -8,7 +8,7 @@ The person's name is the system account's full name when `/usr/bin/id -F` gives 
 
 **Rejected:** keep the folder chooser and prefill its name. The chooser is the first wall, and the chosen folder is not storage — the workspace is SQLite in the app's data folder. It also implies a sync that is not made until later.
 
-**Rejected:** a modal welcome wizard. The owner asked for “use right the way”; a wizard asks questions before content and can be dismissed without a result. Home is a page, and starter content (the tour) will be real pages in a later change.
+**Rejected:** a modal welcome wizard. The owner asked for “use right the way”; a wizard asks questions before content and can be dismissed without a result. Home is a page, and the tour comes later as its own page (`add-a-three-minute-tour`); a seeded demo space would be a separate choice.
 
 ## Landing on Home
 

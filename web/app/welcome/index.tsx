@@ -74,6 +74,29 @@ export function Home() {
             </section>
           )
         )}
+        {value &&
+          (isNew ? (
+            <section className="home-start" aria-labelledby="home-start">
+              <h2 id="home-start">Get started</h2>
+              <p className="home-quiet">New here? Take a quick look around. Nothing changes until you write.</p>
+              <a className="home-tour" {...link("/tour")}>
+                <span className="home-tour-icon">
+                  <Sign name="bulb" />
+                </span>
+                <span className="home-tour-copy">
+                  <b>Take the 3-minute tour</b>
+                  <span className="soft">A quick walkthrough: write a page, keep its history, and see how helpers ask first.</span>
+                </span>
+                <span className="home-tour-go">
+                  <Sign name="open" />
+                </span>
+              </a>
+            </section>
+          ) : (
+            <p className="home-tour-quiet">
+              New here, or want a refresher? <a {...link("/tour")}>Take the 3-minute tour</a>.
+            </p>
+          ))}
       </div>
     </Page>
   );

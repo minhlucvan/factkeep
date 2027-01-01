@@ -53,6 +53,7 @@ const PAGES_OF_APP: &[&str] = &[
     "/tasks",
     "/tips",
     "/today",
+    "/tour",
     "/trash",
     "/trust",
     "/trust/",
@@ -249,6 +250,7 @@ fn is_page(path: &str) -> bool {
             | "/people"
             | "/home"
             | "/today"
+            | "/tour"
             | "/graph"
             | "/journal"
             | "/kinds"
