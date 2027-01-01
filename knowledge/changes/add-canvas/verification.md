@@ -714,15 +714,27 @@ crates/review/built has 569 files
 ```
 
 On the merged remote worktree, `cargo xtask app --check` and `cargo xtask check` (18 checks) both
-pass, and `openspec validate add-canvas --strict` is valid. The full `cargo xtask verify` has not
-been run on the merged tree; the pull request's CI is the place for it. The side-list entry is
-documented in `docs/pages.md` (`A blank canvas`). The open process records remain 0.1–0.3, 2.1–2.6
-and 7.4.
+pass, and `openspec validate add-canvas --strict` is valid. The full `cargo xtask verify` is run
+by the pull request's CI (below). The entry in the New page window is documented in
+`docs/pages.md` (`A blank canvas`). The open process records remain 0.1–0.3, 2.1–2.6 and 7.4.
+
+The integration branch was pushed to `origin` as `canvas-0.5` and opened as pull request #4 into
+`release/0.5` (the base commit was pushed too, since the release line was not yet on `origin`).
+Its first CI run failed on `ubuntu-latest` in the lint step of `cargo xtask verify`, before any
+test ran. Both errors are in `release/0.5` itself and not in the canvas: `KEYCHAIN_SERVICE` and
+`Where::Keychain` in `crates/server/src/access/seal.rs` are used only on macOS, and the two fields
+of `Seeded` in `crates/cli/tests/server/launch.rs` are read only by the macOS-only `set_up`
+tests; clippy with `-D warnings` reports them as dead code on Linux. They were fixed on the
+integration branch by gating the Keychain items with `#[cfg(target_os = "macos")]` and allowing
+the two fields on other platforms with `cfg_attr` and a reason. On the Linux remote,
+`cargo clippy --workspace --all-targets --locked -- -D warnings` now passes, as do
+`cargo xtask check` (18 checks) and `cargo xtask app --check` (199,563 first-load bytes,
+156,501 largest later chunk).
 
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.
 - **2.1–2.6 stay open.** The red runs that were kept are the ones recorded above (contract validation, proposal shape, manual pages, handoff linked facts); there is no recorded red run for every scenario of each capability, and this round did not invent them.
-- **7.4 stays open.** `cargo xtask verify` has not passed: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `add-canvas` (`77d36a83`, then the commit with this record) and sent to the remote task branch; nothing was pushed to GitHub or opened as a pull request.
-- The built app files (`crates/review/built`, 553 files) are part of the commit; `web/node_modules` remains a local ignored symlink for `app --check`.
+- **7.4 stays open.** `cargo xtask verify` has not passed: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4 into `release/0.5`; its CI runs the full `cargo xtask verify` on the merged tree, and its first ubuntu run stopped at the two base lint errors now fixed above. The rerun had not finished when this was written.
+- The built app files (`crates/review/built`, 569 files) are part of the commit; `web/node_modules` remains a local ignored symlink for `app --check`.
 - The workspace test step of `cargo xtask verify` stopped at the runner wall failures and did not complete; the canvas, server, documents and OpenAPI tests that this change owns passed separately.
