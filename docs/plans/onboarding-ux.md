@@ -6,9 +6,9 @@ This is not a promise and not a guide yet. It writes down what the 0.5 program d
 
 The same path with the screenshots taken on the walk, the notes beside each step and a comment box under every step is in [onboarding-ux.html](onboarding-ux.html) (its screenshots are in `onboarding-ux/`).
 
-**How it was written.** On 1–2 January 2027 I made a fresh `factkeep server new /tmp/fk-walk/team` on a Mac, opened the link it printed in a new Chrome window (dark look), made the space **Larkmoor Seeds** as **Ana Lee**, and walked the first day with the mouse and keyboard. On 2 January the walk went on into settings, agents and AI in the same space, and made a second space, **Fernhill Sensors**, with AI. Steps marked **seen** were looked at on that program; steps marked **code** were read from the app, specs and tests in `web/app`, `crates/` and `knowledge/`, and were not walked in this session. The counting of what is "seen" is exact; the labels in the code steps are quoted from the code.
+**How it was written.** On 1–2 January 2027 I made a fresh `factkeep server new /tmp/fk-walk/team` on a Mac, opened the link it printed in a new Chrome window (dark look), made the space **Larkmoor Seeds** as **Ana Lee**, and walked the first day with the mouse and keyboard. On 2 January the walk went on into settings, agents and AI in the same space, and made a second space, **Fernhill Sensors**, with AI. On 2 January I also made a third fresh server, `/tmp/fk-walk/ai/team` on port 4199, and walked what a newcomer does to get an AI agent: the space **Juniper Studio** as **Mai Tran**, from Home to New agent → marketplace → Set up researcher and Set up admin, and the DeepSeek key in Vault. That is part 4. Steps marked **seen** were looked at on that program; steps marked **code** were read from the app, specs and tests in `web/app`, `crates/` and `knowledge/`, and were not walked in this session. The counting of what is "seen" is exact; the labels in the code steps are quoted from the code.
 
-The walk's own rough places are collected at the end, numbered `N1`–`N16`, each next to the step it belongs to; they are my notes, for the owner to keep or throw away.
+The walk's own rough places are collected at the end, numbered `N1`–`N21`, each next to the step it belongs to; they are my notes, for the owner to keep or throw away.
 
 ## The map
 
@@ -58,6 +58,16 @@ Working with agents and AI                                                      
 ├─ Settings → Access → Vault, Models, Profiles ──► S3.4
 ├─ an agent's Profile and "In a window" → Open Claude Code ──► S3.5
 └─ the command line: factkeep launch, factkeep start, factkeep mcp, plugins ──► S3.6
+
+A newcomer and the first AI agent (walk 3, fresh server, Juniper Studio as Mai Tran)   (part 4)
+├─ Make a space → Home                                                   ──► S4.1
+├─ ⌘K → New agent → presets → researcher in the marketplace             ──► S4.2–S4.3
+├─ Set up researcher: choose the Mac → answer there (key DeepSeek) → yes ──► S4.4
+├─ Waits for a yes → Read it and decide → Your yes                       ──► S4.5
+├─ a window of your own: Claude Code, or let it run by itself             ──► S4.6
+├─ All pages → Set up Juniper Studio → Set up admin                      ──► S4.7
+├─ Vault (DeepSeek key) → Models (Smart) → Profiles (Researcher) → Open Claude Code ──► S4.8
+└─ a space made with AI hides its Set up admin                           ──► S4.9
 ```
 
 ## 1. The first day
@@ -229,6 +239,82 @@ When the agent's program is Claude Code (or Codex), its profile has a route on t
 
 `factkeep launch <profile> -- claude` (or `-- codex`) starts the program with the router and a profile token; `factkeep start admin` (or an agent's name) starts an agent on the command line; `factkeep mcp` and **Connect a plugin** join a program; `factkeep runner setup` asks three questions when a profile answers and runs agents on a Mac; a runner asks the server for its agent's profile at each start (docs/agents-that-run.md, docs/commands.md). Not walked here.
 
+## 4. A newcomer and the first AI agent
+
+**A walk of its own, on a fresh server.** On 2 January 2027 I made another fresh server, `factkeep server new /tmp/fk-walk/ai/team --listen 127.0.0.1:4199`, opened its `/begin#code` link, and was **Mai Tran** in the space **Juniper Studio**. This part walks what a new person does to get an AI agent: from Home, through New agent and the marketplace, to the setup of an agent on a Mac and the DeepSeek key in Vault. The screenshots are `onboarding-ux/53-juniper-make.webp` to `onboarding-ux/89-fernhill-admin-start.webp`. The Terminal on the Mac and the “Yes, start …” screen after a Mac answers were not reached (N17); S4.9 returns to the Larkmoor Seeds demo for the space made with AI (Fernhill Sensors).
+
+### S4.1 Make the space — seen
+
+The link opened **Make your space** as in S1.1, with the same placeholders “Ana Lee” and “Larkmoor Seeds”. **Your name** “Mai Tran”, **What is it called?** “Juniper Studio”, **Make the space** → **“Juniper Studio is ready”** → **Open Juniper Studio** → Home.
+
+Home is the new-space Home of S1.3: **Welcome to Factkeep**, **Write a page**, **Start here** under Your pages, the three Company pages, and **Get started** with Take the 3-minute tour, Bring in notes and Create a space. No agent, no key, no install and no “Set up” stands on Home.
+
+### S4.2 The way in is the palette — seen
+
+The side list has Home, Today, Graph, the pages and Company; no Team. **Search** (⌘K) opens the palette: **New page**, **New task**, **Hand work to the team**, **Invite a person**, **New agent**, **Settings**, **Connect a plugin**, the “Go to …” lines. There is no Marketplace line and no AI line. **New agent** opens `/people?new`: **Name of the agent**, **With** Claude Code, **Profile** Default, **What should it take care of?**, and under **Or begin with one of these**: researcher, writer, builder, “One that I already have”.
+
+### S4.3 The agent comes from the marketplace — seen
+
+The preset **researcher** opens `/marketplace?see=agents/researcher`: “Finds answers in the space, and names the pages that they rest on. It changes nothing.” **Add researcher** — “Then you choose its Mac. It starts only after your yes.”; **Reads** “All pages of this space. What it reads is sent to DeepSeek and worked on there.”; **Writes** “Nothing. It answers, and names the pages behind its answer”; **Starts** “When you write to it”; **Works on** “A Mac of yours that stays on, or in a window of your own”; **Costs** “What DeepSeek takes for your key. You set a limit for each day on that Mac”; and its handbook (`Role`, `How I work`, …).
+
+After **Add researcher**, the side list gains **Team** (Members, researcher, Handbook, Tasks, Journal), and Today says “1 waits for you”. The agent’s page says **Waits for a yes**, **With** DeepSeek Harness, **Profile** Default, “Nobody said yes to this agent yet. Is its handbook right?”, **Read it and decide**, and then the handbook itself. Today’s card: “researcher — You prepared this agent. Is its handbook right?” with **Look at it**.
+
+### S4.4 Set up researcher: three steps on a Mac — seen (the page; the Terminal was not walked)
+
+Adding an agent goes straight to `/agents/researcher?setup`, **Set up researcher**: “researcher does the tasks that you give it. Nothing counts before your yes.” **Three steps**:
+
+1. **Choose the Mac.** “Take one that stays on. Open Terminal there, and paste this. Then type the code that it shows.” The command: `factkeep runner setup agents/researcher http://127.0.0.1:4199/s/57e421b101cafee7`; **Copy the text**; **The code that it shows** (placeholder `BCDF-GHJK`) and **Go on**; “Is that Mac in already? Then it shows no code, and this page follows by itself. It has to be a Mac: on Linux and Windows, researcher works in a window of your own.”, and **Let it work in a window of my own**.
+2. **Answer there.** “Its model key is in the vault. If its profile has none yet, it asks for one on that Mac, so this page never sees it.” (The Vault was empty at this point — N19.)
+3. **Say yes.** “You read what researcher does and what it may use. It starts only after that.”
+
+What happens in Terminal — the questions about the pages going to DeepSeek, the download of the DeepSeek Harness, the key, the daily limit — was not walked: I did not download the harness or use a real key (N17). The “Yes, start researcher” screen with Works on / Reads / Key / In a day, which follows a Mac that answered, was not reached either.
+
+### S4.5 Waits for a yes, and the handbook — seen
+
+The agent page’s **Read it and decide** opens `/w/agents/researcher`, **The handbook of researcher** (Version 1): `AGENTS.md`, **What it may do** (“It reads, and answers questions. It writes nothing. The server holds it to this.”), `agent.toml` (`place = "sees"`, `window = false`, `runs = "plugins/dsh"`), and at the bottom **Your yes** with **Yes / No / Comment**. Pressing **Yes** showed “You said yes.”; the page then said “ said yes” and offered **Take back the yes**.
+
+The agent page then said **works by itself** (and, after S4.8, **Profile** Researcher · Smart). No Mac had been chosen, no code typed, no runner was running. The Set up page still said **Choose the Mac**. The words read as a state, where the app means a kind (N18).
+
+### S4.6 The other way: a window of your own — seen
+
+From Set up researcher, **Let it work in a window of my own** opens `/agents/researcher?setup=window`, **researcher in your own window**: “researcher works by itself on a Mac now. In a window of your own, no runner starts it any more. What it reads then goes to the maker of the program in that window, and not to DeepSeek.” with **Let it work in my window** and **Leave it as it is**. (Again “on a Mac now” before any Mac — N18.)
+
+For **admin** in the same space, the same link on All pages opens `/agents/admin?setup=window`, **admin in your own window**: “Open Claude Code in the folder of your project, and paste this. There is no key in it.” The text: “Join the space “Juniper Studio” as admin. How to do it: …/llms.txt. Run `factkeep login …` in the background. If it shows a code, write me the code and the page, and end your turn. When the command ends, run `factkeep start admin`, and do what it prints.” **Copy the text**, the code and **Go on**; then “It works as long as that window is open. What it reads goes to the maker of the program in that window, and not to DeepSeek.” and **Let it work by itself instead**.
+
+### S4.7 All pages: the first steps — seen
+
+With researcher in, `/pages` (All pages) shows **Set up Juniper Studio** with the chips Mai Tran looks after · admin writes · researcher sees · Members:
+
+1. **Start admin** — “admin keeps this space in order. It works by itself on a Mac of yours, and suggests. You say yes or no.” — **“The pages that it reads are sent to DeepSeek and worked on there.”** — **Set up admin** and **Let it work in a window of my own**.
+2. **Choose what comes in** — “admin looks through your folder and suggests what comes in.”
+3. **The pages come in** — “The folder stays where it is. From then on, a change on one side comes to the other.”
+4. **Meet your agents** — “There is a handbook for one agent. None needs a window of its own.”
+**Hide these steps**.
+
+The page is reached from Today’s **Set up this space** link and from Settings → Space → **All pages**; not from Home or the side list (N21). **Set up admin** opens `/agents/admin?setup`: the same **Three steps** with `factkeep runner setup agents/admin http://127.0.0.1:4199/s/57e421b101cafee7`, the code and **Go on**, “Answer there” (the key in the vault, or on that Mac), “Say yes”; its window link leads to S4.6.
+
+### S4.8 The DeepSeek key by hand — seen
+
+Settings → Access → **Vault** on the fresh server: “No service or provider is saved yet.” **+ Add a service** shows MODELS — DeepSeek, Anthropic, OpenAI, OpenRouter, Another provider — and SERVICES — GitHub, Stripe, Slack, Notion, Postgres, Another service. Picking **DeepSeek** (“DeepSeek’s models, through its Anthropic-compatible address”) asks for **Key** (a password field, with the link platform.deepseek.com/api_keys) and **Save key**. After **Save key** the toast says “DeepSeek is saved.” and the row stands as “DeepSeek — Key saved — Model provider · 1 profile”. The key in this walk was invented; no real key was placed and no model was called.
+
+**Models**: “No route is saved yet. Add a provider and a route, then give the route to a profile.” PROVIDERS lists “DeepSeek — Key saved — 2 models · deepseek-flash, deepseek-v4-pro”. **+ New route**: Name “Smart”, Door Anthropic Messages (or OpenAI), “Models, in the order that they are tried” (“No model yet. Add one below.”) → provider DeepSeek, model `deepseek-flash` → **+ Add model** → “DeepSeek · deepseek-flash — Tried first” → **Add route** → “Smart is added.” The card: Smart, “DeepSeek · deepseek-flash”, “Words may go to DeepSeek.”, “0 profiles”.
+
+**Profiles**: 1 PROFILE, Default (Model None, Services None, “used by no agent”). **New profile**: Name “Researcher”, What it is for “Answers questions from the pages.”, Model “Smart” → **Add profile** → “Researcher is added.” Its page: Model Smart (“DeepSeek · deepseek-flash”, “Words may go to DeepSeek.”, “1 profile”), “used by 0 agents”, Services & secrets (nothing), Hosts (no host yet), Agents using it: **Assign an agent** → admin Default / researcher Default → choose researcher → “researcher uses Researcher now.”, “used by 1 agent”, chip researcher.
+
+On that page **Open Claude Code** opens **Open Claude Code with Researcher**: “A new terminal window starts with these settings. Nothing is typed, and no provider key is shown.”; `ANTHROPIC_BASE_URL` “The Factkeep router for this profile”; `ANTHROPIC_AUTH_TOKEN` “A profile key for this profile, not a provider key”; the warning “Claude Code runs outside Factkeep’s wall, so it can read these environment values and reach the network. The provider keys stay in Factkeep: the router adds them to its model calls.”; “The command carries no secret: `factkeep launch researcher -- claude`”; and **Copy command** / **Cancel** (the browser has no Open button). The dialog says “The command is to be run on this Mac: factkeep launch opens the program there. A window agent runs outside Factkeep’s wall and can read everything in its environment. Provider keys stay in Factkeep; only this profile’s grants and a profile key go to the program.”
+
+### S4.9 A space made with AI hides its own Set up — seen (Larkmoor Seeds demo)
+
+In the earlier walk I made **Fernhill Sensors** with **Create a space → Start with AI** and handed its task **Set up this space** to admin (State To do, S2.11). Back in that space:
+
+- Today says **Nothing waits for you**, and under “Your day” the handed-over task is only “You asked others 1”.
+- `/pages` for Fernhill Sensors shows “Fernhill Sensors / Pages: Start here” — no “Set up” steps, no Team.
+- `/agents/admin` says **Not started yet**, Profile Default, **Start it**.
+- **Start it** opens `?start`: “Paste this into a new window of your program” with “Join the space “Fernhill Sensors” as admin … run `factkeep start admin` …” — the window way of S4.6, with no word of a runner, a Mac, or the DeepSeek key.
+
+The three-step **Set up admin** exists at `/agents/admin?setup`, but nothing in this space links to it: the space still counts as personal (one person, only admin, no folder), so the “Set up <space>” steps stay hidden. Adding a second agent — as researcher was added in Juniper Studio — makes them appear (S4.7). (N20.)
+
+
 ## My notes while walking (for the owner to confirm or reject)
 
 These are the places I would look at first; none is a decision.
@@ -249,10 +335,16 @@ These are the places I would look at first; none is a decision.
 - **N14 (S3.1).** The handbook decision is a separate page reached only through "Read it and decide"; Yes / No / Comment sit at the bottom of a long text (AGENTS.md, What it may do, agent.toml). A person who wants to say yes has to scroll through the whole file; until then the agent stays "Waits for a yes" with no other marker of what is missing.
 - **N15 (S3.2).** admin's page says **Not started yet** and has Profile Default, no With row, and no "In a window". It offers **Start it** and **Write to admin**, but nothing on the page says how admin gets a model or a program. A new person cannot tell what pressing Start it will run.
 - **N16 (S3.5) — a real bug.** After **Give it** on a profile page, **Open Claude Code** opened from the same loaded page did not list the newly granted `GITHUB_TOKEN`; after the page was loaded again the dialog listed it. The cause was not traced; the dialog on the loaded page kept the old list.
+- **N17 (S4.4, S4.8) — what “install” means is never said.** No screen says where to get Claude Code, Node or Factkeep; the Set up page gives one command, `factkeep runner setup agents/researcher <address>` (or `agents/admin`), to paste into Terminal on a Mac. The docs (docs/deepagent.md, docs/commands.md) say that command asks for privacy, downloads the DeepSeek Harness (740 MB from npm, in the versions Factkeep names), asks for a key of the provider (DeepSeek unless a profile routes it) and how many tokens a day, and needs Factkeep, Node and the Harness on that Mac. The page itself says none of that; a newcomer with an empty Mac learns about the install only from the docs. I did not run it (N19's second home for the key, and the Terminal part of this walk, are from the docs and the code).
+- **N18 (S4.5, S4.6) — “works by itself” before a Mac is set up.** After **Add researcher** the page says **Waits for a yes**, and **Read it and decide** opens the ordinary handbook page with **Yes / No / Comment**. Pressing **Yes** gives “You said yes.”; the agent page then says **works by itself**, and the “in your own window” page says “researcher works by itself on a Mac now”, although no Mac was chosen and no runner is there. The only page that still asks for the Mac is the Set up page. The words read as a state where the app means a kind; a person can believe the agent is running.
+- **N19 (S4.4, S4.8) — two homes for the DeepSeek key, and no line joins them.** The key can be typed in **Vault** (then it needs a route, a profile, and the profile assigned to the agent) or typed in Terminal on the Mac (then it lives only there). The only sentence about the two is the small line under **Answer there**: “Its model key is in the vault. If its profile has none yet, it asks for one on that Mac, so this page never sees it.” — and it says “in the vault” even when the Vault is empty. Neither Vault nor the profile page mentions the Set up page, and after adding the key, the route, the profile and the assignment, the Set up page looked the same; the line that names the profile appears only after a Mac answers. A newcomer has to guess which order is enough.
+- **N20 (S4.9) — the space made with AI hides its own Set up.** **Create a space + Start with AI** puts a real task for admin in the new space, but the space is still “personal” (one person, no other agent, no folder), so All pages and Today show no **Set up <space>** steps; Today says “Nothing waits for you” and lists the handed-over task only under “You asked others”; admin says “Not started yet”, and **Start it** gives a text for a window of “your program” (Claude Code), not the runner and the DeepSeek key. The three-step **Set up admin** exists at `/agents/admin?setup`, but nothing links to it from that space. Adding a second agent (as researcher was added in Juniper Studio) or approving a folder makes the steps appear. This is the main break in the “workspace with AI” flow.
+- **N21 (S4.7) — All pages is the only home of the first steps.** Home of a new space has no hint that AI needs any setup; the **Set up <space>** steps stand on All pages (`/pages`), which appears in Today’s “Set up this space” link and in Settings → Space → All pages, but not in the side list or on Home. A newcomer who begins on Home and adds an agent later has to find that page to see **Set up admin**; the agent’s own page has no “Set up its Mac” link once it is a window agent.
 
 ## Not walked, not tested here
 
 - The desktop app's first run (A), the ready page on a Mac, and the self-update (docs/desktop.md) — not walked in this session; the browser first day was.
 - Bring in notes (S2.9), the space menu (S2.8), the history beside a page (S2.5), Trash, favourites, folders, comments, numbers and views (S2.6), and the next day (S2.12) — read from the app, the specs and the tests; not clicked through in this session.
 - Also not walked: the plain **Create space** press (without AI) and the "Open <name>" link; the New task and Hand work to the team dialogs; the waiting desk for an agent's result (**Yes, take it** / **No, and say why**); **Hand over, plan first**; "Let admin write its handbook"; "One that I already have"; the agent's other tabs; other Vault services, routes and profile grants; **Start it** on an agent; **Copy command** or any launch (nothing was launched; no model was called); the command line and plugins (S3.6).
-- No change was made for this document. The program, the spec and the tests are as the 0.5 tree had them; the walk's spaces are the throwaway server in `/tmp/fk-walk/team`: Larkmoor Seeds (writer brought in and said yes to, admin, DeepSeek and GitHub keys invented and saved, route Smart, profile Coder with the GitHub grant, writer uses Coder) and Fernhill Sensors (made with AI; task Set up this space handed over to admin, State To do).
+- In the newcomer walk (part 4): the Terminal side of **Set up researcher** and **Set up admin** was not run — the command `factkeep runner setup …`, the code, the questions (the pages going to DeepSeek, the download of the DeepSeek Harness, the key, the daily limit), the **Yes, start researcher** / **Yes, start admin** screen that follows a Mac that answered, and any launch. No harness was downloaded, no real key was placed, no model was called, and Claude Code was not installed or opened. **Let it work in my window** was not pressed either.
+- No change was made for this document. The program, the spec and the tests are as the 0.5 tree had them; the walks' spaces are throwaway servers: `/tmp/fk-walk/team` on port 4197 — **Larkmoor Seeds** (writer brought in and said yes to, admin, DeepSeek and GitHub keys invented and saved, route Smart, profile Coder with the GitHub grant, writer uses Coder) and **Fernhill Sensors** (made with AI; task Set up this space handed over to admin, State To do); and `/tmp/fk-walk/ai/team` on port 4199 — **Juniper Studio** as **Mai Tran** (researcher from the marketplace, said yes to its handbook, a DeepSeek key invented and saved, route Smart, profile Researcher with route Smart assigned to researcher; admin not set up).
