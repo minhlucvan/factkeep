@@ -1,8 +1,8 @@
 # Onboarding, simpler
 
-**The first screen, the tour, Create a space, the agent page, Access and one-click setup — a plan and mockups from the owner's comments C1–C6, 2 January 2027**
+**The first screen, the tour, Create a space, the agent page, Access and one-click setup — a plan and mockups from the owner's comments C1–C7, 2 January 2027**
 
-The owner read the 0.5 onboarding walk ([onboarding-ux.md](onboarding-ux.md)) and left six comments ([onboarding-ux-comments.md](onboarding-ux-comments.md), C1–C6). This plan turns them into one direction: **open, write, and get an AI helper in one click.** The screens are mocked in [mockups/onboarding-fix/](mockups/onboarding-fix/README.md). Nothing is built yet; the owner reads the mockups and settles the open choices, then the work goes through OpenSpec and the team.
+The owner read the 0.5 onboarding walk ([onboarding-ux.md](onboarding-ux.md)) and left seven comments ([onboarding-ux-comments.md](onboarding-ux-comments.md), C1–C7). This plan turns them into one direction: **open, write, and get an AI helper in one click.** The screens are mocked in [mockups/onboarding-fix/](mockups/onboarding-fix/README.md). Nothing is built yet; the owner reads the mockups and settles the open choices, then the work goes through OpenSpec and the team.
 
 ## The target in one picture
 
@@ -24,7 +24,7 @@ Access  ──►  Vault (keys) + Models (the model). No profiles.
              What an agent may use (model, services, hosts) lives on the agent.
 ```
 
-Six sentences for the six comments:
+Seven sentences for the seven comments:
 
 - **C1 — the first screen:** no Make your space form and no “is ready” page. The first link signs the browser in and opens Home of “My space”; another browser sees a small sign-in. Home stays as it is today.
 - **C2 — the tour:** a guide to the real features, with a picture and a text beside every step and a Try it action; more value, less explanation.
@@ -32,6 +32,7 @@ Six sentences for the six comments:
 - **C4 — agents:** one page and one flow for admin and for every agent: the same With, Model, tabs, Settings and primary button; admin’s own words stay, its separate UI goes.
 - **C5 — Access:** drop the profile concept. Vault and Models stay; what an agent may use moves onto the agent’s own Settings; “In a window” becomes one button on the agent.
 - **C6 — setup:** one click. Built-in: starts at once, asks a DeepSeek key only if none is saved. Claude: opens Claude Code or Cowork with the prompt. No Mac chooser, no terminal, no code, no questions; the full flow is redesigned.
+- **C7 — no keys for people:** the sign-in never asks for a key. A person signs in with an email one-time link or passcode, a passkey, or the link the owner sent; invitations are links. The only key anyone types is the model provider’s key (DeepSeek) for built-in AI, and that screen links to where to get one.
 
 ## What was already there
 
@@ -45,7 +46,7 @@ This plan builds on work already done or planned; none of it is thrown away, but
 - **Where these promises live:** many 0.5 behaviours exist only in open changes (`first-day` in `open-without-setup`, `built-in-agents` in `offer-built-in-agents` 7/16, `agents-as-pages` in `make-agents-ordinary-pages` 0/10) or in Complete-but-unarchived ones (`create-a-space`, `tour`, `company-starters`); `knowledge/specs` is written only by `cargo xtask archive`. The stages below respect that.
 - **An agent page as a page like the others is planned** ([make-agents-ordinary-pages](../../knowledge/changes/make-agents-ordinary-pages/proposal.md), 0 of 10 tasks) and the agent page exists; C4 finishes the job and makes admin use the same page.
 
-## 1. The first screen — C1
+## 1. The first screen — C1, C7
 
 **Mockup:** [01-entry-and-tour.html](mockups/onboarding-fix/01-entry-and-tour.html) (screens *Home first*, *Sign in*, *Before*).
 
@@ -54,10 +55,11 @@ This plan builds on work already done or planned; none of it is thrown away, but
 - The **Make your space** form (your name, what is it called) and the **“… is ready”** page go from the first day.
 - The first-space link (`/begin#code`, as printed by `factkeep server new`) **signs that browser in and opens Home** of a space named **“My space”**; the person is **“You”** (the desktop uses the computer’s name, as it already does). Both names are changed later in Settings → Space → Name and Settings → You → your name (today shown read-only; the Edit controls are new).
 - **Home stays as it is today** (the owner’s addendum to C1): Welcome to Factkeep, **Write a page**, **Your pages** with **Start here**, **Company** with the three starters, and **Get started** with the tour, Bring in notes and Create a space.
-- A browser that is **not** signed in (another computer or browser, a returning person) gets a **sign-in screen** — the space name, one field for the key or code, one button — and no make-space form. A normal account (email link, passkey) comes later as [accounts-and-cloud.md](accounts-and-cloud.md) plans; a self-hosted server can keep the key.
+- A browser that is **not** signed in (another computer or browser, a returning person) gets a **human sign-in screen**, never a key field: enter an email and get a one-time link or passcode, or use a passkey ([accounts-and-cloud.md](accounts-and-cloud.md) plans these as the normal account). On a self-hosted server without accounts yet, the owner sends a **sign-in link** (“Open the link you were sent” / “Ask <name> for a link”). There is no make-space form and no “where do I get a key?”.
+- **No keys for people (C7).** A person never sees, types or copies a key to get in: no “paste your key” screen, no `fk_…` string to keep, no “where do I get a key”. The first `/begin#code` link is a link, not a typed key; invitations are links or emails; the space menu’s “Add one with a key” goes. The one key that stays is the model provider’s key (DeepSeek) for built-in AI (C6): it is a shop’s key, not a Factkeep sign-in, and its dialog links to where to get one and says it is saved once and never shown again. Keys that machines or agents use to talk to the server stay under the hood. Existing signed-in browsers stay signed in. This replaces the earlier self-hosted “key under Advanced” of accounts-and-cloud.md.
 - **What `/begin#code` means now:** “enter this space on this browser”, one time and for ten minutes; no form, no ready page. The desktop app never shows a screen at all.
 
-**Proposed vs open:** the space name “My space” and the name “You” (proposed; the owner’s C1 left “what the first space is called” open); the sign-in method on another browser (proposed: the key; a normal account later).
+**Proposed vs open:** the space name “My space” and the name “You” (proposed; the owner’s C1 left “what the first space is called” open); the sign-in on another browser is a human one (email one-time link/passcode or passkey; a sign-in link from the owner on a self-hosted server without accounts). **Open:** whether the normal account arrives now or with the accounts change, and what the sign-in link looks like until then; whether “no key concept” also reaches the command line (`factkeep login`) or only the screens a person sees (proposed: a person never types a key anywhere the app shows them).
 
 ## 2. The tour — C2
 
@@ -162,7 +164,7 @@ This plan builds on work already done or planned; none of it is thrown away, but
 | # | Question | Proposed default | If you want otherwise |
 | --- | --- | --- | --- |
 | D1 | First space name and no name form (C1) | “My space” and “You”; rename in Settings; `/begin#code` enters and opens Home | name from the server/computer; another default |
-| D2 | First screen when not signed in (C1) | a small sign-in card with a key field; no make-space form | straight in always; a normal account now; nothing |
+| D2 | First screen when not signed in (C1, C7) | a human sign-in: email one-time link/passcode, passkey, or a sign-in link the owner sent; no key field, no key to find | a normal account now; a sign-in link only; straight in always; nothing |
 | D3 | Tour (C2) | six steps with a real picture, a short text and Try it; about 3 minutes; links, not a forced walk | more or fewer steps; a guided walk; keep the text-only version |
 | D4 | Create a space shape (C3) | a modal over Home with the current card look, same fields; or keep it a page | page instead of modal; other entry points |
 | D5 | Default prompt (C3) | “Set up this space: a home page, the pages that matter here, and a plan first. Ask me before inventing names, prices or facts.” | the owner’s own words |
@@ -208,14 +210,14 @@ The order below follows who owns each promise today. Capabilities that live only
 2. **Removing profiles is a data and security migration, not a UI cleanup.** Stored access settings, router tokens, runner resolution, the launch environment, the vault’s “used entry” refusal and every existing space’s Default/profiles/assignments move. The provider key must still never reach an agent; a tools-only secret must stay out of the environment; reserved env names refused; a provider host never granted; a change applies at the next start; a removed access ends its token. A lower-risk path is to collapse the UI first and keep profile records hidden underneath; a hard removal needs a migration scenario for every profile and assignment.
 3. **Admin has two identities.** It is seeded as a window agent (`crates/server/src/seed/agent.toml`: `window = true`, no program) and becomes the built-in DeepSeek Harness agent at its first yes (`kits/space-admin/admin/agent.toml`: `window = false; runs = "plugins/dsh"`; `offered::begin` renews it). That swap is the real source of the C4 “With / Set up” difference. One page for admin must keep the version-checked, approver-only, all-or-nothing yes, the handbook and round approval, and the calm personal frame, while showing the same fields as any agent and moving Set up onto its page (N20/N21).
 4. **The spec ownership is tangled before we start.** Many 0.5 promises live only in open changes (`first-day`, `built-in-agents` 7/16, `agents-as-pages` 0/10, `agent-page` 2/13, `marketplace` 1/9, `agent-onboarding` 29/34, `web-pages` 15/30) or in Complete-but-unarchived ones (`tour`, `create-a-space`, `company-starters`). Stale deltas already contradict the app (`spaces` says a key is shown; `web-pages` requires the code-typed step; `open-without-setup` task 4.5 is open). The stage table’s rules — update open owners in place, archive complete ones first, one scenario per home — are the guard.
-5. **C1 shares `/begin#code` with the desktop first start** (`desktop/src/line.rs` posts `/begin`; `desktop/tests/packed.rs` parses `/begin#`). The link stays one-use and ten minutes, the code stays in the fragment, and no key may appear in a page, log or on disk (`spaces.rs` scans them). The sign-in screen for another browser must not let a stranger into someone else’s space; existing sign-in tests and key rules stay.
+5. **C1 shares `/begin#code` with the desktop first start** (`desktop/src/line.rs` posts `/begin`; `desktop/tests/packed.rs` parses `/begin#`). The link stays one-use and ten minutes, the code stays in the fragment, and no key may appear in a page, log or on disk (`spaces.rs` scans them). The sign-in for another browser must not let a stranger into someone else’s space; sign-in tests move from keys to accounts or links, and key rules for machines and agents stay.
 6. **Unifying admin and the agents touches the old walk tests.** `walk/frame.rs::admin_starts_where_the_steps_are`, `walk/harness.rs`, `walk/market.rs`, `starting.rs`, `set_up.rs`, `offered.rs` and the `hire`/`access` films set admin up from the old three steps; they move to the one-click/agent-page way without weakening what they prove. `web-pages` still names the code-on-page first step; it is reconciled, not deleted without a reason.
 7. **Consent and honesty in one click.** The click covers the handbook yes, the download of the model program, and sending the pages to the provider. The page must say that plainly, the choice of Claude must say its maker instead of DeepSeek, and a changed handbook must still ask for a new yes. Only someone who may approve or manage may say it. A no must change nothing; no key, no run.
 8. **Claude/Cowork opening is platform work.** On the desktop the app can open Claude Code with the prompt; Cowork may not take a prompt by argument (clipboard + bring it forward); a browser can only copy. `factkeep launch <agent> -- claude` replaces `factkeep launch <profile> -- claude`; the window still runs outside the wall, carries only an access token (never a provider key), scrubs inherited model keys and refuses an agent login, and says the wall is not there.
 9. **The tour’s pictures can go stale.** Each picture is a real capture of the final screen, refreshed by the change that changes that screen; a test checks the picture exists, and the tour keeps adding no page, sending no request and asking nothing. The embedded app’s first-load budget and CSP stay.
 ## Not in this plan
 
-- A cloud account, hosted models, billing, sync, or a hosted runner (see [accounts-and-cloud.md](accounts-and-cloud.md)); email link and passkeys arrive with that plan.
+- A cloud account, hosted models, billing, sync, or a hosted runner (see [accounts-and-cloud.md](accounts-and-cloud.md)); the normal account (email one-time link/passcode, passkey) is the `try-first-and-sign-in-normally` change. Until it lands, a self-hosted server signs in with a link the owner sends; no screen asks a person for a key.
 - A seeded demo space or a recorded fake tour; the tour stays a guide.
 - A new marketplace, new scripts/recipes engine, or new playbooks: C3 may show the place where scripts/recipes appear, but building them is a separate change.
 - Mobile, plugins, or changing what agents may do; the security rules of Access stay exactly as they are.

@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Factkeep 0.5 — mockup 01: first screen and the tour (C1, C2)</title>
-<!-- Mockups for the owner's comments C1 and C2, planning only. Open straight from a file or a browser.
-     Screens: #home (first screen), #signin (not signed in), #tour (six steps), #before (what changed).
+<title>Factkeep 0.5 — mockup 01: first screen, sign-in and the tour (C1, C2, C7)</title>
+<!-- Mockups for the owner's comments C1 and C2, revised for C7 (no key to sign in), planning only. Open straight from a file or a browser.
+     Screens: #home (first screen), #signin (not signed in: email link or passcode, passkey, owner-sent link — no key field),
+              #tour (six steps), #before (what changed).
+     A person never sees, types or copies a key to get in. The only key anyone types is the model provider's key (DeepSeek) for
+     the built-in AI, asked in the C6 one-click setup with a link to where to get it; provider-key UI is in the C4–C6 mockup, not here.
      No external assets except relative screenshots of the 0.5 walk in ../../onboarding-ux/. -->
 <style>
 /* ============ page chrome (review style) ============ */
@@ -59,6 +62,7 @@ code { font: .86em ui-monospace, SFMono-Regular, Menlo, monospace; background: #
 .chip { display: inline-block; padding: 1px 6px; border-radius: 999px; font: 600 10px ui-monospace, Menlo, monospace; border: 1px solid var(--line); color: var(--soft); background: #17171c; white-space: nowrap; }
 .chip.c1 { color: #9cc4ff; border-color: #32455f; background: #18212e; }
 .chip.c2 { color: #ffd98c; border-color: #544521; background: #251f12; }
+.chip.c7 { color: #ffb1d6; border-color: #5a3a4c; background: #2a1a22; }
 .tab .chip { margin-left: 2px; }
 
 /* ============ screen headings ============ */
@@ -194,7 +198,7 @@ body:not(.show-pins) .pinlegend { display: none; }
 .note li em { color: var(--soft2); font-style: normal; }
 .notefoot { margin: 12px 0 0; font-size: 11.5px; color: var(--soft); border-top: 1px solid var(--line); padding-top: 9px; line-height: 1.55; }
 .q { display: inline-block; font: 600 9.5px ui-monospace, Menlo, monospace; padding: 1px 5px; border-radius: 4px; margin-right: 5px; vertical-align: 1px; white-space: nowrap; }
-.q.c1 { color: #9cc4ff; background: #1c2a3d; } .q.c2 { color: #ffd98c; background: #332a17; }
+.q.c1 { color: #9cc4ff; background: #1c2a3d; } .q.c2 { color: #ffd98c; background: #332a17; } .q.c7 { color: #ffb1d6; background: #33202a; }
 .mapnote { margin: 14px 0 0; padding: 10px 14px; border-left: 2px solid #3c5a85; background: #16181f; border-radius: 0 8px 8px 0; font-size: 12.5px; color: #c6d2e4; line-height: 1.6; }
 .mapnote i { color: #dfe7f2; }
 .mapnote a { white-space: nowrap; }
@@ -211,23 +215,47 @@ body:not(.show-pins) .pinlegend { display: none; }
 .bsnow-title { font-size: 13.5px; font-weight: 600; margin: 3px 0 2px; }
 .bsnow-note { font-size: 11.5px; color: var(--soft); line-height: 1.45; }
 
-/* ============ sign-in mock ============ */
-.signin { min-height: 500px; display: grid; place-items: center; padding: 44px 24px; background: var(--app-bg); color: var(--app-ink); }
-.signin-box { width: min(420px, 100%); }
-.signin-box .tile { margin-bottom: 18px; }
-.sh1 { margin: 0 0 20px; font-size: 29px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
-.sfield label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+/* ============ sign-in mock (C7: a human sign-in, no key) ============ */
+.signin { min-height: 560px; display: grid; place-items: center; padding: 36px 24px; background: var(--app-bg); color: var(--app-ink); }
+.signin-card { width: min(440px, 100%); background: #1e1e1d; border: 1px solid #353430; border-radius: 14px; padding: 26px 26px 22px; box-shadow: 0 22px 50px rgba(0,0,0,.35); }
+.signin-card .tile { width: 46px; height: 46px; border-radius: 11px; margin-bottom: 12px; }
+.signin-card .tile .i { width: 24px; height: 24px; }
+.sh1 { margin: 0 0 6px; font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.ssub { margin: 0 0 18px; font-size: 13px; color: var(--app-soft); line-height: 1.5; }
+.sfield label { display: block; margin-bottom: 6px; font-size: 12.5px; font-weight: 600; }
 .sfield input { width: 100%; padding: 10px 13px; font: 15px Inter, -apple-system, system-ui, sans-serif; color: var(--app-ink); background: var(--app-bg); border: 1px solid var(--app-line); border-radius: 9px; }
 .sfield input::placeholder { color: #6f6b64; }
 .sfield input:focus { outline: none; border-color: var(--app-act); box-shadow: 0 0 0 2px #2a4a78; }
-.sacts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.smode { display: inline-flex; padding: 2px; margin: 10px 0 0; border: 1px solid var(--app-line); border-radius: 8px; background: var(--app-bg); }
+.smode button { padding: 4px 10px; border-radius: 6px; font-size: 11.5px; color: var(--app-soft); white-space: nowrap; }
+.smode button:hover { color: var(--app-ink); }
+.smode button[aria-pressed="true"] { background: var(--app-hover); color: var(--app-ink); font-weight: 600; }
+.sacts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .sacts button { min-height: 38px; padding: 8px 18px; }
-.ssmall { font-size: 12.5px; color: var(--app-soft); }
+.sacts .abtn.main { width: 100%; }
+.ssmall { font-size: 12px; color: var(--app-soft); line-height: 1.5; }
+.shelp { margin: 8px 0 0; font-size: 11.5px; color: var(--app-soft); line-height: 1.5; }
 .serr { margin-top: 8px; color: #f1938a; font-size: 12.5px; min-height: 18px; }
-.sdetails { margin-top: 26px; font-size: 12.5px; color: var(--app-soft); line-height: 1.55; }
+.serr:empty { margin-top: 0; min-height: 0; }
+.sor { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; color: #85817a; font-size: 11px; }
+.sor::before, .sor::after { content: ""; flex: 1; height: 1px; background: var(--app-line); }
+.spasskey { width: 100%; min-height: 36px; }
+.spasskey .i { width: 15px; height: 15px; }
+.sdetails { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--app-line); font-size: 12px; color: var(--app-soft); line-height: 1.55; }
 .sdetails summary { cursor: pointer; color: #bdb9b2; }
 .sdetails p { margin: 8px 0 0; }
-.sdetails code { background: #2a2a29; color: #d8d5cf; }
+.sdetails b { color: var(--app-ink); font-weight: 600; }
+.slinklike { color: var(--app-act); font: inherit; text-align: left; }
+.slinklike:hover { text-decoration: underline; }
+.oldkey { margin-top: 10px; padding: 14px 16px 14px; border: 1px dashed #51414b; border-radius: 10px; background: #18141a; }
+.oldkey-tag { font: 600 9.5px ui-monospace, Menlo, monospace; letter-spacing: .07em; text-transform: uppercase; color: #ffb1d6; }
+.oldkey-title { margin-top: 6px; font-size: 15px; font-weight: 700; color: #f0e6eb; }
+.oldkey-title b { color: #fff; }
+.oldkey-body { margin-top: 6px; font-size: 12px; line-height: 1.55; color: #cbb9c3; }
+.oldkey-body b { color: #e8d6df; }
+.oldkey-quote { margin-top: 8px; padding-left: 9px; border-left: 2px solid #6a4054; font-size: 11.5px; line-height: 1.55; color: #e3ccd8; font-style: italic; }
+.oldkey-note { margin-top: 8px; font-size: 11.5px; line-height: 1.55; color: #bfaeb8; }
+.oldkey-note b { color: #f0e6eb; }
 
 /* ============ tour mock ============ */
 .tour-content { width: 100%; max-width: 830px; margin: 0 auto; padding: 8px 28px 22px; }
@@ -421,6 +449,11 @@ body:not(.show-pins) .pinlegend { display: none; }
 .lack li b { color: #fff; font-weight: 600; }
 .lackfoot { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid #3d321b; font-size: 12px; line-height: 1.55; color: #cdbfa2; }
 .lackfoot b { color: #efe3c8; font-weight: 600; }
+.c7lack { border-color: #51414b; background: #18141a; }
+.c7lack h3 { color: #ffb1d6; }
+.c7lack ul { color: #e6d6df; }
+.c7lack li b { color: #fff; }
+.c7lack .lackfoot { border-top-color: #3d2a35; color: #cbbbc4; }
 .tablewrap { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; background: var(--panel); }
 .compare { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 12.5px; }
 .compare th, .compare td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); line-height: 1.5; }
@@ -490,6 +523,9 @@ body:not(.show-pins) .pinlegend { display: none; }
   .seg { display: flex; flex-wrap: wrap; width: 100%; }
   .seg button { flex: 1 1 auto; white-space: normal; min-width: 0; }
   .mockbar > .hint { flex: 1 1 100%; }
+  .signin { padding: 24px 12px; }
+  .signin-card { padding: 20px 18px 18px; }
+  .smode { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
@@ -503,17 +539,17 @@ body:not(.show-pins) .pinlegend { display: none; }
   <div class="wrap">
     <div class="hero-top">
       <div>
-        <p class="eyebrow">Factkeep 0.5 · onboarding fix · mockup 01</p>
-        <h1>First screen and the tour</h1>
-        <p class="sub"><b>Mockups for comments C1–C2</b> · proposed target for the 0.5 onboarding walk · invented names only</p>
+        <p class="eyebrow">Factkeep 0.5 · onboarding fix · mockup 01 · revised for C7</p>
+        <h1>First screen, sign-in and the tour</h1>
+        <p class="sub"><b>Mockups for comments C1–C2</b> · revised for <b>C7</b> (a human sign-in, no key) · proposed target for the 0.5 onboarding walk · invented names only</p>
       </div>
       <nav class="hero-links" aria-label="Where this comes from">
-        <a href="../../onboarding-ux-comments.md">Owner's comments C1–C6 (Markdown)</a>
+        <a href="../../onboarding-ux-comments.md">Owner's comments C1–C7 (Markdown)</a>
         <a href="../../onboarding-ux.html">The 0.5 onboarding walk (HTML)</a>
         <a href="../../onboarding-ux.md">The walk as a plan (Markdown)</a>
       </nav>
     </div>
-    <p class="hero-lead"><b>C1 — the first screen.</b> Drop the “Make your space” form. The one-time link from <code>factkeep server new</code> signs this browser in, makes the first space and lands on <b>Home</b>; a browser that is not signed in sees a simple sign-in with the key for the space, and no make-space form. Home keeps what it has today (Welcome, Start here, Company starters, Get started). Name and space name are edited later in Settings. <b>C2 — the tour.</b> The 3-minute tour becomes a guide to the real features: six short steps, each with a picture of a real screen, 2–4 sentences on what you can do and why it matters, and a <b>Try it</b> link to the real action.</p>
+    <p class="hero-lead"><b>C1 — the first screen.</b> Drop the “Make your space” form. The one-time link from <code>factkeep server new</code> signs this browser in, makes the first space and lands on <b>Home</b>; a browser that is not signed in sees a human sign-in — email one-time link or passcode, or a passkey, and on a self-hosted server the link the owner sent — and no make-space form. Home keeps what it has today (Welcome, Start here, Company starters, Get started). Name and space name are edited later in Settings. <b>C2 — the tour.</b> The 3-minute tour becomes a guide to the real features: six short steps, each with a picture of a real screen, 2–4 sentences on what you can do and why it matters, and a <b>Try it</b> link to the real action. <b>C7 — no key to sign in.</b> A person never sees, types or copies a key to get in. The only key anyone types is the model provider's key (DeepSeek) for the built-in AI, with a link where to get it (C6); invitations are links too.</p>
     <div class="flowband" aria-label="Proposed flow at a glance">
       <span class="flabel">Proposed flow</span>
       <span class="fstep"><span class="n">1</span><code>factkeep server new</code> prints the link</span>
@@ -525,8 +561,12 @@ body:not(.show-pins) .pinlegend { display: none; }
       <span class="fstep fapp"><span class="n">4</span>Take the 3-minute tour · 6 steps · Try it</span>
       <span class="farr" aria-hidden="true">→</span>
       <span class="fstep fapp"><span class="n">5</span>Write your first page</span>
+      <span class="chip c7">C7</span>
+      <span class="fstep act"><span class="n">A</span>Not signed in · “Sign in to My space”: email one-time link or passcode, or a passkey</span>
+      <span class="farr" aria-hidden="true">→</span>
+      <span class="fstep"><span class="n">B</span>Server of your own: open the link you were sent — or ask the owner</span>
     </div>
-    <p class="howto"><b>Click through:</b> the tabs below switch screens (also <code>#home</code>, <code>#signin</code>, <code>#tour</code>, <code>#before</code>). On Home, switch between the first day and Home after the first page, and toggle the callouts. In the tour, click a step, use Back / Next, or press a <b>Try it</b> link. <b>Try it</b> links model the real action and say which screen they open; nothing here leaves this mockup. Planning only — no app code was changed.</p>
+    <p class="howto"><b>Click through:</b> the tabs below switch screens (also <code>#home</code>, <code>#signin</code>, <code>#tour</code>, <code>#before</code>). On Home, switch between the first day and Home after the first page, and toggle the callouts. On Sign in, choose a one-time link or passcode, enter an email, or press a passkey. In the tour, click a step, use Back / Next, or press a <b>Try it</b> link. <b>Try it</b> links and sign-in buttons model the real action and say what it does; nothing here leaves this mockup. Planning only — no app code was changed.</p>
   </div>
 </header>
 
@@ -539,8 +579,8 @@ body:not(.show-pins) .pinlegend { display: none; }
     </button>
     <button type="button" class="tab" role="tab" id="tab-signin" data-tab="signin" aria-controls="screen-signin" aria-selected="false" tabindex="-1">
       <span class="num" aria-hidden="true">2</span>
-      <span class="tmain"><b>Sign in</b><small>this browser is not signed in</small></span>
-      <span class="chip c1">C1</span>
+      <span class="tmain"><b>Sign in</b><small>email link or passcode, or a passkey — no key</small></span>
+      <span class="chip c1">C1</span><span class="chip c7">C7</span>
     </button>
     <button type="button" class="tab" role="tab" id="tab-tour" data-tab="tour" aria-controls="screen-tour" aria-selected="false" tabindex="-1">
       <span class="num" aria-hidden="true">3</span>
@@ -549,8 +589,8 @@ body:not(.show-pins) .pinlegend { display: none; }
     </button>
     <button type="button" class="tab" role="tab" id="tab-before" data-tab="before" aria-controls="screen-before" aria-selected="false" tabindex="-1">
       <span class="num" aria-hidden="true">4</span>
-      <span class="tmain"><b>Before</b><small>the form, the ready page, the old tour</small></span>
-      <span class="chip c1">C1</span><span class="chip c2">C2</span>
+      <span class="tmain"><b>Before</b><small>the form, the ready page, the old tour, the old key page</small></span>
+      <span class="chip c1">C1</span><span class="chip c2">C2</span><span class="chip c7">C7</span>
     </button>
   </div>
 </nav>
@@ -716,7 +756,7 @@ body:not(.show-pins) .pinlegend { display: none; }
         <li><span class="q c1">C1</span><b>First screen: Home, or something before it?</b> Proposed: Home straight from the link. The addendum keeps Home's contents; a separate welcome screen or Today as the very first screen is not settled by C1 (<a href="../../onboarding-ux-comments.md">comments</a>, line 15). If wanted, should it show only once?</li>
         <li><span class="q c1">C1</span><b>First space name</b> — “My space” (proposed), or another default? Should it be renameable in Settings → Space (proposed), and is adding that edit in scope for C1?</li>
         <li><span class="q c1">C1</span><b>Person's name before they set one</b> — “You” (proposed), or seeded from the computer account (e.g. “Mai Tran”)? With no name, the seed pages' “Approved by …” line and Today's greeting need words: “Approved by You, just now” reads oddly (N4).</li>
-        <li><span class="q c1">C1</span><b>An expired or already-used link</b> — the <code>/begin#code</code> link works once for 10 minutes: show the sign-in screen, or a plain line (“This link has ended. Run <code>factkeep server new</code> again”)? Proposed: sign-in; the wording is for the change to define. The sign-in screen offers no make-space form.</li>
+        <li><span class="q c1">C1</span><b>An expired or already-used link</b> — the <code>/begin#code</code> link works once for 10 minutes: show the human sign-in card (C7 — no key), or a plain line (“This link has ended. Run <code>factkeep server new</code> again”)? Proposed: the sign-in card; the wording is for the change to define. The sign-in card offers no make-space form.</li>
         <li><span class="q c1">C1</span><b>Get started above the fold</b> — on a 921-pixel window the Get started cards run below the fold today (N3). All three cards fit in this mockup; is trimming spacing or copy acceptable, or leave as today?</li>
         <li><span class="q c1">C1</span><b>Tour card copy</b> — proposed to change the one description line to match the new tour. Keep today's wording instead? (Small.)</li>
         <li><span class="q c1">C1</span><b>Desktop first run</b> — it already has no entry screen (makes “My space”, opens Home). Confirm it stays without one, and that the browser matches; if a welcome or Today step is added before Home for the browser, should the desktop get it too?</li>
@@ -758,14 +798,14 @@ body:not(.show-pins) .pinlegend { display: none; }
   <div class="shead">
     <div>
       <div class="kicker">SCREEN 2 OF 4 · WHEN THIS BROWSER IS NOT SIGNED IN</div>
-      <h2>A simple sign-in, and no make-space form</h2>
+      <h2>A human sign-in, and no key to find</h2>
     </div>
-    <div class="chips"><span class="chip c1">C1</span><span class="chip">/sign-in</span></div>
+    <div class="chips"><span class="chip c1">C1</span><span class="chip c7">C7</span><span class="chip">/sign-in</span></div>
   </div>
-  <p class="sintro">The <code>/begin#code</code> link from <code>factkeep server new</code> signs this browser in, so it never shows this screen. A browser that is <b>not</b> signed in — a new tab or browser, another device, or someone given a key — sees the sign-in screen 0.5 already has: enter the key for the space, or ask someone who manages it. No <b>Make your space</b> form, no “... is ready” page.</p>
+  <p class="sintro">The <code>/begin#code</code> link from <code>factkeep server new</code> signs this browser in, so it never shows this screen. A browser that is <b>not</b> signed in — a new tab or browser, another device, or a person who was sent a sign-in link — sees the sign-in card for <b>My space</b>: enter an email and get a one-time link or passcode, or use a passkey. On a self-hosted server without accounts, the owner sends a sign-in link; open the link you were sent, or ask the owner for one. There is no key field, nothing to copy, and no “where do I get a key”; no <b>Make your space</b> form either.</p>
 
   <div class="mockbar">
-    <span class="hint">The copy is today's <code>/sign-in</code> page; “No key, or lost it?” is shown open here for review (it is collapsed today).</span>
+    <span class="hint">Proposed for C7: this replaces today's key page. Nothing here is a real sign-in — click a way in to see what it would do.</span>
   </div>
 
   <div class="browser" id="signin-browser">
@@ -773,60 +813,90 @@ body:not(.show-pins) .pinlegend { display: none; }
       <div class="bdots" aria-hidden="true"><i></i><i></i><i></i></div>
       <span class="bnav" aria-hidden="true">‹ ›</span>
       <div class="burl"><span class="lock" aria-hidden="true">⌂</span><span class="addr">127.0.0.1:4197/sign-in</span></div>
-      <span class="btitle">Sign in to Factkeep</span>
+      <span class="btitle">Sign in to My space</span>
       <span class="bmocktag">Mockup</span>
     </div>
     <div class="signin">
-      <div class="signin-box">
-        <div class="tile yellow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"/></svg></div>
-        <div class="sh1">Sign in to Factkeep</div>
+      <div class="signin-card">
+        <div class="tile yellow"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"/></svg></div>
+        <div class="sh1">Sign in to My space</div>
+        <p class="ssub">Welcome back. Pick how you want to sign in — no password to invent.</p>
         <form id="signin-form" novalidate>
           <div class="sfield">
-            <label for="skey">Your key</label>
-            <input id="skey" name="key" type="password" placeholder="fk_…" autocomplete="current-password" spellcheck="false" autocapitalize="off">
+            <label for="semail">Email</label>
+            <input id="semail" name="email" type="email" placeholder="you@example.com" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off">
+          </div>
+          <div class="smode" role="group" aria-label="What to email">
+            <button type="button" data-email-mode="link" aria-pressed="true">One-time link</button>
+            <button type="button" data-email-mode="passcode" aria-pressed="false">One-time passcode</button>
           </div>
           <div class="serr" id="signin-err" role="alert"></div>
           <div class="sacts">
-            <button type="submit" class="abtn main">Sign in</button>
-            <span class="ssmall">You stay signed in for up to a week.</span>
+            <button type="submit" class="abtn main" id="email-send">Email me a sign-in link</button>
           </div>
+          <p class="shelp" id="email-help">We'll email a one-time link to that address. Opening it signs this browser in for up to a week.</p>
         </form>
+        <div class="sor" aria-hidden="true">or</div>
+        <button type="button" class="abtn line spasskey" data-toast="Mockup · In the product this asks for the passkey on this device — face, fingerprint or screen lock — and signs you in.">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12a5 5 0 0110 0v1a8 8 0 01-1 4M9.5 12a2.5 2.5 0 015 0v2a5 5 0 01-.6 2.4M12 14v2a3 3 0 01-.4 1.5M5 13v-1a7 7 0 0112-4.8"/></svg>
+          Use a passkey
+        </button>
+        <p class="shelp">Use the face, fingerprint or screen lock on this device. No password to remember.</p>
         <details class="sdetails" open>
-          <summary>No key, or lost it?</summary>
-          <p>Ask someone who manages your space. They make a new key under “Logins and keys”.</p>
-          <p>Do you run the server yourself? <code>factkeep server key add</code> makes one.</p>
+          <summary>Signing in to a server of your own?</summary>
+          <p><b>Open the link you were sent.</b> It is a sign-in link: it works once and signs this browser in, with nothing to remember.</p>
+          <p>No link yet? <button type="button" class="slinklike" data-toast="Mockup · In the product this asks Mai Tran, who looks after this space, for a sign-in link. You open the link when it arrives — nothing to type or copy.">Ask Mai Tran for a link</button>.</p>
         </details>
       </div>
     </div>
     <div class="mtoast" role="status" aria-live="polite"></div>
   </div>
 
-  <div class="mapnote"><span class="q c1">C1</span>“The first screen is a sign-in screen, or entering straight in without signing in.” Proposed: the link <b>enters straight in</b> (it signs this browser in and opens Home); a browser without the link <b>signs in with the key for the space</b>. Both readings of the comment have a home, and neither shows a make-space form. <a href="../../onboarding-ux-comments.md">C1 in the comments</a>.</div>
+  <div class="mapnote"><span class="q c1">C1</span><span class="q c7">C7</span>“The first screen is a sign-in screen, or entering straight in without signing in” — and, from C7, the sign-in must not ask for a key. Proposed: the link <b>enters straight in</b> (it signs this browser in and opens Home); a browser without the link sees <b>this human sign-in card</b>. Neither shows a make-space form, and no one is asked for a key. <a href="../../onboarding-ux-comments.md">C1 and C7 in the comments</a>.</div>
 
   <div class="ann">
     <section class="note proposed">
       <h3><span class="ndot" aria-hidden="true"></span>Proposed</h3>
       <ul>
-        <li><b>Signed out = sign in with the key.</b> The existing <code>/sign-in</code> page: field <b>Your key</b> (<code>fk_…</code>), one <b>Sign in</b> button, “You stay signed in for up to a week.” No name or space fields, no make-space form.</li>
-        <li><b>The link skips this screen.</b> <code>/begin#code</code> signs this browser in and opens Home of the new space; the sign-in screen is only for a browser without a session.</li>
-        <li><b>“No key, or lost it?” stays.</b> Ask a manager — they make a key under “Logins and keys” — or, on your own server, run <code>factkeep server key add</code>. (Shown open here.)</li>
-        <li><b>After sign-in: Home.</b> One space → its Home at <code>/s/…/home</code>. Several spaces in one browser → the space chooser (the server already needs <code>/s/&lt;address&gt;</code> when a browser is signed in to more than one space).</li>
-        <li><b>Same words as today.</b> Title “Sign in to Factkeep”, label “Your key”, button “Sign in”, the key icon tile. The only changes proposed on this path are removing the make-space form and going straight to Home after the link; the sign-in page itself needs no redesign.</li>
-        <li><b>Not a password.</b> One key, one field; the browser's “Save password?” prompt on the old form (N11) was the browser's, not Factkeep's. The field stays <code>type=password</code> with <code>autocomplete=current-password</code>, as today.</li>
+        <li><span class="q c7">C7</span><b>No key, ever, for getting in.</b> A person never sees, types or copies a key to sign in. The card <b>Sign in to My space</b> has no key field, nothing to paste, and no “where do I get a key” help. The old key page is gone.</li>
+        <li><b>Email one-time link or passcode.</b> Enter an email; choose a <b>one-time link</b> (default) or a <b>short one-time passcode</b>. Opening the link, or typing the passcode, signs this browser in for up to a week — no password to invent. This is the email link/passcode planned in <a href="../../accounts-and-cloud.md">accounts-and-cloud.md</a>.</li>
+        <li><b>Use a passkey.</b> One button: the face, fingerprint or screen lock on this device. Per accounts-and-cloud.md, email link/passcode and passkey come first; Sign in with Apple / Google are optional shortcuts later.</li>
+        <li><span class="q c7">C7</span><b>Self-hosted server without accounts: the owner sends a sign-in link.</b> “<b>Open the link you were sent</b>” — a link, not a key or a code to copy. No link yet? “<b>Ask Mai Tran for a link</b>” (the person who looks after this space; on another space, its owner). Asking for a link is a human sentence, not a field.</li>
+        <li><b>The <code>/begin#code</code> link still enters straight in.</b> It is a link, not a typed key; it signs this browser in and opens Home of My space. The sign-in card is for a returning browser, another device, or a person given a sign-in link.</li>
+        <li><b>Signed in stays signed in; after sign-in, Home.</b> This browser stays signed in for up to a week (as today). One space → its Home at <code>/s/…/home</code>; several spaces → choose the space (the server already needs <code>/s/&lt;address&gt;</code> when a browser is signed in to more than one space).</li>
+        <li><span class="q c7">C7</span><b>Invitations are links too.</b> Invite a person sends a link (or an email); the space menu's “Add one with a key” becomes “Add a person” with a link. A person never hands a key to another person. (Rule for the change; not a screen in this mockup.)</li>
+        <li><span class="q c7">C7</span><b>The one key that stays is the model provider's key (DeepSeek) for the built-in AI.</b> That is a shop's key, not a Factkeep sign-in: the C6 one-click agent setup asks for it only when it is not there, with a <b>link to where to get it</b>, says what it is for, and saves it once so it is never shown again. No provider-key UI is in this mockup's screens. Keys that machines or agents use to talk to the server stay under the hood; a person does not type them.</li>
       </ul>
-      <p class="notefoot">Open the tab above: nothing here is a real sign-in. Pressing <b>Sign in</b> only shows which screen the real action leads to.</p>
+      <p class="notefoot">Clickable in this mockup: the link / passcode switch, the email button, Use a passkey, and “Ask Mai Tran for a link”. Nothing here is a real sign-in; each press shows a note saying what the real screen would do. Existing sessions stay signed in; the one-time first-space link keeps working.</p>
     </section>
     <section class="note open">
       <h3><span class="ndot" aria-hidden="true"></span>Open for the owner</h3>
       <ul>
-        <li><span class="q c1">C1</span><b>Sign-in method for 0.5</b> — the key for the space (proposed; it exists today), or an email one-time link / passkey as in <a href="../../accounts-and-cloud.md">accounts-and-cloud.md</a>? Does the desktop stay without sign-in while the browser needs the key?</li>
-        <li><span class="q c1">C1</span><b>Can a local browser enter with no sign-in at all?</b> The owner's “or enter straight in without a login”. Proposal: the <code>/begin#code</code> link is the “enter without a login screen” path. Should a bare visit to <code>http://127.0.0.1:4197/</code> on the same Mac also enter straight into My space?</li>
-        <li><span class="q c1">C1</span><b>Does sign-in name the space?</b> Proposed: stay “Sign in to Factkeep”; with several spaces, show a chooser or say which space the key is for.</li>
-        <li><span class="q c1">C1</span><b>Someone who just ran <code>factkeep server new</code> and lost the link</b> — the link lasts 10 minutes and works once. The sign-in screen has no make-space path; is “No key, or lost it?” enough, or should the “link ended” page say how to get a new link?</li>
-        <li><span class="q c1">C1</span><b>Key path later</b> — accounts-and-cloud.md keeps the self-hosted key path under Advanced until accounts arrive. Is this page the 0.5 answer and the later fallback, or should it change now?</li>
-        <li><span class="q c1">C1</span><b>One line of help</b> — proposed: keep the page as today, with no extra sentence. Would “Enter the key for this space” above the field help a newcomer more? (Small.)</li>
+        <li><span class="q c7">C7</span><b>Now, or with accounts?</b> Does the normal sign-in (email one-time link/passcode, passkey) arrive in this change, or with the accounts work — with the self-hosted “open the link you were sent / ask the owner for a link” path in the meantime? Proposed: the card is the target; ship the parts that are ready, and never fall back to a key field.</li>
+        <li><span class="q c7">C7</span><b>Self-hosted sign-in links</b> — how does the owner make and send one (Settings → Members? an “Add a person” action?), how long does it last and how many times can it be used? The sentence can name the owner (e.g. Mai Tran) — is that friendly, or should it say “the owner”?</li>
+        <li><span class="q c7">C7</span><b>Email and passkey details</b> — link or passcode first (proposed: link first, passcode one click away); how long a link or passcode lasts (proposed: 15 minutes, works once); does the person come back to the page they were on? Sign in with Apple / Google later (proposed: not now).</li>
+        <li><span class="q c7">C7</span><b>Old keys, and the command line</b> — what happens to keys already handed out (end them, or turn them into links)? Does “no key concept” also cover <code>factkeep login</code> and agents' computer logins? Proposed: a person never types a key anywhere the app shows them; machine keys stay internal or an advanced terminal matter.</li>
+        <li><span class="q c7">C7</span><b>Invitations</b> — Invite a person sends a link (or an email); the space menu's “Add one with a key” becomes “Add a person” with a link. Confirmed? Is it part of this change or the accounts change?</li>
+        <li><span class="q c1">C1</span><b>An expired or lost first-space link</b> — <code>/begin#code</code> works once for 10 minutes. The sign-in card has no make-space path; is “open the link you were sent / ask the owner for a link” enough, or should a plain “this link has ended” line say how to get a new one?</li>
+        <li><span class="q c1">C1</span><b>Enter without signing in at all?</b> The owner's “or enter straight in without a login”. Proposed: the <code>/begin#code</code> link is that path. Should a bare visit to <code>http://127.0.0.1:4197/</code> on the same Mac also enter straight into My space, with this card only for other browsers?</li>
+        <li><span class="q c1">C1</span><b>Title and space chooser</b> — “Sign in to My space” (proposed, names the space) or “Sign in to Factkeep”? With several spaces, show a chooser first or name the space after sign-in?</li>
+        <li><span class="q c7">C7</span><b>Confirm the only key</b> — the word “key” appears only for the model provider's key (DeepSeek) in the C6 setup, with a link to where to get it. No provider-key UI is in this file. Is that the whole key story for a person?</li>
       </ul>
     </section>
+  </div>
+
+  <div class="beforestrip" aria-label="Before: the old key sign-in, removed by C7">
+    <div class="bslabel">
+      <span class="chip c7">Before · C7</span>
+      <span>The old <code>/sign-in</code> page asked for a key — the owner's “I don't know where to get one”. Removed; the card above is the replacement.</span>
+    </div>
+    <div class="oldkey">
+      <div class="oldkey-tag">Today's 0.5 /sign-in — from the page source; not in the walk · removed by C7</div>
+      <div class="oldkey-title">“Sign in to Factkeep” with one field: <b>Your key</b></div>
+      <div class="oldkey-body">If you did not have one, the page told you to ask someone who manages the space — they make a new key under “Logins and keys” — or, if you run the server yourself, to make one on the command line. A newcomer could not know where to get a key, or what one was.</div>
+      <div class="oldkey-quote">Owner, C7: “a login asking for a key, and I don't know where to get one — it's very anti-human; I don't like the key concept at all.”</div>
+      <div class="oldkey-note"><b>Gone:</b> the key field, the key help text, and anything for a person to find, ask for or copy to sign in. <b>Now:</b> email one-time link or passcode, a passkey, or the sign-in link the owner sent.</div>
+    </div>
   </div>
 </section>
 
@@ -1235,7 +1305,7 @@ body:not(.show-pins) .pinlegend { display: none; }
         <li><b>Entry and revisit as today:</b> the Get started card on Home (with one updated description line); the quiet “Take the 3-minute tour” link on Home after the first page. No “done” state; the tour is always available.</li>
         <li><b>The end is the real action:</b> Write your first page (primary) or Back to Home (secondary), as today, plus the revisit note. The old closing line about the desktop app is left out — it is not a feature of the space.</li>
         <li><b>Value first:</b> every step names a thing the person can do, says why it matters, and hands them to it; no step is only a principle or an EXAMPLE box. The tone stays plain Factkeep.</li>
-        <li><b>The helper step shows the loop, not the setup:</b> hand work over → a suggestion waits in Today → you say yes or no; only a person approves. Agent setup follows C4–C6 (one click; no three-step Mac page); this step does not teach keys, profiles or the runner.</li>
+        <li><b>The helper step shows the loop, not the setup:</b> hand work over → a suggestion waits in Today → you say yes or no; only a person approves. Agent setup follows C4–C6 (one click; no three-step Mac page); this step does not teach agent setup, profiles or the runner.</li>
         <li><b>Create a space points at C3:</b> the form is the one redesigned under C3; the tour only names and links it. <b>Bring in notes</b> is today's <code>/bring-in</code>.</li>
         <li><b>Pictures are close mocks</b> drawn from the real 0.5 screens (walk shots 09/10, 17, 19, 33, 48, 85) restyled with “My space / Mai Tran”, so every step can show the exact state being taught. A real screenshot can replace a mock wherever the screen is final.</li>
         <li><b>The tour changes nothing:</b> “Nothing changes until you choose” stays on Home's Get started card; steps only read and link.</li>
@@ -1277,11 +1347,11 @@ body:not(.show-pins) .pinlegend { display: none; }
   <div class="shead">
     <div>
       <div class="kicker">SCREEN 4 OF 4 · TODAY'S 0.5 FLOW, FOR CONTRAST</div>
-      <h2>Before: the form, the ready page, and the text-only tour</h2>
+      <h2>Before: the form, the ready page, the old tour, and the old key page</h2>
     </div>
-    <div class="chips"><span class="chip c1">C1</span><span class="chip c2">C2</span><span class="chip">real walk screenshots</span></div>
+    <div class="chips"><span class="chip c1">C1</span><span class="chip c2">C2</span><span class="chip c7">C7</span><span class="chip">real walk screenshots</span></div>
   </div>
-  <p class="sintro">The real 0.5 screens from the onboarding walk, for contrast with the proposals. Walk names: <b>Larkmoor Seeds</b>, <b>Ana Lee</b>. These are the walk's screenshots, not mockups.</p>
+  <p class="sintro">The real 0.5 screens from the onboarding walk, for contrast with the proposals. Walk names: <b>Larkmoor Seeds</b>, <b>Ana Lee</b>. These are the walk's screenshots, not mockups. The old <code>/sign-in</code> page was not walked; its copy is shown on the Sign in screen (its key field is deliberately not reproduced here).</p>
 
   <div class="before-flow" aria-label="Today's flow at the link">
     <span class="flabel">Today · the link</span>
@@ -1295,6 +1365,14 @@ body:not(.show-pins) .pinlegend { display: none; }
     <span class="farr" aria-hidden="true">→</span>
     <span class="fstep fapp"><span class="n">5</span>Home</span>
     <span class="chip">2 fields · 2 screens before a page</span>
+  </div>
+
+  <div class="before-flow" aria-label="Today's sign-in, removed by C7">
+    <span class="flabel">Today · another browser (C7)</span>
+    <span class="fstep bad"><span class="n">A</span>“Sign in to Factkeep” · one field: Your key</span>
+    <span class="farr" aria-hidden="true">→</span>
+    <span class="fstep bad"><span class="n">B</span>No key? Ask a manager — or make one on the command line</span>
+    <span class="chip c7">removed: invites and sign-in become links</span>
   </div>
 
   <h3 class="subh">C1 · The first screen today</h3>
@@ -1333,6 +1411,17 @@ body:not(.show-pins) .pinlegend { display: none; }
     </figure>
   </div>
 
+  <h3 class="subh">C7 · The old key sign-in, and the one key that stays</h3>
+  <div class="lack c7lack">
+    <h3>What C7 removes</h3>
+    <ul>
+      <li><b>A field for “Your key”.</b> A newcomer does not know what a key is or where it comes from — the owner's words: “a login asking for a key, and I don't know where to get one — it's very anti-human; I don't like the key concept at all.” The old page's help sent you to a manager (“they make a new key under ‘Logins and keys’”) or to a command on the server; human, but still a key to ask for and copy.</li>
+      <li><b>Keys between people.</b> “Add one with a key” in the space menu, and a key handed to a person for another browser. Sign-in becomes a person's account or a sign-in link; invitations become links (“Add a person”).</li>
+      <li><b>Keys as a concept for people.</b> No “paste your key”, no “where do I get a key”, no key-like string to keep. Keys that machines or agents use to talk to the server stay under the hood.</li>
+      <li><b>What stays:</b> the one-time <code>/begin#code</code> link (a link, not a typed key), browsers already signed in, and — the <b>one key a person may type</b> — the model provider's key (DeepSeek) for the built-in AI, asked only in C6's one-click setup, with a <b>link to where to get it</b>, saved once and never shown again. That is a shop's key, not a Factkeep sign-in, and its UI is in the C4–C6 mockup, not this file.</li>
+    </ul>
+  </div>
+
   <div class="tablewrap">
     <table class="compare">
       <thead>
@@ -1346,8 +1435,18 @@ body:not(.show-pins) .pinlegend { display: none; }
         </tr>
         <tr>
           <td>The first screen</td>
-          <td>The Make your space form. A browser that is not signed in gets the sign-in page, which has no make-space path.</td>
-          <td>Home: Welcome to Factkeep, Start here, Company starters, Get started — kept as today. A browser that is not signed in gets the sign-in page with the key for the space, and no make-space form.</td>
+          <td>The Make your space form. A browser that is not signed in gets today's sign-in page, which asks for a key and has no make-space path.</td>
+          <td>Home: Welcome to Factkeep, Start here, Company starters, Get started — kept as today. A browser that is not signed in gets the human sign-in card (C7): email one-time link or passcode, or a passkey; on a self-hosted server, the link the owner sent. No make-space form, no key field.</td>
+        </tr>
+        <tr>
+          <td>Signing in on another browser or device (C7)</td>
+          <td>Today's <code>/sign-in</code> asks for <b>Your key</b>; its help says to ask someone who manages the space, or make one on the command line. Invites and the space menu say “Add one with a key”. A person has to find, ask for or copy a key.</td>
+          <td><b>Sign in to My space</b>: email one-time link or passcode, or <b>Use a passkey</b>. Self-hosted server without accounts: the owner sends a sign-in link — “Open the link you were sent”, or “Ask Mai Tran for a link”. Invitations are links. No key field, no key to find, nothing to paste.</td>
+        </tr>
+        <tr>
+          <td>Who ever sees or types a key (C7)</td>
+          <td>People: a sign-in key for another browser, a key handed over to invite someone (“Add one with a key”), a manager-made key. Agents: the DeepSeek key, routes, profiles and the three-step Mac setup (C5–C6).</td>
+          <td>People: never — no key to sign in, invite or share. The only key anyone types is the model provider's key (DeepSeek) for built-in AI, in C6's one-click setup, with a link to where to get it; saved once and never shown again. Machine and agent keys stay under the hood. (Provider-key UI is in the C4–C6 mockup, not here.)</td>
         </tr>
         <tr>
           <td>Name and space name</td>
@@ -1371,8 +1470,8 @@ body:not(.show-pins) .pinlegend { display: none; }
         </tr>
         <tr>
           <td>What stays</td>
-          <td>Calm voice, Skip tour, Back / Next, five progress bars, “Nothing changes until you choose”, the final Write your first page / Back to Home.</td>
-          <td>All of that stays; the step index is clickable and numbered; the ideas now live inside real steps. The old closing note about the desktop app is left out.</td>
+          <td>Calm voice, Skip tour, Back / Next, five progress bars, “Nothing changes until you choose”, the final Write your first page / Back to Home; a browser already signed in stays signed in.</td>
+          <td>All of that stays; the step index is clickable and numbered; the ideas now live inside real steps. The old closing note about the desktop app is left out. Existing sessions and the one-time <code>/begin#code</code> link keep working; no name or key is asked at the door.</td>
         </tr>
       </tbody>
     </table>
@@ -1393,11 +1492,12 @@ body:not(.show-pins) .pinlegend { display: none; }
     <section class="note proposed">
       <h3><span class="ndot" aria-hidden="true"></span>Proposed</h3>
       <ul>
-        <li><span class="q c1">C1</span><b>Remove the Make your space form and the “... is ready” page</b> from the browser first day. The link signs the browser in, makes “My space” and opens Home; Home and the key sign-in page stay.</li>
+        <li><span class="q c1">C1</span><b>Remove the Make your space form and the “... is ready” page</b> from the browser first day. The link signs the browser in, makes “My space” and opens Home; Home stays, and the sign-in page is replaced by the human sign-in card (C7).</li>
+        <li><span class="q c7">C7</span><b>Remove the key from signing in.</b> <code>/sign-in</code> becomes <b>Sign in to My space</b>: email one-time link or passcode, or <b>Use a passkey</b>; on a self-hosted server without accounts, the owner sends a sign-in link (“Open the link you were sent” / “Ask Mai Tran for a link”). No key field, no key help, no keys handed between people; invitations are links and “Add one with a key” becomes “Add a person”. The one key a person may type is the model provider's key (DeepSeek) for built-in AI, in C6's one-click setup, with a link where to get it.</li>
         <li><span class="q c1">C1</span><b>Move the two names to Settings</b> (Space → Name; Your account → Name) as small Edit controls — new, since both are read-only in 0.5.</li>
         <li><span class="q c2">C2</span><b>Replace the five text-only steps</b> with six picture + text + Try it steps (see the Tour screen). Keep the entry card, the quiet Home link, the calm voice, Skip tour, Back / Next and the final action.</li>
         <li><b>Desktop and browser speak alike:</b> the desktop first run already makes “My space” and opens Home; the browser first day does the same (comments, C1 “Steps”).</li>
-        <li><b>Not in this mockup:</b> C3 (Create a space with AI), C4 (one agent UI), C5 (Access and profiles), C6 (one-click agent setup). The tour's helper and Create a space steps point at those and do not pre-empt them.</li>
+        <li><b>Not in this mockup:</b> C3 (Create a space with AI), C4 (one agent UI), C5 (Access and profiles), C6 (one-click agent setup). The tour's helper and Create a space steps point at those and do not pre-empt them. The one provider key (DeepSeek) belongs to the C4–C6 mockup's one-click setup, with a link to where to get it; there is no provider-key UI in this file.</li>
       </ul>
       <p class="notefoot">The walk screenshots stay as evidence of 0.5; the walk's invented names (Larkmoor Seeds, Ana Lee) appear only in those screenshots. The proposed screens use My space and Mai Tran / You.</p>
     </section>
@@ -1406,7 +1506,8 @@ body:not(.show-pins) .pinlegend { display: none; }
       <ul>
         <li><span class="q c1">C1</span><b>Is Home the first screen, or a welcome / Today step before it?</b> Proposed: Home as today. The addendum keeps Home's contents; a separate welcome is not settled (comments line 15).</li>
         <li><span class="q c1">C1</span><b>First space name and person name</b> — “My space” and “You” (proposed), or other defaults (e.g. seeded from the computer account)? Rename in Settings (proposed)?</li>
-        <li><span class="q c1">C1</span><b>Sign-in</b> — key for the space (proposed for 0.5); can a local browser enter without signing in beyond the <code>/begin#code</code> link? What does an expired link show?</li>
+        <li><span class="q c1">C1</span><span class="q c7">C7</span><b>Sign-in and invites</b> — the human sign-in card (email one-time link/passcode, passkey) and owner-sent links on self-hosted servers; does sign-in arrive now or with accounts? What happens to keys already handed out? Are invites links (“Add a person”) in this change? Does a local browser still enter without signing in beyond the <code>/begin#code</code> link? See the Sign in screen for the full C7 list.</li>
+        <li><span class="q c7">C7</span><b>The one key that stays</b> — the model provider's key (DeepSeek) for built-in AI, in C6's one-click setup, with a link where to get it and saved once. Confirm that is the only key a person ever types, and that <code>factkeep login</code> / agent logins stay under the hood (proposed).</li>
         <li><span class="q c2">C2</span><b>Tour delivery and length</b> — a page of steps with pictures and Try it links (proposed), a walk that drives the person through the space, or a mix? Six steps about 3 minutes, replacing the five?</li>
         <li><span class="q c2">C2</span><b>Pictures and Try it</b> — close mocks (proposed) or real screenshots of the person's space? Same tab or new tab; does the tour remember the step?</li>
         <li><span class="q c2">C2</span><b>The helper step</b> — once C4–C6 settle agent setup, which real action should it teach (Hand work + Today, proposed)? And does step 6 follow C3's Create a space form?</li>
@@ -1419,17 +1520,23 @@ body:not(.show-pins) .pinlegend { display: none; }
 </main>
 <section class="closing" aria-labelledby="plan-heading">
   <div class="wrap">
-    <div class="kicker">THE PLAN AT A GLANCE · C1 + C2</div>
+    <div class="kicker">THE PLAN AT A GLANCE · C1 + C2 + C7</div>
     <h2 id="plan-heading">What the change would do — and what is still yours to settle</h2>
     <div class="plan2">
       <div class="plancol">
         <h3><span class="chip c1">C1</span> Proposed for the change</h3>
         <ul>
           <li><b>First screen:</b> <code>/begin#code</code> signs this browser in, makes the first space (<b>My space</b>, person <b>You</b>) and redirects to Home. Remove the <code>/begin</code> form (Your name, What is it called?) and the “... is ready” page.</li>
-          <li><b>Signed out:</b> the existing <code>/sign-in</code> with the key for the space; no make-space form. The link skips it; the sign-in page itself needs no redesign.</li>
+          <li><b>Signed out (C7):</b> the human <b>Sign in to My space</b> card — email one-time link or passcode, or <b>Use a passkey</b>; on a self-hosted server without accounts, the owner sends a sign-in link (“Open the link you were sent” / “Ask Mai Tran for a link”). No key field, no key help, no make-space form. The link skips it.</li>
           <li><b>Home:</b> unchanged — Welcome to Factkeep, Write a page, Start here, Company starters (About the company, How we work here, Products and services), Get started (Take the 3-minute tour, Bring in notes, Create a space). The owner's addendum “keep them”.</li>
           <li><b>Names later:</b> Settings → Space → Name and Settings → Your account → Name become editable, with a small Edit control (new; today read-only).</li>
           <li><b>One copy change on Home:</b> the tour card's description matches the new tour.</li>
+        </ul>
+        <h3><span class="chip c7">C7</span> Proposed for the change</h3>
+        <ul>
+          <li><b>No key to get in:</b> a person never sees, types or copies a key to sign in, invite or share. Sign-in is a normal account (email one-time link or passcode; passkey; email link/passcode and passkey first, Sign in with Apple / Google later) or, on a self-hosted server without accounts, a sign-in link the owner sends. Invitations are links; the space menu's “Add one with a key” becomes “Add a person” with a link, and a person never hands a key to another person.</li>
+          <li><b>The only key anyone types:</b> the model provider's key (DeepSeek) for the built-in AI — a shop's key, not a Factkeep sign-in. C6's one-click agent setup asks for it only when it is missing, with a <b>link to where to get it</b>; saved once and never shown again. Provider-key UI is in the C4–C6 mockup, not this file; machine and agent keys stay under the hood.</li>
+          <li><b>What stays:</b> a browser already signed in stays signed in; the one-time <code>/begin#code</code> link keeps working (a link, not a typed key), and the desktop asks nothing.</li>
         </ul>
         <h3><span class="chip c2">C2</span> Proposed for the change</h3>
         <ul>
@@ -1445,9 +1552,12 @@ body:not(.show-pins) .pinlegend { display: none; }
           <li><span class="q c1">C1</span><b>First screen</b> — Home straight from the link, or a welcome / Today step before it? The desktop first run already has no entry screen (makes “My space”, opens Home). <em>(proposed: Home on both)</em></li>
           <li><span class="q c1">C1</span><b>First space name</b> — “My space”, or another default? Rename in Settings? <em>(proposed: My space; rename in Settings → Space)</em></li>
           <li><span class="q c1">C1</span><b>Person's name</b> — “You” until set, or seeded from the computer account (e.g. Mai Tran)? <em>(proposed: You)</em></li>
-          <li><span class="q c1">C1</span><b>Sign-in method</b> — key for the space now, or email link / passkey per accounts-and-cloud? <em>(proposed: key now)</em></li>
-          <li><span class="q c1">C1</span><b>Enter without signing in</b> — is the link enough, or should a bare local visit also enter straight in? <em>(proposed: link signs in; bare visits sign in)</em></li>
-          <li><span class="q c1">C1</span><b>Expired / used link</b> — sign-in, or a plain “this link has ended” line? <em>(proposed: sign-in; define the line)</em></li>
+          <li><span class="q c7">C7</span><b>Sign-in method</b> — email one-time link/passcode and passkey, as C7 and accounts-and-cloud.md ask. Does the normal sign-in arrive now or with accounts, with owner-sent sign-in links on self-hosted servers in the meantime? <em>(proposed: no key field ever; ship what is ready)</em></li>
+          <li><span class="q c7">C7</span><b>Self-hosted sign-in links</b> — how the owner makes and sends one, how long it lasts and how many uses; name the owner in “Ask Mai Tran for a link”? <em>(proposed: a link made where the owner looks after people, 15 minutes, once; name the owner)</em></li>
+          <li><span class="q c7">C7</span><b>Invitations and old keys</b> — invites become links (“Add a person”); what happens to keys already handed out; does no-key also cover <code>factkeep login</code> and agents' computer logins? <em>(proposed: people never type one; machine keys internal)</em></li>
+          <li><span class="q c7">C7</span><b>The only key</b> — the model provider's key (DeepSeek) for built-in AI, in C6's setup with a link to where to get it. Confirm the word “key” appears only there for a person. <em>(proposed: yes)</em></li>
+          <li><span class="q c1">C1</span><b>Enter without signing in</b> — is the link enough, or should a bare local visit also enter straight in? <em>(proposed: link signs in; bare visits see the sign-in card)</em></li>
+          <li><span class="q c1">C1</span><b>Expired / used link</b> — show the human sign-in card (no key), or a plain “this link has ended” line? <em>(proposed: sign-in card; define the line)</em></li>
           <li><span class="q c1">C1</span><b>Get started above the fold</b> — trim to fit all three cards on a 921px window, or leave as today (N3)?</li>
           <li><span class="q c2">C2</span><b>Delivery</b> — page of steps with pictures and Try it (proposed), a walk that drives the person through the space, or a mix?</li>
           <li><span class="q c2">C2</span><b>Length and scope</b> — 6 steps about 3 minutes, replacing the old 5? <em>(proposed: yes, replace)</em></li>
@@ -1460,9 +1570,9 @@ body:not(.show-pins) .pinlegend { display: none; }
       </div>
     </div>
     <div class="planfoot">
-      <p><b>Scope of this mockup:</b> C1 and C2 only. Create a space with AI (C3), one agent UI (C4), Access and profiles (C5) and one-click agent setup (C6) are other mockups; the Tour's helper and Create a space steps point at them and do not pre-empt them.</p>
-      <p><b>Built from:</b> the owner's comments C1–C2 in <a href="../../onboarding-ux-comments.md">onboarding-ux-comments.md</a> (2 January 2027), the 0.5 walk in <a href="../../onboarding-ux.md">onboarding-ux.md</a> / <a href="../../onboarding-ux.html">onboarding-ux.html</a> and its screenshots, and the 0.5 app's tour, welcome, settings, sign-in and begin screens. Planning only: no app code was changed. Invented names only: My space, Mai Tran, Juniper Studio, Spring seed list, Seed notes, and the walk's Larkmoor Seeds and Ana Lee. No real client names, keys or home paths.</p>
-      <p class="planlinks"><a href="../../onboarding-ux-comments.md">Owner's comments C1–C6</a> · <a href="../../onboarding-ux.html">The 0.5 onboarding walk</a> · <a href="../../onboarding-ux.md">The plan in Markdown</a> · <a href="#home">Back to the Home screen</a></p>
+      <p><b>Scope of this mockup:</b> C1, C2 and C7 only — C7 revises the sign-in in C1. Create a space with AI (C3), one agent UI (C4), Access and profiles (C5) and one-click agent setup (C6) are other mockups; the Tour's helper and Create a space steps point at them and do not pre-empt them. The only key anyone types is the model provider's key (DeepSeek) for built-in AI, asked in C6's one-click setup with a link to where to get it; its UI lives in the C4–C6 mockup, not in this file.</p>
+      <p><b>Built from:</b> the owner's comments C1–C2 and C7 in <a href="../../onboarding-ux-comments.md">onboarding-ux-comments.md</a> (2 January 2027, C7 at 01:36), the sign-in plan in <a href="../../accounts-and-cloud.md">accounts-and-cloud.md</a>, the 0.5 walk in <a href="../../onboarding-ux.md">onboarding-ux.md</a> / <a href="../../onboarding-ux.html">onboarding-ux.html</a> and its screenshots, and the 0.5 app's tour, welcome, settings, sign-in and begin screens. Planning only: no app code was changed. Invented names only: My space, Mai Tran, Juniper Studio, Spring seed list, Seed notes, and the walk's Larkmoor Seeds and Ana Lee. No real client names, home paths or real keys.</p>
+      <p class="planlinks"><a href="../../onboarding-ux-comments.md">Owner's comments C1–C7</a> · <a href="../../onboarding-ux.html">The 0.5 onboarding walk</a> · <a href="../../onboarding-ux.md">The plan in Markdown</a> · <a href="#home">Back to the Home screen</a></p>
     </div>
   </div>
 </section>
@@ -1641,24 +1751,52 @@ body:not(.show-pins) .pinlegend { display: none; }
 
   var signinForm = document.getElementById('signin-form');
   if (signinForm) {
-    var signinKey = document.getElementById('skey');
+    var emailInput = document.getElementById('semail');
     var signinError = document.getElementById('signin-err');
-    signinForm.addEventListener('submit', function (event) {
-      event.preventDefault();
-      if (!signinKey) return;
-      if (signinKey.value.trim() === '') {
-        if (signinError) signinError.textContent = 'Enter the key for this space.';
-        signinKey.focus();
+    var emailHelp = document.getElementById('email-help');
+    var emailSend = document.getElementById('email-send');
+    var emailModes = Array.prototype.slice.call(document.querySelectorAll('[data-email-mode]'));
+    var emailMode = 'link';
+
+    function applyEmailMode(mode) {
+      emailMode = mode === 'passcode' ? 'passcode' : 'link';
+      emailModes.forEach(function (button) {
+        button.setAttribute('aria-pressed', button.getAttribute('data-email-mode') === emailMode ? 'true' : 'false');
+      });
+      if (emailSend) emailSend.textContent = emailMode === 'link' ? 'Email me a sign-in link' : 'Email me a passcode';
+      if (emailHelp) {
+        emailHelp.textContent = emailMode === 'link'
+          ? "We'll email a one-time link to that address. Opening it signs this browser in for up to a week."
+          : "We'll email a short one-time passcode. Typing it signs this browser in for up to a week.";
+      }
+    }
+
+    function sendEmail() {
+      if (!emailInput) return;
+      var value = emailInput.value.trim();
+      var at = value.indexOf('@');
+      var looksLikeEmail = at > 0 && value.indexOf('.', at) > at + 1 && value.indexOf(' ') < 0 && value.length > 3;
+      if (!looksLikeEmail) {
+        if (signinError) signinError.textContent = 'Enter an email address, like you@example.com.';
+        emailInput.focus();
         return;
       }
       if (signinError) signinError.textContent = '';
-      showToast(signinForm.closest('.browser'), 'Mockup · In the product a valid key signs this browser in and opens Home of your space.');
+      showToast(signinForm.closest('.browser'), emailMode === 'link'
+        ? 'Mockup · In the product this emails a one-time sign-in link to that address. Opening the link signs this browser in — no password to invent.'
+        : 'Mockup · In the product this emails a short one-time passcode to that address. Typing the passcode signs this browser in — no password to invent.');
+    }
+
+    emailModes.forEach(function (button) {
+      button.addEventListener('click', function () { applyEmailMode(button.getAttribute('data-email-mode')); });
     });
-    if (signinKey) {
-      signinKey.addEventListener('input', function () {
+    signinForm.addEventListener('submit', function (event) { event.preventDefault(); sendEmail(); });
+    if (emailInput) {
+      emailInput.addEventListener('input', function () {
         if (signinError && signinError.textContent) signinError.textContent = '';
       });
     }
+    applyEmailMode('link');
   }
 })();
 </script>

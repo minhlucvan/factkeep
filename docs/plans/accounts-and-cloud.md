@@ -4,6 +4,8 @@
 
 Direction from the owner on 1 January 2027: “sign and key become a real wall… a normal login or no login at all to let user try first then decide to login or create account on cloud version, the desktop should be free.” The decision is recorded in [D-desktop-is-free-and-no-key-stands-first](../../knowledge/decisions/D-desktop-is-free-and-no-key-stands-first.md).
 
+**Addendum, 2 January 2027 (C7 on the onboarding review):** no key concept for people. No screen asks a person for a key or where to get one; sign-in is an email one-time link or passcode, a passkey, or — on a self-hosted server before accounts — a sign-in link the owner sends; invitations are links. The only key a person types is the model provider’s key for built-in AI, with a link where to get one. This replaces “a key made for it, under Advanced” below.
+
 ## The model
 
 | Surface | Account | How a person gets in | What it holds | Price |
@@ -11,7 +13,7 @@ Direction from the owner on 1 January 2027: “sign and key become a real wall�
 | **Desktop app** | None | Open it. No sign-in, key or code ever for local use | Spaces on this Mac; files and local sync | Free |
 | **Cloud trial on the web** | None at first | Arrive in a guest space; write and try. A normal account is asked only to keep it, sync it, share it or use hosted agents | A guest space, kept for a limited time | Free trial, then an account |
 | **Factkeep Cloud account** | One account | Email one-time link or passcode, and a passkey; Sign in with Apple or Google as optional shortcuts | Cloud spaces, Mac ↔ iPhone sync, people, hosted agents, billing | Paid or free tier — to set |
-| **Self-hosted server** (`factkeep server new`) | No account layer at first | Technical owner makes a space; another browser uses a key made for it, under Advanced | The team's own server | Self-managed |
+| **Self-hosted server** (`factkeep server new`) | No account layer at first | Technical owner makes a space; another browser opens a sign-in link the owner sends (no key for a person; C7) | The team's own server | Self-managed |
 
 **Rules that do not bend:**
 
@@ -31,7 +33,7 @@ Direction from the owner on 1 January 2027: “sign and key become a real wall�
 
 **4. iPhone.** The phone gets the same normal sign-in, or scans a QR from the Mac app to pair. Pairing opens the spaces; no server address, no key. The hosted-cloud versus local-relay choice is still open (see below).
 
-**5. Sharing.** Invite a person by email or link. They sign in normally or create an account, and land in the space. No “Add one with a key” in the normal flow. A self-hosted server keeps its existing key path under Advanced until it gains accounts.
+**5. Sharing.** Invite a person by email or link. They sign in normally or create an account, and land in the space. No “Add one with a key” in the normal flow. A self-hosted server invites with a sign-in link until it gains accounts (no key for a person; C7).
 
 **6. Assistants.** Signed in to the cloud account, Add an assistant is one sheet: choose the template, say yes once, and it runs on hosted models billed to the account. Offline or on the free desktop, an assistant is optional: the app installs and starts the bundled runner on that Mac, with the model key in the system keychain under Advanced. The existing terminal/code flow stays at most under Advanced. Today's assistant setup is out of the first day and out of Home.
 
@@ -42,8 +44,8 @@ Direction from the owner on 1 January 2027: “sign and key become a real wall�
 - The desktop is free, account-free and key-free: server and first space are made before the window opens, and the app opens Home.
 - Home shows only Home, Write a page and Your pages. No sign-in, key, account or assistant entry.
 - The browser first space signs the browser in and shows one **Open** button with no key panel and no admin prompt. The key is no longer printed on the ready page; it may be obtained for another device under Advanced with `factkeep server key add`.
-- The ready page no longer tells a person to save a key; the desktop needs none. A teammate signing in on another browser of a self-hosted server uses a key made for them (until accounts exist there).
-- A self-hosted sign-in page still asks for a key when a browser session has ended; it is no longer part of the first day. The desktop never shows it: its window signs in with a machine code the person never sees.
+- The ready page no longer tells a person to save a key; the desktop needs none. A teammate signing in on another browser of a self-hosted server opens a sign-in link the owner sends (until accounts exist there).
+- A self-hosted browser whose session has ended signs in again with a link the owner sends (no key; C7); it is no longer part of the first day. The desktop never shows it: its window signs in with a machine code the person never sees.
 
 ### Next change: `try-first-and-sign-in-normally`
 
@@ -52,8 +54,8 @@ Direction from the owner on 1 January 2027: “sign and key become a real wall�
 - Add accounts to the server store: email identity, verified email, passkey credentials, optional OAuth identities, sessions. Use established libraries and algorithms; no home-grown crypto. The existing roles, scopes, keys and spaces stay the authority for what a person may do.
 - Add a guest session: a space with no person account and a short-lived identity, rate-limited and limited in size; claim turns it into an account-owned space without copying or losing history.
 - Normal sign-in endpoints and pages: email one-time link/passcode with rate limits and no account enumeration; passkey registration and login (WebAuthn); optional Apple/Google OIDC; sign-out and device list.
-- Invites become account-aware: email address or link; landing and accepting after sign-in; the current key invite path stays for self-hosted servers.
-- Keep keys as internal tokens for CLI, agents and self-hosted servers. Do not show them in normal flows. Provide a recovery path for a self-hosted owner under Settings → Advanced.
+- Invites become account-aware: email address or link; landing and accepting after sign-in; a self-hosted server invites with a sign-in link, never a key for a person (C7).
+- Keep keys as internal tokens for CLI and agents. Never show or ask a person for one (C7). A self-hosted owner mints a sign-in link under Settings → Advanced, never a key for a person.
 
 **Web and desktop:**
 
@@ -80,7 +82,7 @@ Direction from the owner on 1 January 2027: “sign and key become a real wall�
 | A1 | What methods does a normal account offer? | Email one-time link and passkeys first; Sign in with Apple/Google next. No passwords in the first release |
 | A2 | Price of the cloud account | Free trial through the guest space; paid cloud plan (with a small free tier if wanted). Desktop free forever |
 | A3 | Guest life and claim | 30 days of guest life; email prompt only after the first written page; claim keeps everything; expired guests cannot be recovered in the first version |
-| A4 | Does self-hosted keep keys? | Yes, under Advanced, until accounts are available there too; first day shows no key either way |
+| A4 | Does self-hosted keep keys? | No for people (C7): a sign-in link the owner sends, or a normal account when accounts arrive; keys stay internal tokens only. First day shows no key either way |
 | A5 | Hosted-cloud or local-relay for iPhone | Hosted cloud for “works anywhere”; local relay only as a later convenience. Decide before promising phone parity |
 | A6 | Assistant on the free desktop | Optional, one press on this Mac with the bundled runner and keychain-stored model key; or sign in to cloud for hosted models. No pasted code/API key in the normal path |
 

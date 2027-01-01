@@ -1,4 +1,4 @@
-# Mockups: the onboarding fix (C1–C6)
+# Mockups: the onboarding fix (C1–C7)
 
 Static HTML mockups for the owner's comments on the 0.5 onboarding walk. They go with the plan [onboarding-fix-plan.md](../../onboarding-fix-plan.md) and the comments [onboarding-ux-comments.md](../../onboarding-ux-comments.md). Nothing here is app code; the screens are proposals for the owner to react to.
 
@@ -6,13 +6,14 @@ Open [index.html](index.html) for the hub, or open a file directly (they are sel
 
 | File | Comments | What it shows |
 | --- | --- | --- |
-| [01-entry-and-tour.html](01-entry-and-tour.html) | C1, C2 | The first screen without the Make your space form: the link lands on Home of “My space”; a small sign-in for another browser; before/after. The tour rebuilt as a guide to real features: a picture, a short text and a Try it action on every step. |
+| [01-entry-and-tour.html](01-entry-and-tour.html) | C1, C2, C7 | The first screen without the Make your space form: the link lands on Home of “My space”; a human sign-in for another browser (email link or passkey, or a link the owner sent — never a key); before/after. The tour rebuilt as a guide to real features: a picture, a short text and a Try it action on every step. |
 | [02-create-space-and-agent-ui.html](02-create-space-and-agent-ui.html) | C3, C4 | Create a space as one form: name, a prompt already filled with a default prompt, files below, how to make it — a script/process or AI (Built-in or Claude); AI makes the task and hands it over. One agent page for admin and every agent: the same With, Model, tabs, Settings and one-click button. |
 | [03-access-and-one-click-setup.html](03-access-and-one-click-setup.html) | C5, C6 | Profiles gone: Access keeps Vault and Models; model, services and hosts move onto the agent’s Settings; Open Claude Code without a profile. Setup in one click: Built-in starts at once, asking a DeepSeek key only if none is saved; Claude opens Claude Code or Cowork with the prompt; no three-step Mac page, no terminal, no code, no questions; the flow diagram and the states. |
 
 ## What to look at, comment on
 
 - **C1 — the first screen:** Home of “My space” directly (no form, no “is ready” page); a sign-in card only when the browser is not signed in. Defaults proposed: space “My space”, person “You”, rename in Settings, `/begin#code` enters and opens Home.
+- **C7 — no keys for people:** the sign-in never asks for a key; a person signs in with an email one-time link or passcode, a passkey, or a link the owner sent; invitations are links. The only key anyone types is the model provider’s key (DeepSeek) for built-in AI, with a link where to get one.
 - **C2 — the tour:** six steps (Write a page · Find anything · Look back · Bring in notes · Ask a helper · Make it yours), each with a real picture, 2–3 sentences and **Try it**; about three minutes; links to the real action, not a forced walk.
 - **C3 — Create a space:** one form: Name → prompt with a default → Files and folders → How to make it (From a script or process · With AI → Built-in or Claude) → Create space. AI: the space is made, the task Set up this space is made and handed; Built-in asks a DeepSeek key only if none is saved; Claude opens/copies the prompt. Open: the default prompt text; the “script or process” list; modal or page.
 - **C4 — agents:** one page for admin and every agent (icon/cover, name, state, With, Model — no Profile, one primary action, the same tabs, handbook and yes on the page). Admin’s round and words stay, its separate page and the “Set up admin” on All pages go; adding an agent is a small form with the presets.
@@ -21,7 +22,7 @@ Open [index.html](index.html) for the hub, or open a file directly (they are sel
 
 ## Deep links and screens
 
-- **01-entry-and-tour.html** — `#home` (first screen), `#signin`, `#tour` (six steps), `#before`; on Home toggle *First day / After your first page* and the callouts; in the tour, the step index, Back/Next, Skip and **Try it**; keys ←/→ move between steps.
+- **01-entry-and-tour.html** — `#home` (first screen), `#signin` (a human sign-in: email link/passcode, passkey, or the link the owner sent), `#tour` (six steps), `#before`; on Home toggle *First day / After your first page* and the callouts; in the tour, the step index, Back/Next, Skip and **Try it**; keys ←/→ move between steps.
 - **02-create-space-and-agent-ui.html** — `#c3` (six states: plain, AI · Built-in with key, AI · Built-in no key, AI · Claude prompt, plain done, AI · Built-in handed), `#before`, `#after`, `#admin`, `#researcher`, `#add-agent`, `#notes`; `#c3/<state>` and `#researcher/<variant>` also work.
 - **03-access-and-one-click-setup.html** — eight screens via `#s=<name>`: `Access before`, `Access after`, `Where things live`, `Agent page`, `Key dialog`, `Starting`, `Claude prompt`, `Flow diagram` (the tab bar also switches).
 

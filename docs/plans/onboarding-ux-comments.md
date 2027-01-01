@@ -129,3 +129,19 @@ So **Start here, the Company starter pages and Get started stay** on that first 
 - **Yes and handbook:** does the one click also say yes to the handbook, or is the handbook/yes still a step? If a yes is still needed, is it the same single click or a second? (C4: same UI for admin and every agent; C5: no profile.)
 - **One flow everywhere:** admin, presets (researcher, writer, builder), custom agents, marketplace agents; in a new space, in a space made with AI (S4.9) and later. Where do Set up / Start live (the agent’s page, All pages “Set up <space>”, the Create a space form of C3)? Does the “Meet your agents” step stay?
 - **What to do with what exists:** the three-step page and its films/tests, docs/deepagent.md, the runner, the auto-start and limits — how much stays under the hood; what the walk and the review should show after the redesign.
+
+## C7 — a login that asks for a key is anti-human; no key concept for people
+
+**Owner, 2 January 2027, 01:36:** “a login asking for a key, and I dont know where ti get one, it very anti human, I dont like the key concept at all”
+
+**In short:** the sign-in screen proposed in C1 (a field for “the key”, `fk_…`) is anti-human — a person does not know where to get a key. The owner does not like the key concept at all.
+
+**Steps:** C1 (the sign-in screen and the first screen), and the sign-in and invite path it points at: `/sign-in`, Invite a person, the space menu’s “Add one with a key”, the `/begin#code` link; the plan’s C1 and decision D2 and mockup 01’s *Sign in* screen. The earlier self-hosted row in [accounts-and-cloud.md](accounts-and-cloud.md) (“another browser uses a key made for it, under Advanced”) is superseded by this comment.
+
+**What I read as the ask, and what it leaves open:**
+- **A person never sees, types or copies a key to get in.** No “paste your key” screen, no “where do I get a key”, no `fk_…` string for a person to keep. The first link (`/begin#code`) signs the browser in and opens Home; the desktop asks nothing.
+- **A returning browser or another device signs in like a person:** a normal account — enter an email, get a one-time link or passcode; or a passkey (as [accounts-and-cloud.md](accounts-and-cloud.md) plans: email link/passcode and passkey first, Sign in with Apple/Google later). On a self-hosted server without accounts, the owner sends a **sign-in link** (a link, not a key); asking for a link is a human sentence (“Ask <name> for a link” or “Open the link you were sent”), not a key field.
+- **Invitations are links, not keys:** Invite a person sends a link (or an email); the space menu’s “Add one with a key” goes or becomes “Add a person” with a link. A person never hands a key to another person.
+- **The one key that stays is the model provider’s key (DeepSeek) for built-in AI** (C6): that is a shop’s key, not a Factkeep sign-in; the dialog that asks for it says where to get it (link), what it is for, and that it is saved once and never shown again. The word “key” appears only there. Keys that machines or agents use to talk to the server stay under the hood; a person does not type them.
+- **Existing sessions and links:** a browser already signed in stays signed in; the one-time first-space link keeps working (it is a link, not a typed key); sign-in screens and invite tests move from keys to accounts/links. What happens to keys already handed out (they end or become links) is for the change to say.
+- **Open:** is “no key concept” only for people signing in and inviting, or also for the command line (`factkeep login`) and for agents’ computer logins? Proposed: a person never types a key anywhere the app shows them; machine keys remain internal or an advanced terminal matter. Does the normal sign-in arrive now (email link/passcode, passkey) or with the accounts change, with a sign-in link in the meantime?

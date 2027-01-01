@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Onboarding fix — mockups for comments C1–C6</title>
+<title>Onboarding fix — mockups for comments C1–C7</title>
 <style>
   :root { --bg:#0f0f13; --panel:#17171d; --line:#2b2b36; --ink:#ececf1; --soft:#9a9aa8; --blue:#5b9bf8; --green:#66c08a; --amber:#d7b45c; }
   * { box-sizing:border-box; }
@@ -35,13 +35,14 @@
 <main>
   <p class="kicker">Factkeep 0.5 · onboarding fix · for the owner · 2 January 2027</p>
   <h1>Onboarding, simpler — mockups</h1>
-  <p class="lead">Three sets of screens for the owner's comments <b>C1–C6</b> on the 0.5 onboarding walk: open, write, and get an AI helper in one click. These are <b>mockups</b> (static HTML, nothing built) beside the plan.</p>
+  <p class="lead">Three sets of screens for the owner's comments <b>C1–C7</b> on the 0.5 onboarding walk: open, write, and get an AI helper in one click. These are <b>mockups</b> (static HTML, nothing built) beside the plan.</p>
+  <div class="note"><b>No keys for people (C7):</b> a person never sees, types or copies a key to get in. Sign-in is an email one-time link or passcode, a passkey, or a link the owner sent; invitations are links. The only key anyone types is the model provider’s key (DeepSeek) for built-in AI, with a link to where to get one.</div>
   <div class="note"><b>Read the plan first or beside the screens:</b> each mockup has an <i>Annotations</i> area that says what is proposed and what is still open. The choices to settle are <b>D1–D13</b> in the plan.</div>
   <div class="cards">
     <a class="card" href="01-entry-and-tour.html">
       <h2>01 · The first screen and the tour</h2>
-      <div class="tags"><span class="tag">C1</span><span class="tag">C2</span></div>
-      <p>No Make your space form, no “is ready” page: the link enters Home of “My space”; a returning browser sees a small sign-in. The tour becomes a guide to real features: a picture, a short text and a <b>Try it</b> action on every step.</p>
+      <div class="tags"><span class="tag">C1</span><span class="tag">C2</span><span class="tag">C7</span></div>
+      <p>No Make your space form, no “is ready” page: the link enters Home of “My space”; a returning browser signs in like a person — an email link or passkey, or a link the owner sent — <b>never with a key</b>. The tour becomes a guide to real features: a picture, a short text and a <b>Try it</b> action on every step.</p>
     </a>
     <a class="card" href="02-create-space-and-agent-ui.html">
       <h2>02 · Create a space, and one agent page</h2>
@@ -56,7 +57,7 @@
   </div>
   <div class="links">
     <a href="../../onboarding-fix-plan.md">The plan (Markdown)</a>
-    <a href="../../onboarding-ux-comments.md">The owner's comments C1–C6</a>
+    <a href="../../onboarding-ux-comments.md">The owner's comments C1–C7</a>
     <a href="../../onboarding-ux.html">The 0.5 onboarding review</a>
     <a href="README.md">README of these mockups</a>
   </div>
@@ -79,7 +80,7 @@ Access  ──►  Vault (keys) + Models (the model). No profiles.
     <thead><tr><th>#</th><th>Question</th><th>Proposed default</th></tr></thead>
     <tbody>
       <tr><td>D1</td><td>First space name, no name form</td><td>“My space” and “You”; rename in Settings; <code>/begin#code</code> enters Home</td></tr>
-      <tr><td>D2</td><td>Not signed in</td><td>A small sign-in card with a key field; no make-space form</td></tr>
+      <tr><td>D2</td><td>Not signed in</td><td>A human sign-in: email one-time link/passcode, passkey, or a sign-in link the owner sent; no key field, no key to find</td></tr>
       <tr><td>D3</td><td>Tour</td><td>Six steps, picture + text + Try it; ~3 min; links, not a forced walk</td></tr>
       <tr><td>D4</td><td>Create a space shape</td><td>Modal over Home with the current card look; same fields (or a page)</td></tr>
       <tr><td>D5</td><td>Default prompt</td><td>“Set up this space: a home page, the pages that matter here, and a plan first. Ask me before inventing names, prices or facts.”</td></tr>
