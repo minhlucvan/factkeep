@@ -11,6 +11,7 @@ Everything that you write in Factkeep is a page: a note, a plan, a list of produ
    - **Say what you need,** and press **Send**. An agent writes it: see [Let an agent write](brief.md).
    - **Empty page,** or one of the [kinds](kinds.md) of your company. A kind brings its own text and properties.
    - **Tasks,** a page that is only a list or a board of [tasks](tasks.md).
+   - **A blank canvas,** press **New canvas** below the list of pages.
    - **From a canvas,** open the **Pages** tab of the canvas and press **New page**: see [A page from a canvas](#a-page-from-a-canvas).
 3. "in", at the top of the window, says where the page goes. Press it to choose another place.
 

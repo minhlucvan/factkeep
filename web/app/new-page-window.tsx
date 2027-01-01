@@ -6,7 +6,7 @@ import { Menu, type MenuItem } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile, type Look } from "../design/tile.tsx";
 import { homeOf } from "./brief.ts";
-import { NewCanvasButton } from "./canvas/new.tsx";
+import { NewCanvasButton } from "./canvas/index.ts";
 import { Before, nameOfBrief, Need, OneBrief, useBrief, useBriefs } from "./brief-window.tsx";
 import { isApart } from "./frame/index.tsx";
 import { lookOf } from "./looks.ts";
