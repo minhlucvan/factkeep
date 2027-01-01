@@ -739,10 +739,29 @@ version you saw." (63 characters), and "A proposal is not a canvas version, and 
 message." moved to the next paragraph. `cargo test -p factkeep-mcp --lib manual::tests` passes on
 the Linux remote, and `cargo xtask check` still passes.
 
+### Moving the pull request to release/0.6 (1 January 2027, later that night)
+
+The owner then asked for the whiteboard in release 0.6. There was no `release/0.6` branch on
+`origin`, locally, or on the remote machine. Following the release lines (`release/0.5` was cut
+from `release/0.4.0`), `release/0.6` was created from `release/0.5` at `4167b1e3` (Film the 0.5
+first-day and access stories for the README) and pushed to `origin`. That commit had moved
+`release/0.5` past `afe48338`; it only adds README and changelog lines, the film sources and
+pictures, with no Rust, web or generated app change. It was merged into `canvas-0.5` at
+`e268cd88` with no conflict. Pull request #4 was changed to base `release/0.6`; its head branch
+keeps the name `canvas-0.5`. `release/0.6` keeps the `0.5.0` version and the dated 0.5 changelog
+until the 0.6 release step.
+
+The next CI run on `ubuntu-latest` passed format, lint, checks, app and the workspace tests up to
+one test of `factkeep-server`: `api::table::tests::each_action_that_needs_a_person_names_its_rule`
+reported `canvas_page_approve` without a person rule. The route in
+`crates/server/src/api/table.rs` now has `rule: Some(OnlyPeople::Decide)`, like `page_decide`, so
+only a person who may approve can approve a page made from a canvas, as the canvas-handoff spec
+requires. The omission was already on the `add-canvas` branch.
+
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.
 - **2.1–2.6 stay open.** The red runs that were kept are the ones recorded above (contract validation, proposal shape, manual pages, handoff linked facts); there is no recorded red run for every scenario of each capability, and this round did not invent them.
-- **7.4 stays open.** `cargo xtask verify` has not passed: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4 into `release/0.5`; its CI runs the full `cargo xtask verify` on the merged tree, and its first ubuntu run stopped at the two base lint errors now fixed above. The rerun had not finished when this was written.
+- **7.4 stays open.** `cargo xtask verify` has not passed: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4, now into `release/0.6`; its CI runs the full `cargo xtask verify` on the merged tree. The first ubuntu runs stopped at the two base lint errors, the manual topic line, and the missing person rule for `canvas_page_approve`, all fixed above. The run on the final head had not finished when this was written.
 - The built app files (`crates/review/built`, 569 files) are part of the commit; `web/node_modules` remains a local ignored symlink for `app --check`.
 - The workspace test step of `cargo xtask verify` stopped at the runner wall failures and did not complete; the canvas, server, documents and OpenAPI tests that this change owns passed separately.
