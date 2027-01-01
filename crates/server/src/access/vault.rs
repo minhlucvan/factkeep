@@ -139,7 +139,7 @@ impl Vault {
         work(connection, key)
     }
 
-    /// The master key for profile tokens, or the clear refusal when it is missing.
+    /// The master key for agent tokens, or the clear refusal when it is missing.
     pub(crate) fn token_key(&self) -> Result<[u8; 32], Refused> {
         self.keyed(|_, key| Ok(key.token_key()))
     }

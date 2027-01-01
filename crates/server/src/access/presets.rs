@@ -71,7 +71,7 @@ const SERVICES: &[Recipe] = &[
     Recipe {
         key: "github",
         name: "GitHub",
-        about: "A token for the repositories this profile may use",
+        about: "A token for the repositories this agent may use",
         is_model: false,
         env: Some("GITHUB_TOKEN"),
         hosts: &["api.github.com"],
@@ -83,7 +83,7 @@ const SERVICES: &[Recipe] = &[
     Recipe {
         key: "stripe",
         name: "Stripe",
-        about: "A secret key for the payments this profile may use",
+        about: "A secret key for the payments this agent may use",
         is_model: false,
         env: Some("STRIPE_SECRET_KEY"),
         hosts: &["api.stripe.com"],
@@ -95,7 +95,7 @@ const SERVICES: &[Recipe] = &[
     Recipe {
         key: "slack",
         name: "Slack",
-        about: "A bot token for the Slack workspace this profile may use",
+        about: "A bot token for the Slack workspace this agent may use",
         is_model: false,
         env: Some("SLACK_BOT_TOKEN"),
         hosts: &["slack.com"],
@@ -107,7 +107,7 @@ const SERVICES: &[Recipe] = &[
     Recipe {
         key: "notion",
         name: "Notion",
-        about: "An integration token for the pages this profile may use",
+        about: "An integration token for the pages this agent may use",
         is_model: false,
         env: Some("NOTION_API_KEY"),
         hosts: &["api.notion.com"],
@@ -263,7 +263,7 @@ pub(crate) fn free_key(base: &str, is_taken: impl Fn(&str) -> bool) -> String {
 /// Refuses a host that is not a plain lowercase name, and gives its list.
 pub(crate) fn hosts_problem(hosts: &[String]) -> Option<String> {
     if hosts.len() > 20 {
-        return Some("a profile reaches at most 20 hosts".to_owned());
+        return Some("an agent reaches at most 20 hosts".to_owned());
     }
     let mut seen = std::collections::BTreeSet::new();
     for host in hosts {

@@ -316,9 +316,9 @@ Examples:
     #[command(after_help = "\
 Example:
   factkeep runner setup agents/admin https://facts.example.com
-When the agent's profile has a model route and its key is saved in the vault, it asks whether the pages may go to the
+When the agent's model has a route and its key is saved in the vault, it asks whether the pages may go to the
 models of that route, whether it may download the harness, and for the limit of a day: three questions, and no key is
-written in runner.toml. Without such a profile it also asks for your key, which stays on this computer, and writes the
+written in runner.toml. Without such a route it also asks for your key, which stays on this computer, and writes the
 older runner.toml. Nothing works before you say yes to the agent in the app.")]
     Setup {
         #[arg(value_parser = Key::parse)]

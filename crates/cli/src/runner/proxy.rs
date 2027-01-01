@@ -91,7 +91,7 @@ pub struct Plan {
     /// The model is Factkeep's router, which may stand on loopback or a private address.
     #[serde(default)]
     pub via_router: bool,
-    /// The provider key in an older setup, or a profile token that opens the router's route.
+    /// The provider key in an older setup, or an agent token that opens the router's route.
     pub model_key: String,
     pub facts: String,
     pub login: String,

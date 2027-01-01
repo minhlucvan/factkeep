@@ -15,8 +15,8 @@ pub(crate) const MASTER_KEY_ENV: &str = "FACTKEEP_VAULT_KEY";
 pub(crate) const MASTER_KEY_FILE_ENV: &str = "FACTKEEP_VAULT_KEY_FILE";
 /// The Keychain item that holds the master key of a Mac.
 const KEYCHAIN_SERVICE: &str = "dev.factkeep.vault";
-/// What the profile token key is derived from.
-const TOKEN_LABEL: &[u8] = b"factkeep profile token";
+/// What the agent token key is derived from.
+const TOKEN_LABEL: &[u8] = b"factkeep agent token";
 
 /// Where the master key was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,7 +127,7 @@ impl MasterKey {
         hex(&Sha256::digest(self.key))
     }
 
-    /// The key with which profile tokens are signed: HMAC-SHA256(master, "factkeep profile token").
+    /// The key with which agent tokens are signed: HMAC-SHA256(master, "factkeep agent token").
     pub(crate) fn token_key(&self) -> [u8; 32] {
         let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(&self.key).unwrap_or_else(|_| unreachable!());
         mac.update(TOKEN_LABEL);

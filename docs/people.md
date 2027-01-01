@@ -30,7 +30,7 @@ The page of an agent is a page like each other one: press its icon for another i
 | **says yes** | Also approves pages, agents and mandates |
 | **looks after it** | Also brings people in, and changes what each may do |
 
-A new person **sees**. Press that word in the list to change it. It holds at once, on all their computers. Only someone who **looks after it** changes the vault, models and profiles under [Settings → Access](settings.md#access); everybody else reads the lists without secret values, and an agent sees nothing there.
+A new person **sees**. Press that word in the list to change it. It holds at once, on all their computers. Only someone who **looks after it** changes the vault and models under [Settings → Access](settings.md#access), and each agent’s model, services, secrets and hosts under its Settings; everybody else reads the lists without secret values, and an agent sees nothing there.
 
 An agent never says yes, whatever its handbook says. **Everybody in a space can read all of its pages.** Use [another space](settings.md#more-than-one-space) for what some must not read.
 
@@ -44,7 +44,7 @@ Press the name of an agent. Below its name stands how it is, and one button for 
 | **Inbox** and **Outbox** | What people wrote to it, and its answers. An agent in a window reads them when that opens, or while it waits for work if you use our plugin for Claude Code. A message is talk. For work with a result, press **Give work** |
 | **Tasks** | Its work, open and done |
 | **Journal** | All that it did |
-| **Settings** | When it starts, what it may do, its **Profile**, its limits, and who looks after it. The profile says which model route it uses and which keys and hosts it gets; a person who looks after the space can change it there |
+| **Settings** | When it starts, what it may do, its **Model & access** (its model, the services and secrets it gets, and the hosts it may reach), its limits, and who looks after it. A person who looks after the space can change them there |
 
 ### Its pages
 

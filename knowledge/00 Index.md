@@ -176,6 +176,8 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/share-plugins/proposal|share-plugins]]
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/show-the-graph/proposal|show-the-graph]]
+- [[changes/sign-in-links-for-people/proposal|sign-in-links-for-people]]
+- [[changes/simplify-agent-access/proposal|simplify-agent-access]]
 - [[changes/start-a-space-with-a-company/proposal|start-a-space-with-a-company]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 - [[changes/take-own-covers/proposal|take-own-covers]]

@@ -1,7 +1,7 @@
 //! The model router's two doors, with stand-in providers on loopback ports.
 //!
-//! The vault, models, profiles and launch calls are made as a person who manages the space, and the profile token comes
-//! from the launch answer, as a program gets it. The stand-in providers record every call, so a test can say which key,
+//! The vault, models, agent access and launch calls are made as a person who manages the space, and the agent token
+//! comes from the launch answer, as a program gets it. The stand-in providers record every call, so a test can say which key,
 //! which model and how many calls went out.
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -140,6 +140,8 @@ fn sent_body(call: &str) -> Value {
         .unwrap_or_else(|_| panic!("no JSON body in {call}"))
 }
 
+const AGENT: &str = "agents/coder";
+
 /// A server with its folder kept alive and a person who manages the space acme.
 struct World {
     _folder: Folder,
@@ -151,6 +153,8 @@ impl World {
     fn start() -> Self {
         let folder = Folder::new();
         let person = folder.key("acme", "people/ana", "manage").1;
+        // The agent is known by its login, and its access is set on it in each test.
+        let _ = folder.key("acme", AGENT, "work");
         let server = serve(&folder);
         Self { _folder: folder, server, person }
     }
@@ -173,10 +177,9 @@ impl World {
         done["key"].as_str().unwrap_or_else(|| panic!("no key in route.add: {done}")).to_owned()
     }
 
-    fn profile(&self, name: &str, route: &str) -> String {
-        let done =
-            self.act("profile.add", json!({"name": name, "about": "A stand-in profile", "route": route}));
-        done["key"].as_str().unwrap_or_else(|| panic!("no key in profile.add: {done}")).to_owned()
+    fn set_access(&self, agent: &str, route: &str) -> String {
+        self.act("agent.access.set", json!({"agent": agent, "model": route, "grants": [], "hosts": []}));
+        agent.to_owned()
     }
 
     fn act(&self, action: &str, body: Value) -> Value {
@@ -192,8 +195,8 @@ impl World {
         answer.json()
     }
 
-    fn launch(&self, profile: &str, program: &str) -> Value {
-        let body = json!({"profile": profile, "program": program});
+    fn launch(&self, agent: &str, program: &str) -> Value {
+        let body = json!({"agent": agent, "program": program});
         let answer = self.server.with(&self.person, "POST", "/v1/ask/launch", body.to_string().as_bytes());
         assert_eq!(answer.status, 200, "POST /v1/ask/launch: {}", answer.text());
         answer.json()
@@ -235,19 +238,19 @@ fn env_value(launch: &Value, name: &str) -> Option<String> {
         .find_map(|one| (one["name"] == name).then(|| one["value"].as_str().map(str::to_owned)).flatten())
 }
 
-fn profile_token(launch: &Value, program: &str) -> String {
+fn agent_token(launch: &Value, program: &str) -> String {
     let name = if program == "codex" { "OPENAI_API_KEY" } else { "ANTHROPIC_AUTH_TOKEN" };
     let token = env_value(launch, name).unwrap_or_else(|| panic!("no {name} in the launch env"));
-    assert!(token.starts_with("fkp_"), "the launch env gave no profile token");
+    assert!(token.starts_with("fka_"), "the launch env gave no agent token");
     token
 }
 
-/// A route to one stand-in Anthropic provider, and the profile token that opens it.
+/// A route to one stand-in Anthropic provider, and the agent token that opens it.
 struct Anthropic {
     world: World,
     heard: Heard,
     route: String,
-    profile: String,
+    agent: String,
     token: String,
 }
 
@@ -256,10 +259,10 @@ fn anthropic(replies: Vec<Reply>) -> Anthropic {
     let (address, heard) = stand_in(replies);
     let provider = world.provider("Stand-in", "anthropic", &format!("{address}/anthropic"), PROVIDER_KEY);
     let route = world.route("Fast", "anthropic", &[(&provider, "test-model")]);
-    let profile = world.profile("Coder", &route);
-    let launch = world.launch(&profile, "claude");
-    let token = profile_token(&launch, "claude");
-    Anthropic { world, heard, route, profile, token }
+    let agent = world.set_access(AGENT, &route);
+    let launch = world.launch(&agent, "claude");
+    let token = agent_token(&launch, "claude");
+    Anthropic { world, heard, route, agent, token }
 }
 
 fn call_body() -> Value {
@@ -323,11 +326,11 @@ fn chunks(reader: &mut BufReader<TcpStream>) -> String {
     String::from_utf8_lossy(&all).into_owned()
 }
 
-/// Scenario: model-router: A profile token opens its door
+/// Scenario: model-router: An agent token opens its door
 #[test]
-fn a_profile_token_opens_its_door() {
+fn an_agent_token_opens_its_door() {
     let scope = anthropic(vec![Reply::json(200, ANSWER)]);
-    let launch = scope.world.launch(&scope.profile, "claude");
+    let launch = scope.world.launch(&scope.agent, "claude");
     let expected = format!("http://{}/router/anthropic", scope.world.server.address);
     assert_eq!(env_value(&launch, "ANTHROPIC_BASE_URL").as_deref(), Some(expected.as_str()));
     let answer = scope.world.anthropic(&scope.token, &call_body());
@@ -338,7 +341,7 @@ fn a_profile_token_opens_its_door() {
     let got = call_at(&scope.heard, 0);
     assert!(got.starts_with("POST /anthropic/v1/messages HTTP/1.1"), "{got}");
     assert!(got.to_ascii_lowercase().contains("x-api-key: invented-provider-key"), "{got}");
-    assert!(!got.contains(&scope.token), "the profile token went to the provider: {got}");
+    assert!(!got.contains(&scope.token), "the agent token went to the provider: {got}");
 }
 
 /// Scenario: model-router: A wrong door is refused
@@ -397,18 +400,18 @@ fn a_tampered_token_is_refused() {
     assert_eq!(heard_count(&scope.heard), 0, "a provider was called with a tampered token");
 }
 
-/// Scenario: model-router: A removed profile stops its token
+/// Scenario: model-router: A removed model stops its token
 #[test]
-fn a_removed_profile_stops_its_token() {
+fn a_removed_model_stops_its_token() {
     let scope = anthropic(vec![Reply::json(200, ANSWER)]);
     assert_eq!(scope.world.anthropic(&scope.token, &call_body()).status, 200);
-    scope.world.act("profile.remove", json!({"key": &scope.profile}));
+    scope.world.act("agent.access.set", json!({"agent": &scope.agent, "model": "none", "grants": [], "hosts": []}));
     let answer = scope.world.anthropic(&scope.token, &call_body());
     let said = answer.json();
     assert_eq!(answer.status, 404, "{said}");
     assert_eq!(said["type"], "error");
     assert_eq!(said["error"]["type"], "not_found_error");
-    assert_eq!(heard_count(&scope.heard), 1, "a provider was called after the profile was removed");
+    assert_eq!(heard_count(&scope.heard), 1, "a provider was called after the agent's model was removed");
 }
 
 /// Scenario: model-router: The router adds the provider key
@@ -422,7 +425,7 @@ fn the_router_adds_the_provider_key() {
     let lower = got.to_ascii_lowercase();
     assert!(got.starts_with("POST /anthropic/v1/messages HTTP/1.1"), "{got}");
     assert!(lower.contains("x-api-key: invented-provider-key"), "{got}");
-    assert!(!lower.contains("fkp_"), "{got}");
+    assert!(!lower.contains("fka_"), "{got}");
     assert!(!lower.contains("the-client-named-this"), "{got}");
     let sent = sent_body(&got);
     assert_eq!(sent["model"], "test-model");
@@ -437,8 +440,8 @@ fn the_first_model_fails_and_the_next_answers() {
     let first = world.provider("First", "anthropic", &format!("{address}/anthropic"), "key-one");
     let second = world.provider("Second", "anthropic", &format!("{address}/anthropic"), "key-two");
     let route = world.route("Smart", "anthropic", &[(&first, "first-model"), (&second, "second-model")]);
-    let profile = world.profile("Coder", &route);
-    let token = profile_token(&world.launch(&profile, "claude"), "claude");
+    let agent = world.set_access(AGENT, &route);
+    let token = agent_token(&world.launch(&agent, "claude"), "claude");
     let answer = world.anthropic(&token, &call_body());
     assert_eq!(answer.status, 200, "{}{}", answer.head, answer.text());
     assert_eq!(answer.text(), ANSWER);
@@ -462,8 +465,8 @@ fn a_400_does_not_fall_back() {
     let first = world.provider("First", "anthropic", &format!("{address}/anthropic"), "key-one");
     let second = world.provider("Second", "anthropic", &format!("{address}/anthropic"), "key-two");
     let route = world.route("Smart", "anthropic", &[(&first, "first-model"), (&second, "second-model")]);
-    let profile = world.profile("Coder", &route);
-    let token = profile_token(&world.launch(&profile, "claude"), "claude");
+    let agent = world.set_access(AGENT, &route);
+    let token = agent_token(&world.launch(&agent, "claude"), "claude");
     let answer = world.anthropic(&token, &call_body());
     let said = answer.json();
     assert_eq!(answer.status, 400, "{said}");
@@ -482,8 +485,8 @@ fn a_stream_is_not_fallen_back_after_it_begins() {
     let first = world.provider("First", "anthropic", &format!("{address}/anthropic"), "key-one");
     let second = world.provider("Second", "anthropic", &format!("{address}/anthropic"), "key-two");
     let route = world.route("Smart", "anthropic", &[(&first, "first-model"), (&second, "second-model")]);
-    let profile = world.profile("Coder", &route);
-    let token = profile_token(&world.launch(&profile, "claude"), "claude");
+    let agent = world.set_access(AGENT, &route);
+    let token = agent_token(&world.launch(&agent, "claude"), "claude");
     let (head, mut reader) = stream_call(&world.server, &token, &call_body());
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert!(head.to_ascii_lowercase().contains("text/event-stream"), "{head}");
@@ -504,8 +507,8 @@ fn a_stream_is_passed_as_it_arrives() {
     let (address, heard, go) = gated_stream(first, rest);
     let provider = world.provider("Stand-in", "anthropic", &format!("{address}/anthropic"), PROVIDER_KEY);
     let route = world.route("Fast", "anthropic", &[(&provider, "test-model")]);
-    let profile = world.profile("Coder", &route);
-    let token = profile_token(&world.launch(&profile, "claude"), "claude");
+    let agent = world.set_access(AGENT, &route);
+    let token = agent_token(&world.launch(&agent, "claude"), "claude");
     let (head, mut reader) = stream_call(&world.server, &token, &call_body());
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert!(head.to_ascii_lowercase().contains("text/event-stream"), "{head}");
@@ -545,9 +548,9 @@ fn an_error_does_not_echo_a_key() {
     assert_eq!(heard_count(&scope.heard), 1);
 }
 
-/// Scenario: model-router: Usage is counted per route and profile
+/// Scenario: model-router: Usage is counted per route and agent
 #[test]
-fn usage_is_counted_per_route_and_profile() {
+fn usage_is_counted_per_route_and_agent() {
     let scope = anthropic(vec![Reply::json(200, ANSWER)]);
     let answer = scope.world.anthropic(&scope.token, &call_body());
     assert_eq!(answer.status, 200, "{}", answer.text());
@@ -562,9 +565,9 @@ fn usage_is_counted_per_route_and_profile() {
     };
     let and_route = named("by_route", &scope.route, "Fast");
     assert_eq!((and_route["tokens"].as_u64(), and_route["calls"].as_u64()), (Some(100), Some(1)), "{usage}");
-    let and_profile = named("by_profile", &scope.profile, "Coder");
+    let and_agent = named("by_agent", &scope.agent, "coder");
     assert_eq!(
-        (and_profile["tokens"].as_u64(), and_profile["calls"].as_u64()),
+        (and_agent["tokens"].as_u64(), and_agent["calls"].as_u64()),
         (Some(100), Some(1)),
         "{usage}"
     );
@@ -594,11 +597,11 @@ fn the_openai_door_lists_the_route_and_rewrites_the_model() {
     let provider =
         world.provider("OpenAI Stand-in", "openai", &format!("{address}/v1"), "invented-openai-key");
     let route = world.route("Fast", "openai", &[(&provider, "gpt-test")]);
-    let profile = world.profile("Coder", &route);
-    let launch = world.launch(&profile, "codex");
+    let agent = world.set_access(AGENT, &route);
+    let launch = world.launch(&agent, "codex");
     let expected = format!("http://{}/router/openai/v1", world.server.address);
     assert_eq!(env_value(&launch, "OPENAI_BASE_URL").as_deref(), Some(expected.as_str()));
-    let token = profile_token(&launch, "codex");
+    let token = agent_token(&launch, "codex");
 
     let bearer = format!("Bearer {token}");
     let answer = world.server.ask("GET", "/router/openai/v1/models", &[("Authorization", &bearer)], b"");
@@ -618,7 +621,7 @@ fn the_openai_door_lists_the_route_and_rewrites_the_model() {
     assert!(got.starts_with("POST /v1/chat/completions HTTP/1.1"), "{got}");
     let lower = got.to_ascii_lowercase();
     assert!(lower.contains("authorization: bearer invented-openai-key"), "{got}");
-    assert!(!lower.contains("fkp_"), "{got}");
+    assert!(!lower.contains("fka_"), "{got}");
     assert_eq!(sent_body(&got)["model"], "gpt-test");
 
     let usage = world.usage();

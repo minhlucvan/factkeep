@@ -10,11 +10,11 @@ import { Menu } from "../../design/menu.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Waiting } from "../frame/index.tsx";
-import { MODELS, PROFILES, VAULT } from "../questions.ts";
+import { MODELS, VAULT } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { many, whyOf } from "../words.ts";
 import { AddServiceDialog } from "./add-service.tsx";
-import { addModelTo, asksForYes, modelWords, modelsOfProvider, providerModels, providersForDoor, routeBody, routeWords, routerWords, statusWords, usageWords } from "./lines.ts";
+import { addModelTo, asksForYes, defaultModelBody, defaultModelWords, modelWords, modelsOfProvider, providerModels, providersForDoor, routeBody, routeWords, routerWords, statusWords, usageWords } from "./lines.ts";
 import { recipeLook } from "./looks.ts";
 
 /** One route: its name, the models in order, where words may go, and a way to edit it. */
@@ -26,7 +26,7 @@ export function RouteCard({ route, canManage, onEdit }: { route: RouteView; canM
         {canManage && onEdit && (
           <Button kind="quiet" aria-label={`Edit route ${route.name}`} onClick={onEdit}>Edit</Button>
         )}
-        <Label tone={route.profiles.length ? "blue" : "grey"}>{many(route.profiles.length, "profile")}</Label>
+        {route.default ? <Label tone="blue">Default model</Label> : <Label tone={route.agents.length ? "blue" : "grey"}>{many(route.agents.length, "agent")}</Label>}
       </div>
       <div className="access-route-chain">
         {route.models.map((model, at) => (
@@ -69,12 +69,12 @@ export function RouteDialog({ route, providers, recipes, onClose }: { route?: Ro
     setNeedsYes("");
     try {
       const body = routeBody(name, door, draft, allow);
-      if (route) await space.act("/v1/do/route.change", { key: route.key, ...body }, [MODELS, PROFILES]);
-      else await space.act("/v1/do/route.add", body, [MODELS, PROFILES]);
+      if (route) await space.act("/v1/do/route.change", { key: route.key, ...body }, [MODELS]);
+      else await space.act("/v1/do/route.add", body, [MODELS]);
       say({ says: route ? `${name.trim()} is saved.` : `${name.trim()} is added.` });
       onClose();
     } catch (error) {
-      if (asksForYes(error)) setNeedsYes(error instanceof Error ? error.message : "This adds a provider to a route that profiles use. Allow it?");
+      if (asksForYes(error)) setNeedsYes(error instanceof Error ? error.message : "This adds a provider to a model that agents use. Allow it?");
       else setWhy(whyOf(error));
     } finally {
       setSending(false);
@@ -85,7 +85,7 @@ export function RouteDialog({ route, providers, recipes, onClose }: { route?: Ro
     setSending(true);
     setWhy("");
     try {
-      await space.act("/v1/do/route.remove", { key: route.key }, [MODELS, PROFILES]);
+      await space.act("/v1/do/route.remove", { key: route.key }, [MODELS]);
       say({ says: `${route.name} is removed.` });
       onClose();
     } catch (error) {
@@ -105,8 +105,8 @@ export function RouteDialog({ route, providers, recipes, onClose }: { route?: Ro
     setNeedsYes("");
   };
   return (
-    <Dialog name={route ? `Edit ${route.name}` : "New route"} isOpen isWide onOpen={(isOpen) => !isOpen && onClose()}>
-      <p className="soft">A route tries its models in order. It uses one door, and every model in it speaks that door.</p>
+    <Dialog name={route ? `Edit ${route.name}` : "Another model"} isOpen isWide onOpen={(isOpen) => !isOpen && onClose()}>
+      <p className="soft">A model tries its routes in order. It uses one door, and every model in it speaks that door.</p>
       <form onSubmit={(event) => { event.preventDefault(); if (needsYes) return; void send(); }}>
         <Box name="Name" placeholder="Fast" autoComplete="off" maxLength={60} value={name} onChange={(event) => { setName(event.target.value); setNeedsYes(""); }} />
         <div className="access-field">
@@ -135,7 +135,7 @@ export function RouteDialog({ route, providers, recipes, onClose }: { route?: Ro
           )}
         </div>
         {providers.length === 0 ? (
-          <p className="soft">Add a provider in Models first.</p>
+          <p className="soft">Add a provider in Vault first.</p>
         ) : (
           <div className="access-field">
             <span>Add a model</span>
@@ -170,7 +170,7 @@ export function RouteDialog({ route, providers, recipes, onClose }: { route?: Ro
         {why && <p role="alert">{why}</p>}
         {isAskingRemove ? (
           <div className="yellow" role="note">
-            <p>Remove {route?.name}? The profiles that use it keep their grants, and have no model route until one is chosen.</p>
+            <p>Remove {route?.name}? The agents that use it keep their grants, and use the default model until another is chosen.</p>
             <div className="acts">
               <Button kind="main" disabled={isSending} onClick={() => void remove()}>Remove it</Button>
               <Button onClick={() => setAsking(false)}>Keep it</Button>
@@ -178,12 +178,14 @@ export function RouteDialog({ route, providers, recipes, onClose }: { route?: Ro
           </div>
         ) : (
           <div className="access-actions">
-            <Button kind="main" isSubmit disabled={isSending || !name.trim() || draft.length === 0 || draft.length > 8}>{route ? "Save route" : "Add route"}</Button>
+            <Button kind="main" isSubmit disabled={isSending || !name.trim() || draft.length === 0 || draft.length > 8}>{route ? "Save route" : "Add model"}</Button>
             <Button kind="line" onClick={onClose}>Cancel</Button>
-            {route && (route.profiles.length === 0 ? (
-              <Button kind="line" disabled={isSending} onClick={() => setAsking(true)}>Remove route</Button>
+            {route && (route.default ? (
+              <span className="soft small">It is the default model; choose another default first.</span>
+            ) : route.agents.length === 0 ? (
+              <Button kind="line" disabled={isSending} onClick={() => setAsking(true)}>Remove model</Button>
             ) : (
-              <span className="soft small">Used by {route.profiles.join(", ")}; remove it from those profiles first.</span>
+              <span className="soft small">Used by {route.agents.join(", ")}; give those agents another model first.</span>
             ))}
           </div>
         )}
@@ -192,33 +194,78 @@ export function RouteDialog({ route, providers, recipes, onClose }: { route?: Ro
   );
 }
 
-/** Settings → Models: routes, providers and today’s use. */
+/** Settings → Models: the default model, another model, providers and today’s use. */
 export function Models() {
   const { value, why } = useAnswer<ModelsView>(MODELS);
   const { value: vault } = useAnswer<VaultView>(VAULT);
+  const space = useSpace();
+  const { say, tell } = useTelling();
   const [editing, setEditing] = useState<RouteView | "new">();
   const [addingProvider, setAddingProvider] = useState<{ recipe?: string }>();
   if (!value) return <Waiting why={why} />;
   const manager = value.may_manage;
   const recipes = vault?.recipes.providers ?? [];
   const usage = value.usage;
+  const defaultRoute = value.default_model;
+  const changeDefault = async (route: string | null) => {
+    try {
+      await space.act("/v1/do/model.default.set", defaultModelBody(route), [MODELS]);
+      say({ says: route === null ? "The default model is DeepSeek · deepseek-flash." : `The default model is ${value.routes.find((one) => one.key === route)?.name ?? route}.` });
+    } catch (error) {
+      tell(whyOf(error));
+    }
+  };
   return (
     <>
       <div className="access-head">
         <h2>Models</h2>
         <span className="access-scope"><Sign name="bolt" /> {routerWords(value.router)}</span>
       </div>
-      <p className="soft access-intro">One door to the models your agents use. Factkeep adds the provider key; an agent only knows its profile.</p>
+      <p className="soft access-intro">One door to the models your agents use. Factkeep adds the provider key; an agent only knows the model it was given.</p>
       <div className="access-sec">
-        <h3>Routes</h3>
-        {manager && <Button kind="quiet" onClick={() => setEditing("new")}>+ New route</Button>}
+        <h3>Model</h3>
+        {manager && <Button kind="quiet" onClick={() => setEditing("new")}>+ Another model</Button>}
       </div>
-      <div className="access-list">
-        {value.routes.map((route) => (
-          <RouteCard key={route.key} route={route} canManage={manager} onEdit={() => setEditing(route)} />
-        ))}
-        {value.routes.length === 0 && <p className="soft small">No route is saved yet. Add a provider and a route, then give the route to a profile.</p>}
+      <div className="access-route">
+        <div className="access-route-top">
+          <b>Default model</b>
+          {manager && (
+            <Menu
+              trigger={<Button kind="quiet" aria-label="Change the default model">Change <Sign name="down" /></Button>}
+              groups={[{ name: "Default model", items: [
+                { id: "", name: "DeepSeek · deepseek-flash", says: "The built-in default", isChosen: defaultRoute?.key === "default" },
+                ...value.routes.map((one) => ({ id: one.key, name: one.name, says: routeWords(one), isChosen: defaultRoute?.key === one.key })),
+              ] }]}
+              onChoose={(id) => void changeDefault(id === "" ? null : id)}
+            />
+          )}
+        </div>
+        <div className="access-route-chain">
+          {(defaultRoute?.models ?? []).map((model, at) => (
+            <span key={`${model.provider} ${model.model} ${at}`}>
+              {at > 0 && <span className="access-arrow" aria-hidden="true">→</span>}
+              <span className="access-model">
+                <Tile look={recipeLook({ key: model.provider, name: model.provider_name })} />
+                {modelWords(model)}
+              </span>
+            </span>
+          ))}
+        </div>
+        <div className="access-route-note">{defaultRoute ? routeWords(defaultRoute) : defaultModelWords(undefined)} Every agent uses it unless it picks another.</div>
       </div>
+      {value.routes.length > 0 && (
+        <>
+          <div className="access-sec">
+            <h3>Another model</h3>
+            <span className="soft small">A model an agent may pick instead of the default</span>
+          </div>
+          <div className="access-list">
+            {value.routes.map((route) => (
+              <RouteCard key={route.key} route={route} canManage={manager} onEdit={() => setEditing(route)} />
+            ))}
+          </div>
+        </>
+      )}
       <div className="access-sec">
         <h3>Providers</h3>
         {manager && <Button kind="quiet" onClick={() => setAddingProvider({})}>+ Add a provider</Button>}
@@ -244,15 +291,15 @@ export function Models() {
             <div key={provider.key} className="access-row">{content}</div>
           );
         })}
-        {value.providers.length === 0 && <p className="soft small">No provider is saved yet.</p>}
+        {value.providers.length === 0 && <p className="soft small">No provider is saved yet. Add one in Vault.</p>}
       </div>
       <p className="access-footnote">
         Provider keys never reach an agent. A route falls back when a model fails or runs out. Today: {usageWords(usage)}. Limits stay with the computer or account.
       </p>
-      {(usage.by_route.length > 0 || usage.by_profile.length > 0) && (
-        <ul className="access-usage" aria-label="Today’s use by route and profile">
+      {(usage.by_route.length > 0 || usage.by_agent.length > 0) && (
+        <ul className="access-usage" aria-label="Today’s use by route and agent">
           {usage.by_route.map((line) => <li key={`route ${line.name}`}>Route {line.name}: {usageWords(line)}</li>)}
-          {usage.by_profile.map((line) => <li key={`profile ${line.name}`}>Profile {line.name}: {usageWords(line)}</li>)}
+          {usage.by_agent.map((line) => <li key={`agent ${line.name}`}>Agent {line.name}: {usageWords(line)}</li>)}
         </ul>
       )}
       {editing && (
@@ -262,4 +309,3 @@ export function Models() {
     </>
   );
 }
-

@@ -468,12 +468,6 @@ pub(crate) struct AgentSetup {
     computer: Option<String>,
     /// What it may use there. Nothing until that computer tells it.
     uses: Option<Uses>,
-    /// The profile that it gets, as a key, from its assignment or from Default.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    profile: Option<String>,
-    /// What people call that profile.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    profile_name: Option<String>,
 }
 
 /// How far the setup of an agent is, for the page that follows it: what its computer told, and what a yes would be to.
@@ -488,16 +482,6 @@ pub(crate) fn setup(
     let seat = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
     let runs = named_in(&seat).map_err(Refused::invalid)?.is_some();
     let work = server.works.of(&caller.key.workspace, agent, server.clock()());
-    // Only an agent that is there has a profile: a name that nobody uses yet stays without one.
-    let known = crate::members::agents_of(server, caller)
-        .is_ok_and(|list| list.agents.iter().any(|line| &line.agent == agent));
-    let (profile, profile_name) = if known {
-        let profiles = crate::access::profiles_of(&caller.workspace.settings);
-        let (key, name) = profiles.of(agent.as_str());
-        (Some(key), Some(name))
-    } else {
-        (None, None)
-    };
     Ok(AgentSetup {
         agent: agent.clone(),
         version: stored.newest(),
@@ -507,8 +491,6 @@ pub(crate) fn setup(
         beside: beside(caller, agent, &stored, &files)?,
         computer: work.computer,
         uses: work.uses,
-        profile,
-        profile_name,
     })
 }
 

@@ -1,6 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from "react";
 
-import type { Agents, Face, ProfileView } from "../../client/shapes.ts";
+import type { Agents, Face } from "../../client/shapes.ts";
 import { CoverPicture } from "../../design/covers.tsx";
 import type { Property } from "../../design/properties.tsx";
 import { isPageSign, Sign } from "../../design/signs.tsx";
@@ -62,16 +62,14 @@ export function useFaceOf(now: Face, look: Look, program: Program | undefined, o
   };
 }
 
-/** What stands below the name of each agent, in the same words. `profile` is its profile; `null` leaves the profile row out,
- * such as on the Settings tab, where the row has the way to change it. */
-export function propertiesOf(line: Pick<Line, "seat" | "program" | "profile" | "profile_name">, profile?: Pick<ProfileView, "name" | "route"> | null): Property[] {
+/** What stands below the name of each agent, in the same words. `model` is its model in words; `null` leaves the model
+ * row out, such as on the Settings tab, where the section has the way to change it. */
+export function propertiesOf(line: Pick<Line, "seat" | "program">, model?: string | null): Property[] {
   const program = programOf(line);
-  const profileName = profile === null ? undefined : (profile?.name ?? line.profile_name);
-  const routeName = profile === null ? undefined : profile?.route?.name;
   return [
     ...(program ? [{ id: "with", name: "With", sign: "chip" as const, value: <span className="with"><Sign name={program.sign} /> <bdi>{program.name}</bdi></span> }] : []),
-    ...(profileName
-      ? [{ id: "profile", name: "Profile", sign: "shield" as const, value: <span className="with"><bdi>{profileName}</bdi>{routeName && <span className="soft"> · {routeName}</span>}</span> }]
+    ...(model !== null && model !== undefined
+      ? [{ id: "model", name: "Model", sign: "bolt" as const, value: <span className="with"><bdi>{model}</bdi></span> }]
       : []),
   ];
 }

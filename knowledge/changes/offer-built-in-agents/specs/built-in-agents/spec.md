@@ -95,14 +95,14 @@ Before the first agent runs with `dsh`, a person SHALL have given a key and a li
 
 #### Scenario: Where the key is
 - **WHEN** a person gives the key at the computer of the runner
-- **THEN** no request to the server, no page and no log has it. When the agent's profile has a route and a saved key, the key is not given there at all: the server keeps it sealed in its vault and the computer gets a profile token
+- **THEN** no request to the server, no page and no log has it. When the agent's access has a model route and a saved key, the key is not given there at all: the server keeps it sealed in its vault and the computer gets an agent token
 
 ### Requirement: One command sets up the computer
 A person SHALL set up a Mac for an agent with one command, which asks for each thing in its own terminal. Apart from the login that the person let in, it MUST change nothing on that computer before the first yes there, and MUST NOT take an answer from an agent.
 
 #### Scenario: The questions
 - **WHEN** a person runs the command on a Mac that is let in
-- **THEN** it asks in this order whether the pages may go to the model of the agent's route, whether it may download the harness and how large that is, for the key only when no profile with a route and a saved key answers for the agent, and for the limit of a day, and then tries the walls
+- **THEN** it asks in this order whether the pages may go to the model of the agent's route, whether it may download the harness and how large that is, for the key only when no model route with a saved key answers for the agent, and for the limit of a day, and then tries the walls
 
 #### Scenario: A no
 - **WHEN** the person answers no to one of the first two questions
@@ -110,7 +110,7 @@ A person SHALL set up a Mac for an agent with one command, which asks for each t
 
 #### Scenario: No key yet
 - **WHEN** the person gives no key
-- **THEN** no agent can start, nothing is sent to the model, and the same command goes on from there later. With a profile that has a route and a saved key, no key is asked at all
+- **THEN** no agent can start, nothing is sent to the model, and the same command goes on from there later. With an agent whose model has a route and a saved key, no key is asked at all
 
 #### Scenario: Another system
 - **WHEN** the command runs on Linux or Windows

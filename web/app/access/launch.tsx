@@ -61,11 +61,11 @@ export function LaunchBody({ preview, status = "", onCopy, onOpen, onCancel }: B
   );
 }
 
-export type LaunchDialogOwn = { profile: string; name: string; program: LaunchProgram; onClose: () => void; onOpen?: () => void };
+export type LaunchDialogOwn = { agent: string; program: LaunchProgram; onClose: () => void; onOpen?: () => void };
 
-/** Opens Claude Code or Codex with a profile: this pass copies the command for a terminal on this Mac. */
-export function LaunchDialog({ profile, name, program, onClose, onOpen }: LaunchDialogOwn) {
-  const { value, why } = useAnswer<LaunchPreview>(launchOf(profile, program));
+/** Opens Claude Code or Codex with the agent's access: this pass copies the command for a terminal on this Mac. */
+export function LaunchDialog({ agent, program, onClose, onOpen }: LaunchDialogOwn) {
+  const { value, why } = useAnswer<LaunchPreview>(launchOf(agent, program));
   const [status, setStatus] = useState("");
   const copy = async () => {
     if (!value) return;
@@ -77,7 +77,7 @@ export function LaunchDialog({ profile, name, program, onClose, onOpen }: Launch
     }
   };
   return (
-    <Dialog name={`Open ${LAUNCH_LOOKS[program].name} with ${name}`} isOpen onOpen={(isOpen) => !isOpen && onClose()}>
+    <Dialog name={`Open ${LAUNCH_LOOKS[program].name}`} isOpen onOpen={(isOpen) => !isOpen && onClose()}>
       {value ? (
         <LaunchBody preview={value} status={status} onCopy={() => void copy()} onOpen={onOpen} onCancel={onClose} />
       ) : (
@@ -87,8 +87,8 @@ export function LaunchDialog({ profile, name, program, onClose, onOpen }: Launch
   );
 }
 
-/** One press to see what a profile would give a window agent, and the command to run it. */
-export function OpenWithProfile({ profile, name, program, kind = "main" }: { profile: string; name: string; program: LaunchProgram; kind?: "main" | "line" }) {
+/** One press to see what an agent would give a window, and the command to run it. */
+export function OpenWithAgent({ agent, program, kind = "main" }: { agent: string; program: LaunchProgram; kind?: "main" | "line" }) {
   const [isOpen, setOpen] = useState(false);
   return (
     <>
@@ -96,8 +96,7 @@ export function OpenWithProfile({ profile, name, program, kind = "main" }: { pro
         <Sign name={LAUNCH_LOOKS[program].sign} />
         Open {programName(program)}
       </Button>
-      {isOpen && <LaunchDialog profile={profile} name={name} program={program} onClose={() => setOpen(false)} />}
+      {isOpen && <LaunchDialog agent={agent} program={program} onClose={() => setOpen(false)} />}
     </>
   );
 }
-

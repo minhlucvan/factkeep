@@ -13,7 +13,7 @@ use tempfile::TempDir;
 use super::bundles::PYTHON;
 use super::client::{contains, everything};
 use super::commands::{Someone, err, text};
-use super::launch::{PROVIDER_KEY, seed_profile};
+use super::launch::{PROVIDER_KEY, seed_access};
 use super::spaces::Space;
 use super::starting::{begun, give};
 
@@ -202,11 +202,11 @@ fn four_answers_make_a_mac_ready() {
     assert_eq!((&how["uses"]["tokens_per_day"], &how["runs"]), (&json!(5_000_000), &json!(false)), "{how}");
 }
 
-/// Scenario: agent-profiles: Setup asks no key with a profile
+/// Scenario: agent-profiles: Setup asks no key with a model route
 #[test]
-fn three_answers_with_a_profile_ask_no_key() {
+fn three_answers_with_a_model_route_ask_no_key() {
     let mac = Mac::new("");
-    let seeded = seed_profile(&mac.space, "agents/admin", "anthropic");
+    let seeded = seed_access(&mac.space, "agents/admin", "anthropic");
     let (code, shown) = mac.answers_with(
         &["--json"],
         &[
@@ -217,7 +217,7 @@ fn three_answers_with_a_profile_ask_no_key() {
     );
     assert_eq!(code, 0, "{shown}");
     for part in [
-        seeded.profile.as_str(),
+        seeded.agent.as_str(),
         seeded.route.as_str(),
         "sent to the models of the route",
         "Trying the walls",
@@ -226,10 +226,10 @@ fn three_answers_with_a_profile_ask_no_key() {
         assert!(shown.contains(part), "no `{part}`: {shown}");
     }
     assert!(!shown.contains("Your key of DeepSeek"), "the key was asked: {shown}");
-    assert!(!shown.contains("fkp_"), "a profile token reached the terminal: {shown}");
-    let profile_json = format!("\"profile\":\"{}\"", seeded.profile);
+    assert!(!shown.contains("fka_"), "an agent token reached the terminal: {shown}");
+    let agent_json = format!("\"agent\":\"{}\"", seeded.agent);
     let route_json = format!("\"route\":\"{}\"", seeded.route);
-    assert!(shown.contains(&profile_json), "--json has no profile: {shown}");
+    assert!(shown.contains(&agent_json), "--json has no agent: {shown}");
     assert!(shown.contains(&route_json), "--json has no route: {shown}");
     assert!(shown.contains("\"ready\":true") && shown.contains("\"tokens_per_day\":5000000"));
     // The same command without --json says in words what the Mac now uses.
@@ -239,9 +239,9 @@ fn three_answers_with_a_profile_ask_no_key() {
     ]);
     assert_eq!(code, 0, "{shown}");
     for part in [
-        seeded.profile.as_str(),
+        seeded.agent.as_str(),
         seeded.route.as_str(),
-        "works with the profile",
+        "works with the agent",
         "Say yes to admin in the app",
     ] {
         assert!(shown.contains(part), "no `{part}`: {shown}");

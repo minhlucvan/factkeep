@@ -35,7 +35,7 @@ export type Telling = {
 };
 
 /** The parts of the settings: first those of this person, and then those of the space. */
-export type SettingsPart = "look" | "account" | "computers" | "space" | "members" | "agents" | "plugins" | "safety" | "vault" | "models" | "profiles";
+export type SettingsPart = "look" | "account" | "computers" | "space" | "members" | "agents" | "plugins" | "safety" | "vault" | "models";
 
 /** What more than one part of the app opens. `app.tsx` says how, so that none of them has to know the others. */
 export type Opening = {
@@ -44,8 +44,8 @@ export type Opening = {
   newPage: (at?: string, how?: { isAtOnce?: boolean }) => void;
   /** Makes another page beside this one with the same words, and goes to it. */
   copy: (key: string) => void;
-  /** The one window with all that can be set. `profile` opens one profile of Profiles. */
-  settings: (at?: SettingsPart, profile?: string) => void;
+  /** The one window with all that can be set. */
+  settings: (at?: SettingsPart) => void;
   /** Brings in someone new, a person or an agent. */
   invite: () => void;
   /** Keeps another page at hand, in a tab of the app. */

@@ -22,11 +22,11 @@ test("a known service fills in its field, where the key is kept and the environm
   const plain = words(html);
   for (const part of ["Models", "DeepSeek", "Model provider", "Services", "GitHub", "Service", "Token", "Saved in Keychain", "Added as GITHUB_TOKEN", "Make one at github.com/settings/tokens", "Save token", "Cancel", "+ Another service"]) expect(plain).toContain(part);
   expect(html).toContain('type="password"');
-  expect(plain).toContain("A profile that grants it gets it as GITHUB_TOKEN in the environment, or only to its tools.");
+  expect(plain).toContain("An agent whose access grants it gets it as GITHUB_TOKEN in the environment, or only to its tools.");
 });
 
 test("choosing a known service that is already saved replaces the token instead of adding another", () => {
-  const saved: VaultEntry[] = [{ key: "github", name: "GitHub", kind: "service", recipe: "github", env: "GITHUB_TOKEN", hosts: ["api.github.com"], status: "saved", profiles: ["Coder"] }];
+  const saved: VaultEntry[] = [{ key: "github", name: "GitHub", kind: "service", recipe: "github", env: "GITHUB_TOKEN", hosts: ["api.github.com"], status: "saved", agents: ["builder"] }];
   const plain = words(drawn(view(saved), undefined, "github"));
   expect(plain).toContain("Replace token");
   expect(plain).not.toContain("Save token");

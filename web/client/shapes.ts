@@ -296,10 +296,6 @@ export type Agents = {
     look?: Face;
     /** The program in whose window it works, as a person said it. */
     program?: string;
-    /** The profile that it uses. The server fills this from its assignment, or from Default. */
-    profile?: string;
-    /** What that profile is called, in words. */
-    profile_name?: string;
     stands: Stands;
     /** The version of the newest decision about that. `member.place` takes it as `undo`. */
     decided?: number;
@@ -332,7 +328,7 @@ export type AtWork = {
 };
 
 /** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
-export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null; profile?: string; profile_name?: string };
+export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null };
 /** A running copy of an agent, and what it holds. Whether it still runs, nobody knows. */
 export type AgentCopy = { instance: string; heard_at: string | null; owner?: string; computer?: string; nameless: boolean; holds: { instance: string; task: string; title: string; given?: string[]; until: string }[]; may_replace: boolean };
 /** `GET /v1/agent/copies`. */
@@ -1194,8 +1190,8 @@ export type VaultEntry = {
   base_url?: string;
   status: "saved" | "not_set";
   value?: string;
-  /** The names of the profiles that use it: through their route for a provider, or as a grant. */
-  profiles: string[];
+  /** The short names of the agents that use it: through their model for a provider, or as a grant. */
+  agents: string[];
 };
 
 /** `GET /v1/vault`: the entries, the known recipes and where the vault lives. */
@@ -1210,41 +1206,42 @@ export type VaultView = {
 export type RouteModel = { provider: string; provider_name: string; model: string };
 
 /** A route: one door, and the models that are tried in order. */
-export type RouteView = { key: string; name: string; door: "anthropic" | "openai"; models: RouteModel[]; profiles: string[] };
+export type RouteView = { key: string; name: string; door: "anthropic" | "openai"; models: RouteModel[]; agents: string[]; default: boolean };
 
 /** A model provider, as Models shows it. `models` are the suggested model names of its recipe. */
 export type ProviderView = { key: string; name: string; recipe: string; status: "saved" | "not_set"; models: string[]; protocol?: string; base_url?: string };
 
 export type UsageLine = { name: string; tokens: number; calls: number };
-/** Today's use, in tokens and calls, in all and by route and profile. */
-export type UsageView = { tokens: number; calls: number; by_route: UsageLine[]; by_profile: UsageLine[] };
+/** Today's use, in tokens and calls, in all and by route and agent. */
+export type UsageView = { tokens: number; calls: number; by_route: UsageLine[]; by_agent: UsageLine[] };
 
-/** `GET /v1/models`: the routes, the providers and today's use. */
-export type ModelsView = { router: "local" | "server"; may_manage: boolean; routes: RouteView[]; providers: ProviderView[]; usage: UsageView };
+/** `GET /v1/models`: the default model, the routes, the providers and today's use. */
+export type ModelsView = { router: "local" | "server"; may_manage: boolean; default_model?: RouteView; routes: RouteView[]; providers: ProviderView[]; usage: UsageView };
 
-/** What a profile gives an agent: an entry, and whether the agent sees it or only its tools do. */
+/** What an agent's access gives it: an entry, and whether the agent sees it or only its tools do. */
 export type GrantView = { entry: string; name: string; kind: "service" | "secret" | "value"; env: string; how: "environment" | "tools"; hosts: string[] };
 
-/** A profile: one model route, its grants, its effective hosts and the agents that use it. */
-export type ProfileView = {
-  key: string;
+/** `GET /v1/agent/access?agent=KEY`: one agent's model, grants and hosts. */
+export type AgentAccessView = {
+  agent: string;
+  /** Its short name, such as `researcher`. */
   name: string;
-  about: string;
+  may_manage: boolean;
+  /** `default`, `none` or the key of a route. */
+  model: string;
   route?: RouteView;
-  grants: GrantView[];
-  hosts: string[];
-  agents: string[];
-  is_default: boolean;
-  /** A route exists, all its providers have a saved key, and its door fits a window program. */
   key_ready: boolean;
+  default_model?: RouteView;
+  routes: RouteView[];
+  grants: GrantView[];
+  /** Its own hosts and those of its granted services. */
+  hosts: string[];
 };
 
-/** `GET /v1/profiles`. */
-export type ProfilesView = { may_manage: boolean; profiles: ProfileView[] };
-
-/** `GET /v1/launch?profile=KEY&program=claude|codex`: what a new window would get, with no values. */
+/** `GET /v1/launch?agent=KEY&program=claude|codex`: what a new window would get, with no values. */
 export type LaunchPreview = {
-  profile: string;
+  agent: string;
+  /** Its short name, which the command names. */
   name: string;
   program: "claude" | "codex";
   program_name: string;

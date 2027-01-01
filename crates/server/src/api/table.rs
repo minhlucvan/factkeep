@@ -39,10 +39,9 @@ use factkeep_team::shapes::{
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
 use crate::access::{
-    AgentProfileAsk, AgentProfileSet, KeyOnly, LaunchAsk, LaunchPostAsk, LaunchPreview, ModelsView,
-    ProfileAddAsk, ProfileChangeAsk, ProfileRemoveAsk, ProfilesView, ResolvedLaunch, ResolvedRun,
-    RouteAddAsk, RouteChangeAsk, RouteRemoveAsk, RunnerAsk, VaultAddAsk, VaultRemoveAsk, VaultReplaceAsk,
-    VaultView,
+    AgentAccessAsk, AgentAccessQuery, AgentAccessView, DefaultModelAsk, KeyOnly, LaunchAsk, LaunchPostAsk,
+    LaunchPreview, ModelsView, ResolvedLaunch, ResolvedRun, RouteAddAsk, RouteChangeAsk, RouteRemoveAsk,
+    RunnerAsk, VaultAddAsk, VaultRemoveAsk, VaultReplaceAsk, VaultView,
 };
 use crate::api::actions::access as action_access;
 use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
@@ -2486,12 +2485,14 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
-        gives: json::<ProfilesView>(),
+        asks: Some(SchemaGenerator::subschema_for::<AgentAccessQuery>),
+        gives: json::<AgentAccessView>(),
+        refuses: &[(404, "not_found")],
         ..Route::read(
-            "/v1/profiles",
-            "profiles",
-            "Lists the profiles, with their route, grants, hosts and agents.",
-            || get(read_access::profiles),
+            "/v1/agent/access",
+            "agent_access",
+            "Says what an agent's model may use: its model, grants and hosts, with no value.",
+            || get(read_access::agent_access),
         )
     },
     Route {
@@ -2501,7 +2502,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::read(
             "/v1/launch",
             "launch",
-            "Says what launching a profile would give a window agent, by names only and with no value.",
+            "Says what launching an agent would give a window agent, by names only and with no value.",
             || get(read_access::launch),
         )
     },
@@ -2566,7 +2567,7 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action(
             "/v1/do/route.change",
             "route_change",
-            "Changes a route. A new provider for a route that profiles use needs a person's yes.",
+            "Changes a route. A new provider for a route that agents use needs a person's yes.",
             || post(action_access::route_change),
         )
     },
@@ -2579,72 +2580,46 @@ pub(crate) const ROUTES: &[Route] = &[
         ..Route::action(
             "/v1/do/route.remove",
             "route_remove",
-            "Removes a route that no profile uses.",
+            "Removes a route that no agent and no default model uses.",
             || post(action_access::route_remove),
         )
     },
     Route {
         needs: Needs::Role(Role::Manage),
         rule: Some(OnlyPeople::GiveKeys),
-        takes: json::<ProfileAddAsk>(),
+        takes: json::<AgentAccessAsk>(),
         gives: json::<Did<KeyOnly>>(),
-        refuses: &[(404, "not_found"), (409, "name_taken")],
+        refuses: &[(404, "not_found"), (503, "not_ready")],
         ..Route::action(
-            "/v1/do/profile.add",
-            "profile_add",
-            "Adds a profile with no grants yet, and perhaps a route.",
-            || post(action_access::profile_add),
+            "/v1/do/agent.access.set",
+            "agent_access_set",
+            "Replaces one agent's model, grants and hosts. Only a manager may.",
+            || post(action_access::agent_access_set),
         )
     },
     Route {
         needs: Needs::Role(Role::Manage),
         rule: Some(OnlyPeople::GiveKeys),
-        takes: json::<ProfileChangeAsk>(),
+        takes: json::<DefaultModelAsk>(),
         gives: json::<Did<KeyOnly>>(),
-        refuses: &[(404, "not_found"), (409, "name_taken"), (503, "not_ready")],
-        ..Route::action(
-            "/v1/do/profile.change",
-            "profile_change",
-            "Replaces a profile's name, description, route, grants and hosts.",
-            || post(action_access::profile_change),
-        )
-    },
-    Route {
-        needs: Needs::Role(Role::Manage),
-        rule: Some(OnlyPeople::GiveKeys),
-        takes: json::<ProfileRemoveAsk>(),
-        gives: json::<Did<KeyOnly>>(),
-        refuses: &[(404, "not_found"), (409, "conflict")],
-        ..Route::action(
-            "/v1/do/profile.remove",
-            "profile_remove",
-            "Removes a profile that is not Default and that no agent uses.",
-            || post(action_access::profile_remove),
-        )
-    },
-    Route {
-        needs: Needs::Role(Role::Manage),
-        rule: Some(OnlyPeople::GiveKeys),
-        takes: json::<AgentProfileAsk>(),
-        gives: json::<Did<AgentProfileSet>>(),
         refuses: &[(404, "not_found")],
         ..Route::action(
-            "/v1/do/agent.profile.set",
-            "agent_profile_set",
-            "Gives an agent a profile. The word default clears an explicit assignment.",
-            || post(action_access::agent_profile_set),
+            "/v1/do/model.default.set",
+            "default_model_set",
+            "Sets the default model every agent uses unless it picks another. Absent is the built-in DeepSeek model.",
+            || post(action_access::default_model_set),
         )
     },
     Route {
         needs: Needs::Role(Role::Work),
         takes: json::<RunnerAsk>(),
         gives: json::<ResolvedRun>(),
-        refuses: &[(503, "not_ready"), (503, "vault_key")],
+        refuses: &[(404, "not_found"), (503, "not_ready"), (503, "vault_key")],
         ..Route::new(
             "POST",
             "/v1/ask/runner",
             "ask_runner",
-            "Says what a runner starts an agent with: its profile's route through the router, its grants and its hosts.",
+            "Says what a runner starts an agent with: its model's route through the router, its grants and its hosts.",
             || post(action_access::runner),
         )
     },
@@ -2657,11 +2632,11 @@ pub(crate) const ROUTES: &[Route] = &[
             "POST",
             "/v1/ask/launch",
             "ask_launch",
-            "Says the environment that starts a window agent with a profile, for a person or a computer login.",
+            "Says the environment that starts a window agent with its access, for a person or a computer login.",
             || post(action_access::launch),
         )
     },
-    // The router has its own door: a profile token, not a key of the server, and errors in the shape of the protocol.
+    // The router has its own door: an agent token, not a key of the server, and errors in the shape of the protocol.
     Route {
         needs: Needs::Nothing,
         takes: Holds::Other,
@@ -2670,7 +2645,7 @@ pub(crate) const ROUTES: &[Route] = &[
             "POST",
             "/router/anthropic/v1/messages",
             "router_anthropic_messages",
-            "The model router's Anthropic Messages door: a call goes to its profile's route, with the provider's key added.",
+            "The model router's Anthropic Messages door: a call goes to the agent's model, with the provider's key added.",
             || post(crate::router::anthropic_messages),
         )
     },
@@ -2682,7 +2657,7 @@ pub(crate) const ROUTES: &[Route] = &[
             "POST",
             "/router/openai/v1/chat/completions",
             "router_openai_chat",
-            "The model router's OpenAI Chat Completions door: a call goes to its profile's route, with the provider's key added.",
+            "The model router's OpenAI Chat Completions door: a call goes to the agent's model, with the provider's key added.",
             || post(crate::router::openai_chat),
         )
     },
@@ -2693,7 +2668,7 @@ pub(crate) const ROUTES: &[Route] = &[
             "GET",
             "/router/openai/v1/models",
             "router_openai_models",
-            "The model router's OpenAI models: answered from the profile's route, without calling a provider.",
+            "The model router's OpenAI models: answered from the agent's model, without calling a provider.",
             || get(crate::router::openai_models),
         )
     },

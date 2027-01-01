@@ -53,7 +53,7 @@ pub(crate) struct Workspace {
     pub(crate) turns: Turns,
     /// Where the searches of its agents wait.
     pub(crate) line: Line,
-    /// The routes, profiles, grants and use of Access. Its file is made when Access first reads it.
+    /// The routes, each agent's access and the use of Access. Its file is made when Access first reads it.
     pub(crate) settings: crate::access::Settings,
 }
 

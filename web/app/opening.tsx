@@ -20,37 +20,28 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
   const { say, tell } = useTelling();
   const newPage = useNewPage();
   const [part, setPart] = useState<SettingsPart>();
-  const [profile, setProfile] = useState<string>();
   const [isInviting, setInviting] = useState(false);
   const { part: settings, why } = useSettings(part !== undefined || isInviting);
   useEffect(() => {
     if (why === undefined) return;
     setPart(undefined);
-    setProfile(undefined);
     setInviting(false);
     tell("The settings did not come. Load the page again.");
   }, [why, tell]);
-  useCommands({ settings: () => { setProfile(undefined); setPart((now) => (now ? undefined : "look")); } });
-  // An address such as `?show=vault`, `?show=profile&profile=coder` or an address of before leads to a part of this window.
-  const shown = settingsShowOf(place.query.get("show"), place.query.get("profile"));
-  const shownPart = shown?.part;
-  const shownProfile = shown?.profile;
+  useCommands({ settings: () => setPart((now) => (now ? undefined : "look")) });
+  // An address such as `?show=vault` or an address of before leads to a part of this window.
+  const shownPart = settingsShowOf(place.query.get("show"))?.part;
   useEffect(() => {
     if (!shownPart) return;
     setPart(shownPart);
-    setProfile(shownProfile);
     go(place.path, "instead");
-  }, [shownPart, shownProfile, go, place.path]);
+  }, [shownPart, go, place.path]);
   const opening = useMemo<Opening>(() => {
     const failed = (error: unknown) => tell(whyOf(error));
     return {
-      settings: (at = "look", atProfile) => {
-        setProfile(atProfile);
-        setPart(at);
-      },
+      settings: (at = "look") => setPart(at),
       invite: () => {
         setPart(undefined);
-        setProfile(undefined);
         setInviting(true);
       },
       tab: onTab,
@@ -71,13 +62,7 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
       {children}
       {isInviting && settings && <settings.Invite onClose={() => setInviting(false)} />}
       {part && settings && (
-        <settings.Settings
-          at={part}
-          profile={profile}
-          onProfile={setProfile}
-          onChoose={(next) => { setProfile(undefined); setPart(next); }}
-          onClose={() => { setProfile(undefined); setPart(undefined); }}
-        />
+        <settings.Settings at={part} onChoose={setPart} onClose={() => setPart(undefined)} />
       )}
     </OpeningContext>
   );

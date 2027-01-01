@@ -50,9 +50,7 @@ export function SetUp({ agent, part }: { agent: string; part: string }) {
   );
 }
 
-const Where = ({ hasProfile }: { hasProfile: boolean }) => (
-  <b>{hasProfile ? "The pages that it reads are sent to the provider of its profile’s model and worked on there." : "The pages that it reads are sent to DeepSeek and worked on there."}</b>
-);
+const Where = () => <b>The pages that it reads are sent to DeepSeek and worked on there.</b>;
 const ToWindow = ({ agent }: { agent: string }) => <To to={setupAddress(agent, "window")}>Let it work in a window of my own</To>;
 
 function InSteps({ agent, setup }: { agent: string; setup: AgentSetup }) {
@@ -89,7 +87,6 @@ export function InOrder({ agent, setup, stage, onLetIn }: { agent: string; setup
   const at = ORDER.indexOf(stage);
   const step = (index: number, name: string, says: ReactNode, children: ReactNode = null): Step => ({ id: ORDER[index] ?? "", name, says, state: at > index ? "done" : at === index ? "now" : "later", children: at === index ? children : null });
   const command = commandOf(agent, location.origin + place.before);
-  const hasProfile = setup.profile !== undefined;
   return (
     <Steps
       name="Three steps"
@@ -109,15 +106,13 @@ export function InOrder({ agent, setup, stage, onLetIn }: { agent: string; setup
           1,
           "Answer there",
           at > 1
-            ? (hasProfile ? `${name} uses its profile${setup.profile_name ? ` ${setup.profile_name}` : ""}, and all walls hold.` : "The key is there, and all walls hold.")
+            ? "The key is there, and all walls hold."
             : at === 1
-              ? (hasProfile ? "Go on in Terminal. It asks a few short questions, and this page follows by itself." : "Go on in Terminal. Four short questions, and this page follows by itself.")
-              : (hasProfile ? "Its model key is in the vault. If its profile has none yet, it asks for one on that Mac, so this page never sees it." : "It asks for your key on that Mac, so this page never sees it."),
+              ? "Go on in Terminal. Four short questions, and this page follows by itself."
+              : "It asks for your key on that Mac, so this page never sees it.",
           <Handing>
             <p className="soft">
-              {hasProfile
-                ? `No model key yet? Add it in Settings → Vault first. Without one, ${name} does not work by itself.`
-                : `No key yet? Then ${name} does not work by itself, and nothing is sent to DeepSeek. When you have one, run the same command there again.`}
+              {`No key yet? Then ${name} does not work by itself, and nothing is sent to DeepSeek. When you have one, run the same command there again.`}
             </p>
             <ToWindow agent={agent} />
           </Handing>,
@@ -151,12 +146,10 @@ function Beside({ agent, setup: { beside, version } }: { agent: string; setup: A
 
 function Yes({ agent, setup }: { agent: string; setup: AgentSetup }) {
   const limit = setup.uses?.tokens_per_day ?? 0;
-  const hasProfile = setup.profile !== undefined;
   const facts: [string, ReactNode][] = [
     ["Works on", <><bdi>{setup.computer ?? "Your Mac"}</bdi>, as long as it is on</>],
-    ...(hasProfile ? [["Profile", <bdi>{setup.profile_name ?? "Default"}</bdi>] as [string, ReactNode]] : []),
-    ["Reads", <>All pages of this space. <Where hasProfile={hasProfile} /></>],
-    ["Key", hasProfile ? "In Factkeep’s vault; the runner reads it for its profile. The agent never holds it." : "On that Mac only. Factkeep does not have it"],
+    ["Reads", <>All pages of this space. <Where /></>],
+    ["Key", "On that Mac only. Factkeep does not have it"],
     ["In a day", `${tokensInWords(limit)} tokens, at most ${costOf(limit)} at the prices of ${PRICES_OF}. A round used about 2 cents in our trial`],
     ...(agent === ADMIN ? [["Comes", "At once, and then each morning at 06:00 UTC"] as [string, ReactNode]] : []),
   ];

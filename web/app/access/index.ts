@@ -2,6 +2,7 @@ import "./access.css";
 
 export { Vault } from "./vault.tsx";
 export { AddServiceDialog } from "./add-service.tsx";
-export { Models } from "./models.tsx";
-export { Profiles, ProfileDetail, ProfileMenu } from "./profiles.tsx";
-export { LaunchDialog, LaunchBody, OpenWithProfile } from "./launch.tsx";
+export { Models, RouteCard, RouteDialog } from "./models.tsx";
+export { ModelAccess } from "./model-access.tsx";
+export { LaunchDialog, LaunchBody, OpenWithAgent } from "./launch.tsx";
+export { agentModelWords } from "./lines.ts";

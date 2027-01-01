@@ -8,7 +8,7 @@ import { Dialog } from "../../design/dialog.tsx";
 import { Label } from "../../design/label.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Waiting } from "../frame/index.tsx";
-import { VAULT, MODELS, PROFILES } from "../questions.ts";
+import { VAULT, MODELS } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
 import { customAddBody, entryOfRecipe, generalAddBody, generalKinds, hostsOf, recipeAddBody, savedWords } from "./lines.ts";
@@ -57,11 +57,11 @@ export function ServiceForm({ view, only, initial, provider, onDone, onClose }: 
     setWhy("");
     try {
       if (recipe) {
-        await space.act("/v1/do/vault.add", isCustom ? customAddBody(customName, customProtocol, customBase, value) : recipeAddBody(recipe, value), [VAULT, MODELS, PROFILES]);
+        await space.act("/v1/do/vault.add", isCustom ? customAddBody(customName, customProtocol, customBase, value) : recipeAddBody(recipe, value), [VAULT, MODELS]);
         say({ says: `${recipe.name} is saved.` });
       } else {
         const body = generalAddBody(generalKind, name, value, hostsOf(hostsWords));
-        await space.act("/v1/do/vault.add", body, [VAULT, MODELS, PROFILES]);
+        await space.act("/v1/do/vault.add", body, [VAULT, MODELS]);
         say({ says: `${name.trim()} is saved.` });
       }
       setValue("");
@@ -112,8 +112,8 @@ export function ServiceForm({ view, only, initial, provider, onDone, onClose }: 
         {recipe.kind === "model"
           ? "The router adds this key to model calls; no agent ever sees it."
           : recipe.env
-            ? `A profile that grants it gets it as ${recipe.env} in the environment, or only to its tools.`
-            : "A profile that grants it gets it in the environment, or only to its tools."}
+            ? `An agent whose access grants it gets it as ${recipe.env} in the environment, or only to its tools.`
+            : "An agent whose access grants it gets it in the environment, or only to its tools."}
       </p>
       {why && <p role="alert">{why}</p>}
       <div className="access-actions">
@@ -139,8 +139,8 @@ export function ServiceForm({ view, only, initial, provider, onDone, onClose }: 
       </div>
       <p className="soft">
         {generalKind === "secret"
-          ? "A secret is hidden and never shown again. Its profile decides whether the agent reads it in its environment, or only its tools do."
-          : "A value is readable in Settings. A profile gives it to its agent in its environment, or only to its tools."}
+          ? "A secret is hidden and never shown again. An agent’s access decides whether the agent reads it in its environment, or only its tools do."
+          : "A value is readable in Settings. An agent’s access gives it to the agent in its environment, or only to its tools."}
       </p>
       {why && <p role="alert">{why}</p>}
       <div className="access-actions">

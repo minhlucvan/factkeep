@@ -181,8 +181,8 @@ impl World {
         fs::write(self.shop.settings(), settings + &entry).unwrap();
     }
 
-    /// Writes the entry of an agent whose runner.toml gives no model, model_at or key: its profile gives all of it.
-    pub fn profile_settings(&self, more: &str) {
+    /// Writes the entry of an agent whose runner.toml gives no model, model_at or key: its access gives all of it.
+    pub fn access_settings(&self, more: &str) {
         let settings = fs::read_to_string(self.shop.settings()).unwrap();
         let settings = settings.split("\n[agents.").next().unwrap().to_owned();
         let entry = format!(
@@ -314,16 +314,16 @@ fn an_agent_in_a_box_does_a_task() {
     assert_eq!(fs::read_dir(world.seat().join("walls")).unwrap().count(), 0, "a wall is left");
 }
 
-/// Scenario: agent-profiles: The runner resolves a profile at start
+/// Scenario: agent-profiles: The runner resolves an agent at start
 /// Scenario: agent-profiles: A removed grant applies at the next start
 #[test]
-fn an_agent_in_a_box_runs_with_its_profile() {
+fn an_agent_in_a_box_runs_with_its_access() {
     let world = World::new("agents/analyst", "\"me\"", "note(model_said=model(), pushed=push('410 in May'))");
     world.judge("approve");
     world.allow();
-    world.profile_settings("");
+    world.access_settings("");
 
-    // The vault, route, profile and assignment are made by a person who may manage the space.
+    // The vault, route and the agent's access are made by a person who may manage the space.
     let manager = world.shop.folder.key("acme", "people/manager", "manage").1;
     let post = |action: &str, body: Value| {
         let answer = world.shop.server.post(&manager, &format!("/v1/do/{action}"), &body);
@@ -352,27 +352,20 @@ fn an_agent_in_a_box_runs_with_its_profile() {
         .as_str()
         .unwrap()
         .to_owned();
-    let profile =
-        post("profile.add", json!({"name": "Coder", "about": "For the box", "route": route}))["key"]
-            .as_str()
-            .unwrap()
-            .to_owned();
     let change = |grants: Value| {
         let answer = world.shop.server.post(
             &manager,
-            "/v1/do/profile.change",
+            "/v1/do/agent.access.set",
             &json!({
-                "key": profile, "name": "Coder", "about": "For the box", "route": route,
+                "agent": world.agent, "model": route,
                 "grants": grants, "hosts": [],
             }),
         );
-        assert_eq!(answer.status, 200, "POST /v1/do/profile.change: {}", answer.text());
+        assert_eq!(answer.status, 200, "POST /v1/do/agent.access.set: {}", answer.text());
     };
     change(json!([{"entry": shop_db, "how": "environment"}]));
-    let assigned = post("agent.profile.set", json!({"agent": world.agent, "profile": profile}));
-    assert_eq!(assigned["profile"].as_str(), Some(profile.as_str()));
 
-    // The first start: its model call goes to the router with a profile token, which adds the provider key.
+    // The first start: its model call goes to the router with an agent token, which adds the provider key.
     world.ask();
     let (ran, said) = world.run();
     assert_eq!((&ran["answered"], &ran["failed"]), (&json!(1), &json!(0)), "{ran} {said}");
@@ -380,12 +373,12 @@ fn an_agent_in_a_box_runs_with_its_profile() {
     let env = seen.iter().find_map(|line| line["env"].as_object()).unwrap();
     assert_eq!(env.get("SHOP_DB").and_then(Value::as_str), Some("invented-shop-db"));
     let all = fs::read_to_string(world.seat().join("work/seen")).unwrap();
-    assert!(!all.contains(MODEL_KEY) && !all.contains("fkp_"), "a key reached the agent: {all}");
+    assert!(!all.contains(MODEL_KEY) && !all.contains("fka_"), "a key reached the agent: {all}");
     assert_eq!(world.seen("model_said")[0], 200);
     let head = world.model.try_recv().unwrap().to_lowercase();
     assert!(head.contains(&format!("x-api-key: {MODEL_KEY}")), "the provider got no provider key: {head}");
     assert!(head.starts_with("post /anthropic/v1/messages"), "the provider got no model call: {head}");
-    assert!(!head.contains("fkp_"), "the profile token went to the provider: {head}");
+    assert!(!head.contains("fka_"), "the agent token went to the provider: {head}");
     // The route chooses the model at the router, so the harness was not told one.
     assert!(!seen.iter().any(|line| line.get("model").is_some()), "a model was set at the harness: {seen:?}");
 

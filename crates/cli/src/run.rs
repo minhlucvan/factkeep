@@ -155,9 +155,9 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     }
 
     let Located { address, named, utc_offset, project } = locate(typed.as_deref(), &here)?;
-    if let Command::Launch { profile, show, program } = &cli.command {
+    if let Command::Launch { agent, show, program } = &cli.command {
         return Ok((
-            crate::launch::launch(profile, *show, program, &address, typed.as_deref(), &author, cli.json)?,
+            crate::launch::launch(agent, *show, program, &address, typed.as_deref(), &author, cli.json)?,
             None,
         ));
     }

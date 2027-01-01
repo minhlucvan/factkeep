@@ -57,8 +57,8 @@ pub(crate) struct VaultEntry {
     /// Only a plain value, and only for a person who may manage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
-    /// The names of the profiles that use it.
-    pub profiles: Vec<String>,
+    /// The short names of the agents that use it: through their model for a provider, or as a grant.
+    pub agents: Vec<String>,
 }
 
 /// `GET /v1/vault`: the vault as its reader may see it.
@@ -95,8 +95,10 @@ pub(crate) struct RouteView {
     pub name: String,
     pub door: String,
     pub models: Vec<RouteModelView>,
-    /// The names of the profiles that use it.
-    pub profiles: Vec<String>,
+    /// The short names of the agents whose model is this route.
+    pub agents: Vec<String>,
+    /// Whether this route is the space's default model.
+    pub default: bool,
 }
 
 /// A model provider, with what is known of its key.
@@ -114,7 +116,7 @@ pub(crate) struct ProviderView {
     pub base_url: Option<String>,
 }
 
-/// The tokens and calls of one route or profile today.
+/// The tokens and calls of one route or agent today.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub(crate) struct UsageRow {
     pub name: String,
@@ -128,7 +130,7 @@ pub(crate) struct UsageView {
     pub tokens: u64,
     pub calls: u64,
     pub by_route: Vec<UsageRow>,
-    pub by_profile: Vec<UsageRow>,
+    pub by_agent: Vec<UsageRow>,
 }
 
 /// `GET /v1/models`.
@@ -137,12 +139,15 @@ pub(crate) struct ModelsView {
     /// `local` or `server`.
     pub router: String,
     pub may_manage: bool,
+    /// The model every agent uses unless it picks another: either a named route or the built-in DeepSeek model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_model: Option<RouteView>,
     pub routes: Vec<RouteView>,
     pub providers: Vec<ProviderView>,
     pub usage: UsageView,
 }
 
-/// One service, secret or value that a profile grants.
+/// One service, secret or value that an agent's access grants.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub(crate) struct GrantView {
     pub entry: String,
@@ -155,32 +160,29 @@ pub(crate) struct GrantView {
     pub hosts: Vec<String>,
 }
 
-/// One profile, with everything that a person sees of it.
+/// `GET /v1/agent/access`: what one agent's model may use, as the Settings tab shows it.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-pub(crate) struct ProfileView {
-    pub key: String,
+pub(crate) struct AgentAccessView {
+    pub agent: String,
+    /// Its short name, such as `researcher`.
     pub name: String,
-    pub about: String,
+    pub may_manage: bool,
+    /// `default`, `none` or the key of a route.
+    pub model: String,
+    /// The route that its model resolves to, when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub route: Option<RouteView>,
+    /// Whether the route's providers all have a saved key.
+    pub key_ready: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_model: Option<RouteView>,
+    pub routes: Vec<RouteView>,
     pub grants: Vec<GrantView>,
     /// Its own hosts and those of its granted services.
     pub hosts: Vec<String>,
-    /// The agents that are given this profile.
-    pub agents: Vec<String>,
-    pub is_default: bool,
-    /// Whether the route's providers all have a saved key.
-    pub key_ready: bool,
 }
 
-/// `GET /v1/profiles`.
-#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-pub(crate) struct ProfilesView {
-    pub may_manage: bool,
-    pub profiles: Vec<ProfileView>,
-}
-
-/// The model that a run calls: the router, with a profile token and never a provider key.
+/// The model that a run calls: the router, with an agent token and never a provider key.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub(crate) struct ResolvedModel {
     pub base_url: String,
@@ -193,7 +195,7 @@ pub(crate) struct ResolvedModel {
 /// `POST /v1/ask/runner`: what the runner starts an agent with.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub(crate) struct ResolvedRun {
-    pub profile: String,
+    pub agent: String,
     pub route: String,
     pub model: ResolvedModel,
     /// The grants that go into the agent's environment.
@@ -226,10 +228,12 @@ pub(crate) struct EnvAbout {
     pub about: String,
 }
 
-/// `GET /v1/launch`: what launching this profile would give a window agent. It holds no value.
+/// `GET /v1/launch`: what launching this agent would give a window agent. It holds no value.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub(crate) struct LaunchPreview {
-    pub profile: String,
+    /// The agent's key, such as `agents/researcher`.
+    pub agent: String,
+    /// Its short name, which the command names: `researcher`.
     pub name: String,
     pub program: String,
     pub program_name: String,
@@ -244,14 +248,6 @@ pub(crate) struct LaunchPreview {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 pub(crate) struct KeyOnly {
     pub key: String,
-}
-
-/// What an agent is given now.
-#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-pub(crate) struct AgentProfileSet {
-    pub agent: String,
-    pub profile: String,
-    pub profile_name: String,
 }
 
 // Requests
@@ -308,7 +304,7 @@ pub(crate) struct RouteChangeAsk {
     pub name: String,
     pub door: String,
     pub models: Vec<RouteModelAsk>,
-    /// Yes to a new provider that the route's profiles do not have yet.
+    /// Yes to a new provider that the agents using the route do not have yet.
     #[serde(default)]
     pub allow: bool,
 }
@@ -320,18 +316,7 @@ pub(crate) struct RouteRemoveAsk {
     pub key: String,
 }
 
-/// `POST /v1/do/profile.add`.
-#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct ProfileAddAsk {
-    pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub about: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub route: Option<String>,
-}
-
-/// One grant, as a profile change names it.
+/// One grant, as an agent access change names it.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct GrantAsk {
@@ -340,43 +325,40 @@ pub(crate) struct GrantAsk {
     pub how: String,
 }
 
-/// `POST /v1/do/profile.change`: the full new state of those fields.
+/// `POST /v1/do/agent.access.set`: the full new state of an agent's model, grants and hosts.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct ProfileChangeAsk {
-    pub key: String,
-    pub name: String,
-    #[serde(default)]
-    pub about: String,
-    #[serde(default)]
-    pub route: Option<String>,
+pub(crate) struct AgentAccessAsk {
+    pub agent: Key,
+    /// `default`, `none` or the key of a route.
+    pub model: String,
     #[serde(default)]
     pub grants: Vec<GrantAsk>,
     #[serde(default)]
     pub hosts: Vec<String>,
 }
 
-/// `POST /v1/do/profile.remove`.
+/// `POST /v1/do/model.default.set`: the route every agent uses unless it picks another. Absent or `null` means the
+/// built-in DeepSeek · deepseek-flash.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct ProfileRemoveAsk {
-    pub key: String,
+pub(crate) struct DefaultModelAsk {
+    #[serde(default)]
+    pub route: Option<String>,
 }
 
-/// `POST /v1/do/agent.profile.set`.
+/// `GET /v1/agent/access?agent=KEY`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct AgentProfileAsk {
+pub(crate) struct AgentAccessQuery {
     pub agent: Key,
-    /// A profile's key, or `default` to clear an assignment.
-    pub profile: String,
 }
 
 /// `GET /v1/launch`.
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LaunchAsk {
-    pub profile: String,
+    pub agent: Key,
     pub program: String,
 }
 
@@ -391,6 +373,6 @@ pub(crate) struct RunnerAsk {
 #[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LaunchPostAsk {
-    pub profile: String,
+    pub agent: Key,
     pub program: String,
 }

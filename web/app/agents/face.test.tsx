@@ -41,18 +41,16 @@ test("a page in the space of an agent looks like a page, and only the agent like
   expect(lookOf("agents/keeper/notes", { icon: undefined } as never).sign).not.toBe("agent");
 });
 
-// Scenario: agent-profiles: The agent page shows its profile
-test("an agent's properties name its profile and its route, and the Settings tab leaves that row to the way that changes it", () => {
+// Scenario: agent-profiles: The agent page shows its model and access
+test("an agent’s properties name its program and its model, and the Settings tab leaves the model row to the section that changes it", () => {
   const seat = { place: "writes" as const, window: true, tools: {} };
-  const props = propertiesOf(
-    { seat, program: "claude-code", profile: "coder", profile_name: "Coder" },
-    { name: "Coder", route: { key: "smart", name: "Smart", door: "anthropic", models: [], profiles: [] } },
-  );
-  const row = props.find((one) => one.id === "profile");
+  const props = propertiesOf({ seat, program: "claude-code" }, "Fast");
+  expect(props.find((one) => one.id === "with")).toBeDefined();
+  const row = props.find((one) => one.id === "model");
   expect(row).toBeDefined();
   const html = renderToStaticMarkup(<span>{row?.value}</span>);
-  expect(html).toContain("Coder");
-  expect(html).toContain("Smart");
-  expect(propertiesOf({ seat, profile: "coder", profile_name: "Coder" }, null).some((one) => one.id === "profile")).toBe(false);
-  expect(propertiesOf({ seat, profile: "coder", profile_name: "Coder" }).find((one) => one.id === "profile")).toBeDefined();
+  expect(html).toContain("Fast");
+  expect(html.toLowerCase()).not.toContain("profile");
+  expect(propertiesOf({ seat, program: "claude-code" }, null).some((one) => one.id === "model")).toBe(false);
+  expect(propertiesOf({ seat, program: "claude-code" }, undefined).some((one) => one.id === "model")).toBe(false);
 });

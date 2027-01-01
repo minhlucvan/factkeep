@@ -200,7 +200,7 @@ pub fn client(
 
 /// A client for a door that only a person's own key or the login of their computer may open, never an agent's key.
 ///
-/// The doors that resolve a profile or a launch are such doors. A key in `FACTKEEP_KEY` counts only for the store that it
+/// The doors that resolve an agent's access or a launch are such doors. A key in `FACTKEEP_KEY` counts only for the store that it
 /// names, as everywhere else.
 pub fn vault_client(address: &str, typed: Option<&str>, instance: &str) -> Result<Client, Problem> {
     let logins = Logins::read()?;
@@ -228,7 +228,7 @@ pub fn vault_client(address: &str, typed: Option<&str>, instance: &str) -> Resul
     Client::new(address, &key, instance, None).map_err(Error::Address).map_err(Problem::from)
 }
 
-/// The login of this computer for a server, for the doors that resolve a profile. It is always the login of a person's
+/// The login of this computer for a server, for the doors that resolve an agent's access. It is always the login of a person's
 /// computer, never the key of an agent.
 pub fn computer_client(address: &str, instance: &str) -> Result<Client, Problem> {
     let logins = Logins::read()?;

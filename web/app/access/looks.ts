@@ -47,7 +47,7 @@ export function grantLook(grant: Pick<GrantView, "kind">): Mark {
   return { sign: "text", tone: "grey" };
 }
 
-/** The sign of a program in a window, for the button that opens it with a profile. */
+/** The sign of a program in a window, for the button that opens it with an agent. */
 export const LAUNCH_LOOKS = {
   claude: { name: "Claude Code", sign: "prompt", tone: "orange" },
   codex: { name: "Codex", sign: "brackets", tone: "grey" },

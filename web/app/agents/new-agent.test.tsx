@@ -15,13 +15,6 @@ const drawn = ({ admin, words = "", role = "manage" }: Said, what: ReactNode): s
     "/v1/team/agents {}": { agents },
     "/v1/members {}": { members: [] },
     "/api/agents": { agents: [] },
-    "/v1/profiles": {
-      may_manage: role === "manage",
-      profiles: [
-        { key: "default", name: "Default", about: "A model only.", grants: [], hosts: [], agents: [], is_default: true, key_ready: true },
-        { key: "coder", name: "Coder", about: "Code and GitHub.", grants: [], hosts: [], agents: [], is_default: false, key_ready: true },
-      ],
-    },
   };
   const offers = { offers: ["admin", "researcher", "writer"].map((name) => ({ name, about: "", handbook: "", writes: true })), plugins: [] };
   const read = (question: string) => ({ state: "fresh", answer: { value: values[question] ?? (question.includes("offer") ? offers : { members: [], agents }) } });
@@ -85,13 +78,10 @@ test("whoever only reads gets no page to fill in", () => {
   expect(drawn({ role: "read" }, page)).not.toContain("textarea");
 });
 
-// Scenario: agent-profiles: A new agent gets Default
-test("a new agent is given Default, and only a manager may pick another profile", () => {
+test("a new agent has no Profile field: its access is chosen on its own Settings after it comes in", () => {
   const manage = drawn({}, page);
-  expect(manage).toContain("Profile");
-  expect(manage).toContain("Default");
-  expect(manage).toContain('aria-label="Profile: Default"');
+  expect(manage).not.toContain("Profile");
+  expect(manage).toContain("With: Claude Code");
   const work = drawn({ role: "work" }, page);
-  expect(work).toContain("Default");
-  expect(work).not.toContain('aria-label="Profile: Default"');
+  expect(work).not.toContain("Profile");
 });

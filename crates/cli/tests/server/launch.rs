@@ -1,4 +1,4 @@
-//! `factkeep launch` with a real server, a profile and a fake Claude Code or Codex. The fake program writes its
+//! `factkeep launch` with a real server, an agent and a fake Claude Code or Codex. The fake program writes its
 //! environment and its words into a file of its own, so nothing of a secret is ever in the command.
 
 use std::collections::BTreeMap;
@@ -20,9 +20,9 @@ pub const SHOP_DB: &str = "invented-shop-db";
 pub const SHOP_BASE_URL: &str = "shop.example";
 pub const TOOL_ONLY: &str = "invented-tool-only";
 
-/// The keys of what a profile was given, for a test to look for.
+/// The keys of what an agent was given, for a test to look for.
 pub struct Seeded {
-    pub profile: String,
+    pub agent: String,
     pub route: String,
 }
 
@@ -30,9 +30,9 @@ fn post(space: &Space, path: &str, body: &Value) -> Value {
     space.server.post(&space.key, path, body).is(200).json()
 }
 
-/// Makes a vault, a route, a profile with grants and assigns it to an agent. The model is DeepSeek for an Anthropic
-/// route and OpenAI for an OpenAI route.
-pub fn seed_profile(space: &Space, agent: &str, door: &str) -> Seeded {
+/// Makes a vault, a route and an agent with grants. The model is DeepSeek for an Anthropic route and OpenAI for an
+/// OpenAI route. An empty agent makes the route the default model.
+pub fn seed_access(space: &Space, agent: &str, door: &str) -> Seeded {
     let (recipe, key, route_name, model_name) = if door == "openai" {
         ("openai", OPENAI_PROVIDER_KEY, "Codex", "gpt-5")
     } else {
@@ -78,42 +78,34 @@ pub fn seed_profile(space: &Space, agent: &str, door: &str) -> Seeded {
         .as_str()
         .unwrap()
         .to_owned();
-    let profile = post(
-        space,
-        "/v1/do/profile.add",
-        &json!({"name": "Coder", "about": "For code", "route": route}),
-    )["key"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    post(
-        space,
-        "/v1/do/profile.change",
-        &json!({
-            "key": profile,
-            "name": "Coder",
-            "about": "For code",
-            "route": route,
-            "grants": [
-                {"entry": github, "how": "environment"},
-                {"entry": secret, "how": "environment"},
-                {"entry": value, "how": "environment"},
-                {"entry": tools, "how": "tools"},
-            ],
-            "hosts": [],
-        }),
-    );
-    if !agent.is_empty() {
-        post(space, "/v1/do/agent.profile.set", &json!({"agent": agent, "profile": profile}));
+    if agent.is_empty() {
+        post(space, "/v1/do/model.default.set", &json!({"route": route}));
+    } else {
+        post(
+            space,
+            "/v1/do/agent.access.set",
+            &json!({
+                "agent": agent,
+                "model": route,
+                "grants": [
+                    {"entry": github, "how": "environment"},
+                    {"entry": secret, "how": "environment"},
+                    {"entry": value, "how": "environment"},
+                    {"entry": tools, "how": "tools"},
+                ],
+                "hosts": [],
+            }),
+        );
     }
-    Seeded { profile, route }
+    Seeded { agent: agent.to_owned(), route }
 }
 
 fn all_values(env: &BTreeMap<String, String>) -> String {
     env.values().cloned().collect::<Vec<_>>().join("\n")
 }
 
-/// A space with a profile, a computer logged in to it and fake programs that record what they get.
+/// A space with an admin whose model and access are set, a computer logged in to it and fake programs that record what
+/// they get.
 pub struct World {
     pub space: Space,
     pub someone: Someone,
@@ -125,7 +117,7 @@ impl World {
     pub fn new(program: &str) -> Self {
         let (space, someone) = begun();
         let door = if program == "codex" { "openai" } else { "anthropic" };
-        let _ = seed_profile(&space, "agents/admin", door);
+        let _ = seed_access(&space, "agents/admin", door);
         let tools = tempfile::tempdir().unwrap();
         let bin = tools.path().join("bin");
         fs::create_dir(&bin).unwrap();
@@ -179,9 +171,9 @@ impl World {
     }
 }
 
-/// Scenario: agent-profiles: A window launch env carries the profile key, not the provider key
+/// Scenario: agent-profiles: A window launch env carries the agent token, not the provider key
 #[test]
-fn a_window_launch_gets_the_profile_key_and_the_grants() {
+fn a_window_launch_gets_the_agent_token_and_the_grants() {
     let world = World::new("claude");
     // A key of the person in the shell still opens the launch; no Factkeep variable reaches the program.
     let person = world.space.key.clone();
@@ -190,15 +182,15 @@ fn a_window_launch_gets_the_profile_key_and_the_grants() {
         .with("ANTHROPIC_BASE_URL", "https://old.example")
         .with("DEEPSEEK_KEY", "invented-inherited-deepseek")
         .with("FACTKEEP_KEY", &person);
-    let output = world.run(&["launch", "coder", "--", "claude"]);
+    let output = world.run(&["launch", "admin", "--", "claude"]);
     assert!(output.status.success(), "{}", err(&output));
     let (words, env) = world.seen().expect("the program did not start");
     assert!(words.is_empty(), "the program got words of ours: {words:?}");
     let base = env.get("ANTHROPIC_BASE_URL").expect("no base url");
     assert!(base.starts_with(&format!("http://{}", world.space.server.address)), "{base}");
     assert!(base.ends_with("/router/anthropic"), "{base}");
-    let token = env.get("ANTHROPIC_AUTH_TOKEN").expect("no profile key");
-    assert!(token.starts_with("fkp_"), "not a profile key: {token}");
+    let token = env.get("ANTHROPIC_AUTH_TOKEN").expect("no agent token");
+    assert!(token.starts_with("fka_"), "not an agent token: {token}");
     assert_ne!(token, PROVIDER_KEY);
     assert_eq!(env.get("GITHUB_TOKEN").map(String::as_str), Some(GITHUB_TOKEN));
     assert_eq!(env.get("SHOP_DB").map(String::as_str), Some(SHOP_DB));
@@ -215,9 +207,10 @@ fn a_window_launch_gets_the_profile_key_and_the_grants() {
     let all = all_values(&env);
     assert!(!all.contains(PROVIDER_KEY), "the provider key reached the program");
     assert!(!all.contains("invented-inherited-model-key"));
-    world.no_value_in(&output, &[PROVIDER_KEY, "fkp_"]);
-    // The command carries no secret, and no key is in the runner's settings or boxes.
+    world.no_value_in(&output, &[PROVIDER_KEY, "fka_"]);
+    // The command carries no secret, and no profile is named in what it prints.
     assert!(!format!("{:?}", output).contains(PROVIDER_KEY));
+    assert!(!format!("{}{}", text(&output), err(&output)).to_lowercase().contains("profile"));
 }
 
 /// Scenario: agent-profiles: A preview has no values
@@ -225,14 +218,14 @@ fn a_window_launch_gets_the_profile_key_and_the_grants() {
 #[test]
 fn a_preview_has_names_the_command_and_the_warning_and_no_values() {
     let world = World::new("claude");
-    let output = world.run(&["launch", "--show", "--json", "coder", "--", "claude"]);
+    let output = world.run(&["launch", "--show", "--json", "admin", "--", "claude"]);
     assert!(output.status.success(), "{}", err(&output));
     let shown = text(&output);
     let preview: Value = serde_json::from_str(&shown).expect("no preview JSON");
-    assert_eq!(preview["profile"], "coder");
-    assert_eq!(preview["name"], "Coder");
+    assert_eq!(preview["agent"], "agents/admin");
+    assert_eq!(preview["name"], "admin");
     assert_eq!(preview["program"], "claude");
-    assert_eq!(preview["command"], "factkeep launch coder -- claude");
+    assert_eq!(preview["command"], "factkeep launch admin -- claude");
     let names: Vec<&str> =
         preview["env"].as_array().unwrap().iter().filter_map(|one| one["name"].as_str()).collect();
     for name in ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "GITHUB_TOKEN", "SHOP_DB", "SHOP_BASE_URL"] {
@@ -242,42 +235,45 @@ fn a_preview_has_names_the_command_and_the_warning_and_no_values() {
     assert!(why.contains("outside Factkeep's wall"), "{why}");
     assert!(why.contains("Provider keys stay in Factkeep"), "{why}");
     assert_eq!(preview["may_open"], false);
-    for value in [PROVIDER_KEY, GITHUB_TOKEN, SHOP_DB, SHOP_BASE_URL, TOOL_ONLY, "fkp_"] {
+    for value in [PROVIDER_KEY, GITHUB_TOKEN, SHOP_DB, SHOP_BASE_URL, TOOL_ONLY, "fka_"] {
         assert!(!shown.contains(value), "`{value}` is in the preview: {shown}");
     }
+    assert!(!shown.to_lowercase().contains("profile"), "a profile is named: {shown}");
     assert!(world.seen().is_none(), "--show started the program");
     // The same for a person who reads it as words.
-    let output = world.run(&["launch", "--show", "coder", "--", "claude"]);
+    let output = world.run(&["launch", "--show", "admin", "--", "claude"]);
     assert!(output.status.success(), "{}", err(&output));
     let shown = text(&output);
     for part in [
-        "Coder",
+        "admin",
+        "agents/admin",
         "ANTHROPIC_BASE_URL",
         "ANTHROPIC_AUTH_TOKEN",
         "GITHUB_TOKEN",
         "SHOP_DB",
-        "factkeep launch coder -- claude",
+        "factkeep launch admin -- claude",
         "outside Factkeep's wall",
     ] {
         assert!(shown.contains(part), "no `{part}`: {shown}");
     }
-    for value in [PROVIDER_KEY, GITHUB_TOKEN, SHOP_DB, SHOP_BASE_URL, TOOL_ONLY, "fkp_"] {
+    for value in [PROVIDER_KEY, GITHUB_TOKEN, SHOP_DB, SHOP_BASE_URL, TOOL_ONLY, "fka_"] {
         assert!(!shown.contains(value), "`{value}` is in the preview: {shown}");
     }
+    assert!(!shown.to_lowercase().contains("profile"), "a profile is named: {shown}");
     assert!(world.seen().is_none(), "--show started the program");
 }
 
-/// Scenario: agent-profiles: A window launch env carries the profile key, not the provider key
+/// Scenario: agent-profiles: A window launch env carries the agent token, not the provider key
 #[test]
 fn codex_gets_the_openai_door() {
     let world = World::new("codex").with("OPENAI_API_KEY", "invented-inherited-openai");
-    let output = world.run(&["launch", "coder", "--", "codex"]);
+    let output = world.run(&["launch", "admin", "--", "codex"]);
     assert!(output.status.success(), "{}", err(&output));
     let (_words, env) = world.seen().expect("the program did not start");
     let base = env.get("OPENAI_BASE_URL").expect("no base url");
     assert!(base.ends_with("/router/openai/v1"), "{base}");
-    let token = env.get("OPENAI_API_KEY").expect("no profile key");
-    assert!(token.starts_with("fkp_"), "not a profile key: {token}");
+    let token = env.get("OPENAI_API_KEY").expect("no agent token");
+    assert!(token.starts_with("fka_"), "not an agent token: {token}");
     assert_ne!(token, OPENAI_PROVIDER_KEY);
     assert_eq!(env.get("ANTHROPIC_BASE_URL"), None);
     assert_eq!(env.get("ANTHROPIC_AUTH_TOKEN"), None);
@@ -292,7 +288,7 @@ fn launch_refuses_an_agent_who_runs_it_or_an_agent_key() {
     // An agent's window has these in its environment.
     let agent = world
         .someone
-        .command(&world.someone.work, &["--store", &world.address, "launch", "coder", "--", "claude"])
+        .command(&world.someone.work, &["--store", &world.address, "launch", "admin", "--", "claude"])
         .env("FACTKEEP_AGENT", "agents/admin")
         .output()
         .unwrap();
@@ -309,7 +305,7 @@ fn launch_refuses_an_agent_who_runs_it_or_an_agent_key() {
     let agent_key = made["secret"].as_str().expect("no agent key");
     let keyed = world
         .someone
-        .command(&world.someone.work, &["--store", &world.address, "launch", "coder", "--", "claude"])
+        .command(&world.someone.work, &["--store", &world.address, "launch", "admin", "--", "claude"])
         .env("FACTKEEP_KEY", agent_key)
         .output()
         .unwrap();
@@ -323,11 +319,11 @@ fn launch_refuses_an_agent_who_runs_it_or_an_agent_key() {
 fn a_program_is_claude_or_codex_and_json_needs_show() {
     let world = World::new("claude");
     for bad in ["sh", "/bin/sh", "/bin/claude-other"] {
-        let output = world.run(&["launch", "coder", "--", bad]);
+        let output = world.run(&["launch", "admin", "--", bad]);
         assert_eq!(output.status.code(), Some(2), "{bad}");
         assert!(err(&output).contains("claude") && err(&output).contains("codex"), "{}", err(&output));
     }
-    let output = world.run(&["launch", "coder", "--json", "--", "claude"]);
+    let output = world.run(&["launch", "admin", "--json", "--", "claude"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(err(&output).contains("needs `--show`"), "{}", err(&output));
     assert!(world.seen().is_none());
@@ -337,7 +333,7 @@ fn a_program_is_claude_or_codex_and_json_needs_show() {
 fn a_launch_needs_a_server() {
     let (_space, someone) = begun();
     let output = someone
-        .command(&someone.work, &["--store", "memory://", "launch", "coder", "--", "claude"])
+        .command(&someone.work, &["--store", "memory://", "launch", "admin", "--", "claude"])
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2), "{}", err(&output));

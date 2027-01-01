@@ -204,8 +204,8 @@ fn parse(file: &Path, text: &str) -> Result<Rules, Error> {
         let legacy = [agent.model.is_some(), agent.model_at.is_some(), agent.key.is_some()];
         if legacy.iter().any(|one| *one) && !legacy.iter().all(|one| *one) {
             return Err(wrong(
-                "write `model`, `model_at` and `key` together, or leave all three out so that the agent's profile \
-                 gives its model"
+                "write `model`, `model_at` and `key` together, or leave all three out so that the agent's model \
+                 in Factkeep gives its model"
                     .into(),
             ));
         }
@@ -338,7 +338,7 @@ pub fn set_up(file: &Path, me: &Me, new: &SetUp<'_>) -> Result<Rules, Problem> {
     let quoted = |text: &str| serde_json::Value::from(text).to_string();
     if new.key.is_some() != (new.model.is_some() && new.model_at.is_some()) {
         return Err(Error::Invalid(
-            "the settings need `key`, `model` and `model_at` together, or none of them for a profile".into(),
+            "the settings need `key`, `model` and `model_at` together, or none of them for an agent's model".into(),
         )
         .into());
     }
@@ -357,7 +357,7 @@ pub fn set_up(file: &Path, me: &Me, new: &SetUp<'_>) -> Result<Rules, Problem> {
         let env = format!("{{ {name} = {} }}", quoted(value));
         text = set(&text, &head, "env", &env);
     } else if let (Some(old_harness), Some(old_key)) = (old_harness.as_ref(), old_key.as_deref()) {
-        // A profile replaces the model key in env, so that no key stays in an older file.
+        // An agent's model replaces the model key in env, so that no key stays in an older file.
         let old_head = format!("[bundles.\"{old_harness}\"]");
         let entries =
             before.as_ref().and_then(|before| before.bundles.get(old_harness)).map(|allowed| &allowed.env);
@@ -825,9 +825,9 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), odd);
     }
 
-    /// Scenario: agent-profiles: Setup asks no key with a profile
+    /// Scenario: agent-profiles: Setup asks no key with a model route
     #[test]
-    fn a_profile_setup_removes_the_key_and_the_model_of_an_older_file() {
+    fn an_agent_model_setup_removes_the_key_and_the_model_of_an_older_file() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("runner.toml");
         let me = Me {
@@ -858,8 +858,8 @@ mod tests {
             Hash::of(b"2")
         );
         std::fs::write(&file, with_more).unwrap();
-        let profile = SetUp { key: None, model: None, model_at: None, tokens_per_day: 9, ..legacy };
-        let now = super::set_up(&file, &me, &profile).unwrap();
+        let model_set = SetUp { key: None, model: None, model_at: None, tokens_per_day: 9, ..legacy };
+        let now = super::set_up(&file, &me, &model_set).unwrap();
         let text = std::fs::read_to_string(&file).unwrap();
         for gone in ["DEEPSEEK_KEY", "model_at", "model ="] {
             assert!(!text.contains(gone), "{gone} stayed: {text}");

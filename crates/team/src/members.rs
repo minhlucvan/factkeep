@@ -170,8 +170,6 @@ impl<S: Store> Team<S> {
             job: book.job,
             look: Face::default(),
             program: None,
-            profile: None,
-            profile_name: None,
             stands,
             decided: member.map(|(version, _)| version),
             trial,

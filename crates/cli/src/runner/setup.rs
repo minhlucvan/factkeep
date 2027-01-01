@@ -18,7 +18,7 @@ use serde_json::json;
 
 use super::agent::counted_as;
 use super::harness::{Harnessed, box_of, uses};
-use super::profile;
+use super::access;
 use super::rules::{self, Rules, SetUp, key_here};
 use super::wall;
 use crate::problem::Problem;
@@ -98,12 +98,12 @@ pub fn run(
     let bundles = bundles(&office, agent, brought)?;
     say(&format!("{} is in.\n", computer.map_or_else(|| "This Mac".into(), visible)));
 
-    // A profile with a route asks no key. Without one, and on a server that has no such profile, the older path stays.
-    let profile_run = profile::resolve(&me.store, agent, &settings::new_instance("setup"))
+    // An agent with a model route asks no key. Without one, and on a server that has no such route, the older path stays.
+    let agent_run = access::resolve(&me.store, agent, &settings::new_instance("setup"))
         .ok()
         .filter(|run| run.model.door.eq_ignore_ascii_case("anthropic"));
     let window = format!("{name} can work in a window of your own: the app shows how.\n");
-    match &profile_run {
+    match &agent_run {
         Some(run) => say(&format!(
             "\nThe pages that {name} reads are sent to the models of the route `{}` (first `{}`) and worked on there.\n\
              Is that all right for this space? ",
@@ -136,7 +136,7 @@ pub fn run(
     }
     say("The harness is here.\n");
 
-    let key = match &profile_run {
+    let key = match &agent_run {
         Some(_) => None,
         None => Some(match key_here(old.as_ref(), &bundles[0].0, KEY) {
             Some(key) => {
@@ -166,7 +166,7 @@ pub fn run(
             }
         }),
     };
-    let limit = limit(name, profile_run.is_none())?;
+    let limit = limit(name, agent_run.is_none())?;
 
     // An agent gets its login only after a person said yes to its handbook. The server sees to that.
     login::agent(agent, None, Some(&address), None, &desktop.here, author, false)?;
@@ -190,9 +190,9 @@ pub fn run(
     say("All walls hold.\n");
     let runner = runs_as(rules.agents.keys(), agent);
     let started = start(&programs.launchctl, &address, &runner, file)?;
-    let used = match &profile_run {
+    let used = match &agent_run {
         Some(run) => {
-            format!("\n{name} works with the profile `{}` and the route `{}`.\n", run.profile, run.route)
+            format!("\n{name} works with the agent `{}` and the route `{}`.\n", run.agent, run.route)
         }
         None => String::new(),
     };
@@ -200,8 +200,8 @@ pub fn run(
         "\nThis Mac is ready. Say yes to {name} in the app.\nIt works as long as this Mac is on.\n{used}\n{started}\n"
     );
     let mut answer = json!({"agent": agent, "ready": true, "tokens_per_day": limit});
-    if let Some(run) = &profile_run {
-        answer["profile"] = json!(run.profile);
+    if let Some(run) = &agent_run {
+        answer["agent"] = json!(run.agent);
         answer["route"] = json!(run.route);
     }
     Ok(Said::new(text, answer))

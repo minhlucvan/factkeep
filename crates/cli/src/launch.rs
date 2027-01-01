@@ -1,7 +1,7 @@
-//! Opens Claude Code or Codex with the environment of a profile, in this terminal.
+//! Opens Claude Code or Codex with an agent's environment, in this terminal.
 //!
-//! The command carries no secret: the server resolves the profile with this computer's login, and the program gets the
-//! router and its environment only in its own environment, never in its words.
+//! The command carries no secret: the server resolves the agent's access with this computer's login, and the program
+//! gets the router and the agent's grants only in its own environment, never in its words.
 
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
@@ -25,7 +25,7 @@ const OUTSIDE_WALL: &str = "runs outside Factkeep's wall: it can read these envi
 /// `GET /v1/launch`: the names and the command, never a value.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LaunchPreview {
-    pub profile: String,
+    pub agent: String,
     pub name: String,
     pub program: String,
     pub program_name: String,
@@ -52,7 +52,7 @@ pub struct LaunchedEnv {
     pub value: String,
 }
 
-/// `POST /v1/ask/launch`: the full environment for the program, with its model variables and the profile's grants.
+/// `POST /v1/ask/launch`: the full environment for the program, with its model variables and the agent's grants.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 struct ResolvedLaunch {
     #[serde(default)]
@@ -65,12 +65,17 @@ fn usage(why: &str) -> Problem {
     Problem::new("usage", why)
 }
 
-/// A profile key is a slug: lowercase letters, digits and `-`. The same shape as the server's.
-fn profile_problem(profile: &str) -> Option<String> {
+/// The key of an agent, from the name that a person writes: `researcher` or `agents/researcher`.
+fn agent_key_of(word: &str) -> Result<String, Problem> {
+    let short = word.strip_prefix("agents/").unwrap_or(word);
     let is_first = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
     let is_part = |c: char| is_first(c) || c == '-';
-    (!(1..=60).contains(&profile.len()) || !profile.starts_with(is_first) || !profile.chars().all(is_part))
-        .then(|| format!("`{profile}` is no profile key: use its lowercase key, such as `coder`"))
+    if !(1..=60).contains(&short.len()) || !short.starts_with(is_first) || !short.chars().all(is_part) {
+        return Err(usage(&format!(
+            "`{word}` is no agent name: use its lowercase name, such as `researcher`"
+        )));
+    }
+    Ok(format!("agents/{short}"))
 }
 
 /// Starts `claude` or `codex`, or a whole path to a file of that name. Says which program the server shall prepare, the
@@ -94,7 +99,7 @@ fn program_of(words: &[String]) -> Result<(String, String, Vec<String>), Problem
     Ok((name, executable, words[1..].to_vec()))
 }
 
-/// Whether an inherited variable is one that the profile's model or Factkeep replaces, and that the program must not
+/// Whether an inherited variable is one that the agent's model or Factkeep replaces, and that the program must not
 /// keep from the shell that started it.
 fn scrubbed(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
@@ -149,7 +154,7 @@ fn with_loopback(current: &[OsString]) -> OsString {
     OsString::from(parts.join(","))
 }
 
-/// The environment of the program: the shell's own without the model and Factkeep variables, plus the profile's own,
+/// The environment of the program: the shell's own without the model and Factkeep variables, plus the agent's own,
 /// with loopback in `NO_PROXY`.
 pub fn child_env(inherited: &[(OsString, OsString)], given: &[LaunchedEnv]) -> Vec<(OsString, OsString)> {
     let mut env: Vec<(OsString, OsString)> = inherited
@@ -169,7 +174,7 @@ pub fn child_env(inherited: &[(OsString, OsString)], given: &[LaunchedEnv]) -> V
 }
 
 fn preview_said(preview: &LaunchPreview) -> Said {
-    let mut text = format!("{} with {} ({})\n", preview.program_name, preview.name, preview.profile);
+    let mut text = format!("{} for {} ({})\n", preview.program_name, preview.name, preview.agent);
     if !preview.env.is_empty() {
         text += "\nEnvironment:\n";
         for entry in &preview.env {
@@ -185,7 +190,7 @@ fn preview_said(preview: &LaunchPreview) -> Said {
 /// Does what `factkeep launch` asks. `--show` reads only the preview; otherwise the program takes the place of this
 /// process on a Unix computer.
 pub fn launch(
-    profile: &str,
+    agent_word: &str,
     show: bool,
     words: &[String],
     address: &Address,
@@ -200,31 +205,30 @@ pub fn launch(
     {
         return Err(Problem::new(
             "forbidden",
-            "only a person opens a window with a profile: an agent cannot run `factkeep launch`",
+            "only a person opens a window with an agent: an agent cannot run `factkeep launch`",
         ));
     }
     if json && !show {
         return Err(usage("`--json` with `launch` needs `--show`: the program has an output of its own"));
     }
-    if let Some(problem) = profile_problem(profile) {
-        return Err(usage(&problem));
-    }
+    let agent = agent_key_of(agent_word)?;
     let (program, executable, rest) = program_of(words)?;
     let Address::Remote(server) = address else {
         return Err(Problem::new(
             "address",
-            "a profile lives on a Factkeep server: `factkeep launch` needs one, and this store is on a disk",
+            "an agent lives on a Factkeep server: `factkeep launch` needs one, and this store is on a disk",
         ));
     };
     let instance = settings::new_instance("launch");
     let client = locate::vault_client(server, typed, &instance)?;
     if show {
-        let preview: LaunchPreview =
-            client.get(&format!("/v1/launch?profile={profile}&program={program}")).map_err(Problem::from)?;
+        let preview: LaunchPreview = client
+            .get(&format!("/v1/launch?agent={agent}&program={program}"))
+            .map_err(Problem::from)?;
         return Ok(preview_said(&preview));
     }
     let resolved: ResolvedLaunch = client
-        .ask("/v1/ask/launch", &serde_json::json!({"profile": profile, "program": program}))
+        .ask("/v1/ask/launch", &serde_json::json!({"agent": agent, "program": program}))
         .map_err(Problem::from)?;
     let name = if program == "codex" { "Codex" } else { "Claude Code" };
     let warning = resolved.warning.clone().unwrap_or_else(|| format!("{name} {OUTSIDE_WALL}"));
@@ -271,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn inherited_model_and_factkeep_variables_are_removed_and_the_profile_wins() {
+    fn inherited_model_and_factkeep_variables_are_removed_and_the_agent_wins() {
         let inherited = vec![
             pair("PATH", "/bin"),
             pair("HOME", "/invented"),
@@ -293,8 +297,8 @@ mod tests {
                 name: "ANTHROPIC_BASE_URL".into(),
                 value: "http://127.0.0.1:4720/router/anthropic".into(),
             },
-            LaunchedEnv { name: "ANTHROPIC_AUTH_TOKEN".into(), value: "fkp_token".into() },
-            LaunchedEnv { name: "SHOP_DB".into(), value: "from-profile".into() },
+            LaunchedEnv { name: "ANTHROPIC_AUTH_TOKEN".into(), value: "fka_token".into() },
+            LaunchedEnv { name: "SHOP_DB".into(), value: "from-agent".into() },
         ];
         let env = child_env(&inherited, &given);
         for gone in [
@@ -314,8 +318,8 @@ mod tests {
             value_of(&env, "ANTHROPIC_BASE_URL").as_deref(),
             Some("http://127.0.0.1:4720/router/anthropic")
         );
-        assert_eq!(value_of(&env, "ANTHROPIC_AUTH_TOKEN").as_deref(), Some("fkp_token"));
-        assert_eq!(value_of(&env, "SHOP_DB").as_deref(), Some("from-profile"));
+        assert_eq!(value_of(&env, "ANTHROPIC_AUTH_TOKEN").as_deref(), Some("fka_token"));
+        assert_eq!(value_of(&env, "SHOP_DB").as_deref(), Some("from-agent"));
         assert_eq!(value_of(&env, "KEEP_ME").as_deref(), Some("yes"));
         assert_eq!(value_of(&env, "PATH").as_deref(), Some("/bin"));
         assert_eq!(value_of(&env, "NO_PROXY").as_deref(), Some("127.0.0.1,localhost"));
@@ -352,12 +356,12 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_key_is_a_slug() {
-        assert_eq!(profile_problem("coder"), None);
-        assert_eq!(profile_problem("default"), None);
-        assert_eq!(profile_problem("coder-2"), None);
-        for bad in ["", "Coder", "co der", "-coder", "coder_"] {
-            assert!(profile_problem(bad).is_some(), "{bad}");
+    fn an_agent_name_is_a_slug_and_its_key_has_the_folder() {
+        assert_eq!(agent_key_of("coder").unwrap(), "agents/coder");
+        assert_eq!(agent_key_of("agents/coder").unwrap(), "agents/coder");
+        assert_eq!(agent_key_of("coder-2").unwrap(), "agents/coder-2");
+        for bad in ["", "Coder", "co der", "-coder", "coder_", "agents/"] {
+            assert!(agent_key_of(bad).is_err(), "{bad}");
         }
     }
 
@@ -366,38 +370,39 @@ mod tests {
     #[test]
     fn the_preview_text_has_names_and_no_values() {
         let preview = LaunchPreview {
-            profile: "coder".into(),
-            name: "Coder".into(),
+            agent: "agents/researcher".into(),
+            name: "researcher".into(),
             program: "claude".into(),
             program_name: "Claude Code".into(),
-            command: "factkeep launch coder -- claude".into(),
+            command: "factkeep launch researcher -- claude".into(),
             env: vec![
-                PreviewEnv { name: "ANTHROPIC_BASE_URL".into(), about: "Factkeep's router".into() },
-                PreviewEnv { name: "ANTHROPIC_AUTH_TOKEN".into(), about: "a profile key".into() },
+                PreviewEnv { name: "ANTHROPIC_BASE_URL".into(), about: "The Factkeep router for this agent".into() },
+                PreviewEnv { name: "ANTHROPIC_AUTH_TOKEN".into(), about: "A key for this agent, not a provider key".into() },
                 PreviewEnv { name: "GITHUB_TOKEN".into(), about: "GitHub service token".into() },
             ],
             may_open: false,
             why: Some(
                 "The command is to be run on this Mac. A window agent runs outside Factkeep's wall and can read \
-                 everything in its environment. Provider keys stay in Factkeep; only this profile's grants and a \
-                 profile key go to the program."
+                 everything in its environment. Provider keys stay in Factkeep; only this agent's grants and an \
+                 agent key go to the program."
                     .into(),
             ),
         };
         let said = preview_said(&preview);
         for part in [
             "Claude Code",
-            "Coder",
-            "coder",
+            "researcher",
+            "agents/researcher",
             "ANTHROPIC_BASE_URL",
             "ANTHROPIC_AUTH_TOKEN",
             "GITHUB_TOKEN",
-            "factkeep launch coder -- claude",
+            "factkeep launch researcher -- claude",
             "outside Factkeep's wall",
             "Provider keys stay in Factkeep",
         ] {
             assert!(said.text.contains(part), "{part}: {}", said.text);
         }
-        assert!(!said.text.contains("fkp_") && !said.text.contains("invented"));
+        assert!(!said.text.contains("fka_") && !said.text.contains("invented"));
+        assert!(!said.text.to_lowercase().contains("profile"));
     }
 }

@@ -1,7 +1,8 @@
-//! Vault, Models, Profiles and how a run or a launch resolves them.
+//! Vault, Models and each agent's model and access, and how a run or a launch resolves them.
 //!
-//! The vault is one sealed file in the server folder. Routes, profiles, grants and use are one settings file per
-//! space. A profile token opens only its profile's route at the router, and a run never holds a provider key.
+//! The vault is one sealed file in the server folder. Routes, each agent's access and the default model are one
+//! settings file per space. An agent token opens only its agent's model at the router, and a run never holds a provider
+//! key.
 
 pub(crate) mod db;
 mod presets;
@@ -12,7 +13,7 @@ mod tokens;
 mod vault;
 
 use axum::http::{HeaderMap, StatusCode};
-use factkeep_contract::Clock;
+use factkeep_contract::{Clock, Key};
 use factkeep_team::shapes::Role;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,6 +25,13 @@ use crate::{Server, members};
 pub(crate) use settings::{Settings, StoredModel};
 pub(crate) use shapes::*;
 pub(crate) use vault::Vault;
+
+/// The built-in default model of a space whose default is not another route.
+const BUILTIN_PROVIDER: &str = "deepseek";
+const BUILTIN_MODEL: &str = "deepseek-flash";
+const BUILTIN_DOOR: &str = "anthropic";
+/// Route keys that would be mistaken for `default` or `none` in an agent's model choice.
+const RESERVED_ROUTE_KEYS: [&str; 2] = ["default", "none"];
 
 /// A model door: the two protocols that the router answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +67,7 @@ impl Door {
     }
 }
 
-/// One provider that the router tries for a profile's route.
+/// One provider that the router tries for an agent's model.
 #[derive(Clone)]
 pub(crate) struct Attempt {
     /// The key of the provider entry in the vault.
@@ -86,13 +94,12 @@ impl std::fmt::Debug for Attempt {
     }
 }
 
-/// What the router needs for one model call: the profile, its route and the providers in order.
+/// What the router needs for one model call: the agent, its route and the providers in order.
 #[derive(Clone, Debug)]
 pub(crate) struct RoutePlan {
     pub(crate) workspace: String,
-    pub(crate) profile: String,
+    pub(crate) agent: String,
     pub(crate) route: String,
-    pub(crate) agent: Option<String>,
     pub(crate) door: Door,
     pub(crate) attempts: Vec<Attempt>,
 }
@@ -112,48 +119,128 @@ fn router_base(origin: &str, door: Door) -> String {
     }
 }
 
+/// The short name of an agent: `researcher` for `agents/researcher`.
+fn agent_short(agent: &str) -> String {
+    agent.strip_prefix("agents/").unwrap_or(agent).to_owned()
+}
+
+/// The route that a space uses when it names no default model of its own.
+fn builtin_default_route() -> settings::RouteRow {
+    settings::RouteRow {
+        key: "default".to_owned(),
+        name: "Default model".to_owned(),
+        door: BUILTIN_DOOR.to_owned(),
+        models: vec![StoredModel { provider: BUILTIN_PROVIDER.to_owned(), model: BUILTIN_MODEL.to_owned() }],
+    }
+}
+
+/// The space's default model: the route it names, or the built-in DeepSeek · deepseek-flash.
+fn default_route(state: &State) -> Option<settings::RouteRow> {
+    match state.default_route.as_deref() {
+        None => Some(builtin_default_route()),
+        Some(key) => state.route_of(key).cloned(),
+    }
+}
+
+/// How an agent's model is chosen.
+enum ModelChoice {
+    /// The space's default model.
+    Default,
+    /// The named route.
+    Route(String),
+    /// No model at all: only an agent whose old profile had no route.
+    None,
+}
+
+fn model_choice(state: &State, agent: &str) -> ModelChoice {
+    match state.agent(agent) {
+        Some(row) if row.uses_default => ModelChoice::Default,
+        Some(row) => match &row.route {
+            Some(key) => ModelChoice::Route(key.clone()),
+            None => ModelChoice::None,
+        },
+        None => ModelChoice::Default,
+    }
+}
+
+/// The route an agent's model resolves to, or None when it has no model.
+fn agent_route(state: &State, agent: &str) -> Result<Option<settings::RouteRow>, Refused> {
+    match model_choice(state, agent) {
+        ModelChoice::Default => match default_route(state) {
+            Some(route) => Ok(Some(route)),
+            None => Err(Refused::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "not_ready",
+                "the default model's route is gone: choose another in Settings > Access > Models",
+            )),
+        },
+        ModelChoice::Route(key) => state.route_of(&key).cloned().map(Some).ok_or_else(|| {
+            Refused::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "not_ready",
+                format!(
+                    "the model route {key} of the agent {} is gone: choose another model in its Settings > Model & access",
+                    agent_short(agent)
+                ),
+            )
+        }),
+        ModelChoice::None => Ok(None),
+    }
+}
+
+/// Refuses a model route that an agent has none of, with the place where one is chosen.
+fn no_model_refusal(agent: &str) -> Refused {
+    Refused::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "not_ready",
+        format!(
+            "the agent {} has no model: choose one in its Settings > Model & access",
+            agent_short(agent)
+        ),
+    )
+}
+
 impl Server {
-    /// Reads a profile token and resolves the current profile, route and provider keys for one door.
+    /// Reads an agent token and resolves the current agent, route and provider keys for one door.
     pub(crate) fn route_plan(&self, token: &str, door: Door) -> Result<RoutePlan, Refused> {
         let token_key = self.vault().token_key()?;
         let now = self.clock()().as_millis() / 1000;
         let claims = tokens::verify(token, &token_key, now).map_err(|problem| {
             let why = match problem {
-                tokens::TokenProblem::Bad => "the profile key is not good: start the agent again",
-                tokens::TokenProblem::Ended => "the profile key has ended: start the agent again",
+                tokens::TokenProblem::Bad => "the agent key is not good: start the agent again",
+                tokens::TokenProblem::Ended => "the agent key has ended: start the agent again",
             };
             Refused::new(StatusCode::UNAUTHORIZED, "no_key", why)
         })?;
         let names = self.folder().workspaces().map_err(Refused::from)?;
         if !names.iter().any(|name| name == &claims.w) {
-            return Err(Refused::not_found("the space of this profile key is gone: start the agent again"));
+            return Err(Refused::not_found("the space of this agent key is gone: start the agent again"));
         }
         let settings = settings::Settings::lazy(
             settings::path_in(&self.folder().workspace(&claims.w)),
             self.clock().clone(),
         );
-        let (_profile, route) = settings.with(|connection| {
+        let route = settings.with(|connection| {
             let state = State::load(connection)?;
-            let profile = state.profile(&claims.p).cloned().ok_or_else(|| {
-                Refused::not_found(format!("the profile {} was removed: start the agent again", claims.p))
-            })?;
-            let route_key = profile.route.clone().ok_or_else(|| {
-                Refused::new(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "not_ready",
-                    format!(
-                        "the profile {} has no model route: choose one in Settings > Access > Profiles",
-                        profile.name
-                    ),
-                )
-            })?;
-            let route = state.route_of(&route_key).cloned().ok_or_else(|| {
-                Refused::not_found(format!(
-                    "the route {route_key} of the profile {} was removed: start the agent again",
-                    profile.name
-                ))
-            })?;
-            Ok((profile, route))
+            match model_choice(&state, &claims.a) {
+                ModelChoice::Default => default_route(&state).ok_or_else(|| {
+                    Refused::new(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        "not_ready",
+                        "the default model's route is gone: choose another in Settings > Access > Models",
+                    )
+                }),
+                ModelChoice::Route(key) => state.route_of(&key).cloned().ok_or_else(|| {
+                    Refused::not_found(format!(
+                        "the model route {key} of the agent {} was removed: start the agent again",
+                        agent_short(&claims.a)
+                    ))
+                }),
+                ModelChoice::None => Err(Refused::not_found(format!(
+                    "the agent {} has no model any more: start the agent again",
+                    agent_short(&claims.a)
+                ))),
+            }
         })?;
         let route_door = Door::parse(&route.door)
             .ok_or_else(|| Refused::broken(&format!("the route {} has no door", route.key)))?;
@@ -162,9 +249,8 @@ impl Server {
                 StatusCode::NOT_FOUND,
                 "not_found",
                 format!(
-                    "this profile has no {} route: its route {} uses the {} door",
+                    "this agent has no {} model: its model uses the {} door",
                     door.title(),
-                    route.name,
                     route_door.title()
                 ),
             ));
@@ -219,17 +305,10 @@ impl Server {
             }
             Ok(attempts)
         })?;
-        Ok(RoutePlan {
-            workspace: claims.w,
-            profile: claims.p,
-            route: route.key,
-            agent: claims.a,
-            door,
-            attempts,
-        })
+        Ok(RoutePlan { workspace: claims.w, agent: claims.a, route: route.key, door, attempts })
     }
 
-    /// Adds one answered call to today's use of the route, profile and agent. It never fails a call.
+    /// Adds one answered call to today's use of the route and agent. It never fails a call.
     pub(crate) fn note_usage(
         &self,
         plan: &RoutePlan,
@@ -249,8 +328,7 @@ impl Server {
                 connection,
                 &day,
                 &plan.route,
-                &plan.profile,
-                plan.agent.as_deref().unwrap_or(""),
+                &plan.agent,
                 tokens_in,
                 tokens_out,
                 calls,
@@ -258,16 +336,16 @@ impl Server {
         });
         if let Err(refused) = saved {
             eprintln!(
-                "factkeep: the use of the route {} by the profile {} was not counted: {}",
+                "factkeep: the use of the route {} by the agent {} was not counted: {}",
                 plan.route,
-                plan.profile,
+                agent_short(&plan.agent),
                 refused.message()
             );
         }
     }
 }
 
-/// Whether this person may change the vault, models and profiles: a manager with their own key.
+/// Whether this person may change the vault, models and agent access: a manager with their own key.
 fn may_manage(caller: &Caller) -> bool {
     caller.key.is_own() && caller.who.role >= Role::Manage
 }
@@ -278,7 +356,7 @@ fn ensure_human(caller: &Caller) -> Result<(), Refused> {
         return Err(Refused::new(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "an agent does not read the vault, the models or the profiles: it learns only what its own run is given",
+            "an agent does not read the vault, the models or an agent's access: it learns only what its own run is given",
         ));
     }
     Ok(())
@@ -291,8 +369,23 @@ fn ensure_change(caller: &Caller) -> Result<(), Refused> {
         return Err(Refused::new(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "only a person who may manage the space, with their own key, changes the vault, the models or the profiles",
+            "only a person who may manage the space, with their own key, changes the vault, the models or an agent's access",
         ));
+    }
+    Ok(())
+}
+
+/// Refuses a name that is no agent, or an agent that is not here.
+fn ensure_agent(server: &Server, caller: &Caller, agent: &Key) -> Result<(), Refused> {
+    if !agent.as_str().starts_with("agents/") {
+        return Err(Refused::invalid(format!("{} is no agent: name one such as agents/builder", agent)));
+    }
+    let known = members::agents_of(server, caller)?;
+    if !known.agents.iter().any(|line| &line.agent == agent) {
+        return Err(Refused::not_found(format!(
+            "there is no agent {} here: look at the list again",
+            agent
+        )));
     }
     Ok(())
 }
@@ -313,36 +406,55 @@ fn all_use(server: &Server) -> Result<Vec<settings::SpaceUse>, Refused> {
     Ok(all)
 }
 
-/// Which profiles and routes use a vault entry. An entry of kind model is used by routes; the others by grants.
+/// Which agents and routes (or the default model) use a vault entry. An entry of kind model is used by routes and
+/// the models of agents; the others by grants.
 fn entry_users(uses: &[settings::SpaceUse], entry: &vault::Entry) -> (Vec<String>, Vec<String>) {
-    let (mut profiles, mut routes) = (BTreeSet::new(), BTreeSet::new());
+    let (mut agents, mut routes) = (BTreeSet::new(), BTreeSet::new());
     for space in uses {
         if entry.kind == "model" {
+            let mut routes_with = BTreeSet::new();
+            let default_uses = match space.default_route.as_deref() {
+                Some(key) => space
+                    .routes
+                    .iter()
+                    .any(|route| route.key == key && route.providers.contains(&entry.key)),
+                None => {
+                    let builtin = entry.key == BUILTIN_PROVIDER;
+                    if builtin {
+                        routes.insert("the default model".to_owned());
+                    }
+                    builtin
+                }
+            };
             for route in &space.routes {
-                if route.providers.iter().any(|provider| provider == &entry.key) {
+                if route.providers.contains(&entry.key) {
                     routes.insert(route.name.clone());
+                    routes_with.insert(route.key.clone());
                 }
             }
-            for profile in &space.profiles {
-                let Some(route_key) = &profile.route else { continue };
-                let Some(route) = space.routes.iter().find(|route| &route.key == route_key) else { continue };
-                if route.providers.iter().any(|provider| provider == &entry.key) {
-                    profiles.insert(profile.name.clone());
+            for agent in &space.agents {
+                let uses = if agent.uses_default {
+                    default_uses
+                } else {
+                    agent.route.as_ref().is_some_and(|route| routes_with.contains(route))
+                };
+                if uses {
+                    agents.insert(agent_short(&agent.agent));
                 }
             }
         } else {
-            for profile in &space.profiles {
-                if profile.grants.iter().any(|grant| grant == &entry.key) {
-                    profiles.insert(profile.name.clone());
+            for agent in &space.agents {
+                if agent.grants.contains(&entry.key) {
+                    agents.insert(agent_short(&agent.agent));
                 }
             }
         }
     }
-    (profiles.into_iter().collect(), routes.into_iter().collect())
+    (agents.into_iter().collect(), routes.into_iter().collect())
 }
 
 fn entry_view(entry: &vault::Entry, users: &[settings::SpaceUse], may_manage: bool) -> VaultEntry {
-    let (profiles, _) = entry_users(users, entry);
+    let (agents, _) = entry_users(users, entry);
     let hosts =
         if entry.kind == "service" || !entry.hosts.is_empty() { Some(entry.hosts.clone()) } else { None };
     VaultEntry {
@@ -356,7 +468,7 @@ fn entry_view(entry: &vault::Entry, users: &[settings::SpaceUse], may_manage: bo
         base_url: if entry.kind == "model" { entry.base_url.clone() } else { None },
         status: if entry.is_saved() { "saved" } else { "not_set" }.to_owned(),
         value: if may_manage && entry.kind == "value" { entry.value.clone() } else { None },
-        profiles,
+        agents,
     }
 }
 
@@ -400,11 +512,13 @@ pub(crate) fn vault_remove(
         Refused::not_found(format!("there is no vault entry {}: look at the list again", ask.key))
     })?;
     let uses = all_use(server)?;
-    let (profiles, routes) = entry_users(&uses, &entry);
-    if !profiles.is_empty() || !routes.is_empty() {
+    let (agents, routes) = entry_users(&uses, &entry);
+    if !agents.is_empty() || !routes.is_empty() {
         let mut users = Vec::new();
-        users.extend(profiles.iter().map(|name| format!("the profile {}", name)));
-        users.extend(routes.iter().map(|name| format!("the route {}", name)));
+        users.extend(agents.iter().map(|name| format!("the agent {name}")));
+        users.extend(routes.iter().map(|name| {
+            if name.starts_with("the ") { name.clone() } else { format!("the route {name}") }
+        }));
         let who = users.join(", ");
         return Err(Refused::new(
             StatusCode::CONFLICT,
@@ -416,29 +530,76 @@ pub(crate) fn vault_remove(
     Ok(KeyOnly { key: ask.key.clone() })
 }
 
-fn route_view(route: &settings::RouteRow, state: &State, entries: &[vault::Entry]) -> RouteView {
-    let models = route
+fn provider_name(key: &str, entries: &[vault::Entry]) -> String {
+    entries
+        .iter()
+        .find(|entry| entry.key == key)
+        .map(|entry| entry.name.clone())
+        .or_else(|| presets::provider(key).map(|recipe| recipe.name.to_owned()))
+        .unwrap_or_else(|| key.to_owned())
+}
+
+fn route_models_view(route: &settings::RouteRow, entries: &[vault::Entry]) -> Vec<RouteModelView> {
+    route
         .models
         .iter()
         .map(|model| RouteModelView {
             provider: model.provider.clone(),
-            provider_name: entries
-                .iter()
-                .find(|entry| entry.key == model.provider)
-                .map_or_else(|| model.provider.clone(), |entry| entry.name.clone()),
+            provider_name: provider_name(&model.provider, entries),
             model: model.model.clone(),
         })
-        .collect();
+        .collect()
+}
+
+/// The agents whose model is this route: those that picked it, and those that follow the default when it is the default.
+fn route_agents(route: &settings::RouteRow, state: &State, is_default: bool) -> Vec<String> {
+    state
+        .agents
+        .iter()
+        .filter(|one| {
+            if one.uses_default {
+                is_default
+            } else {
+                one.route.as_deref() == Some(route.key.as_str())
+            }
+        })
+        .map(|one| agent_short(&one.agent))
+        .collect()
+}
+
+fn route_view(
+    route: &settings::RouteRow,
+    state: &State,
+    entries: &[vault::Entry],
+    is_default: bool,
+) -> RouteView {
     RouteView {
         key: route.key.clone(),
         name: route.name.clone(),
         door: route.door.clone(),
-        models,
-        profiles: state
-            .profiles_using_route(&route.key)
-            .into_iter()
-            .map(|profile| profile.name.clone())
-            .collect(),
+        models: route_models_view(route, entries),
+        agents: route_agents(route, state, is_default),
+        default: is_default,
+    }
+}
+
+fn builtin_default_view(state: &State, entries: &[vault::Entry]) -> RouteView {
+    let route = builtin_default_route();
+    RouteView {
+        key: route.key.clone(),
+        name: route.name.clone(),
+        door: route.door.clone(),
+        models: route_models_view(&route, entries),
+        agents: state.agents.iter().filter(|one| one.uses_default).map(|one| agent_short(&one.agent)).collect(),
+        default: true,
+    }
+}
+
+/// The default model as the Models page and an agent's Settings show it.
+fn default_model_view(state: &State, entries: &[vault::Entry]) -> Option<RouteView> {
+    match state.default_route.as_deref() {
+        None => Some(builtin_default_view(state, entries)),
+        Some(key) => state.route_of(key).map(|route| route_view(route, state, entries, true)),
     }
 }
 
@@ -463,13 +624,13 @@ fn provider_view(entry: &vault::Entry) -> ProviderView {
 
 fn usage_view(uses: &[settings::UseRow], state: &State) -> UsageView {
     let mut by_route: BTreeMap<String, (u64, u64)> = BTreeMap::new();
-    let mut by_profile: BTreeMap<String, (u64, u64)> = BTreeMap::new();
+    let mut by_agent: BTreeMap<String, (u64, u64)> = BTreeMap::new();
     let (mut tokens, mut calls) = (0_u64, 0_u64);
     for one in uses {
         let count = one.tokens_in.saturating_add(one.tokens_out);
         tokens = tokens.saturating_add(count);
         calls = calls.saturating_add(one.calls);
-        for (map, key) in [(&mut by_route, &one.route), (&mut by_profile, &one.profile)] {
+        for (map, key) in [(&mut by_route, &one.route), (&mut by_agent, &one.agent)] {
             let entry = map.entry(key.clone()).or_default();
             entry.0 = entry.0.saturating_add(count);
             entry.1 = entry.1.saturating_add(one.calls);
@@ -483,16 +644,13 @@ fn usage_view(uses: &[settings::UseRow], state: &State) -> UsageView {
         rows.sort_by(|left, right| right.tokens.cmp(&left.tokens).then_with(|| left.name.cmp(&right.name)));
         rows
     };
-    let route_name =
-        |key: &str| state.route_of(key).map_or_else(|| key.to_owned(), |route| route.name.clone());
-    let profile_name =
-        |key: &str| state.profile(key).map_or_else(|| key.to_owned(), |profile| profile.name.clone());
-    UsageView {
-        tokens,
-        calls,
-        by_route: rows(by_route, &route_name),
-        by_profile: rows(by_profile, &profile_name),
-    }
+    let route_name = |key: &str| {
+        state.route_of(key).map_or_else(
+            || if key == "default" { "Default model".to_owned() } else { key.to_owned() },
+            |route| route.name.clone(),
+        )
+    };
+    UsageView { tokens, calls, by_route: rows(by_route, &route_name), by_agent: rows(by_agent, &|key| agent_short(key)) }
 }
 
 /// GET /v1/models.
@@ -502,146 +660,32 @@ pub(crate) fn models_view(server: &Server, caller: &Caller) -> Result<ModelsView
     let entries = server.vault().entries()?;
     let workspace = server.workspace(&caller.key.workspace)?;
     let day = settings::day_of(server.clock());
-    let (routes, usage) = workspace.settings.with(|connection| {
+    let (default_model, routes, usage) = workspace.settings.with(|connection| {
         let state = State::load(connection)?;
         let uses = settings::uses_of_day(connection, &day)?;
-        let routes = state.routes.iter().map(|route| route_view(route, &state, &entries)).collect();
-        Ok((routes, usage_view(&uses, &state)))
+        let default = default_model_view(&state, &entries);
+        let default_key = state.default_route.clone();
+        let routes = state
+            .routes
+            .iter()
+            .map(|route| route_view(route, &state, &entries, default_key.as_deref() == Some(route.key.as_str())))
+            .collect();
+        Ok((default, routes, usage_view(&uses, &state)))
     })?;
     let providers = entries.iter().filter(|entry| entry.kind == "model").map(provider_view).collect();
     Ok(ModelsView {
         router: if server.secure() { "server" } else { "local" }.to_owned(),
         may_manage,
+        default_model,
         routes,
         providers,
         usage,
     })
 }
 
-fn profile_key_ready(profile: &settings::ProfileRow, state: &State, entries: &[vault::Entry]) -> bool {
-    let Some(route) = profile.route.as_deref().and_then(|key| state.route_of(key)) else { return false };
-    let Some(door) = Door::parse(&route.door) else { return false };
-    !route.models.is_empty()
-        && route.models.iter().all(|model| {
-            entries.iter().find(|entry| entry.key == model.provider && entry.kind == "model").is_some_and(
-                |entry| {
-                    entry.is_saved()
-                        && entry.provider().is_some_and(|(protocol, _)| Door::parse(&protocol) == Some(door))
-                },
-            )
-        })
-}
-
-fn profile_view(profile: &settings::ProfileRow, state: &State, entries: &[vault::Entry]) -> ProfileView {
-    let mut grants = Vec::new();
-    let mut hosts = profile.hosts.clone();
-    let mut seen_hosts: BTreeSet<String> = hosts.iter().cloned().collect();
-    for grant in state.grants_of(&profile.key) {
-        let Some(entry) = entries.iter().find(|entry| entry.key == grant.entry) else { continue };
-        grants.push(GrantView {
-            entry: entry.key.clone(),
-            name: entry.name.clone(),
-            kind: entry.kind.clone(),
-            env: entry.env.clone().unwrap_or_default(),
-            how: grant.how.clone(),
-            hosts: entry.hosts.clone(),
-        });
-        for host in &entry.hosts {
-            if seen_hosts.insert(host.clone()) {
-                hosts.push(host.clone());
-            }
-        }
-    }
-    let agents = state
-        .assignments
-        .iter()
-        .filter(|(_, profile_key)| *profile_key == &profile.key)
-        .map(|(agent, _)| agent.clone())
-        .collect();
-    let route = profile
-        .route
-        .as_deref()
-        .and_then(|key| state.route_of(key))
-        .map(|route| route_view(route, state, entries));
-    ProfileView {
-        key: profile.key.clone(),
-        name: profile.name.clone(),
-        about: profile.about.clone(),
-        route,
-        grants,
-        hosts,
-        agents,
-        is_default: profile.is_default,
-        key_ready: profile_key_ready(profile, state, entries),
-    }
-}
-
-/// GET /v1/profiles.
-pub(crate) fn profiles_view(server: &Server, caller: &Caller) -> Result<ProfilesView, Refused> {
-    ensure_human(caller)?;
-    let may_manage = may_manage(caller);
-    let entries = server.vault().entries()?;
-    let workspace = server.workspace(&caller.key.workspace)?;
-    let profiles = workspace.settings.with(|connection| {
-        let state = State::load(connection)?;
-        Ok(state.profiles.iter().map(|profile| profile_view(profile, &state, &entries)).collect())
-    })?;
-    Ok(ProfilesView { may_manage, profiles })
-}
-
-/// The profiles of each agent, for the agent list and its setup. A file that was never made shows Default only.
-pub(crate) struct AgentProfiles {
-    explicit: BTreeMap<String, (String, String)>,
-    default: (String, String),
-}
-
-impl AgentProfiles {
-    pub(crate) fn of(&self, agent: &str) -> (String, String) {
-        self.explicit.get(agent).cloned().unwrap_or_else(|| self.default.clone())
-    }
-}
-
-/// The profile of each agent in a space, from its settings file when it has one.
-pub(crate) fn profiles_of(settings: &Settings) -> AgentProfiles {
-    let fallback = ("default".to_owned(), "Default".to_owned());
-    let state = match settings.state_optional() {
-        Ok(Some(state)) => Some(state),
-        Ok(None) => None,
-        Err(refused) => {
-            eprintln!("factkeep: the access settings of a space cannot be read: {}", refused.message());
-            None
-        }
-    };
-    let Some(state) = state else {
-        return AgentProfiles { explicit: BTreeMap::new(), default: fallback };
-    };
-    let names: BTreeMap<&str, &str> =
-        state.profiles.iter().map(|profile| (profile.key.as_str(), profile.name.as_str())).collect();
-    let default = state
-        .default_profile()
-        .map(|profile| (profile.key.clone(), profile.name.clone()))
-        .unwrap_or(fallback);
-    let explicit = state
-        .assignments
-        .iter()
-        .filter_map(|(agent, profile)| {
-            names.get(profile.as_str()).map(|name| (agent.clone(), (profile.clone(), (*name).to_owned())))
-        })
-        .collect();
-    AgentProfiles { explicit, default }
-}
-
 fn name_problem(what: &str, name: &str) -> Result<(), Refused> {
     presets::name_problem(name)
         .map_or(Ok(()), |problem| Err(Refused::invalid(format!("the {what} name is not right: {problem}"))))
-}
-
-fn about_problem(about: &str) -> Result<(), Refused> {
-    if about.chars().count() <= 500 && !about.chars().any(char::is_control) && about.trim() == about {
-        Ok(())
-    } else {
-        Err(Refused::invalid("the description is at most 500 letters on one line, with no space around it"))
-    }
 }
 
 /// Checks a route's models against the vault and its door, and gives what the settings file keeps.
@@ -718,11 +762,8 @@ fn provider_host_problem(
 }
 
 fn route_key_taken(connection: &rusqlite::Connection, key: &str) -> bool {
-    connection.query_row("SELECT 1 FROM routes WHERE key = ?1", rusqlite::params![key], |_| Ok(())).is_ok()
-}
-
-fn profile_key_taken(connection: &rusqlite::Connection, key: &str) -> bool {
-    connection.query_row("SELECT 1 FROM profiles WHERE key = ?1", rusqlite::params![key], |_| Ok(())).is_ok()
+    RESERVED_ROUTE_KEYS.contains(&key)
+        || connection.query_row("SELECT 1 FROM routes WHERE key = ?1", rusqlite::params![key], |_| Ok(())).is_ok()
 }
 
 /// POST /v1/do/route.add.
@@ -751,7 +792,57 @@ pub(crate) fn route_add(server: &Server, caller: &Caller, ask: &RouteAddAsk) -> 
     Ok(KeyOnly { key })
 }
 
-/// POST /v1/do/route.change. A new provider that its profiles do not know yet needs allow.
+/// The agents whose model resolves to this route: those that picked it, and (when it is the default) those that follow
+/// the default. An agent with no access row follows the default too.
+fn agents_using_route(state: &State, route_key: &str) -> Vec<String> {
+    let is_default = state.default_route.as_deref() == Some(route_key);
+    let mut users: Vec<String> = state
+        .agents
+        .iter()
+        .filter(|one| {
+            if one.uses_default {
+                is_default
+            } else {
+                one.route.as_deref() == Some(route_key)
+            }
+        })
+        .map(|one| one.agent.clone())
+        .collect();
+    if is_default {
+        users.push("the default model".to_owned());
+    }
+    users
+}
+
+/// The hosts that an agent may reach: its own and those of its granted services.
+fn effective_hosts(state: &State, agent: &str, entries: &[vault::Entry]) -> Vec<String> {
+    let mut hosts = state.agent(agent).map(|row| row.hosts.clone()).unwrap_or_default();
+    let mut seen: BTreeSet<String> = hosts.iter().cloned().collect();
+    for grant in state.grants_of(agent) {
+        if let Some(entry) = entries.iter().find(|entry| entry.key == grant.entry) {
+            for host in &entry.hosts {
+                if seen.insert(host.clone()) {
+                    hosts.push(host.clone());
+                }
+            }
+        }
+    }
+    hosts
+}
+
+fn user_words(users: &[String]) -> String {
+    let words: Vec<String> = users
+        .iter()
+        .map(|one| if one == "the default model" { one.clone() } else { format!("the agent {}", agent_short(one)) })
+        .collect();
+    match words.len() {
+        0 => String::new(),
+        1 => words[0].clone(),
+        _ => format!("{} and {}", words[..words.len() - 1].join(", "), words[words.len() - 1]),
+    }
+}
+
+/// POST /v1/do/route.change. A new provider that the agents using the route do not know yet needs allow.
 pub(crate) fn route_change(
     server: &Server,
     caller: &Caller,
@@ -777,8 +868,8 @@ pub(crate) fn route_change(
                 format!("there is a route named {} already: choose another name", ask.name),
             ));
         }
-        let used = state.profiles_using_route(&ask.key);
-        if !used.is_empty() {
+        let users = agents_using_route(&state, &ask.key);
+        if !users.is_empty() {
             let old_providers: BTreeSet<String> =
                 old.models.iter().map(|model| model.provider.clone()).collect();
             let added: Vec<&StoredModel> = {
@@ -791,42 +882,36 @@ pub(crate) fn route_change(
             if !added.is_empty() && !ask.allow {
                 let names = added
                     .iter()
-                    .map(|model| {
-                        entries
-                            .iter()
-                            .find(|entry| entry.key == model.provider)
-                            .map_or_else(|| model.provider.clone(), |entry| entry.name.clone())
-                    })
+                    .map(|model| provider_name(&model.provider, &entries))
                     .collect::<Vec<_>>()
                     .join(", ");
-                let profiles = used.iter().map(|profile| profile.name.clone()).collect::<Vec<_>>().join(", ");
                 return Err(Refused::new(
                     StatusCode::CONFLICT,
                     "needs_yes",
                     format!(
-                        "this change adds the provider {names} to the route {}, which the profile {profiles} uses: say yes to the new destination before words may go there",
-                        old.name
+                        "this change adds the provider {names} to the route {}, which {} uses: say yes to the new destination before words may go there",
+                        old.name,
+                        user_words(&users)
                     ),
                 ));
             }
-            for profile in &used {
-                let mut hosts = profile.hosts.clone();
-                for grant in state.grants_of(&profile.key) {
-                    if let Some(entry) = entries.iter().find(|entry| entry.key == grant.entry) {
-                        for host in &entry.hosts {
-                            if !hosts.contains(host) {
-                                hosts.push(host.clone());
-                            }
-                        }
-                    }
-                }
-                let fresh = settings::RouteRow {
-                    key: old.key.clone(),
-                    name: ask.name.clone(),
-                    door: door.word().to_owned(),
-                    models: models.clone(),
+            let fresh = settings::RouteRow {
+                key: old.key.clone(),
+                name: ask.name.clone(),
+                door: door.word().to_owned(),
+                models: models.clone(),
+            };
+            let is_default = state.default_route.as_deref() == Some(ask.key.as_str());
+            for one in &state.agents {
+                let affected = if one.uses_default {
+                    is_default
+                } else {
+                    one.route.as_deref() == Some(ask.key.as_str())
                 };
-                provider_host_problem(&hosts, &fresh, &entries)?;
+                if affected {
+                    let hosts = effective_hosts(&state, &one.agent, &entries);
+                    provider_host_problem(&hosts, &fresh, &entries)?;
+                }
             }
         }
         settings::update_route(connection, &ask.key, &ask.name, door.word(), &models, by, now)?;
@@ -835,7 +920,7 @@ pub(crate) fn route_change(
     Ok(KeyOnly { key: ask.key.clone() })
 }
 
-/// POST /v1/do/route.remove. Refuses while a profile uses it.
+/// POST /v1/do/route.remove. Refuses while the default model or an agent uses it.
 pub(crate) fn route_remove(
     server: &Server,
     caller: &Caller,
@@ -848,17 +933,16 @@ pub(crate) fn route_remove(
         state.route_of(&ask.key).ok_or_else(|| {
             Refused::not_found(format!("there is no route {}: look at the list again", ask.key))
         })?;
-        let used = state.profiles_using_route(&ask.key);
-        if !used.is_empty() {
-            let names = used
-                .iter()
-                .map(|profile| format!("the profile {}", profile.name))
-                .collect::<Vec<_>>()
-                .join(", ");
+        let users = agents_using_route(&state, &ask.key);
+        if !users.is_empty() {
             return Err(Refused::new(
                 StatusCode::CONFLICT,
                 "conflict",
-                format!("the route {} is used by {names}: give those profiles another route first", ask.key),
+                format!(
+                    "the route {} is used by {}: give those agents another model first",
+                    ask.key,
+                    user_words(&users).replace("the agent ", "the agent ")
+                ),
             ));
         }
         settings::delete_route(connection, &ask.key)
@@ -866,41 +950,8 @@ pub(crate) fn route_remove(
     Ok(KeyOnly { key: ask.key.clone() })
 }
 
-/// POST /v1/do/profile.add.
-pub(crate) fn profile_add(server: &Server, caller: &Caller, ask: &ProfileAddAsk) -> Result<KeyOnly, Refused> {
-    ensure_change(caller)?;
-    name_problem("profile", &ask.name)?;
-    let about = ask.about.clone().unwrap_or_default();
-    about_problem(&about)?;
-    let workspace = server.workspace(&caller.key.workspace)?;
-    let by = caller.who.name.as_str();
-    let now = server.clock()().as_millis();
-    let key = workspace.settings.with(|connection| {
-        let state = State::load(connection)?;
-        if let Some(route) = ask.route.as_deref()
-            && state.route_of(route).is_none()
-        {
-            return Err(Refused::not_found(format!(
-                "there is no route {route}: choose one of the routes, or none"
-            )));
-        }
-        if settings::name_taken_profiles(connection, &ask.name, None) {
-            return Err(Refused::new(
-                StatusCode::CONFLICT,
-                "name_taken",
-                format!("there is a profile named {} already: choose another name", ask.name),
-            ));
-        }
-        let base = presets::slug(&ask.name, "profile");
-        let key = presets::free_key(&base, |one| profile_key_taken(connection, one));
-        settings::insert_profile(connection, &key, &ask.name, &about, ask.route.as_deref(), by, now)?;
-        Ok(key)
-    })?;
-    Ok(KeyOnly { key })
-}
-
-/// The grants of a profile change, checked against the vault and the route.
-fn grants_for_profile(
+/// The grants of an agent's access, checked against the vault and its model's route.
+fn grants_for_agent(
     ask: &[GrantAsk],
     hosts: &[String],
     route: Option<&settings::RouteRow>,
@@ -918,7 +969,7 @@ fn grants_for_profile(
         })?;
         if entry.kind == "model" {
             return Err(Refused::invalid(format!(
-                "{} is a model provider: choose it in the profile's route, not as a grant",
+                "{} is a model provider: choose it as the agent's model, not as a grant",
                 entry.name
             )));
         }
@@ -952,7 +1003,7 @@ fn grants_for_profile(
         out.push((entry.key.clone(), grant.how.clone()));
     }
     if let Some(problem) = presets::hosts_problem(&effective) {
-        return Err(Refused::invalid(format!("the profile reaches too many or wrong hosts: {problem}")));
+        return Err(Refused::invalid(format!("the agent reaches too many or wrong hosts: {problem}")));
     }
     if let Some(route) = route {
         provider_host_problem(&effective, route, entries)?;
@@ -960,138 +1011,150 @@ fn grants_for_profile(
     Ok(out)
 }
 
-/// POST /v1/do/profile.change: the full new state of the profile's fields and grants.
-pub(crate) fn profile_change(
+/// One grant, as the Settings tab shows it.
+fn grant_views(state: &State, agent: &str, entries: &[vault::Entry]) -> Vec<GrantView> {
+    let mut grants = Vec::new();
+    for grant in state.grants_of(agent) {
+        let Some(entry) = entries.iter().find(|entry| entry.key == grant.entry) else { continue };
+        grants.push(GrantView {
+            entry: entry.key.clone(),
+            name: entry.name.clone(),
+            kind: entry.kind.clone(),
+            env: entry.env.clone().unwrap_or_default(),
+            how: grant.how.clone(),
+            hosts: entry.hosts.clone(),
+        });
+    }
+    grants
+}
+
+/// Whether the route's providers all have a saved key.
+fn route_key_ready(route: Option<&RouteView>, entries: &[vault::Entry]) -> bool {
+    let Some(route) = route else { return false };
+    let Some(door) = Door::parse(&route.door) else { return false };
+    !route.models.is_empty()
+        && route.models.iter().all(|model| {
+            entries.iter().find(|entry| entry.key == model.provider && entry.kind == "model").is_some_and(
+                |entry| {
+                    entry.is_saved()
+                        && entry.provider().is_some_and(|(protocol, _)| Door::parse(&protocol) == Some(door))
+                },
+            )
+        })
+}
+
+/// GET /v1/agent/access: one agent's model, grants and hosts, as its Settings tab shows them.
+pub(crate) fn agent_access_view(server: &Server, caller: &Caller, agent: &Key) -> Result<AgentAccessView, Refused> {
+    ensure_human(caller)?;
+    ensure_agent(server, caller, agent)?;
+    let may_manage = may_manage(caller);
+    let entries = server.vault().entries()?;
+    let workspace = server.workspace(&caller.key.workspace)?;
+    workspace.settings.with(|connection| {
+        let state = State::load(connection)?;
+        let model = match model_choice(&state, agent.as_str()) {
+            ModelChoice::Default => "default".to_owned(),
+            ModelChoice::Route(key) => key,
+            ModelChoice::None => "none".to_owned(),
+        };
+        let default_model = default_model_view(&state, &entries);
+        let route = match model_choice(&state, agent.as_str()) {
+            ModelChoice::Default => default_model.clone(),
+            ModelChoice::Route(key) => state
+                .route_of(&key)
+                .map(|one| route_view(one, &state, &entries, state.default_route.as_deref() == Some(key.as_str()))),
+            ModelChoice::None => None,
+        };
+        let hosts = effective_hosts(&state, agent.as_str(), &entries);
+        let default_key = state.default_route.clone();
+        let routes = state
+            .routes
+            .iter()
+            .map(|one| route_view(one, &state, &entries, default_key.as_deref() == Some(one.key.as_str())))
+            .collect();
+        Ok(AgentAccessView {
+            agent: agent.as_str().to_owned(),
+            name: agent_short(agent.as_str()),
+            may_manage,
+            model,
+            key_ready: route_key_ready(route.as_ref(), &entries),
+            route,
+            default_model,
+            routes,
+            grants: grant_views(&state, agent.as_str(), &entries),
+            hosts,
+        })
+    })
+}
+
+/// POST /v1/do/agent.access.set: the full new state of an agent's model, grants and hosts.
+pub(crate) fn set_agent_access(
     server: &Server,
     caller: &Caller,
-    ask: &ProfileChangeAsk,
+    ask: &AgentAccessAsk,
 ) -> Result<KeyOnly, Refused> {
     ensure_change(caller)?;
-    name_problem("profile", &ask.name)?;
-    about_problem(&ask.about)?;
+    ensure_agent(server, caller, &ask.agent)?;
     let entries = server.vault().entries()?;
     let workspace = server.workspace(&caller.key.workspace)?;
     let by = caller.who.name.as_str();
     let now = server.clock()().as_millis();
+    let agent = ask.agent.as_str().to_owned();
     workspace.settings.with(|connection| {
         let state = State::load(connection)?;
-        state.profile(&ask.key).ok_or_else(|| {
-            Refused::not_found(format!("there is no profile {}: look at the list again", ask.key))
-        })?;
-        if settings::name_taken_profiles(connection, &ask.name, Some(&ask.key)) {
-            return Err(Refused::new(
-                StatusCode::CONFLICT,
-                "name_taken",
-                format!("there is a profile named {} already: choose another name", ask.name),
-            ));
-        }
-        let route = match ask.route.as_deref() {
-            Some(key) => Some(state.route_of(key).cloned().ok_or_else(|| {
-                Refused::not_found(format!("there is no route {key}: choose one of the routes, or none"))
-            })?),
-            None => None,
+        let (route, uses_default) = match ask.model.as_str() {
+            "default" => (None, true),
+            "none" => (None, false),
+            key => {
+                state.route_of(key).ok_or_else(|| {
+                    Refused::not_found(format!("there is no route {key}: choose one of the models, or the default"))
+                })?;
+                (Some(key.to_owned()), false)
+            }
         };
-        let grants = grants_for_profile(&ask.grants, &ask.hosts, route.as_ref(), &entries)?;
-        settings::update_profile(
+        let effective = match (&route, uses_default) {
+            (Some(key), _) => state.route_of(key).cloned(),
+            (None, true) => default_route(&state),
+            (None, false) => None,
+        };
+        let grants = grants_for_agent(&ask.grants, &ask.hosts, effective.as_ref(), &entries)?;
+        settings::update_agent_access(
             connection,
-            &ask.key,
-            &ask.name,
-            &ask.about,
-            ask.route.as_deref(),
+            &agent,
+            route.as_deref(),
+            uses_default,
             &ask.hosts,
             &grants,
             by,
             now,
-        )?;
-        Ok(())
+        )
     })?;
-    Ok(KeyOnly { key: ask.key.clone() })
+    Ok(KeyOnly { key: agent })
 }
 
-/// POST /v1/do/profile.remove. Default and a profile that agents use are refused.
-pub(crate) fn profile_remove(
+/// POST /v1/do/model.default.set: the space's default model, or the built-in DeepSeek · deepseek-flash when absent.
+pub(crate) fn set_default_model(
     server: &Server,
     caller: &Caller,
-    ask: &ProfileRemoveAsk,
+    ask: &DefaultModelAsk,
 ) -> Result<KeyOnly, Refused> {
     ensure_change(caller)?;
     let workspace = server.workspace(&caller.key.workspace)?;
     workspace.settings.with(|connection| {
         let state = State::load(connection)?;
-        let profile = state.profile(&ask.key).ok_or_else(|| {
-            Refused::not_found(format!("there is no profile {}: look at the list again", ask.key))
-        })?;
-        if profile.is_default {
-            return Err(Refused::new(
-                StatusCode::CONFLICT,
-                "conflict",
-                "the Default profile cannot be removed: every agent falls back to it",
-            ));
-        }
-        let used: Vec<String> = state
-            .assignments
-            .iter()
-            .filter(|(_, key)| *key == &ask.key)
-            .map(|(agent, _)| agent.clone())
-            .collect();
-        if !used.is_empty() {
-            let names = used.iter().map(String::as_str).collect::<Vec<_>>().join(", ");
-            return Err(Refused::new(
-                StatusCode::CONFLICT,
-                "conflict",
-                format!(
-                    "the profile {} is used by the agent {names}: give it another profile first",
-                    profile.name
-                ),
-            ));
-        }
-        settings::delete_profile(connection, &ask.key)
-    })?;
-    Ok(KeyOnly { key: ask.key.clone() })
-}
-
-/// POST /v1/do/agent.profile.set. "default" clears an explicit assignment.
-pub(crate) fn set_agent_profile(
-    server: &Server,
-    caller: &Caller,
-    ask: &AgentProfileAsk,
-) -> Result<AgentProfileSet, Refused> {
-    ensure_change(caller)?;
-    if !ask.agent.as_str().starts_with("agents/") {
-        return Err(Refused::invalid(format!("{} is no agent: name one such as agents/builder", ask.agent)));
-    }
-    let known = members::agents_of(server, caller)?;
-    if !known.agents.iter().any(|line| line.agent == ask.agent) {
-        return Err(Refused::not_found(format!(
-            "there is no agent {} here: look at the list again",
-            ask.agent
-        )));
-    }
-    let workspace = server.workspace(&caller.key.workspace)?;
-    let agent = ask.agent.as_str().to_owned();
-    workspace.settings.with(|connection| {
-        let state = State::load(connection)?;
-        if ask.profile == "default" {
-            settings::unassign(connection, &agent)?;
-        } else {
-            state.profile(&ask.profile).ok_or_else(|| {
-                Refused::not_found(format!("there is no profile {}: look at the list again", ask.profile))
+        if let Some(route) = ask.route.as_deref() {
+            state.route_of(route).ok_or_else(|| {
+                Refused::not_found(format!(
+                    "there is no route {route}: choose one of the models, or the default"
+                ))
             })?;
-            settings::assign(connection, &agent, &ask.profile)?;
         }
-        Ok(())
+        settings::set_default_route(connection, ask.route.as_deref())
     })?;
-    let after = workspace.settings.with(|connection| {
-        let state = State::load(connection)?;
-        Ok(state
-            .profile_for_agent(&agent)
-            .map(|profile| (profile.key.clone(), profile.name.clone()))
-            .unwrap_or_else(|| ("default".to_owned(), "Default".to_owned())))
-    })?;
-    Ok(AgentProfileSet { agent, profile: after.0, profile_name: after.1 })
+    Ok(KeyOnly { key: ask.route.clone().unwrap_or_else(|| "default".to_owned()) })
 }
 
-/// Starts an agent's run from its profile, with a profile token and never a provider key.
+/// Starts an agent's run from its own model and access, with an agent token and never a provider key.
 pub(crate) fn resolve_runner(
     server: &Server,
     caller: &Caller,
@@ -1105,35 +1168,11 @@ pub(crate) fn resolve_runner(
             "a runner works with a person's login or a computer's login, not from a web page and not with an agent's key",
         ));
     }
-    if !ask.agent.as_str().starts_with("agents/") {
-        return Err(Refused::invalid(format!("{} is no agent: name one such as agents/builder", ask.agent)));
-    }
+    ensure_agent(server, caller, &ask.agent)?;
+    let agent = ask.agent.as_str().to_owned();
     let state = current_state_or_none(server, caller)?.unwrap_or_default();
-    let profile = state.profile_for_agent(ask.agent.as_str()).cloned().ok_or_else(|| {
-        Refused::new(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "not_ready",
-            format!("there is no profile for {}: choose one in Settings > Access > Profiles", ask.agent),
-        )
-    })?;
+    let route = agent_route(&state, &agent)?.ok_or_else(|| no_model_refusal(&agent))?;
     let entries = server.vault().entries()?;
-    let route_key = profile.route.clone().ok_or_else(|| {
-        Refused::new(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "not_ready",
-            format!(
-                "the profile {} has no model route: choose one in Settings > Access > Profiles",
-                profile.name
-            ),
-        )
-    })?;
-    let route = state.route_of(&route_key).cloned().ok_or_else(|| {
-        Refused::new(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "not_ready",
-            format!("the route {route_key} of the profile {} is gone: choose another route", profile.name),
-        )
-    })?;
     let door = Door::parse(&route.door)
         .ok_or_else(|| Refused::broken(&format!("the route {} has no door", route.key)))?;
     let first = route.models.first().ok_or_else(|| {
@@ -1147,20 +1186,21 @@ pub(crate) fn resolve_runner(
     let token = {
         let token_key = server.vault().token_key()?;
         let now = server.clock()().as_millis() / 1000;
-        tokens::mint(&token_key, &caller.key.workspace, &profile.key, Some(ask.agent.as_str()), now)
+        tokens::mint(&token_key, &caller.key.workspace, &agent, now)
     };
     let mut environment = BTreeMap::new();
     let mut tools = BTreeMap::new();
-    let mut hosts = profile.hosts.clone();
+    let mut hosts = state.agent(&agent).map(|row| row.hosts.clone()).unwrap_or_default();
     let mut seen: BTreeSet<String> = hosts.iter().cloned().collect();
-    for grant in state.grants_of(&profile.key) {
+    for grant in state.grants_of(&agent) {
         let entry = entries.iter().find(|entry| entry.key == grant.entry).ok_or_else(|| {
             Refused::new(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "not_ready",
                 format!(
-                    "the profile {} grants {}, which is no longer in the vault: remove the grant or add it back",
-                    profile.name, grant.entry
+                    "the agent {} is granted {}, which is no longer in the vault: remove the grant or add it back",
+                    agent_short(&agent),
+                    grant.entry
                 ),
             )
         })?;
@@ -1183,7 +1223,7 @@ pub(crate) fn resolve_runner(
     hosts.retain(|host| !blocked.contains(host));
     let base_url = router_base(origin, door);
     Ok(ResolvedRun {
-        profile: profile.key,
+        agent,
         route: route.key,
         model: ResolvedModel {
             base_url,
@@ -1221,8 +1261,8 @@ fn ensure_route_keys(route: &settings::RouteRow, entries: &[vault::Entry]) -> Re
                     StatusCode::SERVICE_UNAVAILABLE,
                     "not_ready",
                     format!(
-                        "the route {} names the provider {}, which is no longer in the vault: add it again",
-                        route.name, model.provider
+                        "the provider {} is not in the vault: add its key in Settings > Access > Vault",
+                        provider_name(&model.provider, entries)
                     ),
                 )
             })?;
@@ -1283,28 +1323,28 @@ fn program_door(program: &str) -> Result<(Door, &'static str, &'static str), Ref
     }
 }
 
-const WALL_WARNING: &str = "A window agent runs outside Factkeep's wall and can read everything in its environment. Provider keys stay in Factkeep; only this profile's grants and a profile key go to the program.";
+const WALL_WARNING: &str = "A window agent runs outside Factkeep's wall and can read everything in its environment. Provider keys stay in Factkeep; only this agent's grants and an agent key go to the program.";
 
 fn env_about(entry: &vault::Entry) -> String {
     if entry.kind == "service" {
         presets::service(entry.recipe.as_deref().unwrap_or_default())
             .map_or_else(|| format!("{} service token", entry.kind), |recipe| recipe.about.to_owned())
     } else if entry.kind == "value" {
-        "A value of this profile".to_owned()
+        "A value of this agent".to_owned()
     } else {
-        "A secret of this profile".to_owned()
+        "A secret of this agent".to_owned()
     }
 }
 
 fn model_env_names(door: Door) -> [(&'static str, &'static str); 2] {
     match door {
         Door::Anthropic => [
-            ("ANTHROPIC_BASE_URL", "The Factkeep router for this profile"),
-            ("ANTHROPIC_AUTH_TOKEN", "A profile key for this profile, not a provider key"),
+            ("ANTHROPIC_BASE_URL", "The Factkeep router for this agent"),
+            ("ANTHROPIC_AUTH_TOKEN", "A key for this agent, not a provider key"),
         ],
         Door::OpenAi => [
-            ("OPENAI_BASE_URL", "The Factkeep router for this profile"),
-            ("OPENAI_API_KEY", "A profile key for this profile, not a provider key"),
+            ("OPENAI_BASE_URL", "The Factkeep router for this agent"),
+            ("OPENAI_API_KEY", "A key for this agent, not a provider key"),
         ],
     }
 }
@@ -1316,15 +1356,19 @@ pub(crate) fn launch_preview(
     ask: &LaunchAsk,
 ) -> Result<LaunchPreview, Refused> {
     ensure_human(caller)?;
+    ensure_agent(server, caller, &ask.agent)?;
     let (door, program, program_name) = program_door(&ask.program)?;
     let entries = server.vault().entries()?;
     let workspace = server.workspace(&caller.key.workspace)?;
+    let agent = ask.agent.as_str().to_owned();
+    let name = agent_short(&agent);
     workspace.settings.with(|connection| {
         let state = State::load(connection)?;
-        let profile = state.profile(&ask.profile).ok_or_else(|| {
-            Refused::not_found(format!("there is no profile {}: look at the list again", ask.profile))
-        })?;
-        let route = profile.route.as_deref().and_then(|key| state.route_of(key));
+        let route = match model_choice(&state, &agent) {
+            ModelChoice::Default => default_route(&state),
+            ModelChoice::Route(key) => state.route_of(&key).cloned(),
+            ModelChoice::None => None,
+        };
         let mut env = Vec::new();
         let mut why =
             vec!["The command is to be run on this Mac: factkeep launch opens the program there.".to_owned()];
@@ -1335,27 +1379,26 @@ pub(crate) fn launch_preview(
                 }
             }
             Some(route) => why.push(format!(
-                "The profile's route {} uses the {} door, which {program_name} cannot use.",
-                route.name,
+                "The agent's model uses the {} door, which {program_name} cannot use.",
                 Door::parse(&route.door).map_or("another", Door::title)
             )),
-            None => why.push("The profile has no model route yet.".to_owned()),
+            None => why.push("The agent has no model yet.".to_owned()),
         }
-        for grant in state.grants_of(&profile.key) {
+        for grant in state.grants_of(&agent) {
             if grant.how != "environment" {
                 continue;
             }
             let Some(entry) = entries.iter().find(|entry| entry.key == grant.entry) else { continue };
-            let Some(name) = entry.env.clone().filter(|name| !name.is_empty()) else { continue };
-            env.push(EnvAbout { name, about: env_about(entry) });
+            let Some(env_name) = entry.env.clone().filter(|name| !name.is_empty()) else { continue };
+            env.push(EnvAbout { name: env_name, about: env_about(entry) });
         }
         why.push(WALL_WARNING.to_owned());
         Ok(LaunchPreview {
-            profile: profile.key.clone(),
-            name: profile.name.clone(),
+            agent: agent.clone(),
+            name: name.clone(),
             program: program.to_owned(),
             program_name: program_name.to_owned(),
-            command: format!("factkeep launch {} -- {program}", profile.key),
+            command: format!("factkeep launch {name} -- {program}"),
             env,
             may_open: false,
             why: Some(why.join(" ")),
@@ -1363,7 +1406,7 @@ pub(crate) fn launch_preview(
     })
 }
 
-/// POST /v1/ask/launch: the full environment for a window agent, with a profile token and never a provider key.
+/// POST /v1/ask/launch: the full environment for a window agent, with an agent token and never a provider key.
 pub(crate) fn resolve_launch(
     server: &Server,
     caller: &Caller,
@@ -1377,43 +1420,24 @@ pub(crate) fn resolve_launch(
             "a launch works with a person's login or a computer's login, not from a web page and not with an agent's key",
         ));
     }
+    ensure_agent(server, caller, &ask.agent)?;
     let (door, program, _) = program_door(&ask.program)?;
     let entries = server.vault().entries()?;
     let workspace = server.workspace(&caller.key.workspace)?;
-    let (profile, route, grants) = workspace.settings.with(|connection| {
+    let agent = ask.agent.as_str().to_owned();
+    let name = agent_short(&agent);
+    let (route, grants) = workspace.settings.with(|connection| {
         let state = State::load(connection)?;
-        let profile = state.profile(&ask.profile).cloned().ok_or_else(|| {
-            Refused::not_found(format!("there is no profile {}: look at the list again", ask.profile))
-        })?;
-        let route_key = profile.route.clone().ok_or_else(|| {
-            Refused::new(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "not_ready",
-                format!(
-                    "the profile {} has no model route: choose one in Settings > Access > Profiles",
-                    profile.name
-                ),
-            )
-        })?;
-        let route = state.route_of(&route_key).cloned().ok_or_else(|| {
-            Refused::new(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "not_ready",
-                format!(
-                    "the route {route_key} of the profile {} is gone: choose another route",
-                    profile.name
-                ),
-            )
-        })?;
-        let grants = state.grants_of(&profile.key).into_iter().cloned().collect::<Vec<_>>();
-        Ok((profile, route, grants))
+        let route = agent_route(&state, &agent)?.ok_or_else(|| no_model_refusal(&agent))?;
+        let grants = state.grants_of(&agent).into_iter().cloned().collect::<Vec<_>>();
+        Ok((route, grants))
     })?;
     let route_door = Door::parse(&route.door)
         .ok_or_else(|| Refused::broken(&format!("the route {} has no door", route.key)))?;
     if route_door != door {
         return Err(Refused::invalid(format!(
-            "the profile {} has no {} route: its route uses the {} door",
-            profile.name,
+            "the agent {} has no {} model: its model uses the {} door",
+            name,
             door.title(),
             route_door.title()
         )));
@@ -1422,7 +1446,7 @@ pub(crate) fn resolve_launch(
     let token = {
         let token_key = server.vault().token_key()?;
         let now = server.clock()().as_millis() / 1000;
-        tokens::mint(&token_key, &caller.key.workspace, &profile.key, None, now)
+        tokens::mint(&token_key, &caller.key.workspace, &agent, now)
     };
     let base_url = router_base(origin, door);
     let mut env = Vec::new();
@@ -1446,27 +1470,27 @@ pub(crate) fn resolve_launch(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "not_ready",
                 format!(
-                    "the profile {} grants {}, which is no longer in the vault: remove the grant or add it back",
-                    profile.name, grant.entry
+                    "the agent {} is granted {}, which is no longer in the vault: remove the grant or add it back",
+                    name, grant.entry
                 ),
             )
         })?;
-        let name = entry.env.clone().filter(|name| !name.is_empty()).ok_or_else(|| {
+        let env_name = entry.env.clone().filter(|name| !name.is_empty()).ok_or_else(|| {
             Refused::invalid(format!("the vault entry {} has no environment name", entry.key))
         })?;
-        if !named.insert(name.clone()) {
+        if !named.insert(env_name.clone()) {
             return Err(Refused::new(
                 StatusCode::CONFLICT,
                 "conflict",
-                format!("two grants would be given as {name}: remove one of them"),
+                format!("two grants would be given as {env_name}: remove one of them"),
             ));
         }
         let value = value_of(server, entry)?;
-        env.push(EnvValue { name, value });
+        env.push(EnvValue { name: env_name, value });
     }
     Ok(ResolvedLaunch {
         env,
-        command: format!("factkeep launch {} -- {program}", profile.key),
+        command: format!("factkeep launch {name} -- {program}"),
         warning: Some(WALL_WARNING.to_owned()),
     })
 }
@@ -1476,7 +1500,7 @@ pub(crate) fn open_vault(folder: &std::path::Path, clock: Clock) -> vault::Vault
     vault::Vault::new(folder.join(db::VAULT_FILE), clock)
 }
 
-/// Makes the settings file of a new workspace, so that a new space has its Default profile from the start.
+/// Makes the settings file of a new workspace, so that a new space is ready for Access.
 pub(crate) fn create_settings(workspace: &std::path::Path, clock: Clock) -> Result<(), factkeep_app::Error> {
     settings::create_file(&settings::path_in(workspace), clock)
 }
@@ -1498,5 +1522,11 @@ mod tests {
             assert_eq!(door.word(), word);
         }
         assert_eq!(Door::parse("gemini"), None);
+    }
+
+    #[test]
+    fn an_agent_name_is_short_for_people() {
+        assert_eq!(agent_short("agents/researcher"), "researcher");
+        assert_eq!(agent_short("people/ana"), "people/ana");
     }
 }

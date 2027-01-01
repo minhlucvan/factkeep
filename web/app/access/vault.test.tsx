@@ -11,10 +11,10 @@ const recipe = (over: Partial<Recipe> & Pick<Recipe, "key" | "name" | "kind">): 
 const deepseek = recipe({ key: "deepseek", name: "DeepSeek", kind: "model", about: "Models from DeepSeek.", protocol: "anthropic", base_url: "https://api.deepseek.com/anthropic", models: ["deepseek-flash", "deepseek-v4-pro"], get_at: "https://platform.deepseek.com/api_keys" });
 const github = recipe({ key: "github", name: "GitHub", kind: "service", about: "A token for repositories.", env: "GITHUB_TOKEN", hosts: ["api.github.com"], get_at: "https://github.com/settings/tokens" });
 const entries = (): VaultEntry[] => [
-  { key: "deepseek", name: "DeepSeek", kind: "model", recipe: "deepseek", status: "saved", profiles: ["Coder", "Shop"], protocol: "anthropic", base_url: "https://api.deepseek.com/anthropic" },
-  { key: "github", name: "GitHub", kind: "service", recipe: "github", env: "GITHUB_TOKEN", hosts: ["api.github.com"], status: "saved", profiles: ["Coder"] },
-  { key: "shop-db", name: "SHOP_DB", kind: "secret", status: "saved", profiles: ["Coder", "Shop"] },
-  { key: "shop-base-url", name: "SHOP_BASE_URL", kind: "value", status: "saved", value: "shop.example", profiles: ["Coder", "Shop"] },
+  { key: "deepseek", name: "DeepSeek", kind: "model", recipe: "deepseek", status: "saved", agents: ["builder", "shop"], protocol: "anthropic", base_url: "https://api.deepseek.com/anthropic" },
+  { key: "github", name: "GitHub", kind: "service", recipe: "github", env: "GITHUB_TOKEN", hosts: ["api.github.com"], status: "saved", agents: ["builder"] },
+  { key: "shop-db", name: "SHOP_DB", kind: "secret", status: "saved", agents: ["builder", "shop"] },
+  { key: "shop-base-url", name: "SHOP_BASE_URL", kind: "value", status: "saved", value: "shop.example", agents: ["builder", "shop"] },
 ];
 const vault = (mayManage: boolean, list: VaultEntry[] = entries()): VaultView => ({ where: "keychain", may_manage: mayManage, entries: list, recipes: { providers: [deepseek], services: [github] } });
 const space = (answers: Record<string, unknown>): Space => ({ me: { name: "people/ana", role: "manage", workspace: "tea" }, answers: { read: (question: string) => (answers[question] === undefined ? { state: "asking" } : { state: "fresh", answer: { value: answers[question], at: 1 } }), watch: () => () => undefined } }) as unknown as Space;
@@ -22,16 +22,16 @@ const drawn = (view: VaultView) => renderToStaticMarkup(<SpaceContext value={spa
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
 
 // Scenario: vault: A known service is added
-test("the vault lists saved services with their environment name and the profiles that use them", () => {
+test("the vault lists saved services with their environment name and the agents that use them", () => {
   const html = drawn(vault(true));
   const plain = words(html);
-  for (const part of ["Vault", "On this Mac · Keychain", "DeepSeek", "Key saved", "Model provider · 2 profiles", "GitHub", "Saved", "Service · GITHUB_TOKEN · api.github.com · 1 profile", "+ Add a service", "+ Add a secret", "+ Add a value"]) expect(plain).toContain(part);
+  for (const part of ["Vault", "On this Mac · Keychain", "DeepSeek", "Key saved", "Model provider · 2 agents", "GitHub", "Saved", "Service · GITHUB_TOKEN · api.github.com · 1 agent", "+ Add a service", "+ Add a secret", "+ Add a value"]) expect(plain).toContain(part);
   expect(plain).toContain("The keys and values your agents may use");
 });
 
 test("the vault shows a plain value to a manager, and no secret value is in the page", () => {
   const html = drawn(vault(true));
-  expect(words(html)).toContain("shop.example · used by 2 profiles");
+  expect(words(html)).toContain("shop.example · used by 2 agents");
   expect(words(html)).toContain("SHOP_DB");
   expect(words(html)).not.toContain("shop-db");
 });
@@ -62,7 +62,7 @@ test("a secret can be replaced but its old value is never shown", () => {
   const entry = entries()[1]!;
   const html = detail({ entry });
   const plain = words(html);
-  for (const part of ["Service", "Saved", "GITHUB_TOKEN", "Used by Coder", "api.github.com", "This Mac’s Keychain", "New token", "Replace token", "Get a key at"]) expect(plain).toContain(part);
+  for (const part of ["Service", "Saved", "GITHUB_TOKEN", "Used by builder", "api.github.com", "This Mac’s Keychain", "New token", "Replace token", "Get a key at"]) expect(plain).toContain(part);
   expect(html).toContain('type="password"');
   expect(html).not.toContain("Replace secret");
   expect(plain).not.toContain("shop.example");
@@ -83,16 +83,16 @@ test("a plain value is shown and edited by a manager, and hidden from everyone e
 
 test("an entry that is used says who uses it and is not removed from here; one that nobody uses can be", () => {
   const used = words(detail({ entry: entries()[1]! }));
-  expect(used).toContain("Used by Coder");
-  expect(used).toContain("Remove it from Coder first.");
+  expect(used).toContain("Used by builder");
+  expect(used).toContain("Remove it from builder first.");
   expect(used).not.toContain("Remove it\"");
-  const unused: VaultEntry = { key: "shop-db", name: "SHOP_DB", kind: "secret", status: "saved", profiles: [] };
+  const unused: VaultEntry = { key: "shop-db", name: "SHOP_DB", kind: "secret", status: "saved", agents: [] };
   expect(words(detail({ entry: unused }))).toContain("Remove");
   expect(words(detail({ entry: unused, isAskingRemove: true }))).toContain("Remove SHOP_DB?");
 });
 
 // Scenario: vault: A used entry is not removed
-test("an entry names the profiles that use it", () => {
-  expect(words(detail({ entry: { key: "github", name: "GitHub", kind: "service", recipe: "github", env: "GITHUB_TOKEN", status: "saved", profiles: ["Coder", "Shop"] } }))).toContain("Used by Coder, Shop");
+test("an entry names the agents that use it", () => {
+  expect(words(detail({ entry: { key: "github", name: "GitHub", kind: "service", recipe: "github", env: "GITHUB_TOKEN", status: "saved", agents: ["builder", "shop"] } }))).toContain("Used by builder, shop");
 });
 

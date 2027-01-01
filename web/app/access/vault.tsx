@@ -8,7 +8,7 @@ import { Label } from "../../design/label.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Waiting } from "../frame/index.tsx";
-import { VAULT, MODELS, PROFILES } from "../questions.ts";
+import { VAULT, MODELS } from "../questions.ts";
 import { useAnswer, useSpace, useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
 import { AddServiceDialog } from "./add-service.tsx";
@@ -75,10 +75,10 @@ export function EntryDetail({ entry, vault, value, onValue, onSave, onAskRemove,
           ) : (
             <div className="access-actions">
               <Button kind="main" isSubmit disabled={isSending || !value}>{saveWord}</Button>
-              {entry.profiles.length === 0 ? (
+              {entry.agents.length === 0 ? (
                 <Button kind="line" disabled={isSending} onClick={onAskRemove}>Remove</Button>
               ) : (
-                <span className="soft small">Remove it from {entry.profiles.join(", ")} first.</span>
+                <span className="soft small">Remove it from {entry.agents.join(", ")} first.</span>
               )}
             </div>
           )}
@@ -90,7 +90,7 @@ export function EntryDetail({ entry, vault, value, onValue, onSave, onAskRemove,
   );
 }
 
-/** The dialog for one entry: replace its secret, edit a plain value, or remove it when no profile uses it. */
+/** The dialog for one entry: replace its secret, edit a plain value, or remove it when no agent uses it. */
 export function VaultEntryDialog({ entry, vault, onClose }: { entry: VaultEntry; vault: VaultView; onClose: () => void }) {
   const space = useSpace();
   const { say } = useTelling();
@@ -104,12 +104,12 @@ export function VaultEntryDialog({ entry, vault, onClose }: { entry: VaultEntry;
     setWhy("");
     try {
       if (entry.recipe !== undefined) {
-        await space.act("/v1/do/vault.add", { kind: entry.kind, recipe: entry.recipe, value }, [VAULT, MODELS, PROFILES]);
+        await space.act("/v1/do/vault.add", { kind: entry.kind, recipe: entry.recipe, value }, [VAULT, MODELS]);
       } else {
-        await space.act("/v1/do/vault.replace", { key: entry.key, value }, [VAULT, MODELS, PROFILES]);
+        await space.act("/v1/do/vault.replace", { key: entry.key, value }, [VAULT, MODELS]);
       }
       setValue("");
-      say({ says: entry.kind === "value" ? `${entry.name} is saved.` : `${entry.name} is replaced. It takes effect at the next start of its profiles.` });
+      say({ says: entry.kind === "value" ? `${entry.name} is saved.` : `${entry.name} is replaced. It takes effect at the next start of the agents that use it.` });
       onClose();
     } catch (error) {
       setWhy(whyOf(error));
@@ -122,7 +122,7 @@ export function VaultEntryDialog({ entry, vault, onClose }: { entry: VaultEntry;
     setSending(true);
     setWhy("");
     try {
-      await space.act("/v1/do/vault.remove", { key: entry.key }, [VAULT, MODELS, PROFILES]);
+      await space.act("/v1/do/vault.remove", { key: entry.key }, [VAULT, MODELS]);
       say({ says: `${entry.name} is removed.` });
       onClose();
     } catch (error) {

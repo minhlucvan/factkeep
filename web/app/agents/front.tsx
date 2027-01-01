@@ -1,13 +1,15 @@
 import { useRef, useState, type ReactNode } from "react";
 
-import type { Agents, Journal, Messages, ProfilesView, Work } from "../../client/shapes.ts";
+import { agentModelWords, OpenWithAgent } from "../access/index.ts";
+
+import type { AgentAccessView, Agents, Journal, Messages, Work } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import type { MenuItem } from "../../design/menu.tsx";
 import { Note } from "../../design/note.tsx";
 import { Properties } from "../../design/properties.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Page, PageMenu, Star, Versions } from "../frame/index.tsx";
-import { harnessOf, journalOf, messagesOf, PROFILES, workOf } from "../questions.ts";
+import { accessOf, harnessOf, journalOf, messagesOf, workOf } from "../questions.ts";
 import { isHalted, isOff, notYet, PAGES, placeAddress, standOf, unreadIn, useAskingAgain, useJob, whyStopped, type BroughtPage, type Harnessed, type Reader, type TabId } from "../harness/index.ts";
 import { taskAddress } from "../journal/index.tsx";
 import { To } from "../link.tsx";
@@ -163,8 +165,10 @@ function Front({ one, line, title, tab: wanted, query, run, runs, state, halting
   const { agent } = line;
   const { me } = useSpace();
   const { go, link } = useGoing();
-  const { value: profiles } = useAnswer<ProfilesView>(PROFILES);
-  const profile = profiles?.profiles.find((one) => one.key === (line.profile ?? "default")) ?? profiles?.profiles.find((one) => one.is_default);
+  const { value: access } = useAnswer<AgentAccessView>(accessOf(agent));
+  const modelLabel = access ? agentModelWords(access) : undefined;
+  const programId = line.seat.runs ?? line.program;
+  const windowProgram = programId === "claude-code" ? "claude" : programId === "codex" ? "codex" : undefined;
   const begin = useNewWork();
   const own = useRef<HTMLButtonElement>(null);
   const decides = me.role === "approve" || me.role === "manage";
@@ -212,6 +216,7 @@ function Front({ one, line, title, tab: wanted, query, run, runs, state, halting
           {!joins && (
             <div className="acts">
               {halting}
+              {windowProgram && <OpenWithAgent agent={agent} program={windowProgram} kind="line" />}
               {next === "start" && <Button kind="main" onClick={() => go(`/${agent}?start`)}>Start it</Button>}
               {next === "back" && <Button kind="main" onClick={() => go(`/${agent}?back`)}>Bring it back</Button>}
               {next === "in" && <Button kind="main" onClick={() => place("team")}>Take it back</Button>}
@@ -224,7 +229,7 @@ function Front({ one, line, title, tab: wanted, query, run, runs, state, halting
       <div className="of-agent one-agent">
         {joins === "back" && <Back agent={agent} program={programOf(line)?.name} />}
         {joins === "start" && <Start line={line} program={programOf(line)?.name} />}
-        <Properties all={propertiesOf(line, tab === "settings" ? null : profile)} />
+        <Properties all={propertiesOf(line, tab === "settings" ? null : modelLabel)} />
         <Newer line={line} />
         {children}
         {line.trial?.decide && isIn && <Trial line={line} title={title} trial={line.trial} decides={decides} />}
@@ -256,7 +261,7 @@ function Front({ one, line, title, tab: wanted, query, run, runs, state, halting
             {tab === "journal" && <ItsJournal agent={agent} />}
             {tab === "settings" && (
               <>
-                <ItsSettings one={one} run={run} runs={runs} asked={asked} profile={profile} profiles={profiles} onTrial={decides && isIn ? () => place(ON_TRIAL) : undefined} />
+                <ItsSettings one={one} run={run} runs={runs} asked={asked} onTrial={decides && isIn ? () => place(ON_TRIAL) : undefined} />
                 {line.trial && !line.trial.decide && isIn && <Trial line={line} title={title} trial={line.trial} decides={decides} />}
               </>
             )}

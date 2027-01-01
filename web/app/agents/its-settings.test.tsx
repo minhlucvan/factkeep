@@ -1,56 +1,76 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import type { Agents, ProfileView, ProfilesView, Role, RouteView } from "../../client/shapes.ts";
+import type { AgentAccessView, Agents, Role, RouteView, VaultView } from "../../client/shapes.ts";
 import type { Space } from "../../client/space.ts";
 import type { One } from "../people/index.tsx";
+import { accessOf } from "../questions.ts";
 import { SpaceContext, TellingContext, type Telling } from "../using.tsx";
 import { ItsSettings } from "./its-settings.tsx";
 
-const route = (over: Partial<RouteView> = {}): RouteView => ({ key: "smart", name: "Smart", door: "anthropic", models: [{ provider: "deepseek", provider_name: "DeepSeek", model: "deepseek-flash" }], profiles: ["Coder"], ...over });
-const coder = (over: Partial<ProfileView> = {}): ProfileView => ({ key: "coder", name: "Coder", about: "Code and GitHub.", route: route(), grants: [], hosts: [], agents: ["agents/builder"], is_default: false, key_ready: true, ...over });
-const profiles = (mayManage = true, one: ProfileView = coder()): ProfilesView => ({ may_manage: mayManage, profiles: [one] });
-const line = (over: Partial<Agents["agents"][number]> = {}): Agents["agents"][number] => ({ agent: "agents/builder", approved: 1, seat: { place: "writes", tools: {}, window: true }, program: "claude-code", stands: "team", quiet: false, profile: "coder", profile_name: "Coder", ...over });
+const route = (over: Partial<RouteView> = {}): RouteView => ({ key: "fast", name: "Fast", door: "anthropic", models: [{ provider: "deepseek", provider_name: "DeepSeek", model: "deepseek-flash" }], agents: ["builder"], default: false, ...over });
+const defaultModel = (): RouteView => route({ key: "default", name: "Default model", agents: [], default: true });
+const access = (over: Partial<AgentAccessView> = {}): AgentAccessView => ({
+  agent: "agents/builder",
+  name: "builder",
+  may_manage: true,
+  model: "fast",
+  route: route(),
+  key_ready: true,
+  default_model: defaultModel(),
+  routes: [route()],
+  grants: [{ entry: "github", name: "GitHub", kind: "service", env: "GITHUB_TOKEN", how: "environment", hosts: ["api.github.com"] }],
+  hosts: ["github.com", "api.github.com"],
+  ...over,
+});
+const line = (over: Partial<Agents["agents"][number]> = {}): Agents["agents"][number] => ({ agent: "agents/builder", approved: 1, seat: { place: "writes", tools: {}, window: true }, program: "claude-code", stands: "team", quiet: false, ...over });
 const one = (over: Partial<Agents["agents"][number]> = {}): One => ({ name: "agents/builder", role: "work" as Role, line: line(over) });
-const space = { me: { name: "people/ana", role: "manage", workspace: "tea" }, answers: { read: () => ({ state: "asking" }), watch: () => () => undefined }, act: async () => ({}) } as unknown as Space;
+const vault: VaultView = { where: "server", may_manage: true, entries: [], recipes: { providers: [], services: [] } };
+const space = (value: AgentAccessView): Space => ({ me: { name: "people/ana", role: "manage", workspace: "tea" }, answers: { read: (question: string) => ({ state: "fresh", answer: { value: question === accessOf("agents/builder") ? value : vault, at: 1 } }), watch: () => () => undefined }, act: async () => ({}) }) as unknown as Space;
 const telling: Telling = { say: () => undefined, tell: () => undefined };
-const drawn = (who: One, more: { profile?: ProfileView; profiles?: ProfilesView } = {}) =>
-  renderToStaticMarkup(<SpaceContext value={space}><TellingContext value={telling}><ItsSettings one={who} run={undefined} runs={undefined} asked={[]} profile={more.profile ?? coder()} profiles={more.profiles ?? profiles()} onTrial={undefined} /></TellingContext></SpaceContext>);
-const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
+const drawn = (value: AgentAccessView, who: One = one()) =>
+  renderToStaticMarkup(<SpaceContext value={space(value)}><TellingContext value={telling}><ItsSettings one={who} run={undefined} runs={undefined} asked={[]} onTrial={undefined} /></TellingContext></SpaceContext>);
+const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/&amp;/g, "&").replaceAll(/\s+/g, " ");
 
-// Scenario: agent-profiles: The agent page shows its profile
-test("an agent’s settings name its profile and its route, and a manager can give it another", () => {
-  const html = drawn(one(), { profile: coder(), profiles: profiles(true) });
+// Scenario: agent-profiles: The agent page shows its model and access
+test("an agent’s settings name its model, its grants and its hosts, and a manager can change them", () => {
+  const html = drawn(access());
   const plain = words(html);
-  for (const part of ["Profile", "Coder", "Smart", "Model key", "Saved. The router adds it to model calls; the agent never sees it.", "In a window", "Open Claude Code"]) expect(plain).toContain(part);
-  expect(html).toContain("aria-label=\"Profile: Coder\"");
+  for (const part of ["Model & access", "What builder may use.", "Model", "Fast", "Services & secrets", "GitHub", "GITHUB_TOKEN", "Environment", "Hosts", "github.com", "api.github.com", "The provider key stays in the Vault; the router adds it to model calls.", "A Tools only secret never reaches builder.", "Changing access applies at builder’s next start."]) expect(plain).toContain(part);
+  expect(html).toContain("aria-label=\"Model\"");
+  expect(plain).toContain("+ Add a service or secret");
+  expect(plain).toContain("+ Add a host");
+  expect(plain.toLowerCase()).not.toContain("profile");
 });
 
-test("a person who may not manage sees the profile but no way to change it", () => {
-  const html = drawn(one(), { profile: coder(), profiles: profiles(false) });
-  const plain = words(html);
-  expect(plain).toContain("Coder");
-  expect(plain).toContain("Smart");
-  expect(plain).not.toContain("Profile: Coder");
-  expect(plain).not.toContain("Assign");
+test("a person who may not manage sees the model and the grants, and no way to change them", () => {
+  const plain = words(drawn(access({ may_manage: false })));
+  expect(plain).toContain("Fast");
+  expect(plain).toContain("GitHub");
+  expect(plain).not.toContain("+ Add a service or secret");
+  expect(plain).not.toContain("+ Add a host");
+  expect(plain).not.toContain("aria-label=\"Model\"");
 });
 
-test("a runner agent has no window to open, and a missing key is said plainly", () => {
+test("an agent with no model says so, and a missing key is named with where to add it", () => {
+  const none = words(drawn(access({ model: "none", route: undefined, key_ready: false })));
+  expect(none).toContain("No model");
+  expect(none).not.toContain("A provider in this model has no key yet");
+  const noKey = words(drawn(access({ key_ready: false })));
+  expect(noKey).toContain("A provider in this model has no key yet. Add it in Vault first.");
+});
+
+test("a runner agent shows its settings the same way as a window agent", () => {
   const runner = one({ program: undefined, seat: { place: "writes", tools: {}, window: false, runs: "plugins/dsh" } });
-  const plain = words(drawn(runner, { profile: coder({ key_ready: false }), profiles: profiles(true, coder({ key_ready: false })) }));
-  expect(plain).toContain("Coder");
-  expect(plain).toContain("A provider in its route has no key yet. Add it in Vault.");
+  const plain = words(drawn(access(), runner));
+  expect(plain).toContain("Model & access");
+  expect(plain).toContain("Fast");
   expect(plain).not.toContain("Open Claude Code");
+});
+
+// Scenario: agent-profiles: A window launch env carries the agent token, not the provider key
+test("the launch of an agent is its own button, and the settings name no profile", () => {
+  const plain = words(drawn(access()));
+  expect(plain.toLowerCase()).not.toContain("profile");
   expect(plain).not.toContain("In a window");
 });
-
-// Scenario: agent-profiles: A window launch env carries the profile key, not the provider key
-test("a window agent opens the program that its profile’s door speaks, and only when its key is saved", () => {
-  const codex = one({ program: "codex" });
-  const open = words(drawn(codex, { profile: coder({ route: route({ door: "openai" }) }), profiles: profiles(true, coder({ route: route({ door: "openai" }) })) }));
-  expect(open).toContain("Open Codex");
-  expect(open).not.toContain("Open Claude Code");
-  const noKey = words(drawn(one(), { profile: coder({ key_ready: false }), profiles: profiles(true, coder({ key_ready: false })) }));
-  expect(noKey).not.toContain("Open Claude Code");
-});
-

@@ -1,6 +1,6 @@
 //! The two doors of the router: Anthropic Messages and OpenAI Chat Completions.
 //!
-//! A door reads the profile token, resolves the route through the server, rewrites `model` to the model of the attempt
+//! A door reads the agent token, resolves the model through the server, rewrites `model` to the model of the attempt
 //! and passes the call on with the provider's key. Fallback happens only before a 2xx begins. Once an answer of a
 //! provider has begun it goes to the client as it comes, and no other model is tried. Errors are shaped as the door's
 //! own protocol shapes them, and never echo a key, a token or a prompt.
@@ -28,8 +28,8 @@ use crate::body;
 use crate::caller::LogName;
 use crate::refused::Refused;
 
-/// How a profile token begins. A key to the server never opens a door.
-const TOKEN_START: &str = "fkp_";
+/// How an agent token begins. A key to the server never opens a door.
+const TOKEN_START: &str = "fka_";
 /// The most bytes that one call may hold: the same as the runner's proxy allows.
 const MOST_BODY: usize = 20 * 1024 * 1024;
 /// The most of a whole JSON answer that is held to find its count.
@@ -39,13 +39,13 @@ const ROOM: usize = 8;
 /// The version of Anthropic's messages that goes on when a program names none.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 
-/// What a door says when no profile token was sent.
-const NO_TOKEN: &str = "this door needs a profile token: send it as `x-api-key: fkp_...` or `Authorization: Bearer \
-                        fkp_...`. A Factkeep key does not open the router; run the program with `factkeep launch`, or \
-                        copy the command from Settings → Profiles";
-/// The same when a key of the server was sent in place of a profile token.
-const NOT_PROFILE: &str = "a Factkeep key does not open the router: use the profile token that `factkeep launch` gives a \
-                           program, from Settings → Profiles";
+/// What a door says when no agent token was sent.
+const NO_TOKEN: &str = "this door needs an agent token: send it as `x-api-key: fka_...` or `Authorization: Bearer \
+                        fka_...`. A Factkeep key does not open the router; run the program with `factkeep launch`, or \
+                        copy the command from the agent's page";
+/// The same when a key of the server was sent in place of an agent token.
+const NOT_AGENT: &str = "a Factkeep key does not open the router: use the agent token that `factkeep launch` gives a \
+                          program, from the agent's page";
 
 /// Anthropic Messages. Answers any call to `/router/anthropic/v1/messages`.
 pub(crate) async fn anthropic_messages(State(server): State<Arc<Server>>, request: Request) -> Response {
@@ -57,7 +57,7 @@ pub(crate) async fn openai_chat(State(server): State<Arc<Server>>, request: Requ
     call(server, Door::OpenAi, request).await
 }
 
-/// OpenAI's list of models, answered from the profile's route and never by a provider.
+/// OpenAI's list of models, answered from the agent's model and never by a provider.
 pub(crate) async fn openai_models(State(server): State<Arc<Server>>, request: Request) -> Response {
     let token = match token_of(request.headers()) {
         Ok(token) => token,
@@ -113,10 +113,10 @@ pub(super) fn token_of(headers: &HeaderMap) -> Result<String, &'static str> {
     }
 }
 
-/// Resolves the profile token to the route of this door. Errors are shaped for the door and name no secret.
+/// Resolves the agent token to the model of this door. Errors are shaped for the door and name no secret.
 fn plan_for(server: &Server, token: &str, door: Door) -> Result<RoutePlan, Response> {
     if !token.starts_with(TOKEN_START) {
-        return Err(error(door, StatusCode::UNAUTHORIZED, NOT_PROFILE));
+        return Err(error(door, StatusCode::UNAUTHORIZED, NOT_AGENT));
     }
     let plan = server
         .route_plan(token, door)
@@ -125,14 +125,14 @@ fn plan_for(server: &Server, token: &str, door: Door) -> Result<RoutePlan, Respo
         return Err(error(
             door,
             StatusCode::NOT_FOUND,
-            "this profile has no route on this door: use the door of its route",
+            "this agent has no model on this door: use the door of its model",
         ));
     }
     if plan.attempts.is_empty() {
         return Err(error(
             door,
             StatusCode::SERVICE_UNAVAILABLE,
-            "this profile's route has no models: add one in Settings → Models",
+            "this agent's model has no models: add one in Settings → Models",
         ));
     }
     Ok(plan)
@@ -434,8 +434,7 @@ fn signed(mut response: Response, plan: &RoutePlan) -> Response {
 }
 
 fn log_name(plan: &RoutePlan) -> LogName {
-    let agent = plan.agent.as_deref().map_or_else(String::new, |agent| format!(" agent {agent}"));
-    LogName(format!("{} profile {} route {}{}", plan.workspace, plan.profile, plan.route, agent))
+    LogName(format!("{} agent {} route {}", plan.workspace, plan.agent, plan.route))
 }
 
 /// A status from a provider that the caller has to make right: it is returned as it is, with words of our own and

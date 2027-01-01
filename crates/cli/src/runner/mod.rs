@@ -8,7 +8,7 @@ mod addresses;
 mod agent;
 pub mod guard;
 mod harness;
-mod profile;
+mod access;
 pub mod proxy;
 mod rules;
 mod script;
@@ -406,7 +406,7 @@ impl Runner<'_> {
         };
         let mut env = BTreeMap::new();
         if agent.is_none() && !tool.env.is_empty() {
-            // A script's settings come from the profile of the agent whose tool runs it (in `first`), or for an
+            // A script's settings come from the access of the agent whose tool runs it (in `first`), or for an
             // older bundle from `env` under its entry in runner.toml.
             let owners: Vec<Key> = match rules {
                 None => Vec::new(),
@@ -436,7 +436,7 @@ impl Runner<'_> {
                 for name in &tool.env {
                     let mut found = None;
                     for owner in &owners {
-                        match profile::resolve(&me.store, owner, &instance) {
+                        match access::resolve(&me.store, owner, &instance) {
                             Ok(run) => {
                                 if let Some(value) = run.tools.get(name).or_else(|| run.environment.get(name))
                                 {
@@ -460,8 +460,7 @@ impl Runner<'_> {
                     let who = owners.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
                     let more = failed.first().map(|why| format!(" ({why})")).unwrap_or_default();
                     return Ok(Err(format!(
-                        "it needs the settings {names}: grant them to the profile of {who} in Factkeep (Settings → \
-                         Profiles){more}"
+                        "it needs the settings {names}: grant them to {who} in Factkeep (its Settings → Model & access){more}"
                     )));
                 }
             }

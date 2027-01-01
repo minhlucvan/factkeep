@@ -337,20 +337,6 @@
               "null"
             ]
           },
-          "profile": {
-            "description": "The profile that it gets, as a key. Only a server says this, from its assignment or from Default.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "profile_name": {
-            "description": "What people call that profile. Only a server says this.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "program": {
             "description": "The program in whose window it works, as a person said it. Only a server says this.",
             "type": [
@@ -403,6 +389,112 @@
         ],
         "type": "object"
       },
+      "AgentAccessAsk": {
+        "additionalProperties": false,
+        "description": "`POST /v1/do/agent.access.set`: the full new state of an agent's model, grants and hosts.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "grants": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GrantAsk"
+            },
+            "type": "array"
+          },
+          "hosts": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "model": {
+            "description": "`default`, `none` or the key of a route.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "model"
+        ],
+        "type": "object"
+      },
+      "AgentAccessView": {
+        "description": "`GET /v1/agent/access`: what one agent's model may use, as the Settings tab shows it.",
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "default_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/GrantView"
+            },
+            "type": "array"
+          },
+          "hosts": {
+            "description": "Its own hosts and those of its granted services.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key_ready": {
+            "description": "Whether the route's providers all have a saved key.",
+            "type": "boolean"
+          },
+          "may_manage": {
+            "type": "boolean"
+          },
+          "model": {
+            "description": "`default`, `none` or the key of a route.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its short name, such as `researcher`.",
+            "type": "string"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The route that its model resolves to, when it has one."
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RouteView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "agent",
+          "name",
+          "may_manage",
+          "model",
+          "key_ready",
+          "routes",
+          "grants",
+          "hosts"
+        ],
+        "type": "object"
+      },
       "AgentAsk": {
         "additionalProperties": false,
         "description": "A login for an agent.",
@@ -439,24 +531,6 @@
         ],
         "type": "object"
       },
-      "AgentProfileAsk": {
-        "additionalProperties": false,
-        "description": "`POST /v1/do/agent.profile.set`.",
-        "properties": {
-          "agent": {
-            "$ref": "#/components/schemas/Key"
-          },
-          "profile": {
-            "description": "A profile's key, or `default` to clear an assignment.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "agent",
-          "profile"
-        ],
-        "type": "object"
-      },
       "AgentSetup": {
         "description": "How far the setup of an agent is.",
         "properties": {
@@ -490,20 +564,6 @@
           },
           "handbook": {
             "description": "Its handbook as it is after a yes.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "profile": {
-            "description": "The profile that it gets, as a key, from its assignment or from Default.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "profile_name": {
-            "description": "What people call that profile.",
             "type": [
               "string",
               "null"
@@ -6567,6 +6627,20 @@
         ],
         "type": "object"
       },
+      "DefaultModelAsk": {
+        "additionalProperties": false,
+        "description": "`POST /v1/do/model.default.set`: the route every agent uses unless it picks another. Absent or `null` means the\nbuilt-in DeepSeek · deepseek-flash.",
+        "properties": {
+          "route": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Dependency": {
         "description": "The exact version of another fact that a fact was built on.",
         "properties": {
@@ -6671,20 +6745,6 @@
             "$ref": "#/components/schemas/Face",
             "description": "The sign, the colour and the cover that a person chose for it. Only a server says this."
           },
-          "profile": {
-            "description": "The profile that it gets, as a key. Only a server says this, from its assignment or from Default.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "profile_name": {
-            "description": "What people call that profile. Only a server says this.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "program": {
             "description": "The program in whose window it works, as a person said it. Only a server says this.",
             "type": [
@@ -6734,31 +6794,6 @@
           "seat",
           "stands",
           "quiet"
-        ],
-        "type": "object"
-      },
-      "DidAgentProfileSet": {
-        "description": "What an action did.",
-        "properties": {
-          "agent": {
-            "type": "string"
-          },
-          "commit": {
-            "$ref": "#/components/schemas/CommitId",
-            "description": "The newest commit of the space. What this action wrote is in it or before it."
-          },
-          "profile": {
-            "type": "string"
-          },
-          "profile_name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "commit",
-          "agent",
-          "profile",
-          "profile_name"
         ],
         "type": "object"
       },
@@ -12346,7 +12381,7 @@
       },
       "GrantAsk": {
         "additionalProperties": false,
-        "description": "One grant, as a profile change names it.",
+        "description": "One grant, as an agent access change names it.",
         "properties": {
           "entry": {
             "type": "string"
@@ -12363,7 +12398,7 @@
         "type": "object"
       },
       "GrantView": {
-        "description": "One service, secret or value that a profile grants.",
+        "description": "One service, secret or value that an agent's access grants.",
         "properties": {
           "entry": {
             "type": "string"
@@ -15432,22 +15467,26 @@
         "additionalProperties": false,
         "description": "`POST /v1/ask/launch`.",
         "properties": {
-          "profile": {
-            "type": "string"
+          "agent": {
+            "$ref": "#/components/schemas/Key"
           },
           "program": {
             "type": "string"
           }
         },
         "required": [
-          "profile",
+          "agent",
           "program"
         ],
         "type": "object"
       },
       "LaunchPreview": {
-        "description": "`GET /v1/launch`: what launching this profile would give a window agent. It holds no value.",
+        "description": "`GET /v1/launch`: what launching this agent would give a window agent. It holds no value.",
         "properties": {
+          "agent": {
+            "description": "The agent's key, such as `agents/researcher`.",
+            "type": "string"
+          },
           "command": {
             "type": "string"
           },
@@ -15461,9 +15500,7 @@
             "type": "boolean"
           },
           "name": {
-            "type": "string"
-          },
-          "profile": {
+            "description": "Its short name, which the command names: `researcher`.",
             "type": "string"
           },
           "program": {
@@ -15480,7 +15517,7 @@
           }
         },
         "required": [
-          "profile",
+          "agent",
           "name",
           "program",
           "program_name",
@@ -18328,6 +18365,17 @@
       "ModelsView": {
         "description": "`GET /v1/models`.",
         "properties": {
+          "default_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model every agent uses unless it picks another: either a named route or the built-in DeepSeek model."
+          },
           "may_manage": {
             "type": "boolean"
           },
@@ -22578,167 +22626,6 @@
         ],
         "type": "object"
       },
-      "ProfileAddAsk": {
-        "additionalProperties": false,
-        "description": "`POST /v1/do/profile.add`.",
-        "properties": {
-          "about": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "type": "string"
-          },
-          "route": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "ProfileChangeAsk": {
-        "additionalProperties": false,
-        "description": "`POST /v1/do/profile.change`: the full new state of those fields.",
-        "properties": {
-          "about": {
-            "default": "",
-            "type": "string"
-          },
-          "grants": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/GrantAsk"
-            },
-            "type": "array"
-          },
-          "hosts": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "route": {
-            "default": null,
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "key",
-          "name"
-        ],
-        "type": "object"
-      },
-      "ProfileRemoveAsk": {
-        "additionalProperties": false,
-        "description": "`POST /v1/do/profile.remove`.",
-        "properties": {
-          "key": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "key"
-        ],
-        "type": "object"
-      },
-      "ProfileView": {
-        "description": "One profile, with everything that a person sees of it.",
-        "properties": {
-          "about": {
-            "type": "string"
-          },
-          "agents": {
-            "description": "The agents that are given this profile.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "grants": {
-            "items": {
-              "$ref": "#/components/schemas/GrantView"
-            },
-            "type": "array"
-          },
-          "hosts": {
-            "description": "Its own hosts and those of its granted services.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "is_default": {
-            "type": "boolean"
-          },
-          "key": {
-            "type": "string"
-          },
-          "key_ready": {
-            "description": "Whether the route's providers all have a saved key.",
-            "type": "boolean"
-          },
-          "name": {
-            "type": "string"
-          },
-          "route": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RouteView"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "key",
-          "name",
-          "about",
-          "grants",
-          "hosts",
-          "agents",
-          "is_default",
-          "key_ready"
-        ],
-        "type": "object"
-      },
-      "ProfilesView": {
-        "description": "`GET /v1/profiles`.",
-        "properties": {
-          "may_manage": {
-            "type": "boolean"
-          },
-          "profiles": {
-            "items": {
-              "$ref": "#/components/schemas/ProfileView"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "may_manage",
-          "profiles"
-        ],
-        "type": "object"
-      },
       "Properties": {
         "description": "What stands above the text of a page.",
         "properties": {
@@ -24075,7 +23962,7 @@
         "type": "object"
       },
       "ResolvedModel": {
-        "description": "The model that a run calls: the router, with a profile token and never a provider key.",
+        "description": "The model that a run calls: the router, with an agent token and never a provider key.",
         "properties": {
           "base_url": {
             "type": "string"
@@ -24105,6 +23992,9 @@
       "ResolvedRun": {
         "description": "`POST /v1/ask/runner`: what the runner starts an agent with.",
         "properties": {
+          "agent": {
+            "type": "string"
+          },
           "environment": {
             "additionalProperties": {
               "type": "string"
@@ -24121,9 +24011,6 @@
           "model": {
             "$ref": "#/components/schemas/ResolvedModel"
           },
-          "profile": {
-            "type": "string"
-          },
           "route": {
             "type": "string"
           },
@@ -24136,7 +24023,7 @@
           }
         },
         "required": [
-          "profile",
+          "agent",
           "route",
           "model",
           "environment",
@@ -24231,7 +24118,7 @@
         "properties": {
           "allow": {
             "default": false,
-            "description": "Yes to a new provider that the route's profiles do not have yet.",
+            "description": "Yes to a new provider that the agents using the route do not have yet.",
             "type": "boolean"
           },
           "door": {
@@ -24311,6 +24198,17 @@
       "RouteView": {
         "description": "A named route: one door and the models in the order in which they are tried.",
         "properties": {
+          "agents": {
+            "description": "The short names of the agents whose model is this route.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default": {
+            "description": "Whether this route is the space's default model.",
+            "type": "boolean"
+          },
           "door": {
             "type": "string"
           },
@@ -24325,13 +24223,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "profiles": {
-            "description": "The names of the profiles that use it.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
           }
         },
         "required": [
@@ -24339,7 +24230,8 @@
           "name",
           "door",
           "models",
-          "profiles"
+          "agents",
+          "default"
         ],
         "type": "object"
       },
@@ -32391,7 +32283,7 @@
         "type": "object"
       },
       "UsageRow": {
-        "description": "The tokens and calls of one route or profile today.",
+        "description": "The tokens and calls of one route or agent today.",
         "properties": {
           "calls": {
             "format": "uint64",
@@ -32417,7 +32309,7 @@
       "UsageView": {
         "description": "Today's use of the models, in UTC.",
         "properties": {
-          "by_profile": {
+          "by_agent": {
             "items": {
               "$ref": "#/components/schemas/UsageRow"
             },
@@ -32444,7 +32336,7 @@
           "tokens",
           "calls",
           "by_route",
-          "by_profile"
+          "by_agent"
         ],
         "type": "object"
       },
@@ -32797,6 +32689,13 @@
       "VaultEntry": {
         "description": "One entry of the vault. No secret is ever part of it.",
         "properties": {
+          "agents": {
+            "description": "The short names of the agents that use it: through their model for a provider, or as a grant.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "base_url": {
             "type": [
               "string",
@@ -32828,13 +32727,6 @@
           "name": {
             "type": "string"
           },
-          "profiles": {
-            "description": "The names of the profiles that use it.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "protocol": {
             "type": [
               "string",
@@ -32864,7 +32756,7 @@
           "name",
           "kind",
           "status",
-          "profiles"
+          "agents"
         ],
         "type": "object"
       },
@@ -35492,6 +35384,152 @@
         "x-role": "read"
       }
     },
+    "/v1/agent/access": {
+      "get": {
+        "operationId": "agent_access",
+        "parameters": [
+          {
+            "description": null,
+            "in": "query",
+            "name": "agent",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessView"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what an agent's model may use: its model, grants and hosts, with no value.",
+        "x-role": "read"
+      }
+    },
     "/v1/agent/copies": {
       "get": {
         "operationId": "agent_copies",
@@ -36233,7 +36271,7 @@
             ]
           }
         },
-        "summary": "Says the environment that starts a window agent with a profile, for a person or a computer login.",
+        "summary": "Says the environment that starts a window agent with its access, for a person or a computer login.",
         "x-role": "work"
       }
     },
@@ -36907,9 +36945,10 @@
                 }
               }
             },
-            "description": "Refused, with the code `no_space`.",
+            "description": "Refused, with the code `no_space`, `not_found`.",
             "x-codes": [
-              "no_space"
+              "no_space",
+              "not_found"
             ]
           },
           "408": {
@@ -36980,7 +37019,7 @@
             ]
           }
         },
-        "summary": "Says what a runner starts an agent with: its profile's route through the router, its grants and its hosts.",
+        "summary": "Says what a runner starts an agent with: its model's route through the router, its grants and its hosts.",
         "x-role": "work"
       }
     },
@@ -38324,6 +38363,159 @@
         "x-role": "read"
       }
     },
+    "/v1/do/agent.access.set": {
+      "post": {
+        "operationId": "agent_access_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidKeyOnly"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`, `not_ready`.",
+            "x-codes": [
+              "busy",
+              "not_ready"
+            ]
+          }
+        },
+        "summary": "Replaces one agent's model, grants and hosts. Only a manager may.",
+        "x-role": "manage"
+      }
+    },
     "/v1/do/agent.back": {
       "post": {
         "operationId": "agent_back",
@@ -38667,158 +38859,6 @@
         },
         "summary": "Says yes to an agent that works by itself, and to the program that runs it.",
         "x-role": "approve"
-      }
-    },
-    "/v1/do/agent.profile.set": {
-      "post": {
-        "operationId": "agent_profile_set",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentProfileAsk"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DidAgentProfileSet"
-                }
-              }
-            },
-            "description": "It is done."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
-            "x-codes": [
-              "invalid",
-              "old_client",
-              "old_server",
-              "unknown_name",
-              "which_space"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_key`.",
-            "x-codes": [
-              "no_key"
-            ]
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `forbidden`, `out`.",
-            "x-codes": [
-              "forbidden",
-              "out"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_space`, `not_found`.",
-            "x-codes": [
-              "no_space",
-              "not_found"
-            ]
-          },
-          "408": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `slow`.",
-            "x-codes": [
-              "slow"
-            ]
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `too_large`.",
-            "x-codes": [
-              "too_large"
-            ]
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `storage`.",
-            "x-codes": [
-              "storage"
-            ]
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          }
-        },
-        "summary": "Gives an agent a profile. The word default clears an explicit assignment.",
-        "x-role": "manage"
       }
     },
     "/v1/do/agent.return": {
@@ -45357,6 +45397,158 @@
         "x-role": "work"
       }
     },
+    "/v1/do/model.default.set": {
+      "post": {
+        "operationId": "default_model_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefaultModelAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidKeyOnly"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Sets the default model every agent uses unless it picks another. Absent is the built-in DeepSeek model.",
+        "x-role": "manage"
+      }
+    },
     "/v1/do/offer.take": {
       "post": {
         "operationId": "offer_take",
@@ -49318,502 +49510,6 @@
         "x-role": "approve"
       }
     },
-    "/v1/do/profile.add": {
-      "post": {
-        "operationId": "profile_add",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfileAddAsk"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DidKeyOnly"
-                }
-              }
-            },
-            "description": "It is done."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
-            "x-codes": [
-              "invalid",
-              "old_client",
-              "old_server",
-              "unknown_name",
-              "which_space"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_key`.",
-            "x-codes": [
-              "no_key"
-            ]
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `forbidden`, `out`.",
-            "x-codes": [
-              "forbidden",
-              "out"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_space`, `not_found`.",
-            "x-codes": [
-              "no_space",
-              "not_found"
-            ]
-          },
-          "408": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `slow`.",
-            "x-codes": [
-              "slow"
-            ]
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `name_taken`.",
-            "x-codes": [
-              "name_taken"
-            ]
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `too_large`.",
-            "x-codes": [
-              "too_large"
-            ]
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `storage`.",
-            "x-codes": [
-              "storage"
-            ]
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          }
-        },
-        "summary": "Adds a profile with no grants yet, and perhaps a route.",
-        "x-role": "manage"
-      }
-    },
-    "/v1/do/profile.change": {
-      "post": {
-        "operationId": "profile_change",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfileChangeAsk"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DidKeyOnly"
-                }
-              }
-            },
-            "description": "It is done."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
-            "x-codes": [
-              "invalid",
-              "old_client",
-              "old_server",
-              "unknown_name",
-              "which_space"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_key`.",
-            "x-codes": [
-              "no_key"
-            ]
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `forbidden`, `out`.",
-            "x-codes": [
-              "forbidden",
-              "out"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_space`, `not_found`.",
-            "x-codes": [
-              "no_space",
-              "not_found"
-            ]
-          },
-          "408": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `slow`.",
-            "x-codes": [
-              "slow"
-            ]
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `name_taken`.",
-            "x-codes": [
-              "name_taken"
-            ]
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `too_large`.",
-            "x-codes": [
-              "too_large"
-            ]
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `storage`.",
-            "x-codes": [
-              "storage"
-            ]
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`, `not_ready`.",
-            "x-codes": [
-              "busy",
-              "not_ready"
-            ]
-          }
-        },
-        "summary": "Replaces a profile's name, description, route, grants and hosts.",
-        "x-role": "manage"
-      }
-    },
-    "/v1/do/profile.remove": {
-      "post": {
-        "operationId": "profile_remove",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfileRemoveAsk"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DidKeyOnly"
-                }
-              }
-            },
-            "description": "It is done."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
-            "x-codes": [
-              "invalid",
-              "old_client",
-              "old_server",
-              "unknown_name",
-              "which_space"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_key`.",
-            "x-codes": [
-              "no_key"
-            ]
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `forbidden`, `out`.",
-            "x-codes": [
-              "forbidden",
-              "out"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_space`, `not_found`.",
-            "x-codes": [
-              "no_space",
-              "not_found"
-            ]
-          },
-          "408": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `slow`.",
-            "x-codes": [
-              "slow"
-            ]
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `conflict`.",
-            "x-codes": [
-              "conflict"
-            ]
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `too_large`.",
-            "x-codes": [
-              "too_large"
-            ]
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `storage`.",
-            "x-codes": [
-              "storage"
-            ]
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          }
-        },
-        "summary": "Removes a profile that is not Default and that no agent uses.",
-        "x-role": "manage"
-      }
-    },
     "/v1/do/question.ask": {
       "post": {
         "operationId": "question_ask",
@@ -51047,7 +50743,7 @@
             ]
           }
         },
-        "summary": "Changes a route. A new provider for a route that profiles use needs a person's yes.",
+        "summary": "Changes a route. A new provider for a route that agents use needs a person's yes.",
         "x-role": "manage"
       }
     },
@@ -51212,7 +50908,7 @@
             ]
           }
         },
-        "summary": "Removes a route that no profile uses.",
+        "summary": "Removes a route that no agent and no default model uses.",
         "x-role": "manage"
       }
     },
@@ -61297,10 +60993,10 @@
           {
             "description": null,
             "in": "query",
-            "name": "profile",
+            "name": "agent",
             "required": true,
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/Key"
             }
           },
           {
@@ -61441,7 +61137,7 @@
             ]
           }
         },
-        "summary": "Says what launching a profile would give a window agent, by names only and with no value.",
+        "summary": "Says what launching an agent would give a window agent, by names only and with no value.",
         "x-role": "read"
       }
     },
@@ -65839,140 +65535,6 @@
           }
         },
         "summary": "Lists the bundles of tools, with each version.",
-        "x-role": "read"
-      }
-    },
-    "/v1/profiles": {
-      "get": {
-        "operationId": "profiles",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProfilesView"
-                }
-              }
-            },
-            "description": "It is done.",
-            "headers": {
-              "ETag": {
-                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "304": {
-            "description": "Nothing has changed since the answer with this mark.",
-            "headers": {
-              "ETag": {
-                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
-            "x-codes": [
-              "invalid",
-              "old_client",
-              "old_server",
-              "unknown_name",
-              "which_space"
-            ]
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_key`.",
-            "x-codes": [
-              "no_key"
-            ]
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `forbidden`, `out`.",
-            "x-codes": [
-              "forbidden",
-              "out"
-            ]
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `no_space`.",
-            "x-codes": [
-              "no_space"
-            ]
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `storage`.",
-            "x-codes": [
-              "storage"
-            ]
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the code `busy`.",
-            "x-codes": [
-              "busy"
-            ]
-          }
-        },
-        "summary": "Lists the profiles, with their route, grants, hosts and agents.",
         "x-role": "read"
       }
     },

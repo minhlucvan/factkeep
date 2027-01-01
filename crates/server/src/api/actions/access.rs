@@ -11,9 +11,8 @@ use serde_json::{Map, Value};
 
 use crate::Server;
 use crate::access::{
-    self, AgentProfileAsk, AgentProfileSet, KeyOnly, LaunchPostAsk, ProfileAddAsk, ProfileChangeAsk,
-    ProfileRemoveAsk, ResolvedLaunch, ResolvedRun, RouteAddAsk, RouteChangeAsk, RouteRemoveAsk, RunnerAsk,
-    VaultAddAsk, VaultRemoveAsk, VaultReplaceAsk,
+    self, AgentAccessAsk, DefaultModelAsk, KeyOnly, LaunchPostAsk, ResolvedLaunch, ResolvedRun, RouteAddAsk,
+    RouteChangeAsk, RouteRemoveAsk, RunnerAsk, VaultAddAsk, VaultRemoveAsk, VaultReplaceAsk,
 };
 use crate::api::actions::{Did, act_as};
 use crate::body;
@@ -165,59 +164,33 @@ pub(crate) async fn route_remove(
     .await
 }
 
-/// POST /v1/do/profile.add.
-pub(crate) async fn profile_add(
+/// POST /v1/do/agent.access.set.
+pub(crate) async fn agent_access_set(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> Answered<Did<KeyOnly>> {
     let own = Arc::clone(&server);
-    act_as(&server, &caller, request, move |caller, ask: ProfileAddAsk| {
-        access::profile_add(&own, caller, &ask)
+    act_as(&server, &caller, request, move |caller, ask: AgentAccessAsk| {
+        access::set_agent_access(&own, caller, &ask)
     })
     .await
 }
 
-/// POST /v1/do/profile.change.
-pub(crate) async fn profile_change(
+/// POST /v1/do/model.default.set.
+pub(crate) async fn default_model_set(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,
     request: Request,
 ) -> Answered<Did<KeyOnly>> {
     let own = Arc::clone(&server);
-    act_as(&server, &caller, request, move |caller, ask: ProfileChangeAsk| {
-        access::profile_change(&own, caller, &ask)
+    act_as(&server, &caller, request, move |caller, ask: DefaultModelAsk| {
+        access::set_default_model(&own, caller, &ask)
     })
     .await
 }
 
-/// POST /v1/do/profile.remove.
-pub(crate) async fn profile_remove(
-    State(server): State<Arc<Server>>,
-    Extension(caller): Extension<Caller>,
-    request: Request,
-) -> Answered<Did<KeyOnly>> {
-    let own = Arc::clone(&server);
-    act_as(&server, &caller, request, move |caller, ask: ProfileRemoveAsk| {
-        access::profile_remove(&own, caller, &ask)
-    })
-    .await
-}
-
-/// POST /v1/do/agent.profile.set.
-pub(crate) async fn agent_profile_set(
-    State(server): State<Arc<Server>>,
-    Extension(caller): Extension<Caller>,
-    request: Request,
-) -> Answered<Did<AgentProfileSet>> {
-    let own = Arc::clone(&server);
-    act_as(&server, &caller, request, move |caller, ask: AgentProfileAsk| {
-        access::set_agent_profile(&own, caller, &ask)
-    })
-    .await
-}
-
-/// POST /v1/ask/runner: the run of an agent, with a profile token and never a provider key.
+/// POST /v1/ask/runner: the run of an agent, with an agent token and never a provider key.
 pub(crate) async fn runner(
     State(server): State<Arc<Server>>,
     Extension(caller): Extension<Caller>,

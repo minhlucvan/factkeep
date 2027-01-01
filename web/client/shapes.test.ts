@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, AgentCopies, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FileLooked, FileOpened, FileSaved, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LaunchPreview, LeftOver, Logins, MadeKey, ModelsView, ProfilesView, VaultView, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe, WayBack } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, AgentCopies, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FileLooked, FileOpened, FileSaved, FollowableList, Followed, Found, Graph, HarnessAgents, Head, AgentAccessView, Journal, Keys, LaunchPreview, LeftOver, Logins, MadeKey, ModelsView, VaultView, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe, WayBack } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -134,7 +134,6 @@ const samples = /* samples */ {
     "agents": [
       {
         "agent": "agents/writer", "approved": 1, "heard_at": "2026-02-06T09:00:00Z", "job": "Writes short texts.",
-        "profile": "default", "profile_name": "Default",
         "quiet": false, "seat": { "place": "writes", "tools": {}, "window": true }, "stands": "team"
       }
     ]
@@ -1333,7 +1332,6 @@ const samples = /* samples */ {
   "offered": { "offers": [{ "name": "admin", "about": "Looks after the space", "handbook": "# admin", "writes": true }], "plugins": [{ "key": "plugins/care", "title": "Morning round", "about": "Asks admin", "files": ["plugin.toml"] }] },
   "agent_setup": {
     "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "handbook": "# Role", "beside": [], "computer": "laptop",
-    "profile": "default", "profile_name": "Default",
     "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
   },
   "agent_setup_before": {
@@ -1396,7 +1394,7 @@ const samples = /* samples */ {
   },
   "vault": {
     "where": "server",
-    "may_manage": false,
+    "may_manage": true,
     "entries": [],
     "recipes": {
       "providers": [
@@ -1407,28 +1405,32 @@ const samples = /* samples */ {
         { "key": "custom", "name": "Another provider", "about": "An address that speaks the Anthropic or OpenAI protocol", "kind": "model" }
       ],
       "services": [
-        { "key": "github", "name": "GitHub", "about": "A token for the repositories this profile may use", "kind": "service", "env": "GITHUB_TOKEN", "hosts": ["api.github.com"], "get_at": "https://github.com/settings/tokens" },
-        { "key": "stripe", "name": "Stripe", "about": "A secret key for the payments this profile may use", "kind": "service", "env": "STRIPE_SECRET_KEY", "hosts": ["api.stripe.com"], "get_at": "https://dashboard.stripe.com/apikeys" },
-        { "key": "slack", "name": "Slack", "about": "A bot token for the Slack workspace this profile may use", "kind": "service", "env": "SLACK_BOT_TOKEN", "hosts": ["slack.com"], "get_at": "https://api.slack.com/apps" },
-        { "key": "notion", "name": "Notion", "about": "An integration token for the pages this profile may use", "kind": "service", "env": "NOTION_API_KEY", "hosts": ["api.notion.com"], "get_at": "https://www.notion.so/my-integrations" },
+        { "key": "github", "name": "GitHub", "about": "A token for the repositories this agent may use", "kind": "service", "env": "GITHUB_TOKEN", "hosts": ["api.github.com"], "get_at": "https://github.com/settings/tokens" },
+        { "key": "stripe", "name": "Stripe", "about": "A secret key for the payments this agent may use", "kind": "service", "env": "STRIPE_SECRET_KEY", "hosts": ["api.stripe.com"], "get_at": "https://dashboard.stripe.com/apikeys" },
+        { "key": "slack", "name": "Slack", "about": "A bot token for the Slack workspace this agent may use", "kind": "service", "env": "SLACK_BOT_TOKEN", "hosts": ["slack.com"], "get_at": "https://api.slack.com/apps" },
+        { "key": "notion", "name": "Notion", "about": "An integration token for the pages this agent may use", "kind": "service", "env": "NOTION_API_KEY", "hosts": ["api.notion.com"], "get_at": "https://www.notion.so/my-integrations" },
         { "key": "postgres", "name": "Postgres", "about": "A connection address for a Postgres database", "kind": "service", "env": "DATABASE_URL" }
       ]
     }
   },
   "models": {
-    "router": "local", "may_manage": false, "routes": [], "providers": [],
-    "usage": { "tokens": 0, "calls": 0, "by_route": [], "by_profile": [] }
+    "router": "local", "may_manage": true,
+    "default_model": { "key": "default", "name": "Default model", "door": "anthropic", "models": [{ "provider": "deepseek", "provider_name": "DeepSeek", "model": "deepseek-flash" }], "agents": ["analyst"], "default": true },
+    "routes": [], "providers": [],
+    "usage": { "tokens": 0, "calls": 0, "by_route": [], "by_agent": [] }
   },
-  "profiles": {
-    "may_manage": false,
-    "profiles": [{ "key": "default", "name": "Default", "about": "", "grants": [], "hosts": [], "agents": [], "is_default": true, "key_ready": false }]
+  "agent_access": {
+    "agent": "agents/analyst", "name": "analyst", "may_manage": true, "model": "default", "key_ready": false,
+    "default_model": { "key": "default", "name": "Default model", "door": "anthropic", "models": [{ "provider": "deepseek", "provider_name": "DeepSeek", "model": "deepseek-flash" }], "agents": ["analyst"], "default": true },
+    "route": { "key": "default", "name": "Default model", "door": "anthropic", "models": [{ "provider": "deepseek", "provider_name": "DeepSeek", "model": "deepseek-flash" }], "agents": ["analyst"], "default": true },
+    "routes": [], "grants": [], "hosts": []
   },
   "launch": {
-    "profile": "default", "name": "Default", "program": "claude", "program_name": "Claude Code",
-    "command": "factkeep launch default -- claude",
-    "env": [],
+    "agent": "agents/analyst", "name": "analyst", "program": "claude", "program_name": "Claude Code",
+    "command": "factkeep launch analyst -- claude",
+    "env": [{ "name": "ANTHROPIC_BASE_URL", "about": "The Factkeep router for this agent" }, { "name": "ANTHROPIC_AUTH_TOKEN", "about": "A key for this agent, not a provider key" }],
     "may_open": false,
-    "why": "The command is to be run on this Mac: factkeep launch opens the program there. The profile has no model route yet. A window agent runs outside Factkeep's wall and can read everything in its environment. Provider keys stay in Factkeep; only this profile's grants and a profile key go to the program."
+    "why": "The command is to be run on this Mac: factkeep launch opens the program there. A window agent runs outside Factkeep's wall and can read everything in its environment. Provider keys stay in Factkeep; only this agent's grants and an agent key go to the program."
   }
 } /* end */ satisfies {
   graph: Graph;
@@ -1509,7 +1511,7 @@ const samples = /* samples */ {
   harness_agents: HarnessAgents;
   vault: VaultView;
   models: ModelsView;
-  profiles: ProfilesView;
+  agent_access: AgentAccessView;
   launch: LaunchPreview;
   talk: Messages;
   looked: FileLooked;
