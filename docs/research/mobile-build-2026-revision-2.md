@@ -52,9 +52,9 @@ So a new `factkeep-mobile` crate can wrap a slim subset — contract, core, remo
 
 **What is new server work.** Push device registration and delivery (APNs/FCM), an explicit notification-content policy, and revocation. Start with a content-free “something waits for a yes” notification; fetch after unlock. Do not put fact text in a lock-screen notification. Keep cookies and the web app unchanged.
 
-**What is explicitly out of v1.** No server on the phone. No offline cache: an edge is one-way, and a device copy needs the owner’s decision about pages remaining after access ends. No full editor/graph rewrite. No flagships for admin, trust and multi-space setup; those stay in the web app. ([open-in-a-window design](../../knowledge/changes/open-in-a-window/design.md))
+**What is explicitly out of v1.** No server on the phone. No offline cache: an edge is one-way, and a device copy needs the owner’s decision about pages remaining after access ends. No full editor/graph rewrite. No flagships for admin, trust and multi-space setup; those stay in the web app. (the open-in-a-window design (`knowledge/changes/open-in-a-window/design.md`, not tracked on this branch))
 
-**What the desktop Tauri shell contributes.** Little. It starts a Mac child process and loads pages from that server; it is not a mobile shell. The reusable asset is the Rust crates, not `desktop/`. ([desktop/src/main.rs](../../desktop/src/main.rs))
+**What the desktop Tauri shell contributes.** Little. It starts a Mac child process and loads pages from that server; it is not a mobile shell. The reusable asset is the Rust crates, not `desktop/`. (`desktop/src/main.rs` (not tracked on this branch))
 
 ## 3. Rust core + native view vs Rust core + web view
 
@@ -135,7 +135,7 @@ Tiptap editor / graph: bundled local WebView islands
 
 ## Sources
 
-**Factkeep**: [store-remote client](../../crates/store-remote/src/client.rs) · [core](../../crates/core/Cargo.toml) · [app](../../crates/app/Cargo.toml) · [team office over RemoteStore](../../crates/cli/src/team/office.rs) · [caller.rs](../../crates/server/src/caller.rs) · [keys.rs](../../crates/server/src/keys.rs) · [desktop main](../../desktop/src/main.rs) · [open-in-a-window design](../../knowledge/changes/open-in-a-window/design.md) · [limits](../limits.md).
+**Factkeep**: [store-remote client](../../crates/store-remote/src/client.rs) · [core](../../crates/core/Cargo.toml) · [app](../../crates/app/Cargo.toml) · [team office over RemoteStore](../../crates/cli/src/team/office.rs) · [caller.rs](../../crates/server/src/caller.rs) · [keys.rs](../../crates/server/src/keys.rs) · `desktop/src/main.rs` (not tracked on this branch) · the open-in-a-window design (`knowledge/changes/open-in-a-window/design.md`, not tracked on this branch) · [limits](../limits.md).
 
 **Evidence for the correction**: [Web Almanac 2025 PWA](https://almanac.httparchive.org/en/2025/pwa) · [1Password 8 Core story](https://1password.com/blog/1password-8-the-story-so-far) · [1Password 8 iOS](https://1password.com/blog/1password-8-ios-early-access) · [Signal libsignal](https://github.com/signalapp/libsignal) · [Discord patch notes](https://ptb.discord.com/blog/discord-patch-notes-december-14-2026) · [Shopify back to native](https://shopify.engineering/back-to-native) · [Shop app migration](https://shopify.engineering/shop-app-migration) · [Notion/SwiftUI](https://www.macrumors.com/2026/06/12/notion-is-migrating-to-swiftui/).
 
