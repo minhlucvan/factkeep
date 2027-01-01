@@ -87,3 +87,34 @@ Without the faults, `cargo test --locked -p factkeep-app -p factkeep-server -p f
 - A second look by hand at the pages after the last changes. The walks saw them.
 - `docs/pictures/start.png` still shows the old first step.
 - Parts 2.5, 3 and 4. The three scenarios of "admin sees only what a person let in" have no test yet.
+
+## Stage 2 — one click (C4 + C6), server side
+
+Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md). WS-A is the server: the setup read, the one-click actions, the prompt of a window agent, and the fixed requests for the desktop app of this server. The runner, the desktop watcher and the page are in their own changes.
+
+### Red
+
+First run of `cargo test -p factkeep --test server one_click::` on the new tests, before any server code: 0 passed, 12 failed. The setup read had no `builtin` (it read `null` where `true` or `false` was read), no `desktop` and no `start`; `/v1/desktop/next`, `/v1/do/agent.start`, `/v1/do/agent.prompt` and `/v1/do/desktop.done` answered 404 `not_found`. Two test-helper mistakes were fixed on the way (a file upload answers 201; the task of `a_start_request_is_not_a_run` is for the writer, which may write).
+
+After the first implementation: 11 passed, 2 failed. A fresh space's seed admin folder is already approved at version 1 (the first-day seed approves its pages), so `builtin` had to read `is_from_us(files, agent.toml)` in place of "not approved yet"; and a new admin version is pushed with `saw`. With that, 13 passed, 0 failed, in 12.77 s. `cargo test -p factkeep-server desktop::`: 3 passed, 0 failed.
+
+### Green
+
+- `crates/cli/tests/server/one_click.rs` — 13 tests, all passing, marked with the `built-in-agents`, `agent-page`, `agent-onboarding`, `marketplace`, `agent-sessions` and `agent-wall` scenarios of this stage: the setup read (admin before its yes; a window agent; the last start), one request and its once-only delivery, refusals (`needs_yes`, `not_built_in`, `no_desktop`), who may start and watch, requests of another space, a failed request and the new request that clears it, the prompt with its words, files, join command and no secret, `another` program, presets and admin not added again, a start request that runs nothing, a restart that loses the request, and no secret in a request or log.
+- `crates/server/src/desktop.rs` — 3 unit tests with a controlled clock: presence for ten seconds and per space, expiry of what waits (a minute queued, fifteen minutes preparing), once-only delivery, one request per agent, the newest prompt of an opening, and plain sentences.
+- The scenarios of `built-in-agents` were validated with `pnpm exec openspec validate offer-built-in-agents --strict`, and `docs/openapi.json` was regenerated with `cargo xtask openapi`.
+
+### Not run
+
+- `cargo xtask verify` as a whole: the lead runs it after all stage-2 work lands.
+- The real desktop app, a real harness download and a real Claude Code or Cowork window: the desktop tests of WS-B use stand-ins; the server tests use a browser session as the desktop window's cookie.
+- The browser walks that still tell the old setup flow (`walk/harness.rs` and `walk/frame.rs` are ignored browser walks) move to the one page in the lead's part.
+
+### Final run after the tree settled
+
+- `cargo xtask openapi` regenerated `docs/openapi.json` with the stage-2 routes and fields. `cargo test -p factkeep-server api::openapi::tests::`: 4 passed, 0 failed (1 ignored); `cargo test -p factkeep --test server described::`: 2 passed, 0 failed.
+- `cargo test -p factkeep --test server one_click::` after the regeneration: 13 passed, 0 failed, in 9.66 s.
+- `cargo test -p factkeep --test server the_shapes_that_the_browser_knows_are_those_of_real_answers`: 1 passed, 0 failed, in 50.04 s (the new `builtin`, `desktop` and `start` keys match the browser samples; `start` reads `null` there).
+- `cargo test -p factkeep-server desktop::`: 3 passed; `offered::`: 8 passed; `starting::`: 12 passed.
+- `cargo xtask check`: routes, boundaries, purity, links and scenarios for these capabilities are ok. The failures left in the tree were unrelated to WS-A: `web/app/tour/index.test.tsx` (web checks), the `tour:` test markers with no spec yet, `knowledge/00 Index.md` (needs `cargo xtask index`), and `crates/review/src/built.rs` (a home path).
+- c4c6-desktop found two pre-existing `clippy -D warnings` failures in `crates/server/src/access/{mod,settings}.rs` (they were at HEAD, from C5). Fixed in WS-A's server scope: the no-op `.replace` in `route_remove`'s message is gone, and `update_agent_access` takes `settings::AgentAccessSet` now. `cargo clippy -p factkeep-server --lib -- -D warnings` is clean; `cargo fmt -p factkeep-server -- --check` is clean; `access::` 13 passed, 0 failed. `cargo fmt --all --check` still names 7 files outside WS-A's scope (`crates/cli/src/{launch,runner/rules}.rs`, `crates/cli/tests/server/{access,people,router,spaces}.rs`, `crates/cli/tests/server/walk/frame.rs`); their owners or the lead format them before verify.

@@ -405,7 +405,9 @@ fn a_tampered_token_is_refused() {
 fn a_removed_model_stops_its_token() {
     let scope = anthropic(vec![Reply::json(200, ANSWER)]);
     assert_eq!(scope.world.anthropic(&scope.token, &call_body()).status, 200);
-    scope.world.act("agent.access.set", json!({"agent": &scope.agent, "model": "none", "grants": [], "hosts": []}));
+    scope
+        .world
+        .act("agent.access.set", json!({"agent": &scope.agent, "model": "none", "grants": [], "hosts": []}));
     let answer = scope.world.anthropic(&scope.token, &call_body());
     let said = answer.json();
     assert_eq!(answer.status, 404, "{said}");
@@ -566,11 +568,7 @@ fn usage_is_counted_per_route_and_agent() {
     let and_route = named("by_route", &scope.route, "Fast");
     assert_eq!((and_route["tokens"].as_u64(), and_route["calls"].as_u64()), (Some(100), Some(1)), "{usage}");
     let and_agent = named("by_agent", &scope.agent, "coder");
-    assert_eq!(
-        (and_agent["tokens"].as_u64(), and_agent["calls"].as_u64()),
-        (Some(100), Some(1)),
-        "{usage}"
-    );
+    assert_eq!((and_agent["tokens"].as_u64(), and_agent["calls"].as_u64()), (Some(100), Some(1)), "{usage}");
 }
 
 /// Scenario: model-router: A stream counts its tokens

@@ -15,6 +15,7 @@ mod caller;
 mod collection;
 mod comparing;
 mod day;
+mod desktop;
 mod door;
 mod editor;
 mod faces;
@@ -122,6 +123,8 @@ pub(crate) struct Server {
     addresses: Arc<Addresses>,
     /// What agents with a harness do right now.
     works: Works,
+    /// The fixed requests that the desktop app of this server carries out, and where it was seen.
+    desks: crate::desktop::Desks,
     /// Turns to `true` when the server shall stop.
     stop: watch::Sender<bool>,
     /// The sealed vault of this server folder.

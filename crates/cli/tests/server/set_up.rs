@@ -50,16 +50,25 @@ json.dump({"code": code, "shown": shown.decode("utf-8", "replace").replace("\r\n
 "#;
 
 /// The computer of a person, with programs that only write down how they were called.
-struct Mac {
-    space: Space,
-    someone: Someone,
-    tools: TempDir,
+pub struct Mac {
+    pub space: Space,
+    pub someone: Someone,
+    pub tools: TempDir,
 }
 
 impl Mac {
     /// `after` is what the stand-in for npm does at the end.
-    fn new(after: &str) -> Self {
+    pub fn new(after: &str) -> Self {
         let (space, someone) = begun();
+        Self::on(space, someone, after)
+    }
+
+    /// A Mac whose person never logged in through a terminal: the app's one click is the only login there is.
+    pub fn fresh(after: &str) -> Self {
+        Self::on(Space::start(), Someone::new(), after)
+    }
+
+    fn on(space: Space, someone: Someone, after: &str) -> Self {
         let tools = tempfile::tempdir().unwrap();
         let bin = tools.path().join("bin");
         fs::create_dir(&bin).unwrap();
@@ -83,7 +92,7 @@ impl Mac {
         Self { space, someone: someone.with("PATH", &path), tools }
     }
 
-    fn address(&self) -> String {
+    pub fn address(&self) -> String {
         format!("http://{}{}", self.space.server.address, self.space.place)
     }
 
@@ -131,15 +140,15 @@ impl Mac {
         self.answers(&[(ASKS[0], "yes"), (ASKS[1], "yes"), (ASKS[2], SECRET), (ASKS[3], "")])
     }
 
-    fn calls(&self) -> String {
+    pub fn calls(&self) -> String {
         fs::read_to_string(self.tools.path().join("calls")).unwrap_or_default()
     }
 
-    fn settings(&self) -> PathBuf {
+    pub fn settings(&self) -> PathBuf {
         self.someone.settings().join("runner.toml")
     }
 
-    fn starts(&self) -> PathBuf {
+    pub fn starts(&self) -> PathBuf {
         self.someone.home.join("Library/LaunchAgents/dev.factkeep.runner.plist")
     }
 }
@@ -238,12 +247,9 @@ fn three_answers_with_a_model_route_ask_no_key() {
         ("How many tokens may admin use in a day?", ""),
     ]);
     assert_eq!(code, 0, "{shown}");
-    for part in [
-        seeded.agent.as_str(),
-        seeded.route.as_str(),
-        "works with the agent",
-        "Say yes to admin in the app",
-    ] {
+    for part in
+        [seeded.agent.as_str(), seeded.route.as_str(), "works with the agent", "Say yes to admin in the app"]
+    {
         assert!(shown.contains(part), "no `{part}`: {shown}");
     }
     assert!(!shown.contains("Your key of DeepSeek"), "the key was asked: {shown}");
@@ -343,6 +349,157 @@ fn without_a_key_it_goes_on_later() {
     // And the third time the key is there too.
     let (code, shown) = mac.answers(&[(ASKS[0], "yes"), (ASKS[3], "")]);
     assert!(code == 0 && shown.contains("is here already"), "{shown}");
+}
+
+/// The login that the app gives this computer for the one click: a login of its own, never the person's key.
+fn app_login(mac: &Mac) -> String {
+    let been = mac
+        .space
+        .server
+        .post(&mac.space.key, "/v1/do/login.computer", &json!({"computer": "This Mac"}))
+        .is(200)
+        .json();
+    let secret = been["secret"].as_str().unwrap().to_owned();
+    // The CLI never logged in here: the login of the computer came only from the app's click.
+    let _ = fs::remove_file(mac.someone.settings().join("logins.json"));
+    secret
+}
+
+/// The error that the command printed as JSON: the last line, because what it said before stands in front of it.
+fn failure(out: &std::process::Output) -> Value {
+    let shown = String::from_utf8_lossy(&out.stderr);
+    let last = shown.lines().rev().find(|line| line.starts_with('{')).unwrap_or_default();
+    serde_json::from_str(last).unwrap_or_else(|why| panic!("no error in {shown}: {why}"))
+}
+
+/// Runs the one click in the app: no terminal, the login that the app gave, and the address of the space.
+fn click(mac: &Mac, login: Option<&str>) -> std::process::Output {
+    let mut command = mac.someone.command(
+        &mac.someone.work,
+        &["runner", "setup", "agents/admin", &mac.address(), "--click", "--json"],
+    );
+    if let Some(login) = login {
+        command.env("FACTKEEP_KEY", login);
+    }
+    command.stdin(Stdio::null()).output().unwrap()
+}
+
+/// Scenario: built-in-agents: One click, no questions
+/// Scenario: desktop-app: Start on the desktop
+#[test]
+fn one_click_setup_asks_nothing_and_starts_the_runner() {
+    let mac = Mac::new("");
+    let seeded = seed_access(&mac.space, "agents/admin", "anthropic");
+    let login = app_login(&mac);
+    let out = click(&mac, Some(&login));
+    assert!(out.status.success(), "{}", err(&out));
+    let said: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!((&said["ready"], &said["tokens_per_day"]), (&json!(true), &json!(5_000_000)), "{said}");
+    assert_eq!(said["agent"], json!(seeded.agent));
+    let shown = String::from_utf8_lossy(&out.stderr);
+    for asked in ASKS {
+        assert!(!shown.contains(asked), "it asked `{asked}`: {shown}");
+    }
+    // Nothing of a terminal was shown: no code, no "yes or no", no question of a limit.
+    for word in ["yes or no", "/start", "Type a number", "Download it?"] {
+        assert!(!shown.contains(word), "it asked `{word}`: {shown}");
+    }
+    let calls = mac.calls();
+    for part in
+        ["npm ci --ignore-scripts", "--registry=https://registry.npmjs.org/", "launchctl bootstrap gui/"]
+    {
+        assert!(calls.contains(part), "no `{part}`: {calls}");
+    }
+    for part in ["Trying the walls", "All walls hold"] {
+        assert!(shown.contains(part), "no `{part}`: {shown}");
+    }
+    let settings = fs::read_to_string(mac.settings()).unwrap();
+    for kept in ["tokens_per_day = 5000000", "harness = \"plugins/dsh\"", "sha256"] {
+        assert!(settings.contains(kept), "`{kept}` is missing: {settings}");
+    }
+    for gone in ["DEEPSEEK_KEY", "model =", "model_at", "key =", "env ="] {
+        assert!(!settings.contains(gone), "`{gone}` stayed in runner.toml: {settings}");
+    }
+    // Neither the provider key nor the person's own key is on this Mac or in what the click showed.
+    let person = &mac.space.key;
+    for (file, bytes) in
+        [everything(&mac.someone.home), everything(mac.space.temp.path()), everything(mac.tools.path())]
+            .concat()
+    {
+        assert!(!contains(&bytes, PROVIDER_KEY), "{}", file.display());
+        assert!(!contains(&bytes, person), "the person's key is on the Mac: {}", file.display());
+    }
+    assert!(!shown.contains(PROVIDER_KEY) && !shown.contains(person) && !shown.contains(&login));
+    let starts = fs::read_to_string(mac.starts()).unwrap();
+    for part in ["<key>RunAtLoad</key>", "<string>agents/admin</string>", &mac.address()] {
+        assert!(starts.contains(part), "no `{part}`: {starts}");
+    }
+    // An agent login was made by the computer login, and the page sees that this Mac is ready. Nobody said yes yet.
+    let path = "/v1/agent/setup?agent=agents/admin";
+    let how = mac.space.server.with(&mac.space.key, "GET", path, b"").is(200).json();
+    assert_eq!((&how["uses"]["tokens_per_day"], &how["runs"]), (&json!(5_000_000), &json!(false)), "{how}");
+
+    // A second click needs no new login of the app: the computer keeps the one that it has.
+    let again = click(&mac, None);
+    assert!(again.status.success(), "{}", err(&again));
+    assert_eq!(mac.calls().matches("npm ci").count(), 1, "the harness came twice");
+}
+
+/// Scenario: desktop-app: The app cannot prepare it
+#[test]
+fn one_click_without_a_login_asks_nothing_and_ends() {
+    let mac = Mac::new("");
+    let _ = fs::remove_file(mac.someone.settings().join("logins.json"));
+    let began = std::time::Instant::now();
+    let out = click(&mac, None);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(began.elapsed() < std::time::Duration::from_secs(20), "it waited for a code");
+    let said = failure(&out);
+    assert_eq!(said["code"], json!("needs_login"), "{}", err(&out));
+    let shown = String::from_utf8_lossy(&out.stderr);
+    assert!(!shown.contains("/start") && !shown.contains("yes or no"), "{shown}");
+    assert_eq!(mac.calls(), "");
+    assert!(!mac.settings().exists() && !mac.starts().exists());
+}
+
+/// Scenario: desktop-app: The app cannot prepare it
+#[test]
+fn one_click_without_a_model_key_says_what_is_missing() {
+    let mac = Mac::new("");
+    let login = app_login(&mac);
+    let out = click(&mac, Some(&login));
+    assert!(!out.status.success());
+    let said = failure(&out);
+    let message = said["message"].as_str().unwrap();
+    for part in ["DeepSeek", "Settings > Access > Vault", "None of the runner was set up"] {
+        assert!(message.contains(part), "no `{part}`: {message}");
+    }
+    let shown = String::from_utf8_lossy(&out.stderr);
+    assert!(!shown.contains("Your key of DeepSeek") && !shown.contains("yes or no"), "{shown}");
+    assert_eq!(mac.calls(), "", "it downloaded or started something");
+    assert!(!mac.settings().exists() && !mac.starts().exists());
+}
+
+/// Scenario: desktop-app: Start on the desktop
+#[test]
+fn a_click_with_a_person_key_keeps_no_person_key() {
+    let mac = Mac::new("");
+    let _ = seed_access(&mac.space, "agents/admin", "anthropic");
+    let _ = fs::remove_file(mac.someone.settings().join("logins.json"));
+    // Even if the app ever handed a person's own key, the click swaps it for a login of this computer.
+    let out = click(&mac, Some(&mac.space.key));
+    assert!(out.status.success(), "{}", err(&out));
+    let logins = fs::read_to_string(mac.someone.settings().join("logins.json")).unwrap();
+    assert!(!contains(logins.as_bytes(), &mac.space.key), "the person's own key was kept in logins.json");
+    let person = &mac.space.key;
+    for (file, bytes) in
+        [everything(&mac.someone.home), everything(mac.space.temp.path()), everything(mac.tools.path())]
+            .concat()
+    {
+        assert!(!contains(&bytes, person), "the person's key is on the Mac: {}", file.display());
+    }
+    let shown = String::from_utf8_lossy(&out.stderr);
+    assert!(!shown.contains(person), "the person's key was printed");
 }
 
 /// Scenario: built-in-agents: An agent runs the command

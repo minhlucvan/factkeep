@@ -45,6 +45,11 @@ The harness SHALL start only for a task or a message, and SHALL end when neither
 - **WHEN** a message comes
 - **THEN** the same session goes on, with the files and the talk from before
 
+#### Scenario: A start request is not a run
+- **GIVEN** an approved built-in agent with a ready task and a desktop app of this space
+- **WHEN** a person presses Start and the server records the runner-start request
+- **THEN** the server itself starts nothing: no task is claimed, no login is made for the agent, and it does not report that it works until the runner itself asks
+
 ### Requirement: A claim lasts as long as the work
 The runner SHALL renew the claim while the agent works, up to the hours that the computer allows. A task whose agent stops without a result SHALL be given back with the reason.
 

@@ -254,7 +254,8 @@ fn the_vault_lists_known_services_and_general_entries_without_their_secrets() {
     assert_eq!(grant["env"], "GITHUB_TOKEN");
     assert_eq!(grant["how"], "environment");
     assert_eq!(grant["hosts"], json!(["api.github.com"]));
-    let hosts: Vec<&str> = access["hosts"].as_array().unwrap().iter().filter_map(|one| one.as_str()).collect();
+    let hosts: Vec<&str> =
+        access["hosts"].as_array().unwrap().iter().filter_map(|one| one.as_str()).collect();
     for host in ["github.com", "api.github.com", "db.example"] {
         assert!(hosts.contains(&host), "{host} is not in {hosts:?}");
     }
@@ -389,12 +390,28 @@ fn only_a_manager_changes_the_vault_and_agents_never_read_it() {
 
     // Only a manager changes an agent's access or the default model.
     for (who, path, body) in [
-        (&space.ben, "/v1/do/agent.access.set", json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []})),
-        (&space.reader, "/v1/do/agent.access.set", json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []})),
-        (&space.agent, "/v1/do/agent.access.set", json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []})),
+        (
+            &space.ben,
+            "/v1/do/agent.access.set",
+            json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []}),
+        ),
+        (
+            &space.reader,
+            "/v1/do/agent.access.set",
+            json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []}),
+        ),
+        (
+            &space.agent,
+            "/v1/do/agent.access.set",
+            json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []}),
+        ),
         (&space.ben, "/v1/do/model.default.set", json!({"route": null})),
         (&space.agent, "/v1/do/model.default.set", json!({"route": null})),
-        (&computer, "/v1/do/agent.access.set", json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []})),
+        (
+            &computer,
+            "/v1/do/agent.access.set",
+            json!({"agent": "agents/builder", "model": "default", "grants": [], "hosts": []}),
+        ),
     ] {
         space.server.post(who, path, &body).refused(403, "forbidden");
     }
@@ -560,11 +577,12 @@ fn routes_are_checked_against_their_providers_and_a_new_provider_needs_a_yes() {
     space
         .act("/v1/do/route.add", json!({"name": "Slow", "door": "openai", "models": [{"provider": "openrouter", "model": "any-model"}]}))
         .is(200);
-    space
-        .set_access(json!({"agent": "agents/builder", "model": "slow", "grants": [], "hosts": []}))
-        .is(200);
-    let launch =
-        space.server.post(&space.ana, "/v1/ask/launch", &json!({"agent": "agents/builder", "program": "codex"}));
+    space.set_access(json!({"agent": "agents/builder", "model": "slow", "grants": [], "hosts": []})).is(200);
+    let launch = space.server.post(
+        &space.ana,
+        "/v1/ask/launch",
+        &json!({"agent": "agents/builder", "program": "codex"}),
+    );
     launch.refused(503, "not_ready");
     assert!(launch.text().contains("OpenRouter"), "the provider is named: {}", launch.text());
     assert!(launch.text().contains("no saved key"), "{}", launch.text());
@@ -646,7 +664,8 @@ fn agent_access_grants_hosts_and_the_default_model_are_checked() {
     let grant = access["grants"].as_array().unwrap().iter().find(|one| one["entry"] == "github").unwrap();
     assert_eq!(grant["env"], "GITHUB_TOKEN");
     assert_eq!(grant["how"], "environment");
-    let hosts: Vec<&str> = access["hosts"].as_array().unwrap().iter().filter_map(|one| one.as_str()).collect();
+    let hosts: Vec<&str> =
+        access["hosts"].as_array().unwrap().iter().filter_map(|one| one.as_str()).collect();
     assert!(hosts.contains(&"api.github.com"), "a known service adds its hosts: {hosts:?}");
     assert!(hosts.contains(&"github.com"), "{hosts:?}");
     assert_eq!(access["key_ready"], true);
@@ -808,7 +827,10 @@ fn a_run_and_a_launch_get_an_agent_token_and_never_a_provider_key() {
     assert!(!preview.text().to_lowercase().contains("profile"), "no profile is named: {}", preview.text());
     // A reader may see the preview; an agent may not.
     space.server.get_once(&space.reader, "/v1/launch?agent=agents/builder&program=claude").is(200);
-    space.server.get_once(&space.agent, "/v1/launch?agent=agents/builder&program=claude").refused(403, "forbidden");
+    space
+        .server
+        .get_once(&space.agent, "/v1/launch?agent=agents/builder&program=claude")
+        .refused(403, "forbidden");
 
     // A key is replaced: the next start uses the new one, and the old one is gone.
     space.act("/v1/do/vault.replace", json!({"key": "github", "value": GITHUB_TOKEN_TWO})).is(200);
@@ -831,9 +853,11 @@ fn an_empty_secret_takes_it_away_for_the_next_start() {
     let space = ready();
     space.act("/v1/do/vault.replace", json!({"key": "github", "value": ""})).is(200);
     assert_eq!(space.entry("github")["status"], "not_set");
-    let launch = space
-        .server
-        .post(&space.ana, "/v1/ask/launch", &json!({"agent": "agents/builder", "program": "claude"}));
+    let launch = space.server.post(
+        &space.ana,
+        "/v1/ask/launch",
+        &json!({"agent": "agents/builder", "program": "claude"}),
+    );
     launch.refused(503, "not_ready");
     assert!(launch.text().contains("GitHub"), "the entry is named: {}", launch.text());
 }
@@ -884,11 +908,21 @@ fn a_known_provider_and_service_can_be_added_again_to_replace_their_key() {
 #[test]
 fn no_named_profile_remains_in_the_app_or_its_api() {
     let space = ready();
-    for path in ["/v1/profiles", "/v1/do/profile.add", "/v1/do/profile.change", "/v1/do/profile.remove", "/v1/do/agent.profile.set"] {
+    for path in [
+        "/v1/profiles",
+        "/v1/do/profile.add",
+        "/v1/do/profile.change",
+        "/v1/do/profile.remove",
+        "/v1/do/agent.profile.set",
+    ] {
         let answer = if path == "/v1/profiles" {
             space.server.get_once(&space.ana, path)
         } else {
-            space.server.post(&space.ana, path, &json!({"name": "Coder", "key": "coder", "agent": "agents/builder", "profile": "default"}))
+            space.server.post(
+                &space.ana,
+                path,
+                &json!({"name": "Coder", "key": "coder", "agent": "agents/builder", "profile": "default"}),
+            )
         };
         assert_eq!(answer.status, 404, "{path} answered: {}", answer.text());
     }
@@ -898,7 +932,12 @@ fn no_named_profile_remains_in_the_app_or_its_api() {
     let models = space.get("/v1/models").is(200).json();
     assert!(!models["routes"][0].to_string().to_lowercase().contains("profile"), "{models}");
     let agents = space.server.post(&space.ana, "/v1/team/agents", &json!({})).is(200).json();
-    let line = agents["agents"].as_array().unwrap().iter().find(|one| one["agent"] == "agents/builder").expect("no builder line");
+    let line = agents["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["agent"] == "agents/builder")
+        .expect("no builder line");
     assert!(line.get("profile").is_none() && line.get("profile_name").is_none(), "{line}");
 }
 
@@ -943,7 +982,9 @@ INSERT INTO usage VALUES ('2027-01-02','fast','coder','agents/builder',10,20,1);
 #[test]
 fn an_old_space_migrates_profiles_to_each_agents_own_access() {
     let space = Space::new();
-    for (key, title) in [("agents/admin", "admin"), ("agents/builder", "builder"), ("agents/writer", "writer")] {
+    for (key, title) in
+        [("agents/admin", "admin"), ("agents/builder", "builder"), ("agents/writer", "writer")]
+    {
         space.server.write(&space.ana, key, &json!({"title": title}), "supported").is(200);
     }
     // The vault entries that the old profiles used.
@@ -979,7 +1020,8 @@ fn an_old_space_migrates_profiles_to_each_agents_own_access() {
         .map(|one| (one["entry"].as_str().unwrap(), one["how"].as_str().unwrap()))
         .collect();
     assert_eq!(grants, [("github", "environment"), ("shop-db", "tools")]);
-    let hosts: Vec<&str> = builder["hosts"].as_array().unwrap().iter().filter_map(|one| one.as_str()).collect();
+    let hosts: Vec<&str> =
+        builder["hosts"].as_array().unwrap().iter().filter_map(|one| one.as_str()).collect();
     for host in ["github.com", "api.github.com"] {
         assert!(hosts.contains(&host), "{host} is not in {hosts:?}");
     }
@@ -1014,7 +1056,8 @@ fn an_old_space_migrates_profiles_to_each_agents_own_access() {
     assert!(remove.text().contains("builder"), "{}", remove.text());
 
     // The runner of the migrated agent gets its route, its grants and its hosts, and no provider key.
-    let run = space.server.post(&space.ana, "/v1/ask/runner", &json!({"agent": "agents/builder"})).is(200).json();
+    let run =
+        space.server.post(&space.ana, "/v1/ask/runner", &json!({"agent": "agents/builder"})).is(200).json();
     assert_eq!(run["route"], "slow");
     assert_eq!(run["model"]["model"], "deepseek-v4-pro");
     assert_eq!(run["environment"]["GITHUB_TOKEN"], GITHUB_TOKEN);
@@ -1026,9 +1069,8 @@ fn an_old_space_migrates_profiles_to_each_agents_own_access() {
     assert_eq!(again["model"], "slow");
     let tables: Vec<String> = {
         let connection = Connection::open(&settings).unwrap();
-        let mut query = connection
-            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-            .unwrap();
+        let mut query =
+            connection.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").unwrap();
         let rows = query.query_map([], |row| row.get::<_, String>(0)).unwrap();
         rows.collect::<Result<Vec<_>, _>>().unwrap()
     };

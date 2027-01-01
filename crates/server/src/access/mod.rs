@@ -193,10 +193,7 @@ fn no_model_refusal(agent: &str) -> Refused {
     Refused::new(
         StatusCode::SERVICE_UNAVAILABLE,
         "not_ready",
-        format!(
-            "the agent {} has no model: choose one in its Settings > Model & access",
-            agent_short(agent)
-        ),
+        format!("the agent {} has no model: choose one in its Settings > Model & access", agent_short(agent)),
     )
 }
 
@@ -324,15 +321,7 @@ impl Server {
         let settings = settings::Settings::lazy(settings::path_in(&folder), self.clock().clone());
         let day = settings::day_of(self.clock());
         let saved = settings.with(|connection| {
-            settings::add_use(
-                connection,
-                &day,
-                &plan.route,
-                &plan.agent,
-                tokens_in,
-                tokens_out,
-                calls,
-            )
+            settings::add_use(connection, &day, &plan.route, &plan.agent, tokens_in, tokens_out, calls)
         });
         if let Err(refused) = saved {
             eprintln!(
@@ -382,10 +371,7 @@ fn ensure_agent(server: &Server, caller: &Caller, agent: &Key) -> Result<(), Ref
     }
     let known = members::agents_of(server, caller)?;
     if !known.agents.iter().any(|line| &line.agent == agent) {
-        return Err(Refused::not_found(format!(
-            "there is no agent {} here: look at the list again",
-            agent
-        )));
+        return Err(Refused::not_found(format!("there is no agent {} here: look at the list again", agent)));
     }
     Ok(())
 }
@@ -414,10 +400,9 @@ fn entry_users(uses: &[settings::SpaceUse], entry: &vault::Entry) -> (Vec<String
         if entry.kind == "model" {
             let mut routes_with = BTreeSet::new();
             let default_uses = match space.default_route.as_deref() {
-                Some(key) => space
-                    .routes
-                    .iter()
-                    .any(|route| route.key == key && route.providers.contains(&entry.key)),
+                Some(key) => {
+                    space.routes.iter().any(|route| route.key == key && route.providers.contains(&entry.key))
+                }
                 None => {
                     let builtin = entry.key == BUILTIN_PROVIDER;
                     if builtin {
@@ -516,9 +501,11 @@ pub(crate) fn vault_remove(
     if !agents.is_empty() || !routes.is_empty() {
         let mut users = Vec::new();
         users.extend(agents.iter().map(|name| format!("the agent {name}")));
-        users.extend(routes.iter().map(|name| {
-            if name.starts_with("the ") { name.clone() } else { format!("the route {name}") }
-        }));
+        users.extend(
+            routes.iter().map(|name| {
+                if name.starts_with("the ") { name.clone() } else { format!("the route {name}") }
+            }),
+        );
         let who = users.join(", ");
         return Err(Refused::new(
             StatusCode::CONFLICT,
@@ -556,13 +543,11 @@ fn route_agents(route: &settings::RouteRow, state: &State, is_default: bool) -> 
     state
         .agents
         .iter()
-        .filter(|one| {
-            if one.uses_default {
-                is_default
-            } else {
-                one.route.as_deref() == Some(route.key.as_str())
-            }
-        })
+        .filter(
+            |one| {
+                if one.uses_default { is_default } else { one.route.as_deref() == Some(route.key.as_str()) }
+            },
+        )
         .map(|one| agent_short(&one.agent))
         .collect()
 }
@@ -590,7 +575,12 @@ fn builtin_default_view(state: &State, entries: &[vault::Entry]) -> RouteView {
         name: route.name.clone(),
         door: route.door.clone(),
         models: route_models_view(&route, entries),
-        agents: state.agents.iter().filter(|one| one.uses_default).map(|one| agent_short(&one.agent)).collect(),
+        agents: state
+            .agents
+            .iter()
+            .filter(|one| one.uses_default)
+            .map(|one| agent_short(&one.agent))
+            .collect(),
         default: true,
     }
 }
@@ -650,7 +640,12 @@ fn usage_view(uses: &[settings::UseRow], state: &State) -> UsageView {
             |route| route.name.clone(),
         )
     };
-    UsageView { tokens, calls, by_route: rows(by_route, &route_name), by_agent: rows(by_agent, &|key| agent_short(key)) }
+    UsageView {
+        tokens,
+        calls,
+        by_route: rows(by_route, &route_name),
+        by_agent: rows(by_agent, &|key| agent_short(key)),
+    }
 }
 
 /// GET /v1/models.
@@ -668,7 +663,9 @@ pub(crate) fn models_view(server: &Server, caller: &Caller) -> Result<ModelsView
         let routes = state
             .routes
             .iter()
-            .map(|route| route_view(route, &state, &entries, default_key.as_deref() == Some(route.key.as_str())))
+            .map(|route| {
+                route_view(route, &state, &entries, default_key.as_deref() == Some(route.key.as_str()))
+            })
             .collect();
         Ok((default, routes, usage_view(&uses, &state)))
     })?;
@@ -763,7 +760,9 @@ fn provider_host_problem(
 
 fn route_key_taken(connection: &rusqlite::Connection, key: &str) -> bool {
     RESERVED_ROUTE_KEYS.contains(&key)
-        || connection.query_row("SELECT 1 FROM routes WHERE key = ?1", rusqlite::params![key], |_| Ok(())).is_ok()
+        || connection
+            .query_row("SELECT 1 FROM routes WHERE key = ?1", rusqlite::params![key], |_| Ok(()))
+            .is_ok()
 }
 
 /// POST /v1/do/route.add.
@@ -799,13 +798,7 @@ fn agents_using_route(state: &State, route_key: &str) -> Vec<String> {
     let mut users: Vec<String> = state
         .agents
         .iter()
-        .filter(|one| {
-            if one.uses_default {
-                is_default
-            } else {
-                one.route.as_deref() == Some(route_key)
-            }
-        })
+        .filter(|one| if one.uses_default { is_default } else { one.route.as_deref() == Some(route_key) })
         .map(|one| one.agent.clone())
         .collect();
     if is_default {
@@ -831,10 +824,17 @@ fn effective_hosts(state: &State, agent: &str, entries: &[vault::Entry]) -> Vec<
 }
 
 fn user_words(users: &[String]) -> String {
-    let words: Vec<String> = users
-        .iter()
-        .map(|one| if one == "the default model" { one.clone() } else { format!("the agent {}", agent_short(one)) })
-        .collect();
+    let words: Vec<String> =
+        users
+            .iter()
+            .map(|one| {
+                if one == "the default model" {
+                    one.clone()
+                } else {
+                    format!("the agent {}", agent_short(one))
+                }
+            })
+            .collect();
     match words.len() {
         0 => String::new(),
         1 => words[0].clone(),
@@ -941,7 +941,7 @@ pub(crate) fn route_remove(
                 format!(
                     "the route {} is used by {}: give those agents another model first",
                     ask.key,
-                    user_words(&users).replace("the agent ", "the agent ")
+                    user_words(&users)
                 ),
             ));
         }
@@ -1044,7 +1044,11 @@ fn route_key_ready(route: Option<&RouteView>, entries: &[vault::Entry]) -> bool 
 }
 
 /// GET /v1/agent/access: one agent's model, grants and hosts, as its Settings tab shows them.
-pub(crate) fn agent_access_view(server: &Server, caller: &Caller, agent: &Key) -> Result<AgentAccessView, Refused> {
+pub(crate) fn agent_access_view(
+    server: &Server,
+    caller: &Caller,
+    agent: &Key,
+) -> Result<AgentAccessView, Refused> {
     ensure_human(caller)?;
     ensure_agent(server, caller, agent)?;
     let may_manage = may_manage(caller);
@@ -1060,9 +1064,9 @@ pub(crate) fn agent_access_view(server: &Server, caller: &Caller, agent: &Key) -
         let default_model = default_model_view(&state, &entries);
         let route = match model_choice(&state, agent.as_str()) {
             ModelChoice::Default => default_model.clone(),
-            ModelChoice::Route(key) => state
-                .route_of(&key)
-                .map(|one| route_view(one, &state, &entries, state.default_route.as_deref() == Some(key.as_str()))),
+            ModelChoice::Route(key) => state.route_of(&key).map(|one| {
+                route_view(one, &state, &entries, state.default_route.as_deref() == Some(key.as_str()))
+            }),
             ModelChoice::None => None,
         };
         let hosts = effective_hosts(&state, agent.as_str(), &entries);
@@ -1107,7 +1111,9 @@ pub(crate) fn set_agent_access(
             "none" => (None, false),
             key => {
                 state.route_of(key).ok_or_else(|| {
-                    Refused::not_found(format!("there is no route {key}: choose one of the models, or the default"))
+                    Refused::not_found(format!(
+                        "there is no route {key}: choose one of the models, or the default"
+                    ))
                 })?;
                 (Some(key.to_owned()), false)
             }
@@ -1120,13 +1126,15 @@ pub(crate) fn set_agent_access(
         let grants = grants_for_agent(&ask.grants, &ask.hosts, effective.as_ref(), &entries)?;
         settings::update_agent_access(
             connection,
-            &agent,
-            route.as_deref(),
-            uses_default,
-            &ask.hosts,
-            &grants,
-            by,
-            now,
+            &settings::AgentAccessSet {
+                agent: &agent,
+                route: route.as_deref(),
+                uses_default,
+                hosts: &ask.hosts,
+                grants: &grants,
+                by,
+                now,
+            },
         )
     })?;
     Ok(KeyOnly { key: agent })

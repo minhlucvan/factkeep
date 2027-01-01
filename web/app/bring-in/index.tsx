@@ -247,7 +247,7 @@ export function BringIn() {
             )}
             {stage === "choose" && me.role === "manage" && (
               <p className="bring-other">
-                Making a new space from several folders or files? <a {...link("/create-space")}>Create a space</a>.
+                Making a new space from several folders or files? <a {...link("/home?create-space")}>Create a space</a>.
               </p>
             )}
             {stage === "review" && scan && (

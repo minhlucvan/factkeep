@@ -16,7 +16,7 @@ use std::{env, fs, thread};
 
 use base64::Engine as _;
 use ed25519_dalek::{Signer, SigningKey};
-use serde_json::Value;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 const WAIT: Duration = Duration::from_secs(25);
@@ -1096,4 +1096,147 @@ fn restarting_with_an_agent_at_work_after_a_yes_opens_the_new_version() {
     assert_eq!(bundle_version(&prepared.bundle), prepared.new_version);
     assert_eq!(tree(&place.folder().join("workspaces")), workspaces);
     clean_up(&place, &pattern, told);
+}
+
+/// A stand-in for the bundled `factkeep` of the one click: it writes down its words and whether the login came in the
+/// environment, asks for a login once (so the app must get one with its window session), and then says it is ready.
+fn standin_runner(place: &Place) -> (PathBuf, PathBuf) {
+    let folder = place.0.join("standin");
+    fs::create_dir_all(&folder).unwrap();
+    let (log, mark, script) = (folder.join("log"), folder.join("minted"), folder.join("factkeep"));
+    let text = format!(
+        "#!/bin/sh\necho \"args: $*\" >> '{log}'\nif [ -n \"$FACTKEEP_KEY\" ]; then echo 'key: in env' >> '{log}'; else echo 'key: none' >> '{log}'; fi\ncase \" $* \" in *\"fk_\"*) echo 'key: in args' >> '{log}' ;; *) echo 'key: not in args' >> '{log}' ;; esac\nif [ ! -f '{mark}' ]; then touch '{mark}'; echo '{{\"code\":\"needs_login\",\"message\":\"no login of this computer yet\"}}' >&2; exit 2; fi\necho '{{\"agent\":\"agents/admin\",\"ready\":true,\"tokens_per_day\":5000000}}'\nexit 0\n",
+        log = log.display(),
+        mark = mark.display(),
+    );
+    fs::write(&script, text).unwrap();
+    let mut perms = fs::metadata(&script).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o755);
+    fs::set_permissions(&script, perms).unwrap();
+    (script, log)
+}
+
+/// Scenario: desktop-app: Start on the desktop
+#[test]
+#[ignore = "needs the packed app"]
+fn a_packed_app_starts_a_runner_with_one_click() {
+    let place = Place::empty("one-click-start");
+    let (runner, log) = standin_runner(&place);
+    let script = r#"
+const me = await (await fetch('/v1/me')).json();
+const base = '/s/' + me.workspace;
+const post = async (path, body) => {
+  const r = await fetch(base + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  return [r.status, await r.json().catch(() => null)];
+};
+const setup = async (agent) => (await fetch(base + '/v1/agent/setup?agent=' + agent)).json();
+let how = await setup('agents/admin');
+for (let i = 0; i < 100 && !how.desktop; i++) { await new Promise((r) => setTimeout(r, 50)); how = await setup('agents/admin'); }
+if (!how.desktop) return JSON.stringify({desktop: false});
+const begun = await post('/v1/do/agent.begin', {agent: 'agents/admin', saw: how.version});
+const started = await post('/v1/do/agent.start', {agent: 'agents/admin'});
+let state = 'not read';
+for (let i = 0; i < 600; i++) { await new Promise((r) => setTimeout(r, 50)); state = (await setup('agents/admin')).start; if (state === null || (state && state.state === 'failed')) break; }
+return JSON.stringify({desktop: true, begun: begun[0], started: started[0], state});
+"#;
+    let said = place.run(script, &[("FACTKEEP_TRIAL_RUNNER", runner.to_str().unwrap())]);
+    let told: Value =
+        serde_json::from_str(&said).unwrap_or_else(|why| panic!("the script said {said}: {why}"));
+    assert_eq!(
+        (&told["desktop"], &told["begun"], &told["started"], &told["state"]),
+        (&json!(true), &json!(200), &json!(200), &json!(null)),
+        "{told}"
+    );
+    let log = fs::read_to_string(&log).unwrap_or_default();
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 6, "{log}");
+    for at in [0, 3] {
+        assert!(lines[at].starts_with("args: runner setup agents/admin http://127.0.0.1:"), "{log}");
+        assert!(lines[at].ends_with("/s/") || lines[at].contains("/s/"), "{log}");
+        assert!(lines[at].ends_with("--click --json"), "{log}");
+    }
+    assert_eq!(
+        (lines[1], lines[2], lines[4], lines[5]),
+        ("key: none", "key: not in args", "key: in env", "key: not in args"),
+        "{log}"
+    );
+}
+
+/// Scenario: desktop-app: Open Claude Code from the agent page
+/// Scenario: desktop-app: Cowork takes the prompt on the clipboard
+#[test]
+#[ignore = "needs the packed app"]
+fn a_packed_app_opens_claude_code_and_cowork_with_the_prompt() {
+    let place = Place::empty("one-click-open");
+    let opened = place.0.join("opened");
+    let script = r#"
+const me = await (await fetch('/v1/me')).json();
+const base = '/s/' + me.workspace;
+const post = async (path, body) => {
+  const r = await fetch(base + path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  return [r.status, await r.json().catch(() => null)];
+};
+const setup = async (agent) => (await fetch(base + '/v1/agent/setup?agent=' + agent)).json();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const keep = async (text) => {
+  const bytes = new TextEncoder().encode(text);
+  const sha = hex(await crypto.subtle.digest('SHA-256', bytes));
+  const r = await fetch(base + '/v1/files/' + sha, {method: 'PUT', headers: {'Content-Type': 'text/plain'}, body: bytes});
+  if (r.status !== 200 && r.status !== 201) throw new Error('file ' + r.status);
+  return {sha256: sha, size: bytes.length};
+};
+const add = async (name, program) => {
+  const md = await keep('# ' + name + '\n\n## Role\n\nWrites short notes.\n');
+  const toml = await keep('place = "writes"\nwindow = true\n');
+  const push = await post('/v1/team/push', {artifacts: [{key: 'agents/' + name, artifact: {_artifact: {title: name, body: {folder: {'AGENTS.md': md, 'agent.toml': toml}}}}}]});
+  if (push[0] !== 200) return 'push ' + push[0];
+  await post('/v1/do/collection.change', {in: 'agents/' + name, what: {page: {program}}});
+  const how = await setup('agents/' + name);
+  const yes = await post('/v1/do/agent.window', {agent: 'agents/' + name, saw: how.version});
+  if (yes[0] !== 200) return 'window ' + yes[0];
+  const asked = await post('/v1/do/agent.prompt', {agent: 'agents/' + name});
+  if (asked[0] !== 200) return 'prompt ' + asked[0] + ' ' + JSON.stringify(asked[1]);
+  for (let i = 0; i < 600; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    const state = (await setup('agents/' + name)).start;
+    if (state === null) return {opened: asked[1].opened, prompt: asked[1].prompt, program: asked[1].program};
+    if (state && state.state === 'failed') return {failed: state.says};
+  }
+  return 'timeout';
+};
+let how = await setup('agents/admin');
+for (let i = 0; i < 100 && !how.desktop; i++) { await new Promise((r) => setTimeout(r, 50)); how = await setup('agents/admin'); }
+if (!how.desktop) return JSON.stringify({desktop: false});
+return JSON.stringify({desktop: true, one: await add('scribe', 'claude-code'), two: await add('coworker', 'cowork')});
+"#;
+    let said = place.run(script, &[("FACTKEEP_TRIAL_OPEN", opened.to_str().unwrap())]);
+    let told: Value =
+        serde_json::from_str(&said).unwrap_or_else(|why| panic!("the script said {said}: {why}"));
+    assert_eq!(told["desktop"], json!(true), "{told}");
+    assert_eq!(
+        (&told["one"]["opened"], &told["one"]["program"]),
+        (&json!(true), &json!("claude-code")),
+        "{told}"
+    );
+    assert_eq!((&told["two"]["opened"], &told["two"]["program"]), (&json!(true), &json!("cowork")), "{told}");
+    let one = told["one"]["prompt"].as_str().unwrap();
+    let two = told["two"]["prompt"].as_str().unwrap();
+    assert!(one.contains("agents/scribe") && two.contains("agents/coworker"), "{told}");
+    assert!(
+        !one.contains("fk_") && !two.contains("fk_") && !one.contains("fka_") && !two.contains("fka_"),
+        "{told}"
+    );
+    let opened = place.read("opened");
+    let url = opened
+        .lines()
+        .find(|line| line.starts_with("url: "))
+        .unwrap_or_else(|| panic!("no URL was opened: {opened}"));
+    assert!(url.starts_with("url: claude-cli://open?q="), "{url}");
+    assert!(url.contains("agents%2Fscribe") && !url.contains(' ') && !url.contains("fk_"), "{url}");
+    assert!(
+        opened.contains(&format!("copy: {two}")),
+        "Cowork did not get the prompt on the clipboard: {opened}"
+    );
+    assert!(opened.contains("app: -b com.anthropic.claudefordesktop"), "{opened}");
+    assert!(!opened.contains("app: -a Codex"), "{opened}");
 }

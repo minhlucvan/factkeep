@@ -338,7 +338,8 @@ pub fn set_up(file: &Path, me: &Me, new: &SetUp<'_>) -> Result<Rules, Problem> {
     let quoted = |text: &str| serde_json::Value::from(text).to_string();
     if new.key.is_some() != (new.model.is_some() && new.model_at.is_some()) {
         return Err(Error::Invalid(
-            "the settings need `key`, `model` and `model_at` together, or none of them for an agent's model".into(),
+            "the settings need `key`, `model` and `model_at` together, or none of them for an agent's model"
+                .into(),
         )
         .into());
     }

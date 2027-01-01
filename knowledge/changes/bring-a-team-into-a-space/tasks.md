@@ -56,3 +56,13 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 - [ ] 5.2 The same with real agents on the invented company. What went wrong, how long it took and what it cost goes into `verification.md`
 - [x] 5.3 On a copy of a real folder of the owner, outside this repository. Only numbers without names come back
 - [x] 5.4 Guides, limits, glossary, and the start page of the documents. `cargo xtask verify`
+
+## 6. Stage 2 — one click (C4 + C6), the click and the prompt
+
+Stage 2 of [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md). The click is the yes and the prompt carries the work; the advanced paste text and `/start` stay.
+
+- [x] 6.1 The prompt of a window agent: space title and address, `agents/<name>`, `factkeep login <address> --as agents/<name>` with what to do if a code is shown, its handbook first, and the waiting work — the words of "Set up this space" cut to 1200 characters and its files' titles and names, the other tasks' titles. No key, no provider key, no person's name, no secret-looking token. File: `crates/server/src/start.rs`. `cargo test -p factkeep --test server one_click::`
+- [x] 6.2 The click is the yes (the version that was read; refused when stale), and `POST /v1/do/agent.prompt` records one fixed `open` request for Claude Code, Claude Cowork or Codex when a desktop app is there; `another` keeps the prompt to copy; a built-in agent has no prompt. Files: `crates/server/src/{offered.rs,desktop.rs,api/actions/offers.rs,api/actions/desktop.rs,api/table.rs}`. Same tests
+- [x] 6.3 Scenarios in `specs/agent-onboarding/spec.md`: "The click is the yes and the prompt takes the work" (four scenarios); "The start is one text" now says the advanced text and `/start` stay and the page offers the one-click action. `pnpm exec openspec validate bring-a-team-into-a-space --strict`
+- [x] 6.4 Markers in `one_click.rs`: `The click is the yes`, `The prompt joins the space and takes the work`, `Open Claude Code`, `A program that Factkeep does not open`
+- [ ] 6.5 The gate: `cargo xtask verify` in a slot; the browser walks for the old three-step flow move to the one page in the lead's part

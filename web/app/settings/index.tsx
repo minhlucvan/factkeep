@@ -11,10 +11,11 @@ import { New, pageOf, Right, Standing, useEveryone } from "../people/index.tsx";
 import { All, Yours } from "../logins/index.tsx";
 import { FOLDER_RULES, reviewOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, type SettingsPart } from "../using.tsx";
-import { isAgent, lastPart, MAY, nameOf } from "../words.ts";
+import { isAgent, lastPart, MAY, nameOf, ownName } from "../words.ts";
 import { loginLine } from "../coming-in.ts";
 import { Models, Vault } from "../access/index.ts";
 import { Plugins } from "./plugins.tsx";
+import { NameSetting } from "./rename.tsx";
 import { Way, type Goes } from "./way.tsx";
 import "./settings.css";
 
@@ -120,9 +121,7 @@ function YourAccount() {
   const signOut = useSignOut(() => setAsking(true));
   return (
     <>
-      <Setting name="Name" says="How others see you">
-        <span>{nameOf(me.name)}</span>
-      </Setting>
+      <NameSetting kind="you" label="Name" says="How others see you" value={ownName(me.name)} />
       <Setting name="What you may do" says="Who looks after the space can change it">
         <span>{MAY[me.role]}</span>
       </Setting>
@@ -167,9 +166,7 @@ function ThisSpace({ onGo }: Goes) {
   const { value: rules } = useAnswer<{ keys: string[] }>(FOLDER_RULES);
   return (
     <>
-      <Setting name="Name" says="At the head of the side list">
-        <span>{me.title}</span>
-      </Setting>
+      <NameSetting kind="space" label="Name" says="At the head of the side list" value={me.title} />
       <Setting name="Handbook" says="What everybody reads first, people and agents">
         <Way to="/pages/handbook" onGo={onGo}>
           Open
@@ -187,8 +184,8 @@ function ThisSpace({ onGo }: Goes) {
       </Setting>
       {rules?.keys.map((key) => <FolderLine key={key} rule={key} onGo={onGo} />)}
       {me.role === "manage" && (
-        <Setting name="Create a space" says="A new space, on your own or with an assistant's plan">
-          <Way to="/create-space" onGo={onGo}>
+        <Setting name="Create a space" says="A new space, on your own, or with AI and its plan">
+          <Way to="/home?create-space" onGo={onGo}>
             Open
           </Way>
         </Setting>
@@ -218,7 +215,7 @@ function Everyone({ isAgents, onGo }: Goes & { isAgents: boolean }) {
   return (
     <>
       {shown.map((one) => (
-        <Setting key={one.name} name={<bdi>{nameOf(one.name)}</bdi>} says={isAgents ? one.line?.job : one.name === me.name && "you"}>
+        <Setting key={one.name} name={<bdi>{one.name === me.name ? ownName(one.name) : nameOf(one.name)}</bdi>} says={isAgents ? one.line?.job : one.name === me.name && "you"}>
           {isAgents ? <Standing one={one} hasAdmin={hasAdmin} /> : me.role === "manage" && one.role ? <Right name={one.name} role={one.role} isMe={one.name === me.name} /> : <span className="soft">{one.role ? MAY[one.role] : ""}</span>}
           {isAgents && (
             <Way to={pageOf(one.name)} onGo={onGo}>

@@ -166,6 +166,9 @@ export function newAddress(path: string, query: URLSearchParams, hash: string): 
     case "/trash":
     case "/plugins":
       return `/today?show=${path.slice(1)}`;
+    case "/create-space":
+      // The form is a dialog over Home now; the old address still leads to it.
+      return "/home?create-space";
     case "/artifacts":
       return query.get("q") ? `${PAGES}?${new URLSearchParams({ find: query.get("q") ?? "" })}` : PAGES;
   }

@@ -2,15 +2,21 @@ import { expect, test } from "vitest";
 
 import type { Saver } from "./space.ts";
 import {
+  CLAUDE_AGENT,
+  CLAUDE_PROGRAMS,
+  DEFAULT_PROMPT,
   ONBOARDING_AGENT,
   ONBOARDING_TITLE,
+  claudeFiles,
   copyFiles,
   createSpaceAndCopy,
   folderKey,
-  forAdmin,
+  forAgent,
   looseKey,
   onboardingJob,
   onboardingText,
+  planFirst,
+  promptOf,
   scanSources,
   sha256Of,
   sourcesKey,
@@ -93,6 +99,8 @@ test("a plain space gets Markdown pages and file pages, with folders kept and lo
   ]);
   // Markdown keeps its words as they are.
   expect(saves[0]?.body.text).toBe("# Evening\n\nMint tea.");
+  // The plain way makes no task.
+  expect(calls.some((one) => one.path === "/v1/do/job.begin" || one.path === "/v1/do/task.give")).toBe(false);
   const push = calls.find((one) => one.path === "/v1/team/push");
   const artifact = (push?.body.artifacts as { key: string; artifact: { _artifact: { title: string; body: { file: { name: string; media: string } } } } }[])?.[0];
   expect(artifact?.key).toBe("tea-notes/photo");
@@ -132,8 +140,12 @@ test("making the space comes first, then its files; the key is never in the page
   expect(outcome.result.pages).toHaveLength(1);
 });
 
-/// Scenario: create-a-space: The onboarding task waits for the person to hand it over
-test("the onboarding task page asks for a plan first and says what to build after the yes", () => {
+/// Scenario: create-a-space: An empty prompt means the default prompt
+test("an empty prompt is the default prompt, and the task says what the person wants and what they brought", () => {
+  expect(DEFAULT_PROMPT).toBe("Set up this space: a home page, the pages that matter here, and a plan first. Ask me before inventing names, prices or facts.");
+  expect(promptOf("")).toBe(DEFAULT_PROMPT);
+  expect(promptOf("   ")).toBe(DEFAULT_PROMPT);
+  expect(promptOf("  Keep prices together.  ")).toBe("Keep prices together.");
   const text = onboardingText({
     name: "Tea shop",
     instruction: "Keep prices together.",
@@ -153,8 +165,10 @@ test("the onboarding task page asks for a plan first and says what to build afte
   expect(text).toContain("Do not write any page yet.");
   expect(text).toContain("After I approve the plan, build the space in this space");
   expect(text).toContain("What this space is for");
+  // Cleared: the default prompt is the “What I want”, not the old fallback.
   const empty = onboardingText({ name: "Quiet", instruction: "", files: [] });
-  expect(empty).toContain("Arrange these files into a clear, calm space of their own.");
+  expect(empty).toContain(`## What I want\n\n${DEFAULT_PROMPT}`);
+  expect(empty).not.toContain("Arrange these files into a clear, calm space of their own.");
   expect(empty).toContain("No files. Make the space from what I said above.");
 });
 
@@ -164,8 +178,26 @@ test("the job that is made is a task page of its own, plan first, with the files
   expect(ONBOARDING_TITLE).toBe("Set up this space");
   expect(job).toEqual({ title: "Set up this space", text, writing: true, plan: true, inputs: ["space-builds/b1/sources"] });
   expect(job.inputs[0]).toBe(sourcesKey("b1"));
-  expect(forAdmin("sys/tasks/t1", 1)).toEqual({ task: "sys/tasks/t1", saw: 1, for: ONBOARDING_AGENT });
+  expect(forAgent("sys/tasks/t1", 2, ONBOARDING_AGENT)).toEqual({ task: "sys/tasks/t1", saw: 2, for: "agents/admin" });
+  expect(forAgent("sys/tasks/t1", 2, CLAUDE_AGENT)).toEqual({ task: "sys/tasks/t1", saw: 2, for: "agents/claude" });
+  expect(planFirst("sys/tasks/t1", 1)).toEqual({ task: "sys/tasks/t1", saw: 1, plan: true });
   expect(ONBOARDING_AGENT).toBe("agents/admin");
+  expect(CLAUDE_AGENT).toBe("agents/claude");
+});
+
+test("the fixed Claude agent is a window agent with a short handbook and the chosen program", async () => {
+  expect(CLAUDE_PROGRAMS).toEqual(["claude-code", "cowork"]);
+  const files = claudeFiles("claude-code");
+  const handbook = files.find((one) => one.path === "AGENTS.md")?.file;
+  const seat = files.find((one) => one.path === "agent.toml")?.file;
+  const words = await handbook!.text();
+  expect(words.startsWith("# Claude\n")).toBe(true);
+  const rules = await seat!.text();
+  expect(rules).toContain('place = "writes"');
+  expect(rules).toContain("window = true");
+  expect(rules).not.toContain("runs =");
+  expect(words).not.toContain("sk-");
+  expect(words).not.toMatch(/\bfk_/);
 });
 
 test("bytes are hashed the same way each time", async () => {

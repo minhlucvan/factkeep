@@ -331,6 +331,9 @@ older runner.toml. Nothing works before you say yes to the agent in the app.")]
         /// The bundle that shall run it, such as `plugins/dsh`. Without it, the one that its settings name
         #[arg(long, value_name = "BUNDLE", value_parser = Key::parse)]
         with: Option<Key>,
+        /// Prepared by the Factkeep app for the one click: no questions, the default limit, the key from Vault
+        #[arg(long, hide = true)]
+        click: bool,
     },
     /// Try the wall around each agent with a harness, without starting it
     Check,

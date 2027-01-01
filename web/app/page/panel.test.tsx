@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { Doc, Graph, GraphThing } from "../../client/shapes.ts";
 import { GoingContext, type Going } from "../using.tsx";
-import { around, headingsIn, Net, placesAround, Ties } from "./panel.tsx";
+import { around, headingsIn, Net, panelIn, placesAround, Ties, usePanel } from "./panel.tsx";
 
 const going = { link: (to: string) => ({ href: to, onOpen: () => {} }) } as unknown as Going;
 const thing = (key: string, title: string, more: Partial<GraphThing> = {}): GraphThing => ({ key, title, kind: "page", place: key.split("/")[0]!, ...more });
@@ -65,4 +65,29 @@ test("the small graph has the page in the middle and no two others on one spot",
   const html = drawn(<Net title="Zhu" of="teas/zhu" others={[{ key: "suppliers/hill", title: "Hill Farm with a very long name", look: { sign: "doc", tone: "orange" } }]} />);
   expect(html).toContain('aria-hidden="true"');
   expect(html).toContain("Hill Farm with a…");
+});
+
+const withPanel = {
+  place: { before: "", path: "/pages/start-here", query: new URLSearchParams("panel=history") },
+  link: (to: string) => ({ href: to, onOpen: () => undefined }),
+  go: () => undefined,
+  settle: () => undefined,
+} as unknown as Going;
+
+function PanelProbe({ page, at }: { page: string; at?: "history" }) {
+  const panel = usePanel(page, false, at);
+  return <span data-panel={`${panel.isOpen ? "open" : "closed"}:${panel.tab}`} />;
+}
+
+/// Scenario: tour: A link opens a page's History
+test("a page address with panel=history opens the panel on History and keeps the rest of the address", () => {
+  const { panel, rest } = panelIn(new URLSearchParams("panel=history&v=3"));
+  expect(panel).toBe("history");
+  expect(rest.toString()).toBe("v=3");
+  expect(panelIn(new URLSearchParams("panel=elsewhere")).panel).toBeUndefined();
+  expect(panelIn(new URLSearchParams("panel=elsewhere")).rest.toString()).toBe("");
+  expect(panelIn(new URLSearchParams()).panel).toBeUndefined();
+  const drawn = (at?: "history") => renderToStaticMarkup(<GoingContext value={withPanel}><PanelProbe page="pages/start-here" at={at} /></GoingContext>);
+  expect(drawn("history")).toContain('data-panel="open:history"');
+  expect(drawn()).toContain('data-panel="closed:contents"');
 });

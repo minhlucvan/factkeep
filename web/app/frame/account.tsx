@@ -33,6 +33,14 @@ export function accountGroups(me: { role: Role; workspace: string }, spaces: Spa
   return groups.filter((group) => group.items.length > 0);
 }
 
+/** Where a row of the space menu leads: a page of the app, or a page of Settings. */
+export function accountWhere(id: string): { to: string } | { settings: "space" | "members" } | undefined {
+  if (id === "new") return { to: "/home?create-space" };
+  if (id === "settings") return { settings: "space" };
+  if (id === "members") return { settings: "members" };
+  return undefined;
+}
+
 /** The name of the space, and behind it the other spaces and what belongs to this one. */
 export function Account() {
   const space = useSpace();
@@ -59,9 +67,10 @@ export function Account() {
         if (!isOpen) space.answers.again(SPACES);
       }}
       onChoose={(id) => {
-        if (id === "new") go("/create-space");
-        else if (id === "settings") settings("space");
-        else if (id === "members") settings("members");
+        const where = accountWhere(id);
+        if (!where) return;
+        if ("to" in where) go(where.to);
+        else settings(where.settings);
       }}
     />
   );

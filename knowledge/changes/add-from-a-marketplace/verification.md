@@ -18,3 +18,15 @@ With the program of 0.3.0 and the pages of this branch in front of it, in a thro
 
 - A round or a task with the real model. It costs money, so the owner names the limit first.
 - The start at login by the real `launchd` of a Mac.
+
+## Stage 2 — one click (C4 + C6), presets and admin
+
+Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md).
+
+### Red and Green
+
+`one_click::presets_come_builtin_and_admin_is_not_added_again` first failed on the missing `builtin` field; it passes now: taking `admin` again answers 409 `exists` and the history of admin still has one version, while researcher, writer and builder each read `runs:true, builtin:true, approved:null` with a handbook and nothing beside it. 13 of 13 in `one_click::` pass. `pnpm exec openspec validate add-from-a-marketplace --strict` is valid.
+
+### Not run
+
+- `cargo xtask verify` as a whole (the lead runs it at the end), and the browser walks of the add form (WS-C).

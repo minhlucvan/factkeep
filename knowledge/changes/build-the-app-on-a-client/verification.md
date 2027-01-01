@@ -738,3 +738,19 @@ The pages of tasks come with the later part since then: the first load fell from
 **Quiet labels again, 28 December.** The measure of the quiet labels above was taken on a sample page whose labels stood right in the line. In the app each value stands in one more part, so the rule reached none of them, and in lists and on cards they stayed black. The rule asks for a label anywhere in the line now. `web/app/folder/cell.test.tsx` was red first. Measured in the app itself this time: quiet in the list of works, light and dark, and still dark in a table and above the columns of a board.
 
 **Small faults from one way through the start guide, 28 December.** Red first: the menu for a new page without "Drive", "Anna Lee" with two capitals, and where an `@` asks who answers. "Drive" went out by the lead, because the app cannot put a file into it. Tried by hand with real keys in the app on a practice server: `@` opens the list, letters find a name in it, Enter takes it and the `@` goes, Escape leaves the `@` and gives the box the keyboard back, and "Write your question first." goes with the next question. The older pages have the same rule for names in `crates/server/page/team.js`. The changed walks in `day.rs`, `writing.rs` and `walk.js` were not compiled and did not run.
+
+## Stage 2: one agent page and one-click setup (C4, C6) — web-pages
+
+**What changed in place in `web-pages`:** "The page of an agent is its handbook" now says the whole handbook is on the page while it has no yes, with the button that is the yes above it, and "A new agent and one that has worked" follows that. "The first computer comes in where the steps are" became "A computer comes in at the page for its code": `/start` keeps its code page and its scenario `Admin starts on a new computer`, and the first step of a new space leads to the page of admin. Two requirements are new: "The one-click dialogs write to Vault and copy the prompt" and "The first steps point at the page of admin". No promise was removed; no `REMOVED Requirements` was needed.
+
+**Red first.** `pnpm --dir web exec vitest run app/agents app/space` before the new modules: `Test Files 8 failed | 8 passed (16)`, `Tests 11 failed | 33 passed (44)`. `app/space/first-steps.test.tsx` failed on the old page: no `href="/s/tea/agents/admin"`, a "Let it work in a window of my own" link, and "Read its handbook" where a new agent must lead to its own page for its Start. `key-dialog.test.tsx` and `prompt-dialog.test.tsx` failed with "Cannot find module".
+
+**Green.**
+
+| What | Result |
+| --- | --- |
+| `pnpm --dir web test` | 229 files, 1,376 tests passed, 0 failed |
+| `pnpm --dir web types` | passed |
+| `pnpm exec openspec validate build-the-app-on-a-client --strict` | valid |
+
+**Not run, and to move with the walks:** `crates/cli/tests/server/walk/frame.rs::admin_starts_where_the_steps_are` (marker `web-pages: Admin starts on a new computer`) still walks from the first step to `/start` and waits for its tick. The step now leads to `/agents/admin`; `/start` still answers the same page. `walk/agents.rs` still expects "Waits for a yes", "Read it and decide", no tabs on a new agent and `?setup` pages. Those walks and the films are lead/WS-D's files.

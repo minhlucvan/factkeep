@@ -83,7 +83,8 @@ fn two_tabs_on_one_page_hear_of_a_change() {
 #[ignore = "it needs a browser"]
 fn who_types_keeps_every_letter() {
     let (mut tab, _) = Tab::in_a_new_space("Corner shop");
-    tab.go("/agents/admin?setup=window", "document.querySelector('.let-in input')");
+    // The code box of the join page is a box that stays while others write and the server starts again.
+    tab.go("/start", "document.querySelector('.let-in input')");
     has_lines(&tab, 1);
     tab.run("window.isSame = true; document.querySelector('.let-in input').focus()");
     tab.browser.write("bcd");

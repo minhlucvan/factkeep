@@ -16,9 +16,9 @@ use factkeep_team::shapes::TellWork;
 use factkeep_team::{approved_version, bundle_from, fingerprint, folder_of};
 use serde_json::json;
 
+use super::access;
 use super::agent::counted_as;
 use super::harness::{Harnessed, box_of, uses};
-use super::access;
 use super::rules::{self, Rules, SetUp, key_here};
 use super::wall;
 use crate::problem::Problem;
@@ -46,6 +46,9 @@ fn failed(what: impl Into<String>) -> Problem {
     Problem::new("setup", what)
 }
 
+/// Sets up a Mac for an agent. `click` is the app's one click: the click is the yes to the handbook, the privacy
+/// sentence and the download, the key comes from the agent's model in Vault, the limit is the default, and no question
+/// is asked. Without it the terminal asks its questions, as it always has.
 pub fn run(
     desktop: &Desktop,
     file: &Path,
@@ -53,6 +56,7 @@ pub fn run(
     address: Option<&str>,
     computer: Option<&str>,
     with: Option<&Key>,
+    click: bool,
 ) -> Result<Said, Problem> {
     let author = &desktop.author;
     if author.agent.is_some() || author.session.is_some() || locate::named_agent()?.is_some() {
@@ -72,7 +76,7 @@ pub fn run(
     if let Some(why) = wall::problem() {
         return Err(failed(why));
     }
-    if !std::io::stdin().is_terminal() {
+    if !click && !std::io::stdin().is_terminal() {
         return Err(Problem::new("usage", "this asks you a few questions: run it in your own terminal"));
     }
     let programs = Programs::find()?;
@@ -81,9 +85,14 @@ pub fn run(
         Some(address) => address.trim_end_matches('/').to_owned(),
         None => locate::locate(desktop.typed.as_deref(), &desktop.here)?.address.to_string(),
     };
-    login::person(&address, computer, author, &|_, code| {
-        format!("\nThis Mac asks to come in. Type this code in the app:\n\n    {code}\n\n")
-    })?;
+    if click {
+        // The app gives this computer a login of its own, or this computer has one already: no code is shown.
+        login::computer(&address, author)?;
+    } else {
+        login::person(&address, computer, author, &|_, code| {
+            format!("\nThis Mac asks to come in. Type this code in the app:\n\n    {code}\n\n")
+        })?;
+    }
     let desktop = &Desktop {
         here: desktop.here.clone(),
         typed: Some(address.clone()),
@@ -99,40 +108,81 @@ pub fn run(
     say(&format!("{} is in.\n", computer.map_or_else(|| "This Mac".into(), visible)));
 
     // An agent with a model route asks no key. Without one, and on a server that has no such route, the older path stays.
-    let agent_run = access::resolve(&me.store, agent, &settings::new_instance("setup"))
-        .ok()
-        .filter(|run| run.model.door.eq_ignore_ascii_case("anthropic"));
-    let window = format!("{name} can work in a window of your own: the app shows how.\n");
-    match &agent_run {
-        Some(run) => say(&format!(
-            "\nThe pages that {name} reads are sent to the models of the route `{}` (first `{}`) and worked on there.\n\
-             Is that all right for this space? ",
-            run.route, run.model.model
-        )),
-        None => say(&format!(
-            "\nThe pages that {name} reads are sent to DeepSeek and worked on there.\nIs that all right for this space? "
-        )),
-    }
-    if !is_yes()? {
-        return Ok(ended("refused", format!("\nNothing was downloaded or set up on this Mac.\n{window}")));
-    }
-
-    let harness = home()?.join("Library/Application Support/Factkeep");
-    let harness =
-        harness.join(format!("dsh-{}", &Hash::of(text_of(DSH.1, LOCK).as_bytes()).to_string()[..12]));
-    if !is_here(&harness) {
-        say(&format!(
-            "\n{name} runs with the DeepSeek Harness. It is not on this Mac yet:\n{SIZE} from {FROM}, in exactly the \
-             versions that Factkeep names.\nDownload it? "
+    let resolved = access::resolve(&me.store, agent, &settings::new_instance("setup"));
+    let agent_run = match resolved {
+        Ok(run) if run.model.door.eq_ignore_ascii_case("anthropic") => Some(run),
+        Ok(run) if click => {
+            return Err(failed(format!(
+                "the model `{}` of this agent does not speak the way the runner does (its door is `{}`), so it \
+                 cannot work by itself here: choose a DeepSeek model for it in its Settings > Model & access. None \
+                 of the runner was set up on this Mac",
+                run.model.model, run.model.door
+            )));
+        }
+        Ok(_) => None,
+        Err(problem) if click => {
+            // The app asked for a key before the click; without one in Vault there is nothing to run with.
+            return Err(Problem::new(
+                &problem.code,
+                format!(
+                    "{}. None of the runner was set up on this Mac",
+                    problem.message.trim_end_matches('.')
+                ),
+            ));
+        }
+        Err(_) => None,
+    };
+    if click && agent_run.is_none() {
+        return Err(failed(
+            "this agent has no model that the runner can use, so it cannot work by itself here: choose a model for it \
+             in its Settings > Model & access. None of the runner was set up on this Mac",
         ));
+    }
+    let window = format!("{name} can work in a window of your own: the app shows how.\n");
+    let privacy = match &agent_run {
+        Some(run) => format!(
+            "The pages that {name} reads are sent to the models of the route `{}` (first `{}`) and worked on there.",
+            run.route, run.model.model
+        ),
+        None => format!("The pages that {name} reads are sent to DeepSeek and worked on there."),
+    };
+    if click {
+        // The click in the app is the yes to this sentence and to the download below. It is said, and asked nothing.
+        say(&format!("\n{privacy}\n"));
+    } else {
+        say(&format!("\n{privacy}\nIs that all right for this space? "));
         if !is_yes()? {
             return Ok(ended(
                 "refused",
                 format!("\nNothing was downloaded or set up on this Mac.\n{window}"),
             ));
         }
-        say("Downloading. This can take some minutes.\n");
-        programs.install(&harness)?;
+    }
+
+    let harness = home()?.join("Library/Application Support/Factkeep");
+    let harness =
+        harness.join(format!("dsh-{}", &Hash::of(text_of(DSH.1, LOCK).as_bytes()).to_string()[..12]));
+    if !is_here(&harness) {
+        if click {
+            say(&format!(
+                "\n{name} runs with the DeepSeek Harness. Downloading {SIZE} from {FROM}, in exactly the versions that \
+                 Factkeep names. This can take some minutes.\n"
+            ));
+            programs.install(&harness)?;
+        } else {
+            say(&format!(
+                "\n{name} runs with the DeepSeek Harness. It is not on this Mac yet:\n{SIZE} from {FROM}, in exactly \
+                 the versions that Factkeep names.\nDownload it? "
+            ));
+            if !is_yes()? {
+                return Ok(ended(
+                    "refused",
+                    format!("\nNothing was downloaded or set up on this Mac.\n{window}"),
+                ));
+            }
+            say("Downloading. This can take some minutes.\n");
+            programs.install(&harness)?;
+        }
     }
     say("The harness is here.\n");
 
@@ -166,7 +216,8 @@ pub fn run(
             }
         }),
     };
-    let limit = limit(name, agent_run.is_none())?;
+    // The one click never asks the limit: it is the default, and the runner's Mac changes it later.
+    let limit = if click { A_DAY } else { limit(name, agent_run.is_none())? };
 
     // An agent gets its login only after a person said yes to its handbook. The server sees to that.
     login::agent(agent, None, Some(&address), None, &desktop.here, author, false)?;
@@ -196,9 +247,12 @@ pub fn run(
         }
         None => String::new(),
     };
-    let text = format!(
-        "\nThis Mac is ready. Say yes to {name} in the app.\nIt works as long as this Mac is on.\n{used}\n{started}\n"
-    );
+    let ready = if click {
+        format!("This Mac is ready. {name} starts by itself.")
+    } else {
+        format!("This Mac is ready. Say yes to {name} in the app.")
+    };
+    let text = format!("\n{ready}\nIt works as long as this Mac is on.\n{used}\n{started}\n");
     let mut answer = json!({"agent": agent, "ready": true, "tokens_per_day": limit});
     if let Some(run) = &agent_run {
         answer["agent"] = json!(run.agent);

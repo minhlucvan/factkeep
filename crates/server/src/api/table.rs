@@ -64,6 +64,7 @@ use crate::app::{
 };
 use crate::caller::{Caller, WHO_IT_IS};
 use crate::collection::{AskRows, Rows, RowsAsk};
+use crate::desktop::{DesktopDone, Pending};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
 use crate::graph::{Graph, GraphAsk};
@@ -74,7 +75,8 @@ use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogi
 use crate::map::{Map, MapAsk};
 use crate::news::line;
 use crate::offered::{
-    AgentSetup, BeginAgent, OfferList, OpenAgent, SetupAsk, TakeOffer, ThisAgent, TookOffer,
+    AgentPrompt, AgentSetup, AgentStart, BeginAgent, OfferList, OpenAgent, PromptAgent, SetupAsk, StartAgent,
+    TakeOffer, ThisAgent, TookOffer,
 };
 use crate::refused::Refused;
 use crate::returning::{BringBack, CameBack, ComeBack, CopiesAsk, CopyList, WayBack};
@@ -1137,6 +1139,16 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        gives: json::<Pending>(),
+        refuses: &[(403, "forbidden")],
+        ..Route::read(
+            "/v1/desktop/next",
+            "desktop_next",
+            "Gives the fixed requests that wait for the desktop app of this space, and says that it is here.",
+            || get(actions::desktop::next),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<CopiesAsk>),
         gives: json::<CopyList>(),
         refuses: &[(404, "not_found")],
@@ -1602,6 +1614,31 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::RenameSpace),
+        takes: json::<actions::rename::NewName>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/space.rename",
+            "space_rename",
+            "Changes what people call the space. Only a key that may manage does.",
+            || post(actions::rename::space),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<actions::rename::NewName>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/person.rename",
+            "person_rename",
+            "Changes what others see as your name, with your own key only. An agent or the login of a computer is refused.",
+            || post(actions::rename::person),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Work),
         takes: json::<AskPage>(),
         gives: json::<Did<AskedPage>>(),
@@ -1694,6 +1731,44 @@ pub(crate) const ROUTES: &[Route] = &[
             "agent_window",
             "Says yes to an agent that works in a window, and no longer by itself.",
             || post(actions::offers::window),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<StartAgent>(),
+        gives: json::<Did<AgentStart>>(),
+        refuses: &[(409, "needs_yes"), (409, "not_built_in"), (409, "no_desktop")],
+        ..Route::action(
+            "/v1/do/agent.start",
+            "agent_start",
+            "Asks the desktop app of this server to start an approved built-in agent.",
+            || post(actions::offers::start),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<PromptAgent>(),
+        gives: json::<Did<AgentPrompt>>(),
+        refuses: &[(409, "needs_yes"), (409, "not_window")],
+        ..Route::action(
+            "/v1/do/agent.prompt",
+            "agent_prompt",
+            "Gives the prompt that joins a window agent, and asks the desktop app of this server to open its program.",
+            || post(actions::offers::prompt),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<DesktopDone>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(403, "forbidden"), (404, "not_found")],
+        ..Route::action(
+            "/v1/do/desktop.done",
+            "desktop_done",
+            "Says what became of a fixed request that the desktop app of this space took.",
+            || post(actions::desktop::done),
         )
     },
     Route {

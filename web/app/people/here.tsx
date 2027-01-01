@@ -1,6 +1,6 @@
 import { People, Person } from "../../design/person.tsx";
-import { useGoing } from "../using.tsx";
-import { isAgent, nameOf } from "../words.ts";
+import { useGoing, useSpace } from "../using.tsx";
+import { isAgent, nameOf, ownName } from "../words.ts";
 import { may, pageOf, useEveryone, type One } from "./everyone.ts";
 
 const MOST = 8;
@@ -10,6 +10,7 @@ const rank = ({ name, role }: One): number => (name === "agents/admin" ? 2 : isA
 
 /** Who is in the space, each as a small label with what they may do. */
 export function PeopleHere() {
+  const { me } = useSpace();
   const { all } = useEveryone();
   const { link } = useGoing();
   if (!all) return null;
@@ -17,7 +18,7 @@ export function PeopleHere() {
   return (
     <People label="Who is here" all={{ name: all.length > shown.length ? `All ${all.length}` : "Members", ...link("/people") }}>
       {shown.map((one) => (
-        <Person key={one.name} name={nameOf(one.name)} does={may(one).replace(" it", "")} isAgent={isAgent(one.name)} {...link(pageOf(one.name))} />
+        <Person key={one.name} name={one.name === me.name ? ownName(one.name) : nameOf(one.name)} does={may(one).replace(" it", "")} isAgent={isAgent(one.name)} {...link(pageOf(one.name))} />
       ))}
     </People>
   );

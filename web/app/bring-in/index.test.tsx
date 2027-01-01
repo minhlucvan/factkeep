@@ -21,7 +21,8 @@ const renderPage = (role: "manage" | "read"): string => {
   );
 };
 
-test("the page offers a folder before anything comes in", () => {
+/// Scenario: create-a-space: The form is one dialog over Home from every entry
+test("the page offers a folder before anything comes in, and leads to the one form over Home", () => {
   const html = renderPage("manage");
   expect(html).toContain("data-bring-in");
   expect(html).toContain("Bring in notes");
@@ -29,6 +30,10 @@ test("the page offers a folder before anything comes in", () => {
   expect(html).toContain('type="file"');
   expect(html).toContain("A copy comes in");
   expect(html).not.toContain("Bring in 1 note");
+  // A manager's way to make a space from several folders is the one form over Home, not a page.
+  expect(html).toContain("Making a new space from several folders or files?");
+  expect(html).toContain('href="/home?create-space"');
+  expect(html).not.toContain('href="/create-space"');
 });
 
 /// Scenario: notes-import: Someone who may only read sees no way to bring notes in

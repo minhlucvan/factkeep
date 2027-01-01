@@ -32,3 +32,13 @@ The owner accepted the plan on 28 December 2026, with both changes: the pages th
 
 - [ ] 5.1 `docs/start.md`, `docs/limits.md` with what goes to DeepSeek, and the word template in the glossary. `cargo test -p factkeep --test documents`
 - [ ] 5.2 Everything. `cargo xtask verify`
+
+## 6. Stage 2 — one click (C4 + C6), server side
+
+Stage 2 of [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md): one agent page for admin and every agent, and one-click setup. This part is the server side of the click: the setup read, the fixed requests for the desktop app of this server, and the prompt of a window agent; the runner, the desktop watcher and the page are in their own changes.
+
+- [x] 6.1 The setup read gains `builtin`, `desktop` and `start`; admin reads as Built-in before its first yes; a window agent does not; the last request reads queued, preparing, failed with its plain sentence, or none. Files: `crates/server/src/{offered,desktop}.rs`. `cargo test -p factkeep-server desktop::`; `cargo test -p factkeep --test server one_click::`
+- [x] 6.2 `POST /v1/do/agent.start` records one fixed `runner-start` request for an approved built-in agent, only by a person who may approve, only after the yes and only when a desktop app of this server is there; `GET /v1/desktop/next` and `POST /v1/do/desktop.done` carry the fixed requests (`runner-start`, `open`), give each once, and report back, in memory only. Files: `crates/server/src/{desktop.rs,api/actions/desktop.rs,api/actions/offers.rs,api/table.rs}`. Same tests
+- [x] 6.3 The prompt of a window agent: space title and address, the agent, `factkeep login <address> --as agents/<name>` with what to do if a code is shown, its handbook first, and the waiting work — the words of "Set up this space" cut to 1200 characters and its files' titles and names, the other tasks' titles. No key, no person's name, no secret-looking token. File: `crates/server/src/start.rs`. `one_click::the_prompt_*`
+- [x] 6.4 Scenarios of `built-in-agents` updated in place: one click starts it, the desktop app carries out fixed requests, the key only when none is saved and the default limit of 5,000,000 tokens, admin before its yes, the click sets the runner up with no questions. `pnpm exec openspec validate offer-built-in-agents --strict`
+- [ ] 6.5 The gate: `cargo xtask openapi` (run by WS-A after the routes), `cargo xtask check`, and `cargo xtask verify` in a slot

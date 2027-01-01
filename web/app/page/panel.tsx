@@ -23,6 +23,16 @@ const TABS = [
 /** Without comments at the server there is no part for them. */
 export const tabsWith = (hasComments: boolean) => TABS.filter(({ id }) => id !== "comments" || hasComments);
 type TabId = (typeof TABS)[number]["id"];
+/** A tab that a page address may name, as `?panel=history`. */
+export type PanelTab = TabId;
+
+/** The panel a page address names, and all else that the address says. Only History is named this way; the rest is opened by the person. */
+export function panelIn(query: URLSearchParams): { panel?: PanelTab; rest: URLSearchParams } {
+  const rest = new URLSearchParams(query);
+  const at = rest.get("panel");
+  rest.delete("panel");
+  return { panel: at === "history" ? "history" : undefined, rest };
+}
 
 /** Whoever goes on to the next page finds the panel as they left it. */
 const kept: { isOpen: boolean; tab: TabId } = { isOpen: false, tab: "contents" };
@@ -31,11 +41,12 @@ type Panel = { isOpen: boolean; tab: TabId; onTab: (tab: TabId) => void; turn: (
 
 /** Whether the panel of this page is open. Where it lies over the page, it is open only for the page that it was opened on.
  * Another page that is open beside this one has its room, until somebody asks for the panel. */
-export function usePanel(page: string, isTaken = false): Panel {
+export function usePanel(page: string, isTaken = false, at?: PanelTab): Panel {
   const { place, go } = useGoing();
   const isNarrow = useIsNarrow();
   const button = useRef<HTMLButtonElement>(null);
-  const [now, setNow] = useState({ ...kept, page: "" });
+  // An address such as `?panel=history` opens the panel on that tab once, for this page. Afterwards the person decides.
+  const [now, setNow] = useState(() => (at === undefined ? { ...kept, page: "" } : { isOpen: true, tab: at, page }));
   const isOpen = now.isOpen && !isTaken && (!isNarrow || now.page === page);
   const set = (next: Partial<typeof kept>) => setNow({ ...Object.assign(kept, next), page });
   const makeRoom = () => {

@@ -268,7 +268,8 @@ fn fits(part: &str, name: &str) -> bool {
 /// What is wrong between the built files and the parts that `web/packages.json` names. The licence of a package is that of
 /// its code. A file of another kind came along inside of one, and can have another licence.
 fn unnamed(built: &[&str], parts: &[&str]) -> Vec<String> {
-    let is_ours = |kind: &str| ["js", "css", "svg", "txt"].contains(&kind);
+    // A capture of the tour is ours: the app made it, and no package carries a licence for it.
+    let is_ours = |kind: &str| ["js", "css", "svg", "txt", "webp"].contains(&kind);
     let is_theirs = |name: &&&str| !is_ours(name.rsplit_once('.').map_or("", |(_, kind)| kind));
     let files: Vec<String> = built.iter().filter(is_theirs).map(|name| plain_name(name)).collect();
     let lost = files.iter().filter(|name| !parts.iter().any(|part| fits(part, name))).map(|name| {
@@ -403,6 +404,7 @@ mod tests {
             "licences.txt",
             "UTF-16-H-D7xz-vZN.bcmap",
             "a-BUnLb-NU.wasm",
+            "tour-1-write-a-page.webp",
         ];
         assert_eq!(unnamed(&built, &["*.bcmap", "a.wasm"]), [""; 0]);
         let wrong = unnamed(&built, &["*.bcmap"]);

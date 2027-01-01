@@ -2,6 +2,7 @@
 //! beside it, signs its window in, and shows the pages of that server as a browser does. No page may call it.
 
 mod bar;
+mod errand;
 mod line;
 mod mac;
 mod news;
@@ -138,6 +139,9 @@ fn open(app: &mut App) -> Done<()> {
     thread::spawn(move || watch(&handle, name));
     let handle = app.handle().clone();
     thread::spawn(move || news::listen(&handle));
+    // The fixed requests of the page's server: start a built-in agent's runner, or open a program with a prompt.
+    let handle = app.handle().clone();
+    thread::spawn(move || errand::watch(&handle));
     Ok(())
 }
 

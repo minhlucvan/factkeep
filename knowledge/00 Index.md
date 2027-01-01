@@ -17,16 +17,17 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
-- [[D-a-model-call-carries-a-profile-token]]: A model call goes through Factkeep's router with a profile token, and no agent holds a provider key (active)
+- [[D-a-model-call-carries-a-profile-token]]: A model call goes through Factkeep's router with a profile token, and no agent holds a provider key (superseded)
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-pdf-stands-in-a-closed-frame]]: A PDF is read by PDF.js, in a frame that has no login and no network (active)
-- [[D-a-profile-grants-env-or-tools]]: A profile grants a service as an environment variable or only to tools, and never a host of a model provider (active)
+- [[D-a-profile-grants-env-or-tools]]: A profile grants a service as an environment variable or only to tools, and never a host of a model provider (superseded)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
 - [[D-a-space-is-code-underneath]]: A space is a set of files that agents can program, and people see an app (proposed)
 - [[D-a-space-is-created-first-with-an-onboarding-task]]: A space is made first, and its onboarding task is handed to the assistant (proposed)
 - [[D-a-tour-guides-the-first-day]]: A five-step tour at /tour guides the first day before any seeded demo space (proposed)
 - [[D-a-wall-inside-a-workspace]]: A space is a page with members, and who is no member gets nothing of it (active)
+- [[D-access-belongs-to-the-agent]]: Access belongs to the agent; there are no named profiles (proposed)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
@@ -134,6 +135,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/bring-notes-in-without-an-agent/proposal|bring-notes-in-without-an-agent]]
 - [[changes/build-apps-in-a-space/proposal|build-apps-in-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
+- [[changes/create-a-space-in-one-form/proposal|create-a-space-in-one-form]]
 - [[changes/create-a-space-with-an-assistant/proposal|create-a-space-with-an-assistant]]
 - [[changes/decide-in-today/proposal|decide-in-today]]
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
@@ -161,11 +163,13 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
 - [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
+- [[changes/one-agent-page-one-click-setup/proposal|one-agent-page-one-click-setup]]
 - [[changes/open-in-a-window/proposal|open-in-a-window]]
 - [[changes/open-without-setup/proposal|open-without-setup]]
 - [[changes/plan-before-the-work/proposal|plan-before-the-work]]
 - [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
 - [[changes/read-and-change-office-files/proposal|read-and-change-office-files]]
+- [[changes/rename-space-and-you/proposal|rename-space-and-you]]
 - [[changes/run-another-harness/proposal|run-another-harness]]
 - [[changes/run-dsh-agents/proposal|run-dsh-agents]]
 - [[changes/run-html-you-trust/proposal|run-html-you-trust]]
@@ -183,6 +187,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/take-own-covers/proposal|take-own-covers]]
 - [[changes/talk-in-one-thread/proposal|talk-in-one-thread]]
 - [[changes/talk-to-agents-anywhere/proposal|talk-to-agents-anywhere]]
+- [[changes/teach-real-features-in-the-tour/proposal|teach-real-features-in-the-tour]]
 - [[changes/tell-who-wrote-a-value/proposal|tell-who-wrote-a-value]]
 - [[changes/trash-needs-a-yes/proposal|trash-needs-a-yes]]
 - [[changes/try-something-better/proposal|try-something-better]]

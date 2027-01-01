@@ -101,6 +101,11 @@ impl Answer {
         Self::new(files::SVG, OWN, svg)
     }
 
+    /// A picture of an app, such as a capture in the tour. Its name never changes, so a browser asks again after a new capture.
+    pub(crate) fn picture(bytes: impl Into<Vec<u8>>) -> Self {
+        Self::new("image/webp", OWN, bytes)
+    }
+
     /// Bytes that a part of the app reads.
     pub(crate) fn part_of_reader(bytes: impl Into<Vec<u8>>) -> Self {
         Self::new("application/octet-stream", OWN, bytes)

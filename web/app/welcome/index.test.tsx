@@ -47,7 +47,8 @@ const renderHome = ({
   handbook = [],
   day = none,
   loaded = true,
-}: { role?: "manage" | "read"; pages?: string[]; handbook?: string[] | null; day?: Today; loaded?: boolean }): string => {
+  name = "people/ana",
+}: { role?: "manage" | "read"; pages?: string[]; handbook?: string[] | null; day?: Today; loaded?: boolean; name?: string }): string => {
   const places: Places = { places: pages.map((title) => page(pageKey(title), title)), total: pages.length };
   const starters: Places = { places: (handbook ?? []).map((title) => page(handbookKey(title), title)), total: (handbook ?? []).length };
   const all: Record<string, Told> = {
@@ -57,7 +58,7 @@ const renderHome = ({
     [HAND_INS]: fresh({ hand_ins: [] } as HandIns),
     [BEGINNING]: fresh({ is_new: pages.length === 0, folders: [] } as Beginning),
   };
-  const space = { me: { name: "people/ana", role, title: "My space" }, answers: { read: (question: string) => all[question] ?? { state: "asking" }, watch: () => () => undefined } } as unknown as Space;
+  const space = { me: { name, role, title: "My space" }, answers: { read: (question: string) => all[question] ?? { state: "asking" }, watch: () => () => undefined } } as unknown as Space;
   const going = { place: { before: "", path: "/home", query: new URLSearchParams() }, link: (to: string) => ({ href: to, onOpen: () => undefined }), go: () => undefined, settle: () => undefined } as Going;
   const telling: Telling = { say: () => undefined, tell: () => undefined };
   return renderToStaticMarkup(
@@ -121,6 +122,7 @@ test("a new space offers the tour from Get started", () => {
   const html = renderHome({});
   expect(html).toContain("Get started");
   expect(html).toContain("Take the 3-minute tour");
+  expect(html).toContain("Six short steps with the real screens: write a page, find it, keep its history, and see how helpers ask first.");
   expect(html).toContain('href="/tour"');
   expect(html).not.toContain("Add an assistant");
   expect(html).not.toContain("Sign in");
@@ -176,7 +178,7 @@ test("a new space offers Create a space from Get started, without a key or accou
   const html = renderHome({});
   expect(html).toContain("Get started");
   expect(html).toContain("Create a space");
-  expect(html).toContain('href="/create-space"');
+  expect(html).toContain('href="/home?create-space"');
   expect(html).not.toContain("Add an assistant");
   expect(html).not.toContain("Sign in");
   expect(html).not.toContain("Keep your key");
@@ -189,10 +191,25 @@ test("a new space offers Create a space from Get started, without a key or accou
 test("an everyday Home keeps Create a space within reach of someone who may manage", () => {
   const html = renderHome({ pages: ["Prices"] });
   expect(html).toContain("Create a space");
-  expect(html).toContain('href="/create-space"');
+  expect(html).toContain('href="/home?create-space"');
   expect(html).toContain('href="/bring-in"');
   expect(html.indexOf("Prices")).toBeLessThan(html.indexOf("Create a space"));
   expect(html).not.toContain("Get started");
+});
+
+/// Scenario: create-a-space: The form is one dialog over Home from every entry
+test("Get started, the quiet link and a returning Home all lead to the one form over Home, not a page of its own", () => {
+  for (const html of [renderHome({}), renderHome({ pages: ["Prices"] })]) {
+    expect(html).toContain('href="/home?create-space"');
+    expect(html).not.toContain('href="/create-space"');
+  }
+});
+
+test("Home greets the first person as You and not by their key", () => {
+  const html = renderHome({ pages: ["Prices"], name: "people/you" });
+  expect(html).toContain(", You<");
+  expect(html).not.toContain("people/you");
+  expect(renderHome({ pages: ["Prices"] })).not.toContain(", people/ana");
 });
 
 /// Scenario: company-starters: A new space opens on its Company pages

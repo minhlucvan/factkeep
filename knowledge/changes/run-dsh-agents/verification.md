@@ -454,3 +454,19 @@ The programs on the computer were the same before and after, so none was left. T
 **The web suite:** the first run had 2 of 848 failures, `a list from before a save is never shown as the newest, in 10,000 orders` and `words can be read with every accent, in light and in dark`. This change touches neither. Both passed alone, and the whole suite passed in the next run, 848 of 848. The reason was not kept. The computer was busy with other builds at that time, so a time limit is likely, but not proven.
 
 **Not run:** `cargo xtask verify` as one command, the crates that are not named here, the walks in a browser, and the new rule against the real DeepSeek. Whether DeepSeek takes money for failed calls is not known.
+
+## Stage 2 — one click (C4 + C6), sessions and the wall
+
+Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md).
+
+### Red and Green
+
+- `one_click::a_start_request_is_not_a_run` first failed because the `/v1/do/agent.start` route was missing; it passes now: after the person's yes and the start request, the board has 0 claimed tasks, the task "may" still stands ready (first line of `stage: ready`), `GET /v1/work?agent=agents/writer` says `runs:false`, and `/v1/logins` names no login for the agent.
+- `one_click::a_desktop_request_holds_no_secret`: with a DeepSeek key saved in Vault, the `agent.start` answer, the `desktop/next` request and the server log hold no provider key, no person key, no `fk_` and no `Bearer `. It first failed with 404 on the missing routes.
+- `one_click::the_prompt_holds_no_key` (in `the_prompt_joins_the_space_and_takes_the_waiting_work` and `the_prompt_of_a_new_space_carries_its_words_and_files`): no `Ana`, no `people/ana`, no `fk_`, no provider key, no 32+ character secret-looking run in the prompt or the open request.
+
+13 of 13 in `one_click::` pass. `pnpm exec openspec validate run-dsh-agents --strict` is valid.
+
+### Not run
+
+- A real runner, a real harness download and a real window: WS-B's tests use stand-ins; `cargo xtask verify` as a whole is the lead's.

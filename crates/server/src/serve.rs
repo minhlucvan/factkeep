@@ -87,6 +87,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         lines: Lines::default(),
         run: random()?[..12].to_owned(),
         works: crate::work::Works::default(),
+        desks: crate::desktop::Desks::default(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         joins: Joins::new(),
         returns: crate::returning::Returns::default(),

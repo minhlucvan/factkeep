@@ -115,6 +115,32 @@ pub fn person(
         }
     };
     let address = stranger.address();
+    keep(address, Entered { key, me, is_new }, "Next:\n  factkeep inbox\n")
+}
+
+/// Logs this computer in for the app's one click: with the login that the app gave in `FACTKEEP_KEY`, or with one
+/// that this computer already has. It shows no code and waits for nobody. Only a login of a computer is kept, never a
+/// person's own key.
+pub fn computer(address: &str, author: &Author) -> Result<Said, Problem> {
+    let stranger = Client::without_key(address).map_err(Error::Address)?;
+    let address = stranger.address();
+    let given = locate::variable("FACTKEEP_KEY")?.filter(|key| !key.trim().is_empty());
+    let Some(key) = given else {
+        return match known(address, author)? {
+            Some(me) => Ok(already(address, &me)),
+            None => Err(Problem::new(
+                "needs_login",
+                "this computer has no login to the app's server yet: the Factkeep app logs it in for the one click",
+            )),
+        };
+    };
+    let entered = with_key(address, key.trim(), None, author)?;
+    keep(address, entered, "Next:\n  factkeep runner setup\n")
+}
+
+/// Keeps the login that was made for this computer, in the person's own folder, and says what it means.
+fn keep(address: &str, entered: Entered, next: &str) -> Result<Said, Problem> {
+    let Entered { key, me, is_new } = entered;
     let file = Agents::change(address, |place| {
         place.login = me["name"].as_str().and_then(|name| Key::parse(name).ok());
         let mut logins = Logins::read()?;
@@ -135,7 +161,7 @@ pub fn person(
     if is_new && me["computer"].is_null() {
         text += "To give this computer a name in your list of logins, log in with --computer 'a name'.\n";
     }
-    text += "Next:\n  factkeep inbox\n";
+    text += next;
     let mut json = json!({"address": address, "file": file});
     if is_new {
         json["decide_at"] = address.into();

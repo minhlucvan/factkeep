@@ -1331,11 +1331,13 @@ const samples = /* samples */ {
   },
   "offered": { "offers": [{ "name": "admin", "about": "Looks after the space", "handbook": "# admin", "writes": true }], "plugins": [{ "key": "plugins/care", "title": "Morning round", "about": "Asks admin", "files": ["plugin.toml"] }] },
   "agent_setup": {
-    "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "handbook": "# Role", "beside": [], "computer": "laptop",
-    "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
+    "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "builtin": true, "handbook": "# Role", "beside": [], "computer": "laptop",
+    "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] },
+    "desktop": false, "start": null
   },
   "agent_setup_before": {
-    "agent": "agents/nobody", "version": null, "approved": null, "runs": false, "handbook": null, "beside": [], "computer": null, "uses": null
+    "agent": "agents/nobody", "version": null, "approved": null, "runs": false, "builtin": false, "handbook": null, "beside": [], "computer": null, "uses": null,
+    "desktop": false, "start": null
   },
   "agent_copies": { "copies": [
     { "instance": "old", "heard_at": "2026-01-05T09:00:00Z", "owner": "people/ana", "computer": "desk", "nameless": false, "holds": [{ "instance": "old", "task": "sys/tasks/a/report", "title": "Report", "until": "2026-01-05T09:30:00Z" }], "may_replace": true }

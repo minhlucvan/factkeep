@@ -65,6 +65,20 @@ pub fn answer(asked: &str) -> Option<String> {
     Some(found.map(|(_, answer)| answer.to_owned()).unwrap_or_default())
 }
 
+/// Writes down what the app would do on this computer, in place of opening a program, bringing an app forward or
+/// copying a prompt. A test that sets `FACTKEEP_TRIAL_OPEN` reads it.
+pub fn opened(kind: &str, what: &str) -> bool {
+    let Some(path) = env::var_os("FACTKEEP_TRIAL_OPEN") else { return false };
+    let file = fs::OpenOptions::new().append(true).create(true).open(path);
+    let _ = file.and_then(|mut file| writeln!(file, "{kind}: {what}"));
+    true
+}
+
+/// The program that a test gives in place of the bundled `factkeep` for the one click.
+pub fn runner_program() -> Option<std::path::PathBuf> {
+    env::var_os("FACTKEEP_TRIAL_RUNNER").map(std::path::PathBuf::from)
+}
+
 /// Writes a notice down in place of showing it.
 pub fn notice(title: &str, says: &str) -> bool {
     if is_on() {

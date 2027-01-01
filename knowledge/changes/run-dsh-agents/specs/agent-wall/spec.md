@@ -109,6 +109,11 @@ The key for the model and the login for Factkeep SHALL be added by the proxy. Th
 - **WHEN** the agent asks for another model, for a tool that the model runs by itself, or for a picture at an address
 - **THEN** the call goes to the model that the computer names, without that tool, and the one with the address is refused
 
+#### Scenario: The prompt holds no key
+- **GIVEN** a DeepSeek key saved in Vault and an approved window agent
+- **WHEN** the server builds the prompt that joins the program, and records the fixed requests for the desktop app
+- **THEN** the prompt and the requests hold no FactKeep key, no provider key and no secret-looking token, and the log of the server has none of them either
+
 ### Requirement: The limit of the day is held outside
 Before each call to the model the proxy SHALL set aside the most tokens that it can use, and MUST refuse the call if the sum of the day would be over the limit. The count SHALL last through a new start of the runner.
 

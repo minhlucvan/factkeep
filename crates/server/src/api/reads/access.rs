@@ -7,7 +7,9 @@ use axum::extract::{RawQuery, State};
 
 use super::asked::asked;
 use crate::Server;
-use crate::access::{self, AgentAccessQuery, AgentAccessView, LaunchAsk, LaunchPreview, ModelsView, VaultView};
+use crate::access::{
+    self, AgentAccessQuery, AgentAccessView, LaunchAsk, LaunchPreview, ModelsView, VaultView,
+};
 use crate::caller::Caller;
 use crate::routes::{Answered, Json, Nothing};
 

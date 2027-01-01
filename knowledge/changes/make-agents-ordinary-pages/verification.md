@@ -53,3 +53,30 @@
 | By hand with stand-in messages, at 390 and wide, light and dark | Read, answered and waiting messages, the outbox, and sending one more look as in the drawing. Nothing scrolls sideways |
 
 **Not run yet, and not compiled either:** all of the Rust code and its tests: `messaging`, `hooks::`, `returning::`, `inside::`, and the walk `a_person_writes_to_an_agent_in_a_window`. No test was seen to fail first, because building waits for its turn. The new tests must run against the code of before then.
+
+## Stage 2: one agent page and one-click setup (C4, C6) — web
+
+**Red first.** `pnpm --dir web exec vitest run app/agents app/space`, before the one-click modules and the rewritten page:
+
+```text
+Test Files  8 failed | 8 passed (16)
+     Tests  11 failed | 33 passed (44)
+```
+
+The new tests failed with "Cannot find module './one-click.ts'" (also `./key-dialog.tsx`, `./prompt-dialog.tsx`, `./yes.tsx`). The old page failed the new promises as well: the first step had no `/s/tea/agents/admin` link (it linked `?setup`), the add-agent page had no "Name of the agent" / "Add agent" / presets, `propertiesOf` had no With for admin or for a window agent without a program, and `next.ts` had no six-tab rule for admin before its yes.
+
+**Green.**
+
+| What | Result |
+| --- | --- |
+| `pnpm --dir web exec vitest run app/agents app/space app/market client/shapes.test.ts` | 18 files, 75 passed. After `people/{people,here}.tsx` took `ownName`: 20 files, 77 passed |
+| `pnpm --dir web test` | 229 files, 1,376 tests passed, 0 failed |
+| `pnpm --dir web types` | passed, no errors |
+| `pnpm exec openspec validate make-agents-ordinary-pages --strict` | valid |
+| `./target/debug/xtask check` | `web` (imports), `web words`, `web keys`, `web hands` and `packages` pass. Scenarios: no finding names `agents-as-pages`, `web-pages` or the two `built-in-agents` markers. Other scenario findings are teammates' tests whose spec deltas had not landed yet; the `links` and `index` findings are not from this change |
+
+**What the tests hold:** With for every agent (admin, Built-in, Claude Code, Claude Cowork, Codex, Another); the handbook and the click-yes labels; a changed handbook asks again; reader/work see no start; admin's description and round; the key only when missing; Starting… → Works by itself → Start again with its sentence; cannot-run-here offers Claude; Open Claude Code/Cowork/Codex; the prompt dialog's Copy prompt, maker sentence and copy-failure selection; the add-agent presets, admin exclusion and no-Profile form; first-steps links.
+
+**Fresh admin, from the rule of the server (WS-A):** in a fresh space the seed admin folder is approved (approved = version = 1) with `runs = false` and `builtin = true`. The page does not read `approved === version` as "already started": `needsYesOf` also asks yes when the agent is Built-in and setup says `runs` is false, so the first button is still **Start admin — you agree to this handbook**. After `agent.begin` (version 2, approved 2, runs true) the next button is **Start it**, without a second yes. A test holds both halvings.
+
+**Not run:** the real-browser walks and Rust tests: `walk::agents`, `walk::frame::admin_starts_where_the_steps_are`, `walk::harness`, `walk::market`, `starting.rs`, `set_up.rs`, `offered.rs`, `shapes.rs`. They still set admin up from the old three steps and are WS-A/lead's files. The shape samples for `agent_setup`/`agent_setup_before` now have `builtin`, `desktop` and `start: null`; the Rust comparison in `crates/cli/tests/server/shapes.rs` must match them. No page was looked at in a browser in this round.

@@ -324,3 +324,113 @@
     justify-content: center;
   }
 }
+
+/* The one form in the dialog over Home: prompt, how it is made, and the two AI states. */
+.create .create-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.create .create-copy .i {
+  flex: none;
+  margin-top: 2px;
+  color: var(--soft);
+}
+.create .create-copy b {
+  color: var(--ink);
+  font-weight: 620;
+}
+.create-prompt {
+  display: grid;
+  gap: 6px;
+}
+.create-prompt > span {
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.create-prompt textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.create-prompt textarea:focus {
+  border-color: var(--act);
+  outline: none;
+}
+.create-prompt-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.create-prompt .button.quiet {
+  justify-self: start;
+  padding: 3px 8px;
+  font-size: 0.8125rem;
+}
+.create-how {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--side);
+}
+.create-how > h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 640;
+}
+.create-ways {
+  display: grid;
+  gap: 6px;
+}
+.create-way {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+.create-way-note {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.create-ai-options {
+  display: grid;
+  gap: 10px;
+}
+.create-ai-ways {
+  display: grid;
+  gap: 2px;
+}
+.create-ai-ways p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.create-ai-ways b {
+  font-weight: 640;
+}
+.create-key,
+.create-away,
+.create-prompt-shown {
+  display: grid;
+  gap: 12px;
+}
+.create-away .soft {
+  margin: 0;
+  line-height: 1.5;
+}

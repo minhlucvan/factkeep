@@ -1,208 +1,228 @@
 import { useState, type ReactNode } from "react";
 
-import { Sign, type SignName } from "../../design/signs.tsx";
-import { Page } from "../frame/index.tsx";
+import { Page, useFinder } from "../frame/index.tsx";
+import { keys } from "../keys.ts";
 import { LOOKS } from "../looks.ts";
-import { useNewPage } from "../new-page.tsx";
-import { useGoing } from "../using.tsx";
+import { useNewPage, type NewPage } from "../new-page.tsx";
+import { useGoing, useOpening, useSpace, type SettingsPart } from "../using.tsx";
 import "./tour.css";
 
-/** A point under a step's lead: a sign, a short name and one line of what it means. */
-function Point({ sign, name, children }: { sign: SignName; name: string; children: ReactNode }) {
-  return (
-    <li>
-      <Sign name={sign} />
-      <div>
-        <b>{name}</b>
-        <span>{children}</span>
-      </div>
-    </li>
-  );
-}
+export type StepId = "write" | "find" | "history" | "bring" | "helper" | "yours";
 
-/** An invented example, drawn as text and never as a live control. */
-function Example({ children }: { children: ReactNode }) {
-  return (
-    <figure className="tour-sample">
-      <figcaption className="tour-tag">Example</figcaption>
-      {children}
-    </figure>
-  );
-}
+/** One step of the tour: a real picture of a screen, 2–4 sentences, and a Try it action. */
+export type TourStep = {
+  id: StepId;
+  name: string;
+  /** Two to four sentences, with **bold** around the words that the app shows. */
+  text: string;
+  picture: { file: string; alt: string };
+};
 
-type Step = { id: string; name: string; lead: string; body: ReactNode };
-
-const STEPS: readonly Step[] = [
-  {
-    id: "welcome",
-    name: "Welcome to Factkeep",
-    lead: "A calm place for notes, and for the people and helpers around them. Start with a page; everything else is optional.",
-    body: (
-      <ul className="tour-points">
-        <Point sign="doc" name="Write anything">
-          Pages save as you go. Start blank; there is no template to pick first.
-        </Point>
-        <Point sign="clock" name="Keep the story">
-          Every version stays. See who changed what, and when.
-        </Point>
-        <Point sign="ask" name="Helpers ask first">
-          Assistants suggest. Nothing changes until a person says yes.
-        </Point>
-      </ul>
-    ),
-  },
+export const STEPS: readonly TourStep[] = [
   {
     id: "write",
-    name: "Write anything",
-    lead: "A page is a title and some words. Make one from Home or with New page, and it saves as you type.",
-    body: (
-      <>
-        <ul className="tour-points">
-          <Point sign="plus" name="Start blank">
-            Write a page on Home, or press New page at the side. Nothing has to be chosen first.
-          </Point>
-          <Point sign="folder" name="Folders are optional">
-            Keep pages together in Pages, or group them in folders whenever they help.
-          </Point>
-          <Point sign="find" name="Search from anywhere">
-            Press ⌘K to find a page by its words.
-          </Point>
-        </ul>
-        <Example>
-          <div className="tour-paper">
-            <p className="tour-paper-title">Tea notes</p>
-            <p>We sell three teas: Spring, Evening and Mint.</p>
-            <span className="tour-saved">
-              <Sign name="check" /> Saved
-            </span>
-          </div>
-        </Example>
-      </>
-    ),
+    name: "Write a page",
+    text: "Press **Write a page** on Home, or **New page** at the side, and start typing. Factkeep saves as you go and keeps every version, so there is no Save button and no template to pick first. Begin with a title and a line; a table, a picture or a link can come later.",
+    picture: { file: "tour-1-write-a-page.webp", alt: "The Spring seed list page being written, with Saved beside its title and the list of pages at the side." },
+  },
+  {
+    id: "find",
+    name: "Find anything",
+    text: "Press **⌘K**, or **Search** at the side, and type a word you remember — the name of a page or a phrase from inside it. The same box runs actions too: New page, Hand work to the team, Settings, Go to Today. It is the quickest way around once you have more than a page or two.",
+    picture: { file: "tour-2-find-anything.webp", alt: "Search open over a page after typing spring: it finds the page Spring seed list, with New page “spring” and Ask “spring” on this page below." },
   },
   {
     id: "history",
-    name: "Every page keeps its story",
-    lead: "Every save is a version. Open History beside a page to see what changed, who did it, and when.",
-    body: (
-      <>
-        <ul className="tour-points">
-          <Point sign="panel" name="History sits beside the page">
-            Open the panel beside a page and choose History.
-          </Point>
-          <Point sign="back" name="Look back without losing now">
-            Bringing an old version back adds a new one. Nothing is overwritten.
-          </Point>
-        </ul>
-        <Example>
-          <div className="tour-history">
-            <p className="tour-history-name">
-              <Sign name="clock" /> History <span className="soft">· Tea notes</span>
-            </p>
-            <ol>
-              <li>
-                <span className="tour-dot now" aria-hidden="true" />
-                <div>
-                  <b>Newest</b>
-                  <p>You changed “Spring” to “Spring and Early”</p>
-                  <small>just now</small>
-                </div>
-              </li>
-              <li>
-                <span className="tour-dot" aria-hidden="true" />
-                <div>
-                  <p>You added the price list</p>
-                  <small>5 minutes ago</small>
-                </div>
-              </li>
-              <li>
-                <span className="tour-dot" aria-hidden="true" />
-                <div>
-                  <p>You wrote the page</p>
-                  <small>6 minutes ago</small>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </Example>
-      </>
-    ),
+    name: "Look back",
+    text: "Every save is a version. Open the panel beside a page, choose **History**, and see what changed, who wrote it and when. Bringing an old version back adds a new version instead of overwriting what is here — you can look back without losing now.",
+    picture: { file: "tour-3-look-back.webp", alt: "A page with its History panel open beside it, showing the newest version and the versions before it." },
   },
   {
-    id: "helpers",
-    name: "Helpers ask first",
-    lead: "Assistants are optional. Add one when you want a hand; it suggests, and you stay in charge.",
-    body: (
-      <>
-        <ul className="tour-points">
-          <Point sign="sun" name="Suggestions wait in Today">
-            A helper's suggestion waits for your decision in Today.
-          </Point>
-          <Point sign="ask" name="You decide">
-            Say yes, no, or what should be different. You can see what changed first.
-          </Point>
-          <Point sign="shield" name="Only a person approves">
-            A helper can draft, suggest and ask. It cannot approve its own work.
-          </Point>
-        </ul>
-        <Example>
-          <div className="tour-today">
-            <div className="tour-today-head">
-              <Sign name="sun" />
-              <b>Waiting for you</b>
-              <span>· Spring tea price</span>
-            </div>
-            <p className="tour-today-change">
-              Suggested change: <b>2.10 → 2.25</b>
-            </p>
-            <div className="tour-choice">
-              <span className="tour-yes">Yes, this one</span>
-              <span>No, and say why</span>
-            </div>
-          </div>
-        </Example>
-      </>
-    ),
+    id: "bring",
+    name: "Bring in notes",
+    text: "If your notes live in Markdown files in a folder, **Bring in notes** makes a copy of them here; the folder stays where it is and is not changed. Factkeep lists what it found first, and names that may hold private information or a secret start unticked. Tick the ones you want and press **Bring in** — they become ordinary pages you can search and edit.",
+    picture: { file: "tour-4-bring-in-notes.webp", alt: "Bring in notes after choosing the Seed notes folder: four notes found, one other file stays out, and customer-list.md is marked and left unticked." },
+  },
+  {
+    id: "helper",
+    name: "Ask a helper",
+    text: "Helpers are optional; add one when you want a hand. To ask, press **H** or choose **Hand work to the team**, write what you want in a line and send it. Its suggestions wait for you in **Today**: read what would change, then say yes or no. Only a person approves — a helper can draft, suggest and ask, but it cannot approve its own work.",
+    picture: { file: "tour-5-ask-a-helper.webp", alt: "Today with one thing waiting for a yes or no: admin would make 2 pages for the question “Which seeds should we order first?”" },
   },
   {
     id: "yours",
     name: "Make it yours",
-    lead: "That's the whole idea. Start with one space; add people, helpers or a folder only when you want them.",
-    body: (
-      <>
-        <ul className="tour-points">
-          <Point sign="home" name="Home">
-            Your pages and anything that waits, in one calm place.
-          </Point>
-          <Point sign="find" name="Search">
-            Press ⌘K to jump to a page from anywhere.
-          </Point>
-          <Point sign="star" name="Pages">
-            Star favourites, and add folders when they help.
-          </Point>
-        </ul>
-        <p className="tour-note">
-          <Sign name="check" /> The desktop app is free, and needs no sign-in to write.
-        </p>
-        <p className="tour-note">
-          <Sign name="open" /> Take this tour again from Home whenever you like.
-        </p>
-      </>
-    ),
+    text: "That is the whole tour: start with one space, and add people, helpers or a folder only when they help. Your name and this space’s name can be changed any time in **Settings**. Make another space for another part of your work with **Create a space** — say, Juniper Studio — and take the tour again from the quiet link on Home whenever you like.",
+    picture: { file: "tour-6-make-it-yours.webp", alt: "The Create a space form over Home: name, what the space should be, files and how to make it." },
   },
 ];
 
+/** The real actions that a Try it runs: the same ones as the app's own controls. Exported so a test can prove the wiring. */
+export type TourDo = {
+  /** Absent for someone who may only read, who gets no write action. */
+  writePage?: () => void;
+  find: () => void;
+  hand: () => void;
+  settings: () => void;
+};
+
+export function tourActions({
+  newPage,
+  find,
+  settings,
+}: {
+  newPage?: NewPage;
+  find: (words?: string) => void;
+  settings: (at?: SettingsPart) => void;
+}): TourDo {
+  return {
+    ...(newPage && { writePage: () => newPage("", { isAtOnce: true }) }),
+    find: () => find(),
+    hand: () => void keys.run("hand", "click"),
+    settings: () => settings("space"),
+  };
+}
+
 const LAST = STEPS.length - 1;
-/** Where a step is, kept inside the five. */
+/** Where a step is, kept inside the six. */
 const atFirst = (startAt: number): number => (Number.isFinite(startAt) ? Math.min(Math.max(Math.trunc(startAt), 0), LAST) : 0);
 
-/** The five-step walkthrough. `startAt` is for tests; the app always opens at the first step. */
+/** The words of a step's text, with the parts between ** drawn as the app shows them. */
+function Words({ text }: { text: string }) {
+  return <>{text.split("**").map((part, at) => (at % 2 ? <b key={at}>{part}</b> : part))}</>;
+}
+
+function Try({ children }: { children: ReactNode }) {
+  return (
+    <div className="tour-try">
+      <span className="tour-try-tag">Try it</span>
+      {children}
+    </div>
+  );
+}
+
+function TryLink({ id, label, to }: { id: string; label: string; to: string }) {
+  const { link } = useGoing();
+  return (
+    <a className="tour-try-link" data-tour-try={id} {...link(to)}>
+      {label} <span aria-hidden="true">→</span>
+    </a>
+  );
+}
+
+function TryButton({ id, label, onClick, command }: { id: string; label: string; onClick: () => void; command?: string }) {
+  return (
+    <button type="button" className="tour-try-link" data-tour-try={id} {...(command && { "data-command": command })} onClick={onClick}>
+      {label} <span aria-hidden="true">→</span>
+    </button>
+  );
+}
+
+/** The six-step walkthrough with a real picture and a real Try it on every step. `startAt` is for tests; the app opens at 1. */
 export function Tour({ startAt = 0 }: { startAt?: number }) {
   const { link } = useGoing();
+  const { me } = useSpace();
   const open = useNewPage();
+  const find = useFinder();
+  const opening = useOpening();
+  const acts = tourActions({ newPage: open, find, settings: opening.settings });
   const [at, setAt] = useState(() => atFirst(startAt));
   const step = STEPS[at] ?? STEPS[0]!;
   const isLast = at === LAST;
+  const canWrite = me.role !== "read";
+  const canManage = me.role === "manage";
+  const tries = (() => {
+    switch (step.id) {
+      case "write":
+        return canWrite ? (
+          <>
+            <Try>
+              <TryButton id="write" label="Write a page" onClick={() => acts.writePage?.()} />
+            </Try>
+            <p className="tour-note">
+              Opens a new page with its title ready. It is the same action as Home’s <b>Write a page</b>.
+            </p>
+          </>
+        ) : null;
+      case "find":
+        return (
+          <>
+            <Try>
+              <TryButton id="find" label="Open Search" onClick={acts.find} />
+            </Try>
+            <p className="tour-note">
+              Opens the command palette with the cursor in the search field; <b>⌘K</b> does the same from anywhere in the space.
+            </p>
+          </>
+        );
+      case "history":
+        return (
+          <>
+            <Try>
+              <TryLink id="history" label="Open History beside Start here" to="/pages/start-here?panel=history" />
+            </Try>
+            <p className="tour-note">
+              Opens <b>Start here</b> with its History panel beside it. Every page has History in its panel.
+            </p>
+          </>
+        );
+      case "bring":
+        return canWrite ? (
+          <>
+            <Try>
+              <TryLink id="bring" label="Bring in notes" to="/bring-in" />
+            </Try>
+            <p className="tour-note">
+              Opens Bring in notes and asks for a folder of Markdown notes; nothing comes in until you press <b>Bring in</b>.
+            </p>
+          </>
+        ) : null;
+      case "helper":
+        return (
+          <>
+            {canWrite ? (
+              <>
+                <Try>
+                  <TryButton id="hand" command="hand" label="Hand work to a helper" onClick={acts.hand} />
+                </Try>
+                <p className="tour-note">
+                  Opens the hand-over line; <b>H</b> does the same. What it suggests then waits in Today for your yes.
+                </p>
+                <p className="tour-alt">
+                  or see what waits for you: <TryLink id="today" label="Open Today" to="/today" />
+                </p>
+              </>
+            ) : (
+              <>
+                <Try>
+                  <TryLink id="today" label="Open Today" to="/today" />
+                </Try>
+                <p className="tour-note">Opens Today, where a helper’s suggestion waits for your yes or no.</p>
+              </>
+            )}
+          </>
+        );
+      case "yours":
+        return canManage ? (
+          <>
+            <Try>
+              <TryLink id="create" label="Create a space" to="/home?create-space" />
+            </Try>
+            <p className="tour-note">Opens the one form: name, prompt, files and how to make it.</p>
+            <p className="tour-alt">
+              or change names and looks: <TryButton id="settings" label="Open Settings" onClick={acts.settings} />
+            </p>
+          </>
+        ) : (
+          <>
+            <Try>
+              <TryButton id="settings" label="Open Settings" onClick={acts.settings} />
+            </Try>
+            <p className="tour-note">Opens Settings, where this space’s name and yours can be changed.</p>
+          </>
+        );
+    }
+  })();
   return (
     <Page look={LOOKS.tips} title="A three-minute tour" short="Tour">
       <div className="tour" data-tour>
@@ -214,15 +234,27 @@ export function Tour({ startAt = 0 }: { startAt?: number }) {
             Skip tour
           </a>
         </header>
-        <div className="tour-dots" aria-hidden="true">
+        <nav className="tour-steps" aria-label="Tour steps">
           {STEPS.map((one, i) => (
-            <span key={one.id} className={i === at ? "now" : i < at ? "past" : undefined} />
+            <button key={one.id} type="button" className={`tour-step-link${i === at ? " now" : i < at ? " past" : ""}`} aria-current={i === at ? "step" : undefined} onClick={() => setAt(i)}>
+              <span className="tour-step-number">{i + 1}</span>
+              <span className="tour-step-name">{one.name}</span>
+            </button>
           ))}
-        </div>
+        </nav>
         <section className="tour-step" aria-labelledby={`tour-${step.id}`} aria-live="polite">
-          <h2 id={`tour-${step.id}`}>{step.name}</h2>
-          <p className="tour-lead">{step.lead}</p>
-          {step.body}
+          <div>
+            <p className="tour-kicker">Step {at + 1} · {step.name}</p>
+            <h2 id={`tour-${step.id}`}>{step.name}</h2>
+            <p className="tour-copy">
+              <Words text={step.text} />
+            </p>
+            {tries}
+          </div>
+          <figure className="tour-shot">
+            <img src={`/built/${step.picture.file}`} alt={step.picture.alt} width={1200} height={750} decoding="async" />
+            <figcaption>A real screen of the app.</figcaption>
+          </figure>
         </section>
         <footer className="tour-foot">
           <button type="button" className="button line" disabled={at === 0} onClick={() => setAt(Math.max(at - 1, 0))}>
@@ -233,8 +265,8 @@ export function Tour({ startAt = 0 }: { startAt?: number }) {
               <a className="button line" {...link("/home")}>
                 Back to Home
               </a>
-              {open && (
-                <button type="button" className="button main" onClick={() => open("", { isAtOnce: true })}>
+              {canWrite && (
+                <button type="button" className="button main" onClick={() => acts.writePage?.()}>
                   Write your first page
                 </button>
               )}

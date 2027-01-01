@@ -555,12 +555,20 @@
             },
             "type": "array"
           },
+          "builtin": {
+            "description": "Whether it is or will be Built-in: run by the DeepSeek Harness. Admin is Built-in before its first yes, and\na folder without a harness that a person put into a window is not.",
+            "type": "boolean"
+          },
           "computer": {
             "description": "The computer that is ready for it.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "desktop": {
+            "description": "Whether a desktop app of this server is here to start a built-in agent.",
+            "type": "boolean"
           },
           "handbook": {
             "description": "Its handbook as it is after a yes.",
@@ -572,6 +580,17 @@
           "runs": {
             "description": "Whether it works by itself, and not in a window.",
             "type": "boolean"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StartState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last fixed request for this agent that the desktop app carries out, or what became of it."
           },
           "uses": {
             "anyOf": [
@@ -601,10 +620,13 @@
           "version",
           "approved",
           "runs",
+          "builtin",
           "handbook",
           "beside",
           "computer",
-          "uses"
+          "uses",
+          "desktop",
+          "start"
         ],
         "type": "object"
       },
@@ -6670,6 +6692,33 @@
         ],
         "type": "object"
       },
+      "DesktopDone": {
+        "additionalProperties": false,
+        "description": "What the desktop app says became of a request that it took.",
+        "properties": {
+          "id": {
+            "description": "The request that it took.",
+            "type": "string"
+          },
+          "ok": {
+            "description": "Whether it did what the request said.",
+            "type": "boolean"
+          },
+          "says": {
+            "default": null,
+            "description": "Why not, in one plain sentence for a person.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ok"
+        ],
+        "type": "object"
+      },
       "Did": {
         "description": "What kind of thing someone did.",
         "oneOf": [
@@ -6794,6 +6843,77 @@
           "seat",
           "stands",
           "quiet"
+        ],
+        "type": "object"
+      },
+      "DidAgentPrompt": {
+        "description": "What an action did.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "desktop": {
+            "description": "Whether a desktop app of this server is here.",
+            "type": "boolean"
+          },
+          "opened": {
+            "description": "Whether an `open` request was recorded for the desktop app.",
+            "type": "boolean"
+          },
+          "program": {
+            "description": "Its window program: `claude-code`, `cowork`, `codex`, or `another` for one that Factkeep does not open.",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "What a person pastes into the program, or copies in a browser.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commit",
+          "agent",
+          "program",
+          "prompt",
+          "desktop",
+          "opened"
+        ],
+        "type": "object"
+      },
+      "DidAgentStart": {
+        "description": "What an action did.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "desktop": {
+            "description": "Whether a desktop app of this server is here.",
+            "type": "boolean"
+          },
+          "queued": {
+            "description": "Whether a fixed runner-start request now waits for it.",
+            "type": "boolean"
+          },
+          "request": {
+            "$ref": "#/components/schemas/Shown2",
+            "description": "The request that waits."
+          }
+        },
+        "required": [
+          "commit",
+          "agent",
+          "desktop",
+          "queued",
+          "request"
         ],
         "type": "object"
       },
@@ -14656,6 +14776,21 @@
           }
         ]
       },
+      "Kind4": {
+        "description": "What a desktop app does. Only these two fixed things exist: no command and no path.",
+        "oneOf": [
+          {
+            "const": "runner-start",
+            "description": "Runs the bundled `factkeep runner setup` for a built-in agent.",
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "Opens a fixed program with a prompt.",
+            "type": "string"
+          }
+        ]
+      },
       "KindChange": {
         "description": "One change of a kind.",
         "oneOf": [
@@ -18878,6 +19013,20 @@
         ],
         "type": "object"
       },
+      "NewName": {
+        "additionalProperties": false,
+        "description": "A new name for the space, or for the person who asks.",
+        "properties": {
+          "name": {
+            "description": "What people call it, such as Larkmoor Seeds.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "NewRole": {
         "additionalProperties": false,
         "description": "What a person may do from now on.",
@@ -21210,6 +21359,22 @@
         },
         "type": "object"
       },
+      "Pending": {
+        "description": "The fixed requests that wait for the desktop app of a space, the oldest first.",
+        "properties": {
+          "requests": {
+            "description": "Empty when nothing waits: the desktop app asks again.",
+            "items": {
+              "$ref": "#/components/schemas/Shown2"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "type": "object"
+      },
       "Period": {
         "additionalProperties": false,
         "description": "A stretch of time, including both ends. An absent end is open.",
@@ -22623,6 +22788,20 @@
           "only_for",
           "stands",
           "approved_at"
+        ],
+        "type": "object"
+      },
+      "PromptAgent": {
+        "additionalProperties": false,
+        "description": "Which window agent to open with its prompt.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent, such as `agents/researcher`."
+          }
+        },
+        "required": [
+          "agent"
         ],
         "type": "object"
       },
@@ -26531,6 +26710,43 @@
         ],
         "type": "object"
       },
+      "Shown2": {
+        "description": "A fixed request, as the desktop app reads it.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "For which agent."
+          },
+          "id": {
+            "description": "What the desktop app names when it says that it is done.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind4",
+            "description": "What it shall do."
+          },
+          "program": {
+            "description": "For an opening: the fixed program, such as `claude-code`, `cowork` or `codex`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prompt": {
+            "description": "For an opening: what a person pastes into the program, or copies in a browser.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "agent"
+        ],
+        "type": "object"
+      },
       "ShownAs": {
         "description": "How a file can be shown.",
         "oneOf": [
@@ -27447,6 +27663,20 @@
         ],
         "type": "object"
       },
+      "StartAgent": {
+        "additionalProperties": false,
+        "description": "Which agent to start with one click.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent, such as `agents/researcher`."
+          }
+        },
+        "required": [
+          "agent"
+        ],
+        "type": "object"
+      },
       "StartPlan": {
         "additionalProperties": false,
         "description": "The yes to a plan. It makes the tasks, and the same yes again makes none. Needs `approve`, and a person.",
@@ -27475,6 +27705,26 @@
           "task",
           "saw",
           "seal"
+        ],
+        "type": "object"
+      },
+      "StartState": {
+        "description": "The last start of an agent, for the page: it waits, it is being prepared, or the app said why not.",
+        "properties": {
+          "says": {
+            "description": "The plain sentence that the desktop app said, when it failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "`queued`, `preparing` or `failed`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
         ],
         "type": "object"
       },
@@ -38363,6 +38613,140 @@
         "x-role": "read"
       }
     },
+    "/v1/desktop/next": {
+      "get": {
+        "operationId": "desktop_next",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pending"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives the fixed requests that wait for the desktop app of this space, and says that it is here.",
+        "x-role": "read"
+      }
+    },
     "/v1/do/agent.access.set": {
       "post": {
         "operationId": "agent_access_set",
@@ -38861,6 +39245,171 @@
         "x-role": "approve"
       }
     },
+    "/v1/do/agent.prompt": {
+      "post": {
+        "operationId": "agent_prompt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptAgent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidAgentPrompt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `needs_yes`, `not_window`.",
+            "x-codes": [
+              "needs_yes",
+              "not_window"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives the prompt that joins a window agent, and asks the desktop app of this server to open its program.",
+        "x-role": "approve"
+      }
+    },
     "/v1/do/agent.return": {
       "post": {
         "operationId": "agent_return",
@@ -39025,6 +39574,172 @@
         },
         "summary": "Takes the place of another window of this agent, with its open work. That one writes nothing more.",
         "x-role": "work"
+      }
+    },
+    "/v1/do/agent.start": {
+      "post": {
+        "operationId": "agent_start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartAgent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidAgentStart"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`.",
+            "x-codes": [
+              "no_space"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `needs_yes`, `no_desktop`, `not_built_in`.",
+            "x-codes": [
+              "needs_yes",
+              "no_desktop",
+              "not_built_in"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Asks the desktop app of this server to start an approved built-in agent.",
+        "x-role": "approve"
       }
     },
     "/v1/do/agent.window": {
@@ -40274,6 +40989,158 @@
         },
         "summary": "Changes what the properties and views of a collection are, and no page.",
         "x-role": "work"
+      }
+    },
+    "/v1/do/desktop.done": {
+      "post": {
+        "operationId": "desktop_done",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopDone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidIt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Says what became of a fixed request that the desktop app of this space took.",
+        "x-role": "read"
       }
     },
     "/v1/do/favourite.keep": {
@@ -48242,6 +49109,185 @@
         "x-role": "work"
       }
     },
+    "/v1/do/person.rename": {
+      "post": {
+        "operationId": "person_rename",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidIt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Changes what others see as your name, with your own key only. An agent or the login of a computer is refused.",
+        "x-role": "read"
+      }
+    },
     "/v1/do/place.move": {
       "post": {
         "operationId": "place_move",
@@ -52659,6 +53705,185 @@
         },
         "summary": "Makes one more space, for a person who looks after one. It needs no space in front.",
         "x-role": "read"
+      }
+    },
+    "/v1/do/space.rename": {
+      "post": {
+        "operationId": "space_rename",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidIt"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`, `unknown_name`.",
+            "x-codes": [
+              "no_space",
+              "not_found",
+              "unknown_name"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `exists`, `locked`, `lost`, `moved`, `name_taken`, `not_ready`, `place_taken`, `taken`.",
+            "x-codes": [
+              "conflict",
+              "exists",
+              "locked",
+              "lost",
+              "moved",
+              "name_taken",
+              "not_ready",
+              "place_taken",
+              "taken"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Changes what people call the space. Only a key that may manage does.",
+        "x-role": "manage"
       }
     },
     "/v1/do/steps.decide": {

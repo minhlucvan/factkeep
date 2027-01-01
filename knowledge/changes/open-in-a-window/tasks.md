@@ -35,3 +35,14 @@
 - A copy of a team's pages on the disk
 - Windows, then Linux
 - A key that brings the window from any program, and an icon in the menu bar: both need packages that are not on this computer
+
+## 5. Stage 2 — one click (C4 + C6)
+
+Stage 2 of [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md): the runner, the bundled CLI and
+the desktop watcher. The server and the page are in their own changes; this part prepares the runner with no terminal
+and carries out the fixed requests of the desktop app.
+
+- [x] 5.1 A non-interactive runner setup for the click: `factkeep runner setup <agent> <address> --click` asks nothing in a terminal (no privacy, download, key or limit question), takes the login of this computer from the app (or a stored one) and never a person's key, resolves the key from the agent's model in Vault, keeps the default limit of 5,000,000 tokens a day, tries the walls, writes `runner.toml` and the LaunchAgent, and reports one plain sentence on a failure. The advanced `factkeep runner setup` keeps its questions. `cargo test -p factkeep --test server set_up::` (the four click tests passed, including one that a person's own key is never kept; the module's pre-existing runner test hit the disk wall at 3.5 GB free in the last run, see verification) and the desktop flow in `one_click_desktop.rs` (3 passed). See [verification](verification.md#stage-2--one-click).
+- [x] 5.2 The desktop watcher: with its own window session the app polls `/s/<space>/v1/desktop/next` every second, carries out only `runner-start` (the bundled `factkeep`; a login of this computer minted with the window session through `/v1/do/login.computer` and given in `FACTKEEP_KEY`, never in the words) and `open` for Claude Code (`claude-cli://open?q=`, fixed program), Cowork (prompt on the clipboard and the Claude app forward) and Codex (prompt on the clipboard and the Codex app forward), and reports `/v1/do/desktop.done`; no other program or kind is carried out, and no page calls the shell. `cargo test --manifest-path desktop/Cargo.toml errand` (8 passed), `cargo test --manifest-path desktop/Cargo.toml` (35 passed, 21 packed ignored), `cargo check --manifest-path desktop/Cargo.toml --features trial` (ok). Scenario test markers for `desktop-app` in `knowledge/changes/open-in-a-window/specs/desktop-app/spec.md`.
+- [ ] 5.3 The packed-app tests for the one-click start and for opening Claude Code and Cowork with a stand-in program are written in `desktop/tests/packed.rs` (`a_packed_app_starts_a_runner_with_one_click`, `a_packed_app_opens_claude_code_and_cowork_with_the_prompt`) and are ignored: they need the trial app packed again from this tree and a rebuild of the embedded web. Not run here (the lead runs `cargo xtask verify` and the packed walks).
+

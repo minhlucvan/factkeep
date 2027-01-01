@@ -1721,3 +1721,24 @@ $ cargo test -p factkeep --test server (after the test takes that table out too)
 - **A page in a closed place.** There are no closed places yet. A test shows that the answer names no other page, and has only the time and the word.
 - **Two computers with one folder.** Each tells, and the last one counts.
 - **A page without text,** such as a picture from a folder. Like `from_file`, `round` stands only with a text.
+
+## Stage 2 — one click (C4 + C6), the click and the prompt
+
+Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md).
+
+### Red and Green
+
+The new tests of `one_click.rs` first failed on `/v1/do/agent.prompt` (404 `not_found`), on missing `builtin` and on the missing `start`. They pass now:
+
+- `one_click::the_prompt_joins_the_space_and_takes_the_waiting_work`: the prompt names the space title and its address `http://.../s/<workspace>`, `agents/scribe`, the exact command `factkeep login <address> --as agents/scribe`, what to do if a code is shown, its handbook first, "Set up this space" before the other task, and the other task's title and key. It holds no `Ana`, no `people/ana`, no FactKeep key (`fk_`), no provider key and no run of 32 or more secret-looking characters. The open request carries the program `claude-code` and the same prompt, and no secret.
+- `one_click::the_prompt_of_a_new_space_carries_its_words_and_files`: a task "Set up this space" with a page of its own and a folder of files as input puts the words of the page (cut at 1200 characters, marked with `…`) and the input page's title and file names in the prompt, without the tail and without secrets.
+- `one_click::the_desktop_says_why_not_and_a_new_request_clears_it`: a window agent's open request that the desktop app could not carry out reads `start: {state: "failed", says: ...}` until the next prompt.
+- `one_click::the_prompt_joins_the_space_and_takes_the_waiting_work`: a built-in agent's prompt is refused `not_window`; an unapproved window agent is refused `needs_yes`; a program Factkeep does not open returns the prompt with `opened:false` and records no request.
+- `one_click::admin_is_builtin_before_its_yes_and_the_click_is_the_yes`: the click approves the version that was read (fresh admin 1 → 2), and a stale version is refused `conflict` in `one_click::one_click_starts_an_approved_builtin_agent`.
+
+13 of 13 in `one_click::` pass. `pnpm exec openspec validate bring-a-team-into-a-space --strict` is valid.
+
+### Not run
+
+- `cargo xtask verify` as a whole (the lead runs it at the end); the browser walks that still show the old three-step setup move to the one page in the lead's part.
+- A real Claude Code or Cowork window: the desktop tests of WS-B use stand-ins; the server tests use a browser session for the desktop window's cookie.

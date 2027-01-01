@@ -162,6 +162,15 @@ pub(crate) enum Change {
     Lost,
 }
 
+/// What came of changing the name of a person in a workspace.
+pub(crate) enum Renamed {
+    Done,
+    /// The key that asked has ended meanwhile, or is not the own key of a person.
+    Lost,
+    /// Another key in the workspace already has this name.
+    Taken,
+}
+
 impl KeyLine {
     pub(crate) fn is_agent(&self) -> bool {
         self.name.as_str().starts_with("agents/")
@@ -395,6 +404,69 @@ impl Keys {
         let made = self.insert(&change, address, person, Role::Manage, None, None)?;
         change.commit().map_err(failed)?;
         Ok(Some(made))
+    }
+
+    /// Changes what people call the space. The key that asks must still look after the space. A workspace made by
+    /// hand has no line in `spaces` yet, and gets one here so that it has a name like any other.
+    pub(crate) fn rename_space(&self, from: &KeyLine, title: &str) -> Result<Change, Error> {
+        self.change(from, |change, _| {
+            let changed = change
+                .execute("UPDATE spaces SET title = ?2 WHERE address = ?1", params![from.workspace, title])
+                .map_err(failed)?;
+            if changed == 0 {
+                change
+                    .execute(
+                        "INSERT INTO spaces (address, title, made_at, root) VALUES (?1, ?2, ?3, ?1)",
+                        params![from.workspace, title, (self.clock)().as_millis()],
+                    )
+                    .map_err(failed)?;
+            }
+            Ok(Change::Done)
+        })
+    }
+
+    /// Changes the name of a person in the workspace of `from`: every key of theirs, the owner of each agent that
+    /// names them, and what they kept, saw, put aside or took for a day. Their keys keep their ids, so those who are
+    /// signed in go on; facts keep the name that was on them. All of it is one step.
+    pub(crate) fn rename_person(&self, from: &KeyLine, name: &Key) -> Result<Renamed, Error> {
+        let mut connection = self.lock();
+        let change = connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(failed)?;
+        let now = (self.clock)();
+        let Some(own) = find(&change, "id", &from.id)? else { return Ok(Renamed::Lost) };
+        // The key must still be good and still be the own key of a person, and whoever asks with it may have renamed
+        // it in another tab meanwhile: then its name here is the one to move.
+        if !own.is_good(now) || !own.is_own() {
+            return Ok(Renamed::Lost);
+        }
+        let (workspace, old) = (own.workspace, own.name);
+        if old == *name {
+            return Ok(Renamed::Done);
+        }
+        let taken = change
+            .query_row(
+                "SELECT 1 FROM keys WHERE workspace = ?1 AND name = ?2 AND name <> ?3 LIMIT 1",
+                params![workspace.as_str(), name.as_str(), old.as_str()],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(failed)?
+            .is_some();
+        if taken {
+            return Ok(Renamed::Taken);
+        }
+        for sql in [
+            "UPDATE keys SET name = ?3 WHERE workspace = ?1 AND name = ?2",
+            "UPDATE keys SET owner = ?3 WHERE workspace = ?1 AND owner = ?2",
+            "UPDATE heard SET name = ?3 WHERE workspace = ?1 AND name = ?2",
+            "UPDATE seen SET name = ?3 WHERE workspace = ?1 AND name = ?2",
+            "UPDATE favourites SET name = ?3 WHERE workspace = ?1 AND name = ?2",
+            "UPDATE aside SET name = ?3 WHERE workspace = ?1 AND name = ?2",
+            "UPDATE task_days SET name = ?3 WHERE workspace = ?1 AND name = ?2",
+        ] {
+            change.execute(sql, params![workspace.as_str(), old.as_str(), name.as_str()]).map_err(failed)?;
+        }
+        change.commit().map_err(failed)?;
+        Ok(Renamed::Done)
     }
 
     /// A new login as whoever asked for it gets it, with what people call its workspace.
@@ -1039,6 +1111,68 @@ mod tests {
         keys.end("k7").unwrap();
         assert!(matches!(keys.add_agent(&last, &name, false).unwrap(), Naming::Given { .. }));
         assert!(keys.add_agent(&last, &name, false).is_err());
+    }
+
+    /// Scenario: server: A rename keeps what the person had
+    #[test]
+    fn a_rename_moves_every_row_that_names_a_person() {
+        let folder = Place::new();
+        let keys = open(&folder.0.join("keys.db")).unwrap();
+        let parse = |name: &str| Key::parse(name).unwrap();
+        let (ana, ben) = (parse("people/ana"), parse("people/ben"));
+        let (own, _) = keys.add("acme", &ana, Role::Manage, None).unwrap();
+        let (other, _) = keys.add("acme", &ben, Role::Read, None).unwrap();
+        let writer = parse("agents/writer");
+        let Naming::Given { line: agent, .. } = keys.add_agent(&own, &writer, false).unwrap() else {
+            panic!("the agent did not get a key");
+        };
+        // One row in each thing that is kept by name: heard, seen, favourites, aside and task_days.
+        keys.hear(&own).unwrap();
+        keys.hear(&other).unwrap();
+        keys.lock()
+            .execute_batch(
+                "INSERT INTO seen (workspace, name, page, upto) VALUES ('acme', 'people/ana', 'notes/tea', 3);
+                 INSERT INTO favourites (workspace, name, page, place) VALUES ('acme', 'people/ana', 'notes/tea', 1);
+                 INSERT INTO aside (workspace, name, item, version, until, minutes_ahead)
+                     VALUES ('acme', 'people/ana', 'notes/tea', 2, '2999-01-04', 0);
+                 INSERT INTO task_days (workspace, name, task, day) VALUES ('acme', 'people/ana', 'sys/tasks/call', '2999-01-04');",
+            )
+            .unwrap();
+        let new_name = parse("people/ana-lee");
+        assert!(matches!(keys.rename_person(&own, &new_name).unwrap(), Renamed::Done));
+        // Every key of the person has the new name and keeps its id. The agent keeps its own name and names the new
+        // owner. Another person is untouched.
+        let lines = keys.list().unwrap();
+        assert_eq!(lines.len(), 3);
+        let ana_lines: Vec<_> = lines.iter().filter(|line| line.name == new_name).collect();
+        assert_eq!(ana_lines.len(), 1);
+        assert_eq!(ana_lines[0].id, own.id, "the key keeps its id");
+        let agent_line = lines.iter().find(|line| line.id == agent.id).unwrap();
+        assert_eq!((agent_line.name.clone(), agent_line.owner.clone()), (writer, Some(new_name.clone())));
+        let ben_line = lines.iter().find(|line| line.id == other.id).unwrap();
+        assert_eq!((ben_line.name.clone(), ben_line.owner.clone()), (ben, None));
+        // Every table that kept something by the old name has it under the new one, and nobody else's moved.
+        let count = |table: &str, who: &str| -> i64 {
+            keys.lock()
+                .query_row(
+                    &format!("SELECT count(*) FROM {table} WHERE workspace = 'acme' AND name = ?1"),
+                    [who],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+        for table in ["heard", "seen", "favourites", "aside", "task_days"] {
+            assert_eq!((count(table, "people/ana"), count(table, "people/ana-lee")), (0, 1), "{table}");
+        }
+        assert_eq!((count("heard", "people/ben"), count("heard", "people/ben-okoye")), (1, 0));
+        // The same name again changes nothing and is no refusal. A name that another key here has is refused.
+        assert!(matches!(keys.rename_person(&own, &new_name).unwrap(), Renamed::Done));
+        assert!(matches!(keys.rename_person(&own, &parse("people/ben")).unwrap(), Renamed::Taken));
+        assert!(matches!(keys.rename_person(&other, &new_name).unwrap(), Renamed::Taken));
+        // The key of an agent changes no name, and neither does one that ended.
+        assert!(matches!(keys.rename_person(&agent, &parse("people/nope")).unwrap(), Renamed::Lost));
+        keys.end(&other.id).unwrap();
+        assert!(matches!(keys.rename_person(&other, &parse("people/nope")).unwrap(), Renamed::Lost));
     }
 
     #[test]

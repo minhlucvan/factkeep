@@ -327,8 +327,14 @@ export type AtWork = {
   more: boolean;
 };
 
-/** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. */
-export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null };
+/** Where the last fixed desktop request for an agent stands. `failed` carries the plain sentence that the desktop said. */
+export type AgentStartState = { state: "queued" | "preparing" | "failed"; says?: string };
+/** `GET /v1/agent/setup`: how far the setup of an agent is. `uses` comes from its computer, once that is ready. `builtin` says that it is or will be Built-in, admin before its yes included; `desktop` says that a desktop app of this server is here; `start` is the last fixed request for it. */
+export type AgentSetup = { agent: string; version: number | null; approved: number | null; runs: boolean; builtin: boolean; handbook: string | null; beside: string[]; computer: string | null; uses: Uses | null; desktop: boolean; start: AgentStartState | null };
+/** `POST /v1/do/agent.start`: one fixed runner-start request for the desktop app of this server. */
+export type AgentStarted = { agent: string; desktop: boolean; queued: boolean; request: { id: string; kind: "runner-start"; agent: string } };
+/** `POST /v1/do/agent.prompt`: the prompt that joins a window program, and whether the desktop app opens it. */
+export type AgentPrompt = { agent: string; program: "claude-code" | "cowork" | "codex" | "another"; prompt: string; desktop: boolean; opened: boolean };
 /** A running copy of an agent, and what it holds. Whether it still runs, nobody knows. */
 export type AgentCopy = { instance: string; heard_at: string | null; owner?: string; computer?: string; nameless: boolean; holds: { instance: string; task: string; title: string; given?: string[]; until: string }[]; may_replace: boolean };
 /** `GET /v1/agent/copies`. */

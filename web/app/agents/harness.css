@@ -42,6 +42,10 @@
 .deep-head .acts {
   align-items: center;
 }
+.deep-head > .its-say {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+}
 .deep-head :is(.button, a.button) {
   display: inline-flex;
   align-items: center;

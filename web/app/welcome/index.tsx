@@ -1,12 +1,15 @@
+import { useEffect } from "react";
+
 import type { HandIns, Places as Answer, Today as Day } from "../../client/shapes.ts";
 import { Sign } from "../../design/signs.tsx";
 import { Page, Waiting, addressOf, isApart } from "../frame/index.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
 import { useNewPage } from "../new-page.tsx";
+import { coming } from "../on-need.ts";
 import { HAND_INS, TODAY, placesIn } from "../questions.ts";
-import { useAnswer, useGoing, useSpace } from "../using.tsx";
+import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { waitsForMe } from "../waits.ts";
-import { many, nameOf, namesIn } from "../words.ts";
+import { many, namesIn, ownName } from "../words.ts";
 import "./home.css";
 
 /** So many pages stand at Home before the side list has the rest. */
@@ -17,10 +20,20 @@ const STARTER = "start-here";
 
 const hello = (now: Date): string => (now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening");
 
+/** The one form of a new space, which comes over Home only when someone opens it. */
+const useCreateSpace = coming(() => import("../create-space/index.tsx"));
+
 /** What a person sees first: a way to write, their pages, and only what waits when something does. */
 export function Home() {
   const { me } = useSpace();
-  const { link } = useGoing();
+  const { link, place, go } = useGoing();
+  const { tell } = useTelling();
+  const isCreating = place.query.has("create-space");
+  const { part: createSpace, why: createWhy } = useCreateSpace(isCreating);
+  const CreateSpaceWindow = createSpace?.CreateSpaceWindow;
+  useEffect(() => {
+    if (createWhy !== undefined) tell("The form for a new space did not come. Load the page again.");
+  }, [createWhy, tell]);
   const open = useNewPage();
   const { value, why } = useAnswer<Answer>(placesIn(""));
   const { value: handbook } = useAnswer<Answer>(placesIn("handbook"));
@@ -49,7 +62,7 @@ export function Home() {
           </section>
         )}
         <section className="home-hello">
-          <h2>{isNew ? "Welcome to Factkeep" : `${hello(new Date())}, ${nameOf(me.name)}`}</h2>
+          <h2>{isNew ? "Welcome to Factkeep" : `${hello(new Date())}, ${ownName(me.name)}`}</h2>
           <p className="lead">{isNew ? "Write anything here. It saves as you go, and every version is kept." : "Pick up where you left off, or start something new."}</p>
           {open && (
             <div className="home-acts">
@@ -107,7 +120,7 @@ export function Home() {
                 </span>
                 <span className="home-tour-copy">
                   <b>Take the 3-minute tour</b>
-                  <span className="soft">A quick walkthrough: write a page, keep its history, and see how helpers ask first.</span>
+                  <span className="soft">Six short steps with the real screens: write a page, find it, keep its history, and see how helpers ask first.</span>
                 </span>
                 <span className="home-tour-go">
                   <Sign name="open" />
@@ -126,7 +139,7 @@ export function Home() {
                 </span>
               </a>
               {me.role === "manage" && (
-                <a className="home-tour" {...link("/create-space")}>
+                <a className="home-tour" {...link("/home?create-space")}>
                   <span className="home-tour-icon home-tour-icon-create">
                     <Sign name="home" />
                   </span>
@@ -144,7 +157,7 @@ export function Home() {
             <p className="home-tour-quiet">
               {me.role === "manage" && (
                 <>
-                  <a {...link("/create-space")}>Create a space</a>
+                  <a {...link("/home?create-space")}>Create a space</a>
                   <span className="home-tour-dot" aria-hidden="true">
                     {" · "}
                   </span>
@@ -158,6 +171,7 @@ export function Home() {
             </p>
           ))}
       </div>
+      {isCreating && CreateSpaceWindow && <CreateSpaceWindow onClose={() => go("/home", "instead")} />}
     </Page>
   );
 }

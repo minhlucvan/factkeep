@@ -222,9 +222,8 @@ pub fn launch(
     let instance = settings::new_instance("launch");
     let client = locate::vault_client(server, typed, &instance)?;
     if show {
-        let preview: LaunchPreview = client
-            .get(&format!("/v1/launch?agent={agent}&program={program}"))
-            .map_err(Problem::from)?;
+        let preview: LaunchPreview =
+            client.get(&format!("/v1/launch?agent={agent}&program={program}")).map_err(Problem::from)?;
         return Ok(preview_said(&preview));
     }
     let resolved: ResolvedLaunch = client

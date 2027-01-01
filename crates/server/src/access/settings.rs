@@ -327,12 +327,9 @@ fn migrate(connection: &mut Connection, settings_path: &Path) -> Result<(), Refu
         .optional()
         .map_err(db)?;
     let legacy_grants: Vec<(String, String)> = {
-        let mut query = connection
-            .prepare("SELECT entry, how FROM legacy_default_grants ORDER BY entry")
-            .map_err(db)?;
-        let rows = query
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-            .map_err(db)?;
+        let mut query =
+            connection.prepare("SELECT entry, how FROM legacy_default_grants ORDER BY entry").map_err(db)?;
+        let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).map_err(db)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(db)?
     };
     let mut agents = agents_in_facts(settings_path)?;
@@ -435,17 +432,27 @@ pub(crate) fn set_default_route(connection: &Connection, route: Option<&str>) ->
     Ok(())
 }
 
+/// The new state of one agent's access, written as one step.
+pub(crate) struct AgentAccessSet<'a> {
+    /// The agent, such as `researcher`.
+    pub agent: &'a str,
+    /// The route it picks, or nothing for the default model or no model.
+    pub route: Option<&'a str>,
+    /// Whether it uses the space's default model.
+    pub uses_default: bool,
+    /// The hosts it may reach.
+    pub hosts: &'a [String],
+    /// The grants that go into its environment or its tools.
+    pub grants: &'a [(String, String)],
+    /// Who changed it.
+    pub by: &'a str,
+    /// When, in milliseconds since the start of 1970.
+    pub now: i64,
+}
+
 /// Replaces the fields and grants of one agent's access, as one step.
-pub(crate) fn update_agent_access(
-    connection: &mut Connection,
-    agent: &str,
-    route: Option<&str>,
-    uses_default: bool,
-    hosts: &[String],
-    grants: &[(String, String)],
-    by: &str,
-    now: i64,
-) -> Result<(), Refused> {
+pub(crate) fn update_agent_access(connection: &mut Connection, set: &AgentAccessSet) -> Result<(), Refused> {
+    let AgentAccessSet { agent, route, uses_default, hosts, grants, by, now } = *set;
     let change = connection.transaction().map_err(db)?;
     change
         .execute(
@@ -456,7 +463,10 @@ pub(crate) fn update_agent_access(
     change.execute("DELETE FROM agent_grants WHERE agent = ?1", params![agent]).map_err(db)?;
     for (entry, how) in grants {
         change
-            .execute("INSERT INTO agent_grants (agent, entry, how) VALUES (?1, ?2, ?3)", params![agent, entry, how])
+            .execute(
+                "INSERT INTO agent_grants (agent, entry, how) VALUES (?1, ?2, ?3)",
+                params![agent, entry, how],
+            )
             .map_err(db)?;
     }
     change.commit().map_err(db)?;
@@ -558,7 +568,11 @@ pub(crate) fn space_use(settings: &Settings) -> Result<Option<SpaceUse>, Refused
                     agent: one.agent.clone(),
                     route: one.route.clone(),
                     uses_default: one.uses_default,
-                    grants: state.grants_of(&one.agent).into_iter().map(|grant| grant.entry.clone()).collect(),
+                    grants: state
+                        .grants_of(&one.agent)
+                        .into_iter()
+                        .map(|grant| grant.entry.clone())
+                        .collect(),
                 })
                 .collect(),
             default_route: state.default_route.clone(),

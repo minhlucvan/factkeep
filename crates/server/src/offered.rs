@@ -7,7 +7,7 @@ use factkeep_app::{from_toml, with_settings, without_setting};
 use factkeep_contract::{Act, Artifact, At, Body, FileRef, Key, Record, Review, Seat, Sees, Version};
 use factkeep_review::OnlyPeople;
 use factkeep_team::files::Hash;
-use factkeep_team::shapes::{Judge, Made, Push, Query, Uses};
+use factkeep_team::shapes::{BoardAsk, Judge, Made, Push, Query, Stage, Uses};
 use factkeep_team::{approved_version, folder_of};
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -17,6 +17,7 @@ use serde_json::json;
 use crate::Server;
 use crate::app::may_review;
 use crate::caller::Caller;
+use crate::desktop::{Shown, StartState};
 use crate::refused::Refused;
 use crate::routes::may_write;
 use crate::seed;
@@ -459,6 +460,9 @@ pub(crate) struct AgentSetup {
     approved: Option<Version>,
     /// Whether it works by itself, and not in a window.
     runs: bool,
+    /// Whether it is or will be Built-in: run by the DeepSeek Harness. Admin is Built-in before its first yes, and
+    /// a folder without a harness that a person put into a window is not.
+    builtin: bool,
     /// Its handbook as it is after a yes.
     handbook: Option<String>,
     /// The other files that a yes covers and that nobody approved yet, if they did not come with the program. What runs the
@@ -468,6 +472,10 @@ pub(crate) struct AgentSetup {
     computer: Option<String>,
     /// What it may use there. Nothing until that computer tells it.
     uses: Option<Uses>,
+    /// Whether a desktop app of this server is here to start a built-in agent.
+    desktop: bool,
+    /// The last fixed request for this agent that the desktop app carries out, or what became of it.
+    start: Option<StartState>,
 }
 
 /// How far the setup of an agent is, for the page that follows it: what its computer told, and what a yes would be to.
@@ -480,17 +488,29 @@ pub(crate) fn setup(
     let stored = Stored::read(caller, agent)?;
     let files = stored.files();
     let seat = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
-    let runs = named_in(&seat).map_err(Refused::invalid)?.is_some();
-    let work = server.works.of(&caller.key.workspace, agent, server.clock()());
+    let named = named_in(&seat).map_err(Refused::invalid)?;
+    let runs = named.is_some();
+    // Before the first yes a seed folder of admin has no harness, but admin becomes the built-in agent at that yes.
+    // An admin whose settings a person changed to work in a window is no longer that seed, and stays in its window.
+    let builtin = match named.as_deref() {
+        Some(key) => key == DSH.0,
+        None => agent.as_str() == ADMIN && is_from_us(&files, Seat::FILE),
+    };
+    let workspace = &caller.key.workspace;
+    let now = server.clock()();
+    let work = server.works.of(workspace, agent, now);
     Ok(AgentSetup {
         agent: agent.clone(),
         version: stored.newest(),
         approved: stored.approved,
         runs,
+        builtin,
         handbook: handbook(caller, agent, &files)?,
         beside: beside(caller, agent, &stored, &files)?,
         computer: work.computer,
         uses: work.uses,
+        desktop: server.desks.present(workspace, now),
+        start: server.desks.start_of(workspace, agent, now),
     })
 }
 
@@ -609,6 +629,236 @@ pub(crate) fn in_window(caller: &Caller, OpenAgent { agent, saw }: &OpenAgent) -
     turn(caller, &mut files, None)?;
     settle(caller, agent, &stored, files)?;
     Ok(ThisAgent { agent: agent.clone() })
+}
+
+/// Which agent to start with one click.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StartAgent {
+    /// The agent, such as `agents/researcher`.
+    agent: Key,
+}
+
+/// What the page asked the desktop app of this server to do.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct AgentStart {
+    /// The agent.
+    agent: Key,
+    /// Whether a desktop app of this server is here.
+    desktop: bool,
+    /// Whether a fixed runner-start request now waits for it.
+    queued: bool,
+    /// The request that waits.
+    request: Shown,
+}
+
+/// Which window agent to open with its prompt.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PromptAgent {
+    /// The agent, such as `agents/researcher`.
+    agent: Key,
+}
+
+/// The prompt that joins a window agent, and whether the desktop app opens it.
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct AgentPrompt {
+    /// The agent.
+    agent: Key,
+    /// Its window program: `claude-code`, `cowork`, `codex`, or `another` for one that Factkeep does not open.
+    program: String,
+    /// What a person pastes into the program, or copies in a browser.
+    prompt: String,
+    /// Whether a desktop app of this server is here.
+    desktop: bool,
+    /// Whether an `open` request was recorded for the desktop app.
+    opened: bool,
+}
+
+/// Its folder, if a person already said yes to the newest version of it.
+fn ready_agent(caller: &Caller, agent: &Key) -> Result<(Stored, BTreeMap<String, FileRef>), Refused> {
+    caller.must_see(agent)?;
+    let stored = Stored::read(caller, agent)?;
+    let files = stored.files();
+    if !agent.as_str().starts_with("agents/") || files.is_empty() {
+        return Err(Refused::invalid(format!(
+            "there is no agent `{agent}` with a folder: name one that is here"
+        )));
+    }
+    if stored.approved.is_none() || stored.approved != stored.newest() {
+        let help = if stored.approved.is_none() {
+            format!("`{agent}` has no yes yet: open its page and press Start first")
+        } else {
+            format!("the handbook of `{agent}` changed since you read it: read it again, and then say yes")
+        };
+        return Err(Refused::new(StatusCode::CONFLICT, "needs_yes", help));
+    }
+    Ok((stored, files))
+}
+
+/// The harness that the newest folder of an agent names, if it names one.
+fn named_harness(caller: &Caller, files: &BTreeMap<String, FileRef>) -> Result<Option<String>, Refused> {
+    let seat = files.get(Seat::FILE).map(|file| text_of(caller, file)).transpose()?.unwrap_or_default();
+    named_in(&seat).map_err(Refused::invalid)
+}
+
+/// The one click on a built-in agent: a fixed request for the desktop app of this server to start its runner.
+pub(crate) fn start(
+    server: &Server,
+    caller: &Caller,
+    StartAgent { agent }: &StartAgent,
+) -> Result<AgentStart, Refused> {
+    only_a_person(caller)?;
+    let (_stored, files) = ready_agent(caller, agent)?;
+    match named_harness(caller, &files)?.as_deref() {
+        Some(key) if key == DSH.0 => {}
+        Some(key) => {
+            let help = format!(
+                "`{agent}` is run by `{key}`, not by the built-in DeepSeek Harness: its page does not start a runner \
+                 for it"
+            );
+            return Err(Refused::new(StatusCode::CONFLICT, "not_built_in", help));
+        }
+        None => {
+            let help = format!(
+                "`{agent}` works in a window and has no built-in runner to start: open its page and use its window \
+                 program"
+            );
+            return Err(Refused::new(StatusCode::CONFLICT, "not_built_in", help));
+        }
+    }
+    let workspace = &caller.key.workspace;
+    let now = server.clock()();
+    if !server.desks.present(workspace, now) {
+        let help = "A built-in agent works by itself in the Factkeep app on a Mac, and no Factkeep app is open for \
+                    this space right now. Open Factkeep on the Mac that runs this space, or open Claude Code instead.";
+        return Err(Refused::with(StatusCode::CONFLICT, "no_desktop", help, json!({"desktop": false})));
+    }
+    let request = server.desks.queue_runner(workspace, agent, now);
+    Ok(AgentStart { agent: agent.clone(), desktop: true, queued: true, request })
+}
+
+/// The program in whose window an agent works, as the page chose it. Anything that Factkeep does not open is
+/// `another`: the prompt is still shown for a person to copy.
+fn program_of(caller: &Caller, agent: &Key) -> Result<String, Refused> {
+    let frames = crate::faces::of_agents(caller, std::slice::from_ref(agent))?;
+    let chosen = frames.into_iter().next().and_then(|frame| frame.program);
+    Ok(match chosen.as_deref() {
+        Some("claude-code" | "claude") => "claude-code".to_owned(),
+        Some("cowork" | "claude-cowork") => "cowork".to_owned(),
+        Some("codex") => "codex".to_owned(),
+        _ => "another".to_owned(),
+    })
+}
+
+/// The work that waits for the agent, the task of a new space first. Tasks that are over do not count.
+fn waiting(caller: &Caller, agent: &Key) -> Result<Vec<crate::start::Waiting>, Refused> {
+    let ask = BoardAsk { agent: Some(agent.clone()), limit: Some(200), ..BoardAsk::default() };
+    let board = block_on(caller.workspace.team.board(&caller.who, &ask))?;
+    let mut found: Vec<crate::start::Waiting> = board
+        .lines
+        .into_iter()
+        .filter(|line| {
+            let over = matches!(line.stage, Stage::Done | Stage::Dropped);
+            !over && (line.stage == Stage::Ready || line.line.title == "Set up this space")
+        })
+        .map(|line| crate::start::Waiting {
+            title: line.line.title,
+            key: line.line.key,
+            text: None,
+            inputs: Vec::new(),
+        })
+        .collect();
+    found.sort_by_key(|one| one.title != "Set up this space");
+    // The task of a new space carries the words of the person and the files that they chose.
+    if let Some(setup) = found.iter_mut().find(|one| one.title == "Set up this space") {
+        let (text, inputs) = task_brief(caller, &setup.key)?;
+        setup.text = text;
+        setup.inputs = inputs;
+    }
+    Ok(found)
+}
+
+/// What the page of a task says, cut to a length that a person reads, and the pages and files that it works from.
+fn task_brief(caller: &Caller, key: &Key) -> Result<(Option<String>, Vec<String>), Refused> {
+    let story = block_on(caller.workspace.team.task(&caller.who, key))?;
+    let task = &story.task;
+    let text = match &task.own_page {
+        Some(page) => {
+            let record =
+                caller.store().read(std::slice::from_ref(page), At::Latest)?.into_iter().next().flatten();
+            record.and_then(|record| match Artifact::read(&record.fact) {
+                Some(Ok(Artifact { body: Body::Markdown(words), .. })) => Some(cut_words(&words)),
+                _ => None,
+            })
+        }
+        None => None,
+    };
+    let mut inputs = Vec::new();
+    for input in &task.inputs {
+        let record =
+            caller.store().read(std::slice::from_ref(&input.key), At::Latest)?.into_iter().next().flatten();
+        let Some(Ok(artifact)) = record.and_then(|record| Artifact::read(&record.fact)) else { continue };
+        let names = match &artifact.body {
+            Body::Folder(files) => {
+                let names: Vec<&str> = files.keys().map(String::as_str).collect();
+                if names.is_empty() { String::new() } else { format!(": {}", names.join(", ")) }
+            }
+            _ => String::new(),
+        };
+        inputs.push(format!("“{}” ({}){names}", artifact.title, input.key));
+    }
+    Ok((text, inputs))
+}
+
+/// The words of a task page, at most 1200 characters, with the end marked when more stood there.
+fn cut_words(words: &str) -> String {
+    const MOST: usize = 1200;
+    let words = words.trim();
+    let mut cut: String = words.chars().take(MOST).collect();
+    if words.chars().nth(MOST).is_some() {
+        cut.push('…');
+    }
+    cut
+}
+
+/// The one click on a window agent: the prompt that joins it, and a fixed request for the desktop app of this server
+/// to open its program with it. A built-in agent has no prompt.
+pub(crate) fn prompt(
+    server: &Server,
+    caller: &Caller,
+    address: &str,
+    PromptAgent { agent }: &PromptAgent,
+) -> Result<AgentPrompt, Refused> {
+    only_a_person(caller)?;
+    let (_stored, files) = ready_agent(caller, agent)?;
+    if let Some(key) = named_harness(caller, &files)? {
+        let help = format!(
+            "`{agent}` is run by `{key}` and works by itself: it has no prompt to paste. Open its page and start it \
+             with one click"
+        );
+        return Err(Refused::new(StatusCode::CONFLICT, "not_window", help));
+    }
+    let name = agent.as_str().strip_prefix("agents/").unwrap_or(agent.as_str());
+    let title = server.folder.keys().title(&caller.key.workspace)?;
+    let works = waiting(caller, agent)?;
+    let program = program_of(caller, agent)?;
+    let mut prompt = crate::start::prompt(address, &title, name, &works);
+    let workspace = &caller.key.workspace;
+    let now = server.clock()();
+    let desktop = server.desks.present(workspace, now);
+    let fixed = matches!(program.as_str(), "claude-code" | "cowork" | "codex");
+    let opened = desktop && fixed;
+    let mut program = program;
+    if opened {
+        let request = server.desks.queue_open(workspace, agent, &program, &prompt, now);
+        // What waits is not sent twice: the newest prompt of a request that is not taken, or the one that was taken.
+        program = request.program.clone().unwrap_or(program);
+        prompt = request.prompt.clone().unwrap_or(prompt);
+    } else {
+        server.desks.forget_failure(workspace, agent);
+    }
+    Ok(AgentPrompt { agent: agent.clone(), program, prompt, desktop, opened })
 }
 
 /// Its folder, if it is still the one that the person read.

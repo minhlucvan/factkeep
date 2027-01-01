@@ -40,8 +40,8 @@ const one = (id: string) => all.find((ware) => ware.id === id)!;
 // Scenario: marketplace: Before it is added
 test("a person reads what an agent reads, writes and costs, and the button comes with it", () => {
   const html = words(drawn(<One ware={one("agents/researcher")} />));
-  for (const part of ["All pages of this space.", "sent to DeepSeek", "Nothing. It answers", "A Mac of yours", "You set a limit", "I find.", "Add researcher"]) expect(html).toContain(part);
-  expect(drawn(<One ware={one("agents/writer")} />)).toContain('href="/agents/writer?setup"');
+  for (const part of ["All pages of this space.", "sent to DeepSeek", "Nothing. It answers", "Factkeep app on a Mac", "5 million tokens a day", "I find.", "Add researcher"]) expect(html).toContain(part);
+  expect(drawn(<One ware={one("agents/writer")} />)).toContain('href="/agents/writer"');
   for (const id of ["plugins/dsh", "plugins/care"]) for (const part of ["sent to DeepSeek", "Reads", "Writes", "Works on"]) expect(words(drawn(<One ware={one(id)} />)), id).toContain(part);
   expect(words(drawn(<One ware={one("plugins/care")} />))).toContain("Read it and decide");
 });

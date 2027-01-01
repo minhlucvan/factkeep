@@ -8,7 +8,10 @@ use axum::extract::{Request, State};
 use crate::Server;
 use crate::api::actions::{Did, act_as};
 use crate::caller::Caller;
-use crate::offered::{self, BeginAgent, OpenAgent, TakeOffer, ThisAgent, TookOffer};
+use crate::offered::{
+    self, AgentPrompt, AgentStart, BeginAgent, OpenAgent, PromptAgent, StartAgent, TakeOffer, ThisAgent,
+    TookOffer,
+};
 use crate::returning::{self, BringBack, CameBack, ComeBack, WayBack};
 use crate::routes::Answered;
 use crate::space;
@@ -38,6 +41,30 @@ pub(crate) async fn window(
     request: Request,
 ) -> Answered<Did<ThisAgent>> {
     act_as(&server, &caller, request, |caller, ask: OpenAgent| offered::in_window(caller, &ask)).await
+}
+
+/// The one click on a built-in agent: records a fixed request for the desktop app of this server.
+pub(crate) async fn start(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<AgentStart>> {
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: StartAgent| offered::start(&own, caller, &ask)).await
+}
+
+/// The one click on a window agent: gives its prompt, and records a fixed open request when a desktop app is here.
+pub(crate) async fn prompt(
+    State(server): Here,
+    Extension(caller): Asker,
+    request: Request,
+) -> Answered<Did<AgentPrompt>> {
+    let address = space::address(&server, request.headers(), &caller.key.workspace);
+    let own = Arc::clone(&server);
+    act_as(&server, &caller, request, move |caller, ask: PromptAgent| {
+        offered::prompt(&own, caller, &address, &ask)
+    })
+    .await
 }
 
 /// Gives a person the word for a window that takes the place of another one.

@@ -12,6 +12,7 @@ import { IconMenu } from "../icon-menu.tsx";
 import { AGENTS } from "../questions.ts";
 import { useSpace, useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
+import { WITH, withOf } from "./one-click.ts";
 
 type Line = Agents["agents"][number];
 /** What `Page` takes of it. */
@@ -62,12 +63,13 @@ export function useFaceOf(now: Face, look: Look, program: Program | undefined, o
   };
 }
 
-/** What stands below the name of each agent, in the same words. `model` is its model in words; `null` leaves the model
- * row out, such as on the Settings tab, where the section has the way to change it. */
-export function propertiesOf(line: Pick<Line, "seat" | "program">, model?: string | null): Property[] {
-  const program = programOf(line);
+/** What stands below the name of each agent, in the same words: its With and its Model. `model` is its model in words;
+ * `null` leaves the model row out, such as on the Settings tab, where the section has the way to change it. `builtin`
+ * comes from GET /v1/agent/setup, which knows admin before its yes. No Profile stands here. */
+export function propertiesOf(line: Pick<Line, "seat" | "program">, model?: string | null, builtin?: boolean): Property[] {
+  const program = WITH[withOf(line, builtin)];
   return [
-    ...(program ? [{ id: "with", name: "With", sign: "chip" as const, value: <span className="with"><Sign name={program.sign} /> <bdi>{program.name}</bdi></span> }] : []),
+    { id: "with", name: "With", sign: "chip" as const, value: <span className="with"><Sign name={program.sign} /> <bdi>{program.name}</bdi></span> },
     ...(model !== null && model !== undefined
       ? [{ id: "model", name: "Model", sign: "bolt" as const, value: <span className="with"><bdi>{model}</bdi></span> }]
       : []),

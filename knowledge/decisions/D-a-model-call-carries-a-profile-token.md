@@ -2,13 +2,15 @@
 id: D-a-model-call-carries-a-profile-token
 type: decision
 date: 2027-01-01
-status: active
+status: superseded
 title: A model call goes through Factkeep's router with a profile token, and no agent holds a provider key
 ---
 
 # A model call goes through Factkeep's router with a profile token, and no agent holds a provider key
 
 ## Decision
+
+**Superseded on 2 January 2027 by [D-access-belongs-to-the-agent](D-access-belongs-to-the-agent.md)** (owner comment C5; change `simplify-agent-access`): the profile layer is gone and agent tokens (`fka_`) replace profile tokens. What stays: the two router doors, the fallback rules, the provider key added by the router and never held by an agent. The rest records why that shape was chosen.
 
 The owner accepted this on 1 January 2027, with the change `secrets-models-and-profiles` (decisions V3, V4, V8 and V10 of [the plan](../../docs/plans/secrets-models-and-profiles.md)).
 

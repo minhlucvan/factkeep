@@ -256,7 +256,10 @@ fn a_browser_that_is_not_signed_in_is_asked_for_a_link() {
         let text = page.text();
         assert!(text.contains("You are not signed in on this browser"), "{path}: {text}");
         assert!(text.contains("Factkeep has no accounts yet"), "{path}: {text}");
-        assert!(text.contains("Open the sign-in link") && text.contains("ask them for a link"), "{path}: {text}");
+        assert!(
+            text.contains("Open the sign-in link") && text.contains("ask them for a link"),
+            "{path}: {text}"
+        );
         // Nothing for a person to fill in: no email, passcode, passkey, key or make-space field.
         for field in [
             "type=\"email\"",
@@ -273,7 +276,10 @@ fn a_browser_that_is_not_signed_in_is_asked_for_a_link() {
         assert_eq!(visible, 0, "{path}: {text}");
         assert!(text.contains("<script src=\"/begin.js\">"), "{path}: {text}");
         let policy = page.header("content-security-policy").unwrap();
-        assert!(policy.contains("default-src 'none'") && policy.contains("script-src 'self'"), "{path}: {policy}");
+        assert!(
+            policy.contains("default-src 'none'") && policy.contains("script-src 'self'"),
+            "{path}: {policy}"
+        );
         // The link the owner sends carries the secret behind `#`, which no server logs; it never stands in the page.
         assert!(!text.contains(&key) && !text.contains("fk_"), "{path}: {text}");
     }

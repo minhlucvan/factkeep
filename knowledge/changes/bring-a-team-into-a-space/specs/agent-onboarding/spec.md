@@ -43,7 +43,7 @@ The server SHALL refuse what the place of an agent does not allow, over every wa
 - **THEN** the task waits for a person and says why, nobody is woken for it, and it is ready again once the agent may do it
 
 ### Requirement: The start is one text
-The page of an approved agent SHALL show one text to paste, without a key. An agent that needs no window of its own SHALL be answered beside another, with its own login and handbook.
+The advanced path SHALL keep one text to paste for an approved agent, without a key, and the page `/start` SHALL keep the box for the code that `factkeep login` shows. The page of an agent SHALL instead offer its one-click action: Start for a built-in agent, Open Claude Code or Open Cowork for a window agent, with its prompt and Copy prompt in a browser. An agent that needs no window of its own SHALL be answered beside another, with its own login and handbook.
 
 #### Scenario: A person comes to type the code
 - **GIVEN** a person who pasted the text for admin from the page that made the space
@@ -64,6 +64,30 @@ The page of an approved agent SHALL show one text to paste, without a key. An ag
 - **GIVEN** admin, who was woken for an agent whose tasks are still as they were
 - **WHEN** admin waits again
 - **THEN** the same tasks wake it only after 10 minutes, and another task for that agent wakes it at once
+
+### Requirement: The click is the yes and the prompt takes the work
+The click on an agent's page SHALL be its person's yes to the version of the handbook that they read; a changed folder MUST ask for a new yes. The server SHALL build the prompt of an approved window agent with the space, the agent, how to join, its handbook and the waiting work, with no key, no person's name and no secret. A built-in agent MUST have no prompt. On a desktop app it SHALL record one fixed `open` request for a fixed program.
+
+#### Scenario: The click is the yes
+- **GIVEN** an unapproved agent whose handbook a person read on its page
+- **WHEN** a person who may approve presses Start
+- **THEN** the server approves the version that was read, in their name, and refuses a version that changed since; no separate yes page stands in between
+
+#### Scenario: The prompt joins the space and takes the work
+- **GIVEN** an approved window agent, and a waiting task titled "Set up this space" with its page and its input files, and one other waiting task
+- **WHEN** a person asks the server for its prompt
+- **THEN** the prompt names the title and address of the space, the agent, the exact command `factkeep login <space address> --as agents/<name>`, what to do if a code is shown, its handbook to read first, the words of the task of the new space and the names of its files, and the title of the other task
+- **AND** the prompt holds no FactKeep key, no provider key, no person's name and no secret-looking token
+
+#### Scenario: Open Claude Code
+- **GIVEN** an approved window agent whose program is Claude Code, and a desktop app of this space
+- **WHEN** a person presses Open Claude Code
+- **THEN** the server returns the prompt and records one open request with that fixed program; the desktop app takes it once and reports what became of it, and a failure is remembered for the page with its plain sentence
+
+#### Scenario: A program that Factkeep does not open
+- **GIVEN** an approved window agent whose program is another one
+- **WHEN** a person presses Open
+- **THEN** the server returns the prompt, records no open request, says that it did not open it, and the page offers Copy prompt
 
 ### Requirement: The list says who is who
 The list of people and agents SHALL show what each agent is there for, in the first sentence of the handbook that counts, and MUST keep what it may do apart from how it stands now.

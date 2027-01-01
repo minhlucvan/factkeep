@@ -189,3 +189,24 @@ In a window that became an agent, the hook SHALL ask a person before a tool is u
 - **GIVEN** a window that is an agent
 - **WHEN** a person approves a tool as "no", and the agent uses any `factkeep` command afterwards
 - **THEN** the hook refuses that tool from then on, without a new start
+
+### Requirement: A read says how an agent begins
+The setup read of an agent SHALL say whether it is or will be Built-in, whether a desktop app of this server is there to start a built-in agent, and how its last fixed request stands. Admin MUST read as Built-in before its first yes and after it; a window agent MUST read as not Built-in. The read MUST keep the fields that it had.
+
+#### Scenario: Admin before its yes
+- **GIVEN** a space with admin that nobody said yes to yet
+- **WHEN** a person reads the setup of admin
+- **THEN** it says that admin is Built-in and does not work by itself yet, its version and its approved version are 1 (the seed folder that came with the space), and its handbook is the one that the first yes covers; after the click that says yes, a new version is approved, it reads Built-in and working by itself, and the round of each morning is approved
+
+#### Scenario: A window agent
+- **GIVEN** an admin that a person put into a window, or a new agent whose folder says `window = true` and names no harness
+- **WHEN** a person reads its setup
+- **THEN** it says that it is not Built-in
+
+#### Scenario: A desktop app is there
+- **WHEN** the desktop app of this space asks for work, and when no desktop app asks for ten seconds
+- **THEN** the setup read says that a desktop app is there, then that it is not; a desktop app of another space does not count for this one
+
+#### Scenario: The last start
+- **WHEN** a request for this agent waits, is taken by the desktop app, fails with a plain sentence, or is reported done
+- **THEN** the setup read says queued, preparing, failed with that sentence, or none

@@ -29,6 +29,7 @@ test("an address of the old pages leads to the one that took its place", () => {
   expect(now("/", "state=ready")).toBe("/tasks?state=ready");
   expect(now("/trash")).toBe("/today?show=trash");
   expect(now("/plugins")).toBe("/today?show=plugins");
+  expect(now("/create-space")).toBe("/home?create-space");
   expect(now("/artifacts")).toBe("/pages");
   expect(now("/artifacts", "q=mild tea")).toBe("/pages?find=mild+tea");
   expect(now("/w/sys/tasks/8f3a")).toBe("/t/8f3a");

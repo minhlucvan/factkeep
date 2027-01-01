@@ -106,6 +106,7 @@ fn a_plugin_brings_its_page_and_takes_it_along() {
 /// Scenario: bundle-pages: An agent stopped by itself
 /// Scenario: bundle-pages: Inbox and Outbox
 /// Scenario: built-in-agents: No runner allows it
+/// Scenario: agents-as-pages: A built-in agent that cannot run here
 #[test]
 #[ignore = "it needs a browser"]
 fn an_agent_that_no_computer_runs_says_what_is_missing() {
@@ -113,15 +114,37 @@ fn an_agent_that_no_computer_runs_says_what_is_missing() {
     let task =
         json!({"tasks": [{"name": "count", "title": "Count", "goal": "Count.", "for": "agents/baker"}]});
     tab.post("/v1/team/assign", &task);
-    tab.go("/agents/baker", &format!("{WORDS}.includes('No computer runs it yet')"));
+    tab.go("/agents/baker", &format!("{WORDS}.includes('baker needs a Mac that is on')"));
     let words = tab.run(WORDS).as_str().unwrap().to_owned();
     assert!(words.contains("baker needs a Mac that is on"), "{words}");
-    has(&tab.browser.heard(), "link \"Let it work in a window of my own\"");
+    // No desktop app of this server is here to start a built-in agent, so the page says so plainly and offers Claude.
+    assert!(words.contains("Cannot run here"), "{words}");
+    assert!(words.contains("A built-in agent works by itself in the Factkeep app on a Mac."), "{words}");
+    assert!(words.contains("open Claude Code instead"), "{words}");
+    for old in ["Set up its Mac", "Let it work in a window of my own", "factkeep runner setup"] {
+        assert!(!words.contains(old), "{old} is in {words}");
+    }
+    has(&tab.browser.heard(), "button \"Open Claude Code\"");
     assert_eq!(tab.run(READ)["wrong"], json!([]));
-    tab.tab_to("Set up its Mac");
+    // The press offers the window: the agent becomes a window agent and its prompt comes with no key.
+    tab.tab_to("Open Claude Code");
     tab.browser.press(&["Enter"]);
-    // The yes is there already, so the Mac is the only step that is open.
-    tab.until(&format!("{WORDS}.includes('factkeep runner setup agents/baker')"));
+    tab.until("document.querySelector('[role=dialog] .paste')");
+    let prompt =
+        tab.run("document.querySelector('[role=dialog] .paste').textContent").as_str().unwrap().to_owned();
+    for wanted in
+        ["factkeep login", "--as agents/baker", "factkeep start agent baker", "Read your handbook first"]
+    {
+        assert!(prompt.contains(wanted), "{wanted} is not in {prompt}");
+    }
+    assert!(!prompt.contains("fk_") && !prompt.contains("agents/writer"), "{prompt}");
+    has(&tab.browser.heard(), "button \"Copy prompt\"");
+    let shown = tab.get("/v1/agent/setup?agent=agents/baker");
+    assert_eq!((&shown["builtin"], &shown["runs"]), (&json!(false), &json!(false)));
+    let all = tab.post("/v1/team/agents", &json!({}));
+    let baker = all["agents"].as_array().unwrap().iter().find(|one| one["agent"] == "agents/baker").unwrap();
+    assert_eq!(&baker["program"], &json!("claude-code"));
+    tab.browser.press(&["Escape"]);
     tab.ends_clean();
 }
 

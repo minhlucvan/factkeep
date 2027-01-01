@@ -252,7 +252,7 @@ fn the_frame_says_what_each_thing_is() {
     }
     assert_eq!(
         tab.run(&format!("{}.innerText.split(/\\s*\\n\\s*/)", line("writer"))),
-        json!(["writer", "Agent", "Not started yet", "writes", "Writes short texts."])
+        json!(["writer", "Agent", "Not started yet", "Another", "Writes short texts."])
     );
     let names =
         "[...document.querySelectorAll('#main .lst > li')].map((it) => it.querySelector('a').textContent)";
@@ -418,7 +418,7 @@ fn the_way_back_leads_to_the_same_place() {
         )
     };
     // What comes in above the list later would move the page, so that the same rows stay in sight.
-    tab.until("document.querySelector('#main .steps')?.textContent.includes('Set up admin')");
+    tab.until("document.querySelector('#main .steps')?.textContent.includes('Start admin')");
     tab.run("document.querySelector('#scroll').scrollTop = 900");
     tab.run(&press("Members"));
     tab.until("document.title.startsWith('Members') && document.querySelector('#scroll').scrollTop === 0");
@@ -681,10 +681,10 @@ fn a_phone_is_wide_enough() {
     tab.ends_clean();
 }
 
-/// Another space, and its key that nobody can see again.
+/// Another space is made in the one form over Home, and no key is shown or kept.
 #[test]
 #[ignore = "it needs a browser"]
-fn a_key_is_shown_until_someone_has_it() {
+fn a_new_space_is_made_in_one_form_and_no_key_is_shown() {
     let mut tab = Tab::new();
     tab.go("/pages", "document.querySelector('.people')");
     tab.run("document.querySelector('#side .space').focus()");
@@ -695,41 +695,54 @@ fn a_key_is_shown_until_someone_has_it() {
     tab.browser.write("New s");
     assert_eq!(tab.here(), "New space");
     tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('[role=dialog]')");
-    has(&tab.browser.heard(), "textbox \"What is it called?\" focused=true");
-    tab.browser.write("The garden");
-    tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('[role=dialog] input[readonly]')");
-    let key = tab.run("document.querySelector('[role=dialog] input').value").as_str().unwrap().to_owned();
-    assert!(key.len() > 30);
-    tab.browser.press(&["Escape"]);
+    // The one form stands in a dialog over Home, and its name has the keyboard.
+    tab.until("location.pathname.endsWith('/home') && location.search.includes('create-space') && document.querySelector('[role=dialog] [data-create-space]')");
+    tab.until("document.activeElement?.getAttribute('aria-label') === 'Name of the new space'");
+    has(&tab.browser.heard(), "dialog \"Create a space\"");
+    has(&tab.browser.heard(), "textbox \"Name of the new space\" focused=true");
     assert_eq!(
-        tab.run("!!document.querySelector('[role=dialog] input[readonly]')"),
-        true,
-        "one key must not lose it"
+        tab.run("document.querySelector('[aria-label=\"Name of the new space\"]').placeholder"),
+        "Tea shop"
     );
-    let inside = "!!document.activeElement.closest('[role=dialog]')";
-    for _ in 0..4 {
-        assert_eq!(tab.run(inside), true);
-        tab.browser.press(&["Tab"]);
+    tab.browser.write("The garden");
+    let create = "[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'Create space')";
+    tab.until(&format!("Boolean({create}) && !{create}.disabled"));
+    tab.run(&format!("{create}.click()"));
+    tab.until("document.querySelector('[data-create-done]')");
+    let done = tab.run("document.querySelector('[data-create-done]').innerText").as_str().unwrap().to_owned();
+    assert!(done.contains("Made “The garden”"), "{done}");
+    for never in ["fk_", "Your key", "signs in"] {
+        assert!(!done.contains(never), "{never} is in {done}");
     }
-    tab.run("[...document.querySelectorAll('[role=dialog] button')].find((it) => it.textContent === 'I have it').click()");
-    tab.until("!document.querySelector('[role=dialog]')");
-    let everywhere = format!(
-        "document.documentElement.outerHTML.includes('{key}') || JSON.stringify({{ ...localStorage }}).includes('{key}')"
+    let open = "[...document.querySelectorAll('[data-create-done] a')].find((it) => it.textContent.trim() === 'Open The garden')";
+    assert_eq!(tab.run(&format!("Boolean({open}) && {open}.getAttribute('href').endsWith('/home')")), true);
+    assert_eq!(
+        tab.run("document.documentElement.outerHTML.includes('fk_')"),
+        false,
+        "no key is shown or kept"
     );
-    assert_eq!(tab.run(&everywhere), false);
-    assert_eq!(tab.here(), "acme", "the keyboard is where it began");
+    tab.run(&format!("{open}.click()"));
+    // The new space opens at its own address, with no dialog and no key.
+    tab.until("location.pathname.startsWith('/s/') && location.pathname.endsWith('/home') && !document.querySelector('[role=dialog]') && document.querySelector('#side .space')");
+    let address = tab.run("location.pathname.split('/')[2]").as_str().unwrap().to_owned();
+    assert!(!address.is_empty() && address != "acme", "{address}");
+    tab.until("document.body.innerText.includes('The garden')");
     // With two spaces each address names its own.
-    assert_eq!(tab.run("[location.pathname, ...[...document.querySelectorAll('#side a')].map((it) => it.getAttribute('href'))].every((it) => it.startsWith('/s/acme/'))"), true);
+    tab.until(&format!("[...document.querySelectorAll('#side a')].length > 0 && [...document.querySelectorAll('#side a')].every((it) => it.getAttribute('href').startsWith('/s/{address}/'))"));
+    assert_eq!(
+        tab.run(&format!("[...document.querySelectorAll('#side a')].every((it) => it.getAttribute('href').startsWith('/s/{address}/'))")),
+        true
+    );
     tab.ends_clean();
 }
 
 /// Scenario: web-pages: Admin starts on a new computer
+/// Scenario: web-pages: The first steps point at admin's page
 #[test]
 #[ignore = "it needs a browser"]
 fn admin_starts_where_the_steps_are() {
     let (mut tab, address) = Tab::in_a_new_space("Corner shop");
+    let page_words = "document.querySelector('#main').innerText";
     let ask = |tab: &Tab, path: &str, body: &Value| {
         let server = tab.door.server();
         let path = format!("/s/{address}/v1/{path}");
@@ -751,15 +764,20 @@ fn admin_starts_where_the_steps_are() {
     let words = tab.run("document.body.innerText").to_string();
     assert!(!words.contains("stranger") && !words.contains(one["code"].as_str().unwrap()), "{words}");
 
-    // The step leads to where admin starts. For a window of one's own there is a text to copy.
-    has(&tab.browser.heard(), "link \"Set up admin\"");
-    tab.tab_to("Let it work in a window of my own");
-    tab.browser.press(&["Enter"]);
-    tab.until("document.querySelector('.set-up-agent .paste')");
+    // The first step leads to the page of admin for its Start; no separate setup page stands there.
+    has(&tab.browser.heard(), "link \"Start admin\"");
+    assert_eq!(
+        tab.run("[...document.querySelectorAll('#main .steps a.button')].map((it) => [it.textContent, it.getAttribute('href').endsWith('/agents/admin')])"),
+        json!([["Start admin", true]])
+    );
+    let steps = tab.run("document.querySelector('#main .steps').innerText").as_str().unwrap().to_owned();
+    for old in ["Set up admin", "Let it work in a window of my own", "factkeep runner setup"] {
+        assert!(!steps.contains(old), "{old} is in {steps}");
+    }
 
-    // A wrong code is said beside the box, and what was typed stays.
-    tab.tab_to("Copy the text");
-    tab.browser.press(&["Tab"]);
+    // The code of a computer is typed on /start; a wrong code is said beside the box, and what was typed stays.
+    tab.go("/start", "document.querySelector('.let-in input')");
+    tab.run("document.querySelector('.let-in input').focus()");
     has(&tab.browser.heard(), "textbox \"The code that it shows\" focused=true");
     tab.browser.write("BBBBBBBB");
     tab.browser.press(&["Enter"]);
@@ -782,25 +800,49 @@ fn admin_starts_where_the_steps_are() {
     assert_eq!(state(&tab, &one), "refused");
 
     types(&mut tab, &two, "ana-laptop");
+    tab.tab_to("Yes, let it in");
+    tab.browser.press(&["Enter"]);
+    tab.until("document.activeElement.innerText.includes('The computer is in')");
+    assert_eq!(state(&tab, &two), "allowed");
+
+    // The first step leads to the page of admin, where its handbook stands and its Start is one click.
+    tab.go("/pages", "document.querySelector('.steps a.button.main')");
+    assert_eq!(tab.run("!!document.querySelector('.steps li.done')"), false, "admin has said nothing yet");
+    // A desktop app of this space is there, so the Start is offered; no key is saved yet, which the page says once.
+    tab.get("/v1/desktop/next");
+    tab.run("document.querySelector('#main .steps a.button.main').click()");
+    tab.until("location.pathname.endsWith('/agents/admin') && document.querySelector('#main .one-agent section[aria-label=\"Its handbook\"] .handbook')");
+    tab.until(&format!("{page_words}.includes('Start admin — you agree to this handbook')"));
+    let page = tab.run(page_words).as_str().unwrap().to_owned();
+    for wanted in [
+        "With",
+        "Built-in",
+        "Its handbook",
+        "Starting admin lets it read all pages of this space.",
+        "Needs a DeepSeek key",
+    ] {
+        assert!(page.contains(wanted), "{wanted} is not in {page}");
+    }
+    for old in [
+        "Set up admin",
+        "Let it work in a window of my own",
+        "factkeep runner setup",
+        "Choose the Mac",
+        "Answer there",
+    ] {
+        assert!(!page.contains(old), "{old} is in {page}");
+    }
+    has(&tab.browser.heard(), "button \"Start admin — you agree to this handbook\"");
     for width in [375, 1130] {
         sized(&mut tab.browser, width, 900);
         tab.until(&format!("Boolean(document.querySelector('#side')) === {}", width > 800));
         assert_eq!(tab.run(READ)["wrong"], json!([]), "{width}");
     }
-    tab.tab_to("Yes, let it in");
-    tab.browser.press(&["Enter"]);
-    tab.until("document.activeElement.innerText.includes('The computer is in')");
-    assert_eq!(state(&tab, &two), "allowed");
-    assert_eq!(
-        tab.run("!!document.querySelector('.set-up-agent .paste')"),
-        false,
-        "nobody is to paste it again"
-    );
-    tab.go("/pages", "document.querySelector('.steps a.button.main')");
-    assert_eq!(tab.run("!!document.querySelector('.steps li.done')"), false, "admin has said nothing yet");
+    sized(&mut tab.browser, 1130, 900);
 
     // The tick comes by itself, and the keyboard does not go with what it replaces.
-    tab.tab_to("Set up admin");
+    tab.go("/pages", "document.querySelector('.steps a.button.main')");
+    tab.tab_to("Start admin");
     let admin = tab.door.folder().key(&address, "agents/admin", "work").1;
     tab.post_as(&admin, "/v1/team/inbox", &json!({}));
     tab.until("document.querySelector('.steps li.done h3').innerText.includes('Start admin')");
@@ -819,9 +861,15 @@ fn each_word_can_be_read() {
         tab.browser.call("Emulation.setEmulatedMedia", &wanted);
         for (path, wanted) in [
             ("/pages", "document.querySelector('.steps a.button.main')"),
-            ("/agents/admin?setup", "document.querySelector('.set-up-agent .paste')"),
-            ("/agents/admin?setup=window", "document.querySelector('.set-up-agent .paste')"),
-            ("/agents/admin?setup=read", "document.querySelector('.set-up-agent .words')"),
+            (
+                "/agents/admin",
+                "document.querySelector('#main .one-agent section[aria-label=\"Its handbook\"] .handbook')",
+            ),
+            (
+                "/agents/admin?setup=window",
+                "document.querySelector('#main .one-agent section[aria-label=\"Its handbook\"] .handbook')",
+            ),
+            ("/agents/admin?setup=read", "document.querySelector('#main .handbook')"),
             ("/marketplace", "document.querySelectorAll('.wares > li').length === 6"),
             ("/marketplace?see=agents/researcher", "document.querySelector('.ware .button.main')"),
             ("/people", "document.querySelectorAll('#main .lst > li').length > 5"),
@@ -1149,8 +1197,8 @@ fn an_agent_goes_on_in_its_own_row() {
     let rows = |first: &str, second: &str| {
         json!([["stock", first], ["writer", second], ["helper", "admin starts it when needed"]])
     };
-    assert_eq!(tab.run(MATES), rows("Read its handbook", "Start it"));
-    has(&tab.browser.heard(), "link \"Read its handbook, stock\"");
+    assert_eq!(tab.run(MATES), rows("Start it", "Start it"));
+    has(&tab.browser.heard(), "link \"Start it, stock\"");
 
     let buttons = "[...document.querySelectorAll('.steps .mates a.button')].map((it) => [Math.floor(it.getBoundingClientRect().height), getComputedStyle(it).textDecorationLine])";
     assert_eq!(
@@ -1208,10 +1256,7 @@ fn forty_agents_push_nothing_away() {
         let tall = tab.run("document.querySelector('.people').offsetHeight").as_i64().unwrap();
         assert!(tall <= most, "{tall} at {width}");
         // Who waits for a person stands first.
-        assert_eq!(
-            tab.run(&format!("[{MATES}.length, {MATES}[0]]")),
-            json!([8, ["helper-49", "Read its handbook"]])
-        );
+        assert_eq!(tab.run(&format!("[{MATES}.length, {MATES}[0]]")), json!([8, ["helper-49", "Start it"]]));
         assert_eq!(tab.run("document.querySelector('.steps .more-mates').innerText"), "All 40");
         assert_eq!(tab.run(READ)["wrong"], json!([]), "{width}");
     }
@@ -1342,9 +1387,19 @@ fn pictures_of_the_frame() {
             "document.querySelector('.steps a.button.main')",
             "0",
         );
-        let ready = "document.querySelector('.set-up-agent .paste')";
-        shot(&mut begun, &folder, "set-up-admin", look, "/agents/admin?setup", ready, "0");
-        shot(&mut begun, &folder, "admin-window", look, "/agents/admin?setup=window", ready, "0");
+        let ready =
+            "document.querySelector('#main .one-agent section[aria-label=\"Its handbook\"] .handbook')";
+        shot(&mut begun, &folder, "admin-start", look, "/agents/admin", ready, "0");
+        shot(
+            &mut begun,
+            &folder,
+            "admin-handbook",
+            look,
+            "/agents/admin?at=handbook",
+            "document.querySelector('#main .handbook')",
+            "0",
+        );
+        begun.go("/start", "document.querySelector('.let-in input')");
         let code = {
             let server = begun.door.server();
             let path = format!("/s/{address}/v1/join");

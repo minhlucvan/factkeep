@@ -4,11 +4,11 @@
 //! settings of this computer name exactly its files. An agent starts under the same two conditions, and only with the
 //! program that those settings name for it.
 
+mod access;
 mod addresses;
 mod agent;
 pub mod guard;
 mod harness;
-mod access;
 pub mod proxy;
 mod rules;
 mod script;
@@ -67,8 +67,8 @@ pub fn run(
         Some(RunnerCommand::Allow { bundle, saw }) => {
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
         }
-        Some(RunnerCommand::Setup { agent, address, computer, with }) => {
-            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref(), with.as_ref())
+        Some(RunnerCommand::Setup { agent, address, computer, with, click }) => {
+            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref(), with.as_ref(), click)
         }
         Some(RunnerCommand::Check) => check(desktop, &file),
         Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),

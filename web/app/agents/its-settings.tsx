@@ -15,8 +15,8 @@ import { Tokens } from "./state.tsx";
 const LEAVE: Record<string, string> = { no: "no", asks: "asks first", alone: "alone" };
 
 /** What a person decided about an agent. Its model and access are set here; its limits are set at its computer, and can
- * only be read here. */
-export function ItsSettings({ one: { line, works }, run, runs, asked, onTrial }: { one: One; run: Harnessed | undefined; runs: BroughtPage | undefined; asked: readonly Asked[]; onTrial: (() => void) | undefined }) {
+ * only be read here. `builtin` says that it is or will be Built-in, admin before its yes included. */
+export function ItsSettings({ one: { line, works }, run, runs, asked, onTrial, builtin = false }: { one: One; run: Harnessed | undefined; runs: BroughtPage | undefined; asked: readonly Asked[]; onTrial: (() => void) | undefined; builtin?: boolean }) {
   if (!line) return null;
   const { seat, trial, stands } = line;
   const uses = run?.work.uses;
@@ -26,7 +26,8 @@ export function ItsSettings({ one: { line, works }, run, runs, asked, onTrial }:
   const all: (Property | false)[] = [
     row("starts", "Starts", "sun", [
       ...asked.flatMap(({ starts }) => starts).map(({ how, stopped }) => (stopped ? `${whenAsks(how)}: stopped. ${sentence(stopped.why)}` : whenAsks(how))),
-      run ? (takes ? "When a task or a message for it comes, while its computer is on" : "When a message comes, while its computer is on") : seat.window ? `When ${takes ? "a task" : "a question"} for it comes, while its window is open` : "When admin needs it",
+      ...(line.agent === "agents/admin" && asked.every((one) => one.starts.length === 0) ? ["At once, then each morning at 06:00 UTC"] : []),
+      run !== undefined || builtin ? (takes ? "When a task or a message for it comes, while its computer is on" : "When a message comes, while its computer is on") : seat.window ? `When ${takes ? "a task" : "a question"} for it comes, while its window is open` : "When admin needs it",
     ]),
     row("may", "May", "shield", [takes ? "Read everything here, and write" : "Read everything here, and write nothing", ...Object.entries(seat.tools).map(([tool, leave]) => <><bdi>{tool}</bdi>: {LEAVE[leave] ?? leave}</>)]),
     runs !== undefined && row("computer", "Computer", "window", [<>{run?.work.computer && <><bdi>{run.work.computer}</bdi> </>}<To to={pageAddressOf(runs)}>All computers of {runs.title}</To></>]),
@@ -57,4 +58,3 @@ const row = (id: string, name: string, sign: SignName, lines: readonly ReactNode
   sign,
   value: lines.length === 1 ? lines[0] : <ul className="its-lines">{lines.map((one, at) => <li key={at}>{one}</li>)}</ul>,
 });
-

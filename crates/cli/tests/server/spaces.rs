@@ -353,7 +353,8 @@ fn a_second_space_says_nothing_about_others() {
     let first = new.send(new.code(), "Ana", "Seeds").is(303);
     let cookie_ = cookie(&first);
     let own = origin(&new.server.address)[0];
-    let address = get(&new.server, &cookie_, "/v1/me").is(200).json()["workspace"].as_str().unwrap().to_owned();
+    let address =
+        get(&new.server, &cookie_, "/v1/me").is(200).json()["workspace"].as_str().unwrap().to_owned();
     let ana = said(&[
         "server",
         "key",

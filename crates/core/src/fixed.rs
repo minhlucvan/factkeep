@@ -79,6 +79,8 @@ listed! {
         GiveKeys,
         /// Making one more space.
         MakeSpace,
+        /// Renaming the space.
+        RenameSpace,
         /// Approving or refusing a version.
         Decide,
         /// Writing anything that counts without a yes.
@@ -142,6 +144,7 @@ impl OnlyPeople {
             Self::LetComputerIn => "letting a computer in",
             Self::GiveKeys => "making a key for someone, or saying what a person may do",
             Self::MakeSpace => "making another space",
+            Self::RenameSpace => "renaming the space",
             Self::Decide => "approving or refusing a version",
             Self::WriteDecided => "writing anything that is not proposed",
             Self::MoveApproved => "moving what a person approved",
@@ -178,6 +181,7 @@ impl OnlyPeople {
             Self::LetComputerIn
             | Self::GiveKeys
             | Self::MakeSpace
+            | Self::RenameSpace
             | Self::GiveMandate
             | Self::TrashMandate
             | Self::PauseMandate
@@ -209,7 +213,7 @@ impl OnlyPeople {
     pub fn needs(self) -> Person {
         match self {
             Self::LetComputerIn => Person::OwnKey,
-            Self::GiveKeys | Self::MakeSpace => Person::Manages,
+            Self::GiveKeys | Self::MakeSpace | Self::RenameSpace => Person::Manages,
             Self::LetAgentIn
             | Self::PlaceAgent
             | Self::ReplaceWindow

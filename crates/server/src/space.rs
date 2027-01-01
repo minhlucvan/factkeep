@@ -165,7 +165,7 @@ fn gone() -> Response {
 }
 
 /// The name of a person in keys, from the name that they typed: `people/zoe-dang` from "Zoë Đặng".
-fn person(name: &str) -> Result<Key, String> {
+pub(crate) fn person(name: &str) -> Result<Key, String> {
     let mut plain = String::new();
     for letter in name.trim().nfkd().flat_map(char::to_lowercase) {
         match letter {
@@ -193,7 +193,7 @@ fn person(name: &str) -> Result<Key, String> {
 }
 
 /// A name for people: one line that says what it seems to say.
-fn title(typed: &str) -> Result<String, String> {
+pub(crate) fn title(typed: &str) -> Result<String, String> {
     let title = typed.trim();
     let is_plain = title.chars().any(char::is_alphanumeric) && factkeep_app::visible(title) == title;
     if is_plain && title.chars().count() <= MOST_LETTERS {

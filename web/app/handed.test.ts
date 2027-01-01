@@ -70,6 +70,7 @@ test("one text of an agent is a question like those of a list", () => {
   expect(asked({ task: line() })).toEqual([]);
 });
 
+/// Scenario: create-a-space: Hand over asks the assistant for a plan first
 test("a plan first is asked for in the same press, and only if the person wants one", () => {
   expect(give("sys/tasks/letter", 4)).toEqual({ path: "/v1/do/task.give", body: { task: "sys/tasks/letter", saw: 4 } });
   expect(give("sys/tasks/letter", 4, true).body).toEqual({ task: "sys/tasks/letter", saw: 4, plan: true });
