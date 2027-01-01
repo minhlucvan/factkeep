@@ -38,9 +38,17 @@ use factkeep_team::shapes::{
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
+use crate::access::{
+    AgentProfileAsk, AgentProfileSet, KeyOnly, LaunchAsk, LaunchPostAsk, LaunchPreview, ModelsView,
+    ProfileAddAsk, ProfileChangeAsk, ProfileRemoveAsk, ProfilesView, ResolvedLaunch, ResolvedRun,
+    RouteAddAsk, RouteChangeAsk, RouteRemoveAsk, RunnerAsk, VaultAddAsk, VaultRemoveAsk, VaultReplaceAsk,
+    VaultView,
+};
+use crate::api::actions::access as action_access;
 use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
 use crate::api::actions::{self, Did, collections, following, work};
 use crate::api::lists::Part;
+use crate::api::reads::access as read_access;
 use crate::api::reads::hand_ins::{self, HandInAsk, HandInRead, HandInsAsk};
 use crate::api::reads::messages;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
@@ -2459,6 +2467,237 @@ pub(crate) const ROUTES: &[Route] = &[
     page("GET", "/sign-in", "sign_in_page", || get(page::asked)),
     page("POST", "/sign-in", "sign_in", || post(page::sign_in)),
     page("POST", "/sign-out", "sign_out", || post(page::sign_out)),
+    Route {
+        gives: json::<VaultView>(),
+        refuses: &[(503, "vault_key")],
+        ..Route::read(
+            "/v1/vault",
+            "vault",
+            "Lists the entries of the vault, and the values of plain values for whoever may manage.",
+            || get(read_access::vault),
+        )
+    },
+    Route {
+        gives: json::<ModelsView>(),
+        ..Route::read(
+            "/v1/models",
+            "models",
+            "Lists the model routes, the providers and today's use.",
+            || get(read_access::models),
+        )
+    },
+    Route {
+        gives: json::<ProfilesView>(),
+        ..Route::read(
+            "/v1/profiles",
+            "profiles",
+            "Lists the profiles, with their route, grants, hosts and agents.",
+            || get(read_access::profiles),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<LaunchAsk>),
+        gives: json::<LaunchPreview>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/launch",
+            "launch",
+            "Says what launching a profile would give a window agent, by names only and with no value.",
+            || get(read_access::launch),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<VaultAddAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(409, "conflict"), (503, "not_ready"), (503, "vault_key")],
+        ..Route::action(
+            "/v1/do/vault.add",
+            "vault_add",
+            "Adds an entry to the vault, or replaces the secret of a known provider or service.",
+            || post(action_access::vault_add),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<VaultReplaceAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (503, "vault_key")],
+        ..Route::action(
+            "/v1/do/vault.replace",
+            "vault_replace",
+            "Replaces the value or secret of one vault entry. It is shown only here.",
+            || post(action_access::vault_replace),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<VaultRemoveAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "conflict"), (503, "vault_key")],
+        ..Route::action(
+            "/v1/do/vault.remove",
+            "vault_remove",
+            "Removes an entry that no route and no grant uses.",
+            || post(action_access::vault_remove),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<RouteAddAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(409, "name_taken"), (503, "not_ready")],
+        ..Route::action(
+            "/v1/do/route.add",
+            "route_add",
+            "Adds a route: one door and the models in the order in which they are tried.",
+            || post(action_access::route_add),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<RouteChangeAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "name_taken"), (409, "needs_yes"), (503, "not_ready")],
+        ..Route::action(
+            "/v1/do/route.change",
+            "route_change",
+            "Changes a route. A new provider for a route that profiles use needs a person's yes.",
+            || post(action_access::route_change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<RouteRemoveAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "conflict")],
+        ..Route::action(
+            "/v1/do/route.remove",
+            "route_remove",
+            "Removes a route that no profile uses.",
+            || post(action_access::route_remove),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<ProfileAddAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "name_taken")],
+        ..Route::action(
+            "/v1/do/profile.add",
+            "profile_add",
+            "Adds a profile with no grants yet, and perhaps a route.",
+            || post(action_access::profile_add),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<ProfileChangeAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "name_taken"), (503, "not_ready")],
+        ..Route::action(
+            "/v1/do/profile.change",
+            "profile_change",
+            "Replaces a profile's name, description, route, grants and hosts.",
+            || post(action_access::profile_change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<ProfileRemoveAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "conflict")],
+        ..Route::action(
+            "/v1/do/profile.remove",
+            "profile_remove",
+            "Removes a profile that is not Default and that no agent uses.",
+            || post(action_access::profile_remove),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<AgentProfileAsk>(),
+        gives: json::<Did<AgentProfileSet>>(),
+        refuses: &[(404, "not_found")],
+        ..Route::action(
+            "/v1/do/agent.profile.set",
+            "agent_profile_set",
+            "Gives an agent a profile. The word default clears an explicit assignment.",
+            || post(action_access::agent_profile_set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<RunnerAsk>(),
+        gives: json::<ResolvedRun>(),
+        refuses: &[(503, "not_ready"), (503, "vault_key")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/runner",
+            "ask_runner",
+            "Says what a runner starts an agent with: its profile's route through the router, its grants and its hosts.",
+            || post(action_access::runner),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<LaunchPostAsk>(),
+        gives: json::<ResolvedLaunch>(),
+        refuses: &[(404, "not_found"), (409, "conflict"), (503, "not_ready"), (503, "vault_key")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/launch",
+            "ask_launch",
+            "Says the environment that starts a window agent with a profile, for a person or a computer login.",
+            || post(action_access::launch),
+        )
+    },
+    // The router has its own door: a profile token, not a key of the server, and errors in the shape of the protocol.
+    Route {
+        needs: Needs::Nothing,
+        takes: Holds::Other,
+        gives: Holds::Other,
+        ..Route::new(
+            "POST",
+            "/router/anthropic/v1/messages",
+            "router_anthropic_messages",
+            "The model router's Anthropic Messages door: a call goes to its profile's route, with the provider's key added.",
+            || post(crate::router::anthropic_messages),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        takes: Holds::Other,
+        gives: Holds::Other,
+        ..Route::new(
+            "POST",
+            "/router/openai/v1/chat/completions",
+            "router_openai_chat",
+            "The model router's OpenAI Chat Completions door: a call goes to its profile's route, with the provider's key added.",
+            || post(crate::router::openai_chat),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        gives: Holds::Other,
+        ..Route::new(
+            "GET",
+            "/router/openai/v1/models",
+            "router_openai_models",
+            "The model router's OpenAI models: answered from the profile's route, without calling a provider.",
+            || get(crate::router::openai_models),
+        )
+    },
 ];
 
 /// The talk with an agent.

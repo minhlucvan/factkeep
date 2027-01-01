@@ -3,6 +3,7 @@
 //! [`caller`] finds out who asks, [`workspace`] gives them a store that checks what they may write, and [`routes`],
 //! [`mcp`] and [`web`] are the three ways in. A way in that is added there cannot forget these checks.
 
+mod access;
 mod acting;
 mod api;
 mod app;
@@ -48,6 +49,7 @@ mod properties;
 mod protocol;
 mod refused;
 mod returning;
+mod router;
 mod routes;
 mod seed;
 mod serve;
@@ -122,11 +124,28 @@ pub(crate) struct Server {
     works: Works,
     /// Turns to `true` when the server shall stop.
     stop: watch::Sender<bool>,
+    /// The sealed vault of this server folder.
+    vault: access::Vault,
 }
 
 impl Server {
-    fn clock(&self) -> &Clock {
+    pub(crate) fn clock(&self) -> &Clock {
         self.folder.clock()
+    }
+
+    /// The folder of this server, for Access and its files.
+    pub(crate) fn folder(&self) -> &Folder {
+        &self.folder
+    }
+
+    /// The sealed vault of this server folder.
+    pub(crate) fn vault(&self) -> &access::Vault {
+        &self.vault
+    }
+
+    /// Whether a proxy in front does TLS, which decides the address of the router and the cookie.
+    pub(crate) fn secure(&self) -> bool {
+        self.secure
     }
 
     /// Whether whoever runs the server switched scripts off for this space.
@@ -149,7 +168,7 @@ impl Server {
     }
 
     /// The workspace of a key. The name must come from the key, never from a request.
-    fn workspace(&self, name: &str) -> Result<Arc<Workspace>, Refused> {
+    pub(crate) fn workspace(&self, name: &str) -> Result<Arc<Workspace>, Refused> {
         // Opening one can take long, so nobody waits for it but those who want the same one.
         let place = {
             let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);

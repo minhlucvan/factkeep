@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { Agents, Face, Offered } from "../../client/shapes.ts";
+import type { Agents, Face, Offered, ProfilesView } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Paste } from "../../design/paste.tsx";
@@ -8,6 +8,7 @@ import { Properties } from "../../design/properties.tsx";
 import { Sign } from "../../design/signs.tsx";
 import { Tile } from "../../design/tile.tsx";
 import { Title } from "../../design/title.tsx";
+import { ProfileMenu } from "../access/index.ts";
 import { agentLine } from "../coming-in.ts";
 import { Page } from "../frame/index.tsx";
 import { LetIn, type Stage } from "../let-in.tsx";
@@ -15,7 +16,7 @@ import { To } from "../link.tsx";
 import { lookOfAgent, LOOKS, PROGRAMS } from "../looks.ts";
 import { bring } from "../bring.ts";
 import { ADMIN, useEveryone } from "../people/index.tsx";
-import { AGENTS, AT_WORK, OFFERED, TODAY } from "../questions.ts";
+import { AGENTS, AT_WORK, OFFERED, PROFILES, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { nameOf, OWN_AGENT, setupAddress, whyOf } from "../words.ts";
 import { sent, useFaceOf } from "./face.tsx";
@@ -59,6 +60,11 @@ function Empty() {
   const { all, hasAdmin } = useEveryone();
   const { value: agents } = useAnswer<Agents>(AGENTS);
   const { value: offered } = useAnswer<Offered>(OFFERED);
+  const { value: profiles } = useAnswer<ProfilesView>(PROFILES);
+  const [picked, setPicked] = useState<string>();
+  const profileList = profiles?.profiles ?? [];
+  const defaultProfile = profileList.find((one) => one.is_default);
+  const chosen = profileList.find((one) => one.key === picked) ?? defaultProfile;
   const draft = { name, about, program };
   const agent = keyOf(draft);
   const shown = program && PROGRAMS[program];
@@ -95,6 +101,7 @@ function Empty() {
       try {
         if (program && program !== "plugins/dsh") await space.act("/v1/do/collection.change", { in: agent, what: { page: { program } } }, [AGENTS]);
         if (Object.keys(look).length) await space.act("/v1/do/page.look", { key: agent, was: {}, now: look }, [AGENTS]);
+        if (profiles?.may_manage === true && chosen && chosen.key !== defaultProfile?.key) await space.act("/v1/do/agent.profile.set", { agent, profile: chosen.key }, [AGENTS, PROFILES]);
       } catch (error) {
         tell(whyOf(error));
       }
@@ -143,6 +150,20 @@ function Empty() {
                 />
               ),
             },
+            ...(profiles && profileList.length > 0
+              ? [
+                  {
+                    id: "profile",
+                    name: "Profile",
+                    sign: "shield" as const,
+                    value: profiles.may_manage ? (
+                      <ProfileMenu at={chosen?.key} profiles={profileList} canChange onChoose={setPicked} />
+                    ) : (
+                      <span>{chosen?.name ?? "Default"}</span>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
         <textarea ref={text} className="takes-care" rows={2} aria-label="What it takes care of" placeholder="What should it take care of?" readOnly={isSending} value={about} onChange={(event) => setAbout(event.target.value)} />

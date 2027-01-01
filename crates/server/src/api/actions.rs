@@ -19,6 +19,7 @@ use crate::refused::Refused;
 use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
 
+pub(crate) mod access;
 pub(crate) mod briefs;
 pub(crate) mod collections;
 pub(crate) mod following;

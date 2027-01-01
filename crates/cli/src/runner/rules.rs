@@ -130,7 +130,7 @@ fn per_day() -> u32 {
 }
 
 /// One bundle that may run here.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Allowed {
     /// Of the whole folder, in the one version that a person of this computer read.
@@ -200,6 +200,14 @@ fn parse(file: &Path, text: &str) -> Result<Rules, Error> {
         let wrong = |problem: String| wrong(format!("`[agents.\"{name}\"]`: {problem}"));
         if !name.as_str().starts_with("agents/") {
             return Err(wrong("write the name of an agent, such as `agents/analyst`".into()));
+        }
+        let legacy = [agent.model.is_some(), agent.model_at.is_some(), agent.key.is_some()];
+        if legacy.iter().any(|one| *one) && !legacy.iter().all(|one| *one) {
+            return Err(wrong(
+                "write `model`, `model_at` and `key` together, or leave all three out so that the agent's profile \
+                 gives its model"
+                    .into(),
+            ));
         }
         if agent.harness.is_some() {
             if !agent.start.is_empty() {
@@ -278,11 +286,12 @@ pub struct SetUp<'a> {
     pub agent: &'a Key,
     /// What may run here, each with the hash of its files. The first one is the harness.
     pub bundles: &'a [(Key, Hash)],
-    /// The name of the setting with the key of the model, and the key.
-    pub key: (&'a str, &'a str),
+    /// The name of the setting with the key of the model, and the key. Older file settings only: a profile setup
+    /// leaves these out and removes the lines of an older file.
+    pub key: Option<(&'a str, &'a str)>,
     pub programs: &'a [PathBuf],
-    pub model: &'a str,
-    pub model_at: &'a str,
+    pub model: Option<&'a str>,
+    pub model_at: Option<&'a str>,
     pub tokens_per_day: u64,
 }
 
@@ -308,43 +317,159 @@ fn set(text: &str, head: &str, name: &str, value: &str) -> String {
     lines.join("\n") + "\n"
 }
 
+/// Removes the line with this name below a heading, if it is there. All else stays.
+fn unset(text: &str, head: &str, name: &str) -> Option<String> {
+    let mut lines: Vec<&str> = text.lines().collect();
+    let at = lines.iter().position(|line| line.trim() == head)?;
+    let end = lines[at + 1..]
+        .iter()
+        .position(|line| line.trim_start().starts_with('['))
+        .map_or(lines.len(), |next| at + 1 + next);
+    let is_it = |line: &&str| line.split_once('=').is_some_and(|(old, _)| old.trim() == name);
+    if let Some(old) = lines[at + 1..end].iter().position(is_it).map(|next| at + 1 + next) {
+        lines.remove(old);
+    }
+    Some(lines.join("\n") + "\n")
+}
+
 /// Writes what an agent needs here. All else in the file stays, and what it would not understand is not touched.
 pub fn set_up(file: &Path, me: &Me, new: &SetUp<'_>) -> Result<Rules, Problem> {
     let old = text_of(file)?;
     let quoted = |text: &str| serde_json::Value::from(text).to_string();
+    if new.key.is_some() != (new.model.is_some() && new.model_at.is_some()) {
+        return Err(Error::Invalid(
+            "the settings need `key`, `model` and `model_at` together, or none of them for a profile".into(),
+        )
+        .into());
+    }
+    let before = old.as_deref().map(|old| parse(file, old)).transpose()?;
     let harness = new.bundles.first().map(|(key, _)| key.to_string()).unwrap_or_default();
     let mut text = old.clone();
     for (key, sha256) in new.bundles {
         text = Some(with(text.as_deref(), me, key, *sha256));
     }
     let head = format!("[bundles.\"{harness}\"]");
-    let env = format!("{{ {} = {} }}", new.key.0, quoted(new.key.1));
-    let mut text = set(&text.unwrap_or_default(), &head, "env", &env);
+    let old_agent = before.as_ref().and_then(|before| before.agents.get(new.agent));
+    let old_harness = old_agent.and_then(|agent| agent.harness.clone());
+    let old_key = old_agent.and_then(|agent| agent.key.clone());
+    let mut text = text.unwrap_or_default();
+    if let Some((name, value)) = new.key {
+        let env = format!("{{ {name} = {} }}", quoted(value));
+        text = set(&text, &head, "env", &env);
+    } else if let (Some(old_harness), Some(old_key)) = (old_harness.as_ref(), old_key.as_deref()) {
+        // A profile replaces the model key in env, so that no key stays in an older file.
+        let old_head = format!("[bundles.\"{old_harness}\"]");
+        let entries =
+            before.as_ref().and_then(|before| before.bundles.get(old_harness)).map(|allowed| &allowed.env);
+        if entries.is_some_and(|env| env.contains_key(old_key)) {
+            let left: Vec<String> = entries
+                .into_iter()
+                .flatten()
+                .filter(|(name, _)| name.as_str() != old_key)
+                .map(|(name, value)| format!("{name} = {}", quoted(value)))
+                .collect();
+            if left.is_empty() {
+                text = unset(&text, &old_head, "env").unwrap_or(text);
+            } else {
+                text = set(&text, &old_head, "env", &format!("{{ {} }}", left.join(", ")));
+            }
+        }
+    }
     let programs: Vec<String> =
         new.programs.iter().map(|folder| quoted(&folder.display().to_string())).collect();
     let head = format!("[agents.\"{}\"]", new.agent);
     // Each goes to the top, so the last one stands first.
-    for (name, value) in [
-        ("takes", quoted("every task for it")),
-        ("tokens_per_day", new.tokens_per_day.to_string()),
-        ("key", quoted(new.key.0)),
-        ("model_at", quoted(new.model_at)),
-        ("model", quoted(new.model)),
-        ("programs", format!("[{}]", programs.join(", "))),
-        ("harness", quoted(&harness)),
-    ] {
+    let mut lines = Vec::new();
+    if let Some((name, _)) = new.key {
+        let model = new.model.unwrap_or_default();
+        let model_at = new.model_at.unwrap_or_default();
+        lines.extend([
+            ("takes", quoted("every task for it")),
+            ("tokens_per_day", new.tokens_per_day.to_string()),
+            ("key", quoted(name)),
+            ("model_at", quoted(model_at)),
+            ("model", quoted(model)),
+            ("programs", format!("[{}]", programs.join(", "))),
+            ("harness", quoted(&harness)),
+        ]);
+    } else {
+        for name in ["key", "model_at", "model"] {
+            text = unset(&text, &head, name).unwrap_or(text);
+        }
+        lines.extend([
+            ("takes", quoted("every task for it")),
+            ("tokens_per_day", new.tokens_per_day.to_string()),
+            ("programs", format!("[{}]", programs.join(", "))),
+            ("harness", quoted(&harness)),
+        ]);
+    }
+    for (name, value) in lines {
         text = set(&text, &head, name, &value);
     }
-    let before = old.as_deref().map(|old| parse(file, old)).transpose()?;
+    let harness_key = new.bundles.first().map(|(key, _)| key.clone());
+    let mut expected_agent = old_agent.cloned().unwrap_or(Start {
+        start: Vec::new(),
+        at_once: one(),
+        per_day: per_day(),
+        harness: None,
+        programs: Vec::new(),
+        model: None,
+        model_at: None,
+        key: None,
+        hosts: Vec::new(),
+        tokens_per_day: None,
+        memory_mb: memory(),
+        processes: processes(),
+        takes: None,
+        hours: hours(),
+        disk_mb: disk(),
+        free_mb: free(),
+    });
+    expected_agent.harness.clone_from(&harness_key);
+    expected_agent.programs = new.programs.to_vec();
+    expected_agent.tokens_per_day = Some(new.tokens_per_day);
+    expected_agent.takes = Some(Takes::All);
+    match new.key {
+        Some((name, _)) => {
+            expected_agent.key = Some(name.to_owned());
+            expected_agent.model = new.model.map(str::to_owned);
+            expected_agent.model_at = new.model_at.map(str::to_owned);
+        }
+        None => {
+            expected_agent.key = None;
+            expected_agent.model = None;
+            expected_agent.model_at = None;
+        }
+    }
+    let mut expected_bundles = before.as_ref().map(|before| before.bundles.clone()).unwrap_or_default();
+    for (key, sha256) in new.bundles {
+        let allowed = expected_bundles
+            .entry(key.clone())
+            .or_insert_with(|| Allowed { sha256: *sha256, env: BTreeMap::new() });
+        allowed.sha256 = *sha256;
+    }
+    // An older file's model key stands in `env` under the harness bundle that is written now.
+    if let (Some(name), Some(harness)) = (new.key, harness_key.as_ref())
+        && let Some(allowed) = expected_bundles.get_mut(harness)
+    {
+        allowed.env = BTreeMap::from([(name.0.to_owned(), name.1.to_owned())]);
+    }
+    if new.key.is_none()
+        && let (Some(old_harness), Some(old_key)) = (old_harness.as_ref(), old_key.as_deref())
+        && let Some(allowed) = expected_bundles.get_mut(old_harness)
+    {
+        allowed.env.remove(old_key);
+    }
     let written = parse(file, &text).ok().filter(|now| {
-        let is_kept = before.iter().all(|before| {
-            let bundles =
-                before.bundles.iter().filter(|(key, _)| new.bundles.iter().all(|(own, _)| own != *key));
-            let agents = before.agents.iter().filter(|(key, _)| *key != new.agent);
-            bundles.into_iter().all(|(key, old)| now.bundles.get(key) == Some(old))
-                && agents.into_iter().all(|(key, old)| now.agents.get(key) == Some(old))
-        });
-        is_kept && now.agents.get(new.agent).is_some_and(|agent| agent.programs == new.programs)
+        let is_kept = now.bundles == expected_bundles
+            && before.as_ref().is_none_or(|before| {
+                before
+                    .agents
+                    .iter()
+                    .filter(|(key, _)| *key != new.agent)
+                    .all(|(key, agent)| now.agents.get(key) == Some(agent))
+            });
+        is_kept && now.agents.get(new.agent) == Some(&expected_agent)
     });
     let Some(written) = written else {
         return Err(Error::Invalid(format!(
@@ -674,10 +799,10 @@ mod tests {
             let new = SetUp {
                 agent: &agent,
                 bundles: &bundles,
-                key: ("DEEPSEEK_KEY", secret),
+                key: Some(("DEEPSEEK_KEY", secret)),
                 programs: &programs,
-                model: "small",
-                model_at: "https://model.example",
+                model: Some("small"),
+                model_at: Some("https://model.example"),
                 tokens_per_day,
             };
             super::set_up(&file, &me, &new)
@@ -698,6 +823,89 @@ mod tests {
         std::fs::write(&file, odd).unwrap();
         assert!(set_up("invented-3", 7).is_err());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), odd);
+    }
+
+    /// Scenario: agent-profiles: Setup asks no key with a profile
+    #[test]
+    fn a_profile_setup_removes_the_key_and_the_model_of_an_older_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("runner.toml");
+        let me = Me {
+            name: "people/ana".into(),
+            store: "http://a".into(),
+            workspace: Some("acme".into()),
+            replaced: None,
+        };
+        let key = |text: &str| Key::parse(text).unwrap();
+        let (agent, one) = (key("agents/admin"), Hash::of(b"1"));
+        let harness = key("plugins/dsh");
+        let programs = [folder.path().join("dsh"), folder.path().join("node")];
+        let legacy = SetUp {
+            agent: &agent,
+            bundles: &[(harness.clone(), one)],
+            key: Some(("DEEPSEEK_KEY", "invented-1")),
+            programs: &programs,
+            model: Some("small"),
+            model_at: Some("https://model.example"),
+            tokens_per_day: 5,
+        };
+        super::set_up(&file, &me, &legacy).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("DEEPSEEK_KEY") && text.contains("model_at"), "{text}");
+        // A comment and another bundle's setting stay; the model key and the model lines go.
+        let with_more = format!(
+            "{text}# mine\n\n[bundles.\"plugins/care\"]\nsha256 = \"{}\"\nenv = {{ OTHER = \"kept\" }}\n",
+            Hash::of(b"2")
+        );
+        std::fs::write(&file, with_more).unwrap();
+        let profile = SetUp { key: None, model: None, model_at: None, tokens_per_day: 9, ..legacy };
+        let now = super::set_up(&file, &me, &profile).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        for gone in ["DEEPSEEK_KEY", "model_at", "model ="] {
+            assert!(!text.contains(gone), "{gone} stayed: {text}");
+        }
+        assert!(text.contains("# mine") && text.contains("OTHER = \"kept\""), "{text}");
+        assert_eq!(key_here(Some(&now), &harness, "DEEPSEEK_KEY"), None);
+        let start = &now.agents[&agent];
+        assert_eq!(
+            (start.model.as_deref(), start.model_at.as_deref(), start.key.as_deref()),
+            (None, None, None)
+        );
+        assert_eq!(start.tokens_per_day, Some(9));
+        assert_eq!(now.bundles[&key("plugins/care")].env["OTHER"], "kept");
+    }
+
+    #[test]
+    fn a_partial_model_triple_is_refused() {
+        let me = Me {
+            name: "people/ana".into(),
+            store: "http://a".into(),
+            workspace: Some("acme".into()),
+            replaced: None,
+        };
+        let key = |text: &str| Key::parse(text).unwrap();
+        let sha = Hash::of(b"1");
+        let head = format!(
+            "store = \"http://a\"\nworkspace = \"acme\"\n\n[bundles.\"plugins/dsh\"]\nsha256 = \"{sha}\"\n"
+        );
+        for fields in [
+            "model = \"small\"",
+            "model = \"small\"\nmodel_at = \"https://model.example\"",
+            "key = \"DEEPSEEK_KEY\"",
+            "model_at = \"https://model.example\"\nkey = \"DEEPSEEK_KEY\"",
+        ] {
+            let text = format!(
+                "{head}\n[agents.\"agents/admin\"]\nharness = \"plugins/dsh\"\nprograms = [\"/dsh\"]\ntokens_per_day = 5\n{fields}\n"
+            );
+            let why = parse(Path::new("runner.toml"), &text).unwrap_err().to_string();
+            assert!(why.contains("`model`, `model_at` and `key` together"), "{fields}: {why}");
+        }
+        let good = format!(
+            "{head}\n[agents.\"agents/admin\"]\nharness = \"plugins/dsh\"\nprograms = [\"/dsh\"]\ntokens_per_day = 5\n"
+        );
+        let read = parse(Path::new("runner.toml"), &good).unwrap();
+        assert_eq!(read.agents[&key("agents/admin")].key, None);
+        let _ = me;
     }
 
     #[test]

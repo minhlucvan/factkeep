@@ -38,7 +38,7 @@ Read these from top to bottom, or only what you need now.
 | [DeepAgent](deepagent.md) | Let an agent work on its own, and stop it |
 | [The keys](keys.md) | Do everything without a mouse |
 | [The desktop app](desktop.md) | Open Factkeep like any program on a Mac |
-| [Settings and plugins](settings.md) | Add a computer, a space, a plugin |
+| [Settings and plugins](settings.md) | Add a computer, a space, a plugin, and the vault, models and profiles of Access |
 | [Trash and history](history.md) | Bring something back |
 | [Save your facts](backup.md) | Keep a copy, and go back to it |
 

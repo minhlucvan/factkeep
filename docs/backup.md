@@ -112,5 +112,6 @@ cmp ../photo.bin ../photo-again.bin
 
 - **Your logins.** They are in the folder `factkeep` in `~/.config`, or in `%APPDATA%` on Windows, and hold keys. You need no copy: `factkeep login` makes a new one.
 - **What a folder in step remembers.** It can be made again. After a server went back to a backup, the next round [says so and asks](folder.md#if-the-server-went-back-to-a-backup).
+- **The master key of the vault.** A backup of a server copies `vault.db` sealed, and holds no key to it. On a Mac the key is in the login Keychain; elsewhere it is the key file (`FACTKEEP_VAULT_KEY_FILE`, or `~/.config/factkeep/vault.key`). Keep it away from the backups, or the restored vault cannot be opened.
 
 This was tried on macOS only.

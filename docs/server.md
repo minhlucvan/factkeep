@@ -71,7 +71,7 @@ Go on with [A team of agents](agent-team.md), or read on to let other computers 
 ## What to know about the folder
 
 - **One server for one folder.** A second one is refused. The other commands work while it runs.
-- **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys.
+- **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys. `vault.db` holds the server's sealed vault of provider keys, services and values; `workspaces/<name>/settings.db` holds its routes, profiles, grants and usage. The master key of the vault is not in this folder.
 - **Do not write to `facts.db` with another program** while the server runs. It would go around the rights of the keys.
 
 ## Stop it and start it
@@ -266,6 +266,8 @@ Copied to team-copy
 
 You can do this while the server runs. A folder that is there already is refused, so give each copy a new name. **Do not copy the folder by hand meanwhile.** The copy is a folder that a server can run on, with every file that its facts name. It holds everything that was answered before the backup began. Everything in it can be read, so keep it as safe as the server.
 
+**The copy holds the vault and the settings too.** `vault.db` and each space's `settings.db` go into it, sealed; the vault's master key does not. So a copy opens its secrets only with the same key: on a Mac the login Keychain, otherwise the key file that `FACTKEEP_VAULT_KEY_FILE` names.
+
 If the backup finds a link in the place of a file, it stops and says where. The server makes no links, so find out who put it there.
 
 For a copy each night at three o'clock, run `sudo crontab -u factkeep -e` and add this line. Move the copies to another computer, and delete old ones:
@@ -289,6 +291,7 @@ factkeep server run team
 
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
+- **Routes, profiles, grants and the vault go back too.** A profile token minted before the backup works again if its profile and route are back. The vault in the copy opens only with the same master key, which the backup does not hold.
 - **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
 - **Each [folder in step](folder.md#if-the-server-went-back-to-a-backup) stops and asks.** It changes nothing until a person says that it may begin anew.
 - **Begin each [copy in Git or a database](edges.md) anew** if it had more than the backup. The command says so and copies nothing.

@@ -6,6 +6,7 @@ import { coming } from "./on-need.ts";
 import { useNewPage } from "./new-page.tsx";
 import { copyPage } from "./page/index.tsx";
 import { folderAddress } from "./questions.ts";
+import { settingsShowOf } from "./settings-show.ts";
 import { OpeningContext, useGoing, useSpace, useTelling, type Opening, type SettingsPart } from "./using.tsx";
 import { whyOf } from "./words.ts";
 
@@ -19,28 +20,37 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
   const { say, tell } = useTelling();
   const newPage = useNewPage();
   const [part, setPart] = useState<SettingsPart>();
+  const [profile, setProfile] = useState<string>();
   const [isInviting, setInviting] = useState(false);
   const { part: settings, why } = useSettings(part !== undefined || isInviting);
   useEffect(() => {
     if (why === undefined) return;
     setPart(undefined);
+    setProfile(undefined);
     setInviting(false);
     tell("The settings did not come. Load the page again.");
   }, [why, tell]);
-  useCommands({ settings: () => setPart((now) => (now ? undefined : "look")) });
-  // An address of before leads to the plugins in this window.
-  const isAsked = place.query.get("show") === "plugins";
+  useCommands({ settings: () => { setProfile(undefined); setPart((now) => (now ? undefined : "look")); } });
+  // An address such as `?show=vault`, `?show=profile&profile=coder` or an address of before leads to a part of this window.
+  const shown = settingsShowOf(place.query.get("show"), place.query.get("profile"));
+  const shownPart = shown?.part;
+  const shownProfile = shown?.profile;
   useEffect(() => {
-    if (!isAsked) return;
-    setPart("plugins");
+    if (!shownPart) return;
+    setPart(shownPart);
+    setProfile(shownProfile);
     go(place.path, "instead");
-  }, [isAsked, go, place.path]);
+  }, [shownPart, shownProfile, go, place.path]);
   const opening = useMemo<Opening>(() => {
     const failed = (error: unknown) => tell(whyOf(error));
     return {
-      settings: (at = "look") => setPart(at),
+      settings: (at = "look", atProfile) => {
+        setProfile(atProfile);
+        setPart(at);
+      },
       invite: () => {
         setPart(undefined);
+        setProfile(undefined);
         setInviting(true);
       },
       tab: onTab,
@@ -60,7 +70,15 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
     <OpeningContext value={opening}>
       {children}
       {isInviting && settings && <settings.Invite onClose={() => setInviting(false)} />}
-      {part && settings && <settings.Settings at={part} onChoose={setPart} onClose={() => setPart(undefined)} />}
+      {part && settings && (
+        <settings.Settings
+          at={part}
+          profile={profile}
+          onProfile={setProfile}
+          onChoose={(next) => { setProfile(undefined); setPart(next); }}
+          onClose={() => { setProfile(undefined); setPart(undefined); }}
+        />
+      )}
     </OpeningContext>
   );
 }

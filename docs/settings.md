@@ -1,6 +1,6 @@
 # Settings and plugins
 
-Press the wheel at the foot of the side list. One window has two parts: **You**, and **Space**. Command or Control and a comma opens it too.
+Press the wheel at the foot of the side list. One window has three parts: **You**, **Space** and **Access**. Command or Control and a comma opens it too.
 
 ![The settings, open at Your computers](pictures/settings.png)
 
@@ -49,6 +49,14 @@ A plugin brings something in that your team uses already, such as the numbers of
 - **What happened** has each act of people and agents.
 - **Logins and keys** has everything that can come in, and with what. **End it** ends one, at once and for good.
 
+## Access
+
+Three pages hold what agents may use and what keys Factkeep keeps. Only someone who **looks after it** changes them; other people can read the lists, without secret values, and an agent cannot read them at all.
+
+- **Vault:** model providers (DeepSeek, Anthropic, OpenAI, OpenRouter, or another compatible address), services (GitHub, Stripe, Slack, Notion, Postgres), general secrets and plain values. A secret is saved sealed and never shown again. Each entry says which profiles use it, and one that is still in use cannot be removed. Where the vault lives: on a Mac desktop its master key is in the login Keychain; on a server it is a key file outside the backup. [Agents that run by themselves](agents-that-run.md#a-profile-instead-of-a-key-on-the-computer) shows how a profile uses them.
+- **Models:** the provider connections and the routes. A route has one door (Anthropic or OpenAI) and one to eight models from providers that speak it; a call tries them in order and falls back when one fails or reaches its limit. Adding a provider to a route that profiles use needs a new yes. The page shows today's tokens and calls per route and profile.
+- **Profiles:** a profile has one model route, the services, secrets and values that an agent gets (in its environment or only to its tools), and the hosts it may reach. **Default** is for every agent without its own profile; any other profile cannot be removed while an agent uses it. A profile's page has **Open Claude Code** or **Open Codex**, which copies `factkeep launch <profile> -- claude` (or `-- codex`): the program then runs in a window outside the wall with the profile's environment, and its provider key never leaves Factkeep.
+
 ## What can go wrong
 
 - **"No computer waits with this code for this space: look for a wrong letter. A code works once and for 10 minutes."** Type it again, or let your agent log in anew.
@@ -58,4 +66,7 @@ A plugin brings something in that your team uses already, such as the numbers of
 - **"This login has ended already."** Somebody ended it before you. Look at the list again.
 - **"Something that you typed is not saved, here or in another tab. It is lost when you sign out."** Go back and look for the page with the note above its text.
 - **"This server cannot do that yet."** The app is newer than the server. Ask whoever runs it to [update it](server.md).
+- **A vault page says that its key is missing or cannot be read.** On a Mac, unlock the login Keychain. On a server, point `FACTKEEP_VAULT_KEY_FILE` at the key file that made the vault. Without its master key the vault refuses to read or change; the rest of the server keeps working.
+- **A vault entry, route or profile cannot be removed or changed.** The message names the profiles or agents that still use it, or says that somebody changed it first. Look at the list again.
+- **A route change asks for a yes.** Adding a provider to a route that profiles use needs it, because calls may then go to that provider. Say yes to save the change.
 - **You ended your own last login.** Sign in with your key. If that is gone too, whoever runs the server [makes a new one](server.md#keys).

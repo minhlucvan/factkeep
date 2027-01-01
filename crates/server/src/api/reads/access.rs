@@ -1,0 +1,56 @@
+//! The reads of Access: the vault, the models, the profiles and the launch preview.
+
+use std::sync::Arc;
+
+use axum::Extension;
+use axum::extract::{RawQuery, State};
+
+use super::asked::asked;
+use crate::Server;
+use crate::access::{self, LaunchAsk, LaunchPreview, ModelsView, ProfilesView, VaultView};
+use crate::caller::Caller;
+use crate::routes::{Answered, Json, Nothing};
+
+/// GET /v1/vault.
+pub(crate) async fn vault(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    RawQuery(query): RawQuery,
+) -> Answered<VaultView> {
+    let Nothing {} = asked(query.as_deref().unwrap_or_default())?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| access::vault_view(&own, caller)).await?))
+}
+
+/// GET /v1/models.
+pub(crate) async fn models(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    RawQuery(query): RawQuery,
+) -> Answered<ModelsView> {
+    let Nothing {} = asked(query.as_deref().unwrap_or_default())?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| access::models_view(&own, caller)).await?))
+}
+
+/// GET /v1/profiles.
+pub(crate) async fn profiles(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    RawQuery(query): RawQuery,
+) -> Answered<ProfilesView> {
+    let Nothing {} = asked(query.as_deref().unwrap_or_default())?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| access::profiles_view(&own, caller)).await?))
+}
+
+/// GET /v1/launch: the names of the environment and the command, never a value.
+pub(crate) async fn launch(
+    State(server): State<Arc<Server>>,
+    Extension(caller): Extension<Caller>,
+    RawQuery(query): RawQuery,
+) -> Answered<LaunchPreview> {
+    let ask: LaunchAsk = asked(query.as_deref().unwrap_or_default())?;
+    let own = Arc::clone(&server);
+    Ok(Json(caller.run(&server, move |caller| access::launch_preview(&own, caller, &ask)).await?))
+}

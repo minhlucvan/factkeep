@@ -18,6 +18,7 @@ use serde_json::json;
 
 use super::agent::counted_as;
 use super::harness::{Harnessed, box_of, uses};
+use super::profile;
 use super::rules::{self, Rules, SetUp, key_here};
 use super::wall;
 use crate::problem::Problem;
@@ -97,10 +98,21 @@ pub fn run(
     let bundles = bundles(&office, agent, brought)?;
     say(&format!("{} is in.\n", computer.map_or_else(|| "This Mac".into(), visible)));
 
+    // A profile with a route asks no key. Without one, and on a server that has no such profile, the older path stays.
+    let profile_run = profile::resolve(&me.store, agent, &settings::new_instance("setup"))
+        .ok()
+        .filter(|run| run.model.door.eq_ignore_ascii_case("anthropic"));
     let window = format!("{name} can work in a window of your own: the app shows how.\n");
-    say(&format!(
-        "\nThe pages that {name} reads are sent to DeepSeek and worked on there.\nIs that all right for this space? "
-    ));
+    match &profile_run {
+        Some(run) => say(&format!(
+            "\nThe pages that {name} reads are sent to the models of the route `{}` (first `{}`) and worked on there.\n\
+             Is that all right for this space? ",
+            run.route, run.model.model
+        )),
+        None => say(&format!(
+            "\nThe pages that {name} reads are sent to DeepSeek and worked on there.\nIs that all right for this space? "
+        )),
+    }
     if !is_yes()? {
         return Ok(ended("refused", format!("\nNothing was downloaded or set up on this Mac.\n{window}")));
     }
@@ -124,48 +136,52 @@ pub fn run(
     }
     say("The harness is here.\n");
 
-    let key = match key_here(old.as_ref(), &bundles[0].0, KEY) {
-        Some(key) => {
-            say("\nYour key of DeepSeek is here already.\n");
-            key
-        }
-        None => {
-            say("\nYour key of DeepSeek. It stays on this Mac, and nobody sees it here: ");
-            let key = hidden()?;
-            if key.is_empty() {
-                say("nothing typed\n");
-                return Ok(ended(
-                    "no_key",
-                    format!(
-                        "\nWithout a key {name} cannot work by itself. Nothing was sent to DeepSeek.\nWhen you have one, \
-                         run this again. It goes on from here.\nUntil then {window}"
-                    ),
-                ));
+    let key = match &profile_run {
+        Some(_) => None,
+        None => Some(match key_here(old.as_ref(), &bundles[0].0, KEY) {
+            Some(key) => {
+                say("\nYour key of DeepSeek is here already.\n");
+                key
             }
-            if key.chars().any(|letter| letter.is_whitespace() || letter.is_control()) {
-                return Err(failed(
-                    "that is no key, because it has a space in it: copy it again, and run this again",
-                ));
+            None => {
+                say("\nYour key of DeepSeek. It stays on this Mac, and nobody sees it here: ");
+                let key = hidden()?;
+                if key.is_empty() {
+                    say("nothing typed\n");
+                    return Ok(ended(
+                        "no_key",
+                        format!(
+                            "\nWithout a key {name} cannot work by itself. Nothing was sent to DeepSeek.\nWhen you have one, \
+                             run this again. It goes on from here.\nUntil then {window}"
+                        ),
+                    ));
+                }
+                if key.chars().any(|letter| letter.is_whitespace() || letter.is_control()) {
+                    return Err(failed(
+                        "that is no key, because it has a space in it: copy it again, and run this again",
+                    ));
+                }
+                say("it is there\n");
+                key
             }
-            say("it is there\n");
-            key
-        }
+        }),
     };
-    let limit = limit(name)?;
+    let limit = limit(name, profile_run.is_none())?;
 
     // An agent gets its login only after a person said yes to its handbook. The server sees to that.
     login::agent(agent, None, Some(&address), None, &desktop.here, author, false)?;
     let folders = [harness, programs.node.clone()];
+    let key = key.as_deref();
     let rules = rules::set_up(
         file,
         &me,
         &SetUp {
             agent,
             bundles: &bundles,
-            key: (KEY, &key),
+            key: key.map(|key| (KEY, key)),
             programs: &folders,
-            model: MODEL,
-            model_at: MODEL_AT,
+            model: key.map(|_| MODEL),
+            model_at: key.map(|_| MODEL_AT),
             tokens_per_day: limit,
         },
     )?;
@@ -174,10 +190,21 @@ pub fn run(
     say("All walls hold.\n");
     let runner = runs_as(rules.agents.keys(), agent);
     let started = start(&programs.launchctl, &address, &runner, file)?;
+    let used = match &profile_run {
+        Some(run) => {
+            format!("\n{name} works with the profile `{}` and the route `{}`.\n", run.profile, run.route)
+        }
+        None => String::new(),
+    };
     let text = format!(
-        "\nThis Mac is ready. Say yes to {name} in the app.\nIt works as long as this Mac is on.\n\n{started}\n"
+        "\nThis Mac is ready. Say yes to {name} in the app.\nIt works as long as this Mac is on.\n{used}\n{started}\n"
     );
-    Ok(Said::new(text, json!({"agent": agent, "ready": true, "tokens_per_day": limit})))
+    let mut answer = json!({"agent": agent, "ready": true, "tokens_per_day": limit});
+    if let Some(run) = &profile_run {
+        answer["profile"] = json!(run.profile);
+        answer["route"] = json!(run.route);
+    }
+    Ok(Said::new(text, answer))
 }
 
 fn ended(why: &str, text: String) -> Said {
@@ -251,14 +278,23 @@ fn hidden() -> Result<String, Problem> {
     Err(failed("a key is asked for only on a Mac"))
 }
 
-fn limit(name: &str) -> Result<u64, Problem> {
-    say(&format!(
-        "\nHow many tokens may {name} use in a day?\n{} cost at most {} at the prices of {PRICES_OF}. In our trial, one \
-         round\nthrough 226 pages used 1 million, for about 2 cents.\nPress Enter for {}, or type another number: ",
-        in_words(A_DAY),
-        cost(A_DAY),
-        in_words(A_DAY)
-    ));
+fn limit(name: &str, with_cost: bool) -> Result<u64, Problem> {
+    if with_cost {
+        say(&format!(
+            "\nHow many tokens may {name} use in a day?\n{} cost at most {} at the prices of {PRICES_OF}. In our trial, \
+             one round\nthrough 226 pages used 1 million, for about 2 cents.\nPress Enter for {}, or type another number: ",
+            in_words(A_DAY),
+            cost(A_DAY),
+            in_words(A_DAY)
+        ));
+    } else {
+        // Prices belong to the pricing table, which this pass has not built, and a route may have several providers.
+        say(&format!(
+            "\nHow many tokens may {name} use in a day?\nIn our trial, one round\nthrough 226 pages used 1 million tokens.\n\
+             Press Enter for {}, or type another number: ",
+            in_words(A_DAY)
+        ));
+    }
     loop {
         let typed = line()?.unwrap_or_default();
         if typed.is_empty() {
@@ -266,7 +302,11 @@ fn limit(name: &str) -> Result<u64, Problem> {
             return Ok(A_DAY);
         }
         if let Some(limit) = number(&typed) {
-            say(&format!("{} cost at most {}.\n", in_words(limit), cost(limit)));
+            if with_cost {
+                say(&format!("{} cost at most {}.\n", in_words(limit), cost(limit)));
+            } else {
+                say(&format!("{}\n", in_words(limit)));
+            }
             return Ok(limit);
         }
         say("Type a number, such as 2 million or 800000: ");

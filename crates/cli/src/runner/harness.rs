@@ -17,7 +17,7 @@ use serde_json::Value;
 use super::rules::{self, Rules, Start};
 use super::wall::{self, Limits, Place, clear};
 use super::walls::{self, Wall};
-use super::{proxy, shift};
+use super::{profile, proxy, shift};
 use crate::problem::Problem;
 use crate::settings::{self, Agents};
 use crate::team::Office;
@@ -30,6 +30,8 @@ pub struct Harnessed {
     pub run: Vec<String>,
     /// Its own settings, as the bundle has them.
     pub env: BTreeMap<String, String>,
+    /// Grants of its profile that the agent may read in its environment, by name. Empty for an older file.
+    pub environment: BTreeMap<String, String>,
     /// The approved file with the exact version of the harness, and where the same one must lie on this computer.
     lock: (String, PathBuf),
     /// What stays of its home folder.
@@ -39,7 +41,8 @@ pub struct Harnessed {
     pub disk: u64,
     /// So many bytes must be free on the disk before it starts.
     free: u64,
-    pub model: String,
+    /// The model that the harness is told to use. `None` when the profile's route chooses it at the router.
+    pub model: Option<String>,
     /// So long may it work on one task or one message.
     pub longest: Duration,
     /// Holds the key and the login, so it is written nowhere.
@@ -70,8 +73,9 @@ pub fn uses(start: &Start, folder: &Path) -> Option<Uses> {
 fn missing(agent: &Key, file: &Path, what: &str) -> String {
     format!(
         "`[agents.\"{agent}\"]` in {} has no `{what}`. An agent with a harness needs:\n  harness = \"plugins/dsh\"\n  \
-         programs = [\"/the/folder/of/dsh\", \"/the/folder/of/node\"]\n  model = \"deepseek-flash\"\n  model_at = \
-         \"https://api.deepseek.com/anthropic\"\n  key = \"DEEPSEEK_KEY\"\n  tokens_per_day = 5_000_000",
+         programs = [\"/the/folder/of/dsh\", \"/the/folder/of/node\"]\n  tokens_per_day = 5_000_000\n\
+         Its model, key, settings and hosts come from its profile in Factkeep. An older file may name `model`, \
+         `model_at` and `key` together instead.",
         file.display()
     )
 }
@@ -137,25 +141,65 @@ impl Harnessed {
             return Ok(Err(format!("these files of `{bundle}` may not run on this computer")));
         };
         let Start { programs, model, model_at, key, tokens_per_day, .. } = start;
-        let (Some(first), Some(model), Some(model_at), Some(key), Some(limit)) =
-            (programs.first(), model, model_at, key, tokens_per_day)
-        else {
-            let all = [
-                ("programs", programs.is_empty()),
-                ("model", model.is_none()),
-                ("model_at", model_at.is_none()),
-                ("key", key.is_none()),
-                ("tokens_per_day", tokens_per_day.is_none()),
-            ];
-            let first = all.iter().find(|(_, is_missing)| *is_missing).map_or("programs", |(what, _)| what);
-            return Ok(Err(missing(name, file, first)));
+        let (Some(first), Some(limit)) = (programs.first(), tokens_per_day) else {
+            let what = if programs.is_empty() { "programs" } else { "tokens_per_day" };
+            return Ok(Err(missing(name, file, what)));
         };
-        let Some(model_key) = allowed.env.get(key).filter(|key| !key.is_empty()) else {
-            return Ok(Err(format!(
-                "the key of the model is missing: write `env = {{ {key} = \"...\" }}` under `[bundles.\"{bundle}\"]` \
-                 in {}",
-                file.display()
-            )));
+        // An older file names model, model_at and key together. Without them, the agent's profile gives all of it.
+        let is_legacy = model.is_some();
+        let (acp_model, model_at, model_name, model_key, hosts, via_router, environment) = if is_legacy {
+            let (Some(model), Some(model_at), Some(key)) = (model, model_at, key) else {
+                return Ok(Err(missing(name, file, "model")));
+            };
+            let Some(given) = allowed.env.get(key).filter(|key| !key.is_empty()) else {
+                return Ok(Err(format!(
+                    "the key of the model is missing: write `env = {{ {key} = \"...\" }}` under `[bundles.\"{bundle}\"]` \
+                     in {}",
+                    file.display()
+                )));
+            };
+            (
+                Some(model.clone()),
+                model_at.clone(),
+                model.clone(),
+                given.clone(),
+                start.hosts.clone(),
+                false,
+                BTreeMap::new(),
+            )
+        } else {
+            let run = match profile::resolve(&from.store, name, &from.instance) {
+                Ok(run) => run,
+                Err(problem) if problem.code == "network" => return Err(problem),
+                Err(problem) => return Ok(Err(problem.message)),
+            };
+            if !run.model.door.eq_ignore_ascii_case("anthropic") {
+                return Ok(Err(format!(
+                    "the profile gives `{name}` the route `{}` with the {} door, and this harness speaks Anthropic: \
+                     choose a profile with an Anthropic route, or change the route in Factkeep",
+                    run.route, run.model.door
+                )));
+            }
+            if let Some(problem) = profile::grants_problem(&run.environment, &run.tools) {
+                return Ok(Err(format!("the profile `{}` cannot be used: {problem}", run.profile)));
+            }
+            let host = host_of(&run.model.base_url).unwrap_or_default();
+            if may_reach(host, 443, &run.hosts) {
+                return Ok(Err(format!(
+                    "the profile `{}` names `{host}` in its hosts, and that is where its model is: take it out. The \
+                     agent reaches its model without it, and could use more than `tokens_per_day` with it",
+                    run.profile
+                )));
+            }
+            (
+                None,
+                run.model.base_url.clone(),
+                run.model.model.clone(),
+                run.model.key.clone(),
+                run.hosts.clone(),
+                run.model.via_router,
+                run.environment.clone(),
+            )
         };
         if let Some(why) = is_open_to_others(file) {
             return Ok(Err(why));
@@ -177,40 +221,46 @@ impl Harnessed {
             Ok(programs) => programs,
             Err(why) => return Ok(Err(why)),
         };
-        // The proxy counts only what goes to the model through its own door.
-        let host = host_of(model_at).unwrap_or_default();
-        if may_reach(host, 443, &start.hosts) {
-            return Ok(Err(format!(
-                "`hosts` of `[agents.\"{name}\"]` in {} names `{host}`, where its model is: take it out. The agent reaches \
-                 its model without it, and could use more than `tokens_per_day` with it",
-                file.display()
-            )));
+        // The proxy counts only what goes to the model through its own door. A profile's hosts were checked by the
+        // server, and the profile above cannot name the host of its model.
+        if is_legacy {
+            let host = host_of(&model_at).unwrap_or_default();
+            if may_reach(host, 443, &hosts) {
+                return Ok(Err(format!(
+                    "`hosts` of `[agents.\"{name}\"]` in {} names `{host}`, where its model is: take it out. The agent \
+                     reaches its model without it, and could use more than `tokens_per_day` with it",
+                    file.display()
+                )));
+            }
         }
         let (label, folder) = box_of(name, counted)?;
         let Some(seen) = uses(start, &folder) else { return Ok(Err(missing(name, file, "tokens_per_day"))) };
+        let seen = Uses { hosts: hosts.clone(), ..seen };
         Ok(Ok(Self {
             seen,
             from: (bundle.clone(), version),
             place: Place { agent: label, folder, programs },
             run: harness.run,
             env: harness.env,
+            environment,
             lock,
             keeps: harness.keeps,
             limits: Limits { memory_mb: start.memory_mb, processes: start.processes },
             disk: start.disk_mb.saturating_mul(1024 * 1024),
             free: start.free_mb.saturating_mul(1024 * 1024),
-            model: model.clone(),
+            model: acp_model,
             longest: Duration::from_secs_f64(start.hours * 3600.0),
             plan: proxy::Plan {
                 // These three are new at each start.
                 place: PathBuf::new(),
                 secret: String::new(),
                 beside: PathBuf::new(),
-                hosts: start.hosts.clone(),
+                hosts: hosts.clone(),
                 is_near: model_at.starts_with("http://"),
                 model: model_at.clone(),
-                model_name: model.clone(),
-                model_key: model_key.clone(),
+                model_name,
+                model_key,
+                via_router,
                 facts: from.store.clone(),
                 login,
                 instance: from.instance.clone(),

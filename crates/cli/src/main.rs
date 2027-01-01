@@ -5,6 +5,7 @@ mod args;
 mod edge;
 mod folder;
 mod hook;
+mod launch;
 mod locate;
 mod login;
 mod page;

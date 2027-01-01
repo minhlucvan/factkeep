@@ -53,6 +53,8 @@ pub(crate) struct Workspace {
     pub(crate) turns: Turns,
     /// Where the searches of its agents wait.
     pub(crate) line: Line,
+    /// The routes, profiles, grants and use of Access. Its file is made when Access first reads it.
+    pub(crate) settings: crate::access::Settings,
 }
 
 impl Workspace {
@@ -146,6 +148,7 @@ impl Workspace {
         let index =
             Follower::start(bell, path.to_owned(), Arc::clone(&store), words_in(Arc::clone(&team)), say)
                 .map_err(|error| Error::Address(format!("the index of a space cannot start: {error}")))?;
+        let settings = crate::access::settings_in(path, clock.clone());
         Ok(Self {
             store: Arc::new(ReadOnly(store)),
             files,
@@ -157,6 +160,7 @@ impl Workspace {
             feed: Feed::new(CommitId(last)),
             turns: Turns::default(),
             line: Line::default(),
+            settings,
         })
     }
 }

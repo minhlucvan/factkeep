@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { Tile } from "../../design/tile.tsx";
 import { lookOf, lookOfAgent } from "../looks.ts";
-import { sent } from "./face.tsx";
+import { propertiesOf, sent } from "./face.tsx";
 
 const agent = "agents/keeper";
 const dsh = { runs: "plugins/dsh" };
@@ -39,4 +39,20 @@ test("a colour alone keeps the program in sight, and no page gets the mark of on
 test("a page in the space of an agent looks like a page, and only the agent like an agent", () => {
   expect(lookOf("agents/keeper", null).sign).toBe("agent");
   expect(lookOf("agents/keeper/notes", { icon: undefined } as never).sign).not.toBe("agent");
+});
+
+// Scenario: agent-profiles: The agent page shows its profile
+test("an agent's properties name its profile and its route, and the Settings tab leaves that row to the way that changes it", () => {
+  const seat = { place: "writes" as const, window: true, tools: {} };
+  const props = propertiesOf(
+    { seat, program: "claude-code", profile: "coder", profile_name: "Coder" },
+    { name: "Coder", route: { key: "smart", name: "Smart", door: "anthropic", models: [], profiles: [] } },
+  );
+  const row = props.find((one) => one.id === "profile");
+  expect(row).toBeDefined();
+  const html = renderToStaticMarkup(<span>{row?.value}</span>);
+  expect(html).toContain("Coder");
+  expect(html).toContain("Smart");
+  expect(propertiesOf({ seat, profile: "coder", profile_name: "Coder" }, null).some((one) => one.id === "profile")).toBe(false);
+  expect(propertiesOf({ seat, profile: "coder", profile_name: "Coder" }).find((one) => one.id === "profile")).toBeDefined();
 });

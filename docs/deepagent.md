@@ -14,7 +14,7 @@ It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS 
 
 - **A Mac that stays on.** On Linux and Windows no such agent starts, and the runner says so.
 - **Three programs on it:** Factkeep, Node, and the DeepSeek Harness. The harness comes from npm into a folder of its own, in exactly the versions that a person approved.
-- **A key of DeepSeek.** Each piece of work costs money there.
+- **A key of the model provider.** Each piece of work costs money there. It is a key of DeepSeek, unless a profile routes admin to another provider.
 - **Two people, or one who is both:** one who may say yes in the space, and one who can type commands on that Mac.
 - **A decision: DeepSeek may read what this agent reads.** Every page that it opens goes to the model of DeepSeek. If a page must not leave your company, do not use DeepAgent in that space.
 
@@ -23,16 +23,16 @@ It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS 
 ### admin, in three steps
 
 1. Open **Set up admin**. A new space has the button in its first step, on **All pages**. The page shows one command. Paste it into Terminal on the Mac that stays on, and type the code that it shows into the page.
-2. Answer in Terminal. It asks four things:
-   - whether the pages of this space may go to DeepSeek,
+2. Answer in Terminal. It asks three or four things:
+   - whether the pages of this space may go to the model of admin's route (DeepSeek, unless you chose another),
    - whether it may download the DeepSeek Harness, 740 MB from npm, in exactly the versions that Factkeep names,
-   - for your key of DeepSeek, which nobody sees there and which stays on that Mac,
+   - for a key of that provider, which nobody sees there and which stays on that Mac. When a profile with a saved key and a model route already answers for admin (Settings → **Access**), it asks no key and writes none on that Mac,
    - how many tokens admin may use in a day.
 
    Then it tries the walls. That costs nothing. If a wall is open, it stops there.
 3. Go back to the page, read what admin does and what it may use, and press **Yes, start admin**. This one yes is for its handbook, for its round each morning and for the program that runs it.
 
-admin then looks through the space at once, and after that each morning at 06:00 UTC. A no to one of the first two questions ends the setup. Without a key, nothing goes to DeepSeek either, and the same command goes on from there later.
+admin then looks through the space at once, and after that each morning at 06:00 UTC. A no to one of the first two questions ends the setup. Without a key, nothing goes to the model either, and the same command goes on from there later.
 
 **It starts by itself when you log in on that Mac.** Terminal says how to end that.
 
@@ -84,7 +84,7 @@ It stops by itself after five sessions in a row without a result. [Today](today.
 | Files | Its own folder. It can also run and read the programs of macOS, of Homebrew, and those that you named. Your own files are closed to it |
 | Pages | All pages of its space, as [everybody there](people.md#what-each-may-do). It can only propose |
 | Network | Factkeep and its model, through a small program that stands between: its proxy. Others only if somebody names them on its Mac |
-| Keys | None. The key of the model and its login to Factkeep stay with the proxy and the runner. It cannot read the settings of your other programs, the keychain or the clipboard |
+| Keys | None. With a profile, the key of the model is added by Factkeep's router; otherwise the proxy adds it. Its login to Factkeep stays with the proxy and the runner. It cannot read the settings of your other programs, the keychain or the clipboard |
 
 Its page shows these limits below **Rights**. They can only be read there, and are changed on its Mac.
 
@@ -100,7 +100,7 @@ Its page shows these limits below **Rights**. They can only be read there, and a
 
 ## What it costs
 
-DeepSeek takes money for tokens, which are pieces of the words that the model reads and writes. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. A call that fails at DeepSeek before its answer begins uses no tokens of the day. After 100 of them on one day the agent stops until tomorrow. We do not know whether DeepSeek takes money for such calls, so your bill can be higher than the count. If DeepSeek refuses the key, or says that the account has no money left, the agent stops at once, and its page says which of both it was. Put it right, then let the agent go on. In our trial with the real model, one agent reached a limit of 5 million tokens in a little over 5 minutes. It had read about 60 pages one by one and really used about 2.15 million. The rest had been set aside for calls that failed, which counted at that time. Factkeep counts tokens and knows no prices: look at your account at DeepSeek for those.
+The provider of its model takes money for tokens, which are pieces of the words that the model reads and writes: DeepSeek, unless a profile routes the agent to another provider. The page of the agent shows how many it used today, and its limit for the day. A call that no longer fits into the limit is refused before it goes to the model. A call that fails at the provider before its answer begins uses no tokens of the day. After 100 of them on one day the agent stops until tomorrow. We do not know whether the provider takes money for such calls, so your bill can be higher than the count. If the provider refuses the key, or says that the account has no money left, the agent stops at once, and its page says which of both it was. Put it right, then let the agent go on. In our trial with the real model, one agent reached a limit of 5 million tokens in a little over 5 minutes. It had read about 60 pages one by one and really used about 2.15 million. The rest had been set aside for calls that failed, which counted at that time. Factkeep counts tokens and knows no prices: look at your account at the provider for those. Settings → **Access** → **Models** counts today's tokens and calls per route and profile.
 
 ## What was not tried
 

@@ -383,6 +383,25 @@ that decides nothing. An agent needs neither, because the person who is logged i
         #[command(subcommand)]
         order: Option<Order>,
     },
+    /// Open Claude Code or Codex with a profile, in this terminal
+    #[command(after_help = "\
+Example:
+  factkeep launch coder -- claude
+  factkeep launch --show coder -- claude
+  factkeep --json launch --show coder -- claude
+It runs `claude` or `codex` with the profile's model through Factkeep's router and the profile's environment. The
+command carries no secret: the server resolves the profile with this computer's login. The program runs outside
+Factkeep's wall and can read its environment. Only for a person, and only with a server.")]
+    Launch {
+        /// The profile's key, such as coder
+        profile: String,
+        /// Show the environment names and the command, and start nothing
+        #[arg(long)]
+        show: bool,
+        /// The program and its words, after `--`: claude or codex
+        #[arg(last = true, required = true, value_name = "PROGRAM")]
+        program: Vec<String>,
+    },
     /// Copy a scope of a server into Git or SQLite, with its whole history. Run it again for what is new
     #[command(after_help = "\
 Example: factkeep edge --from https://facts.example.com --scope shop --to vault://shop-facts --push

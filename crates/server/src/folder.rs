@@ -95,6 +95,11 @@ impl Folder {
         &self.keys
     }
 
+    /// Where this server's folder is. It is never taken from a request.
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub(crate) fn clock(&self) -> &Clock {
         &self.clock
     }
@@ -120,6 +125,7 @@ impl Folder {
         }
         make_private(&path.join(FILES))?;
         SqliteStore::open(&path.join(FACTS), self.clock.clone())?;
+        crate::access::create_settings(&path, self.clock.clone())?;
         sync(&path)?;
         sync(&self.path.join(WORKSPACES))
     }
@@ -233,11 +239,20 @@ impl Folder {
         // Keys first: a workspace is there before a key to it is.
         make_private(&unfinished.join(WORKSPACES))?;
         copy_database(&self.path.join(KEYS), &unfinished.join(KEYS))?;
+        // The vault of the server, sealed: the master key is never in this folder, so a backup holds no key to it.
+        let vault = self.path.join(crate::access::db::VAULT_FILE);
+        if vault.is_file() {
+            copy_database(&vault, &unfinished.join(crate::access::db::VAULT_FILE))?;
+        }
         for name in self.workspaces()? {
             let (from, to) = (self.workspace(&name), unfinished.join(WORKSPACES).join(&name));
             make_private(&to.join(FILES))?;
             // Facts first: a file is there before a fact names it, and none is ever changed or removed.
             copy_database(&from.join(FACTS), &to.join(FACTS))?;
+            let settings = from.join(crate::access::db::SETTINGS_FILE);
+            if settings.is_file() {
+                copy_database(&settings, &to.join(crate::access::db::SETTINGS_FILE))?;
+            }
             copy_files(&from.join(FILES), &to.join(FILES))?;
             sync(&to)?;
         }

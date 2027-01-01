@@ -11,6 +11,7 @@ repository = "https://github.com/minhlucvan/factkeep"
 readme = "README.md"
 
 [workspace.dependencies]
+aws-lc-rs = "1"
 base64 = "0.23"
 # HTTP. Its own loop for connections has no time limit for slow headers, so `hyper` runs them.
 axum = { version = "0.8", default-features = false, features = ["http1", "matched-path"] }

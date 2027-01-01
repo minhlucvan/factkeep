@@ -588,6 +588,10 @@ fn of_a_harness() -> Value {
         "agent_copies": back["copies"],
         "way_back": back["way"],
         "harness_agents": server.get_once(&ana, "/v1/bundle/agents?bundle=plugins/box").is(200).json(),
+        "vault": server.get_once(&ana, "/v1/vault").is(200).json(),
+        "models": server.get_once(&ana, "/v1/models").is(200).json(),
+        "profiles": server.get_once(&ana, "/v1/profiles").is(200).json(),
+        "launch": server.get_once(&ana, "/v1/launch?profile=default&program=claude").is(200).json(),
         "talk": talk(),
     })
 }

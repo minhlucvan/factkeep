@@ -79,6 +79,8 @@ pub struct Inner<'a> {
     pub run: &'a [String],
     /// Its own settings. `{proxy}` and `{home}` in them stand for those of this session.
     pub env: &'a BTreeMap<String, String>,
+    /// The grants of its profile for its environment. They are used as they are, never as a pattern.
+    pub values: &'a BTreeMap<String, String>,
 }
 
 /// An agent behind its wall, and its proxy. All of it is gone when this is.
@@ -541,6 +543,9 @@ fn walled(
     command.env_clear();
     for (name, value) in inner.env {
         command.env(name, value.replace("{proxy}", &door).replace("{home}", &here(&home)));
+    }
+    for (name, value) in inner.values {
+        command.env(name, value);
     }
     for name in ["http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
         command.env(name, &through);

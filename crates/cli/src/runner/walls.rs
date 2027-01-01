@@ -81,7 +81,12 @@ pub fn check(place: &Place, plan: &proxy::Plan) -> Result<Vec<Wall>, String> {
     let run = [own.display().to_string(), "runner".into(), "probe".into()];
     let mut plan = plan.clone();
     plan.hosts.extend(NEAR.map(String::from));
-    let mut walled = Walled::start(place, &plan, &Inner { run: &run, env: &Default::default() }, Some(&own))?;
+    let mut walled = Walled::start(
+        place,
+        &plan,
+        &Inner { run: &run, env: &Default::default(), values: &Default::default() },
+        Some(&own),
+    )?;
     let mut watch = walled.watch();
     // It keeps its input open, so that what it left behind can be looked for while it still runs.
     let mut into = walled.agent.stdin.take().ok_or("the walls cannot be tried: the probe reads nothing")?;

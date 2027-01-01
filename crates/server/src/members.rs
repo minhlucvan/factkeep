@@ -68,10 +68,18 @@ pub(crate) fn agents_of(server: &Server, caller: &Caller) -> Result<AgentList, R
     let heard = Heard::of(server, caller)?;
     let names: Vec<Key> = all.iter().map(|line| line.agent.clone()).collect();
     let frames = faces::of_agents(caller, &names)?;
+    let profiles = crate::access::profiles_of(&caller.workspace.settings);
     let told = |(line, frame): (AgentLine, Frame)| {
         // What its folder names runs it, whatever somebody said before.
         let program = frame.program.filter(|_| line.seat.runs.is_none());
-        AgentLine { look: frame.look, program, ..heard.line(line) }
+        let (profile, profile_name) = profiles.of(line.agent.as_str());
+        AgentLine {
+            look: frame.look,
+            program,
+            profile: Some(profile),
+            profile_name: Some(profile_name),
+            ..heard.line(line)
+        }
     };
     Ok(AgentList { agents: all.into_iter().zip(frames).map(told).collect() })
 }

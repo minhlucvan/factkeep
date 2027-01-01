@@ -13,6 +13,7 @@ use tempfile::TempDir;
 use super::bundles::PYTHON;
 use super::client::{contains, everything};
 use super::commands::{Someone, err, text};
+use super::launch::{PROVIDER_KEY, seed_profile};
 use super::spaces::Space;
 use super::starting::{begun, give};
 
@@ -88,9 +89,21 @@ impl Mac {
 
     /// Runs the setup in a terminal with these answers, and gives its code and what it showed.
     fn answers(&self, answers: &[(&str, &str)]) -> (i64, String) {
+        self.answers_with(&[], answers)
+    }
+
+    /// The same with more words after the address, such as `--json`.
+    fn answers_with(&self, extra: &[&str], answers: &[(&str, &str)]) -> (i64, String) {
         let program = env!("CARGO_BIN_EXE_factkeep");
-        let told =
-            json!({"run": [program, "runner", "setup", "agents/admin", self.address()], "answers": answers});
+        let mut run = vec![
+            program.to_owned(),
+            "runner".to_owned(),
+            "setup".to_owned(),
+            "agents/admin".to_owned(),
+            self.address(),
+        ];
+        run.extend(extra.iter().map(|word| (*word).to_owned()));
+        let told = json!({"run": run, "answers": answers});
         let mut command = self.someone.command(&self.someone.work, &[]);
         let env: Vec<_> =
             command.get_envs().map(|(name, value)| (name.to_owned(), value.map(ToOwned::to_owned))).collect();
@@ -135,6 +148,7 @@ impl Mac {
 /// Scenario: built-in-agents: The first setup
 /// Scenario: built-in-agents: Where the key is
 /// Scenario: built-in-agents: The Mac starts again
+/// Scenario: agent-profiles: Setup keeps the legacy path without one
 #[test]
 fn four_answers_make_a_mac_ready() {
     let mac = Mac::new("");
@@ -188,6 +202,73 @@ fn four_answers_make_a_mac_ready() {
     assert_eq!((&how["uses"]["tokens_per_day"], &how["runs"]), (&json!(5_000_000), &json!(false)), "{how}");
 }
 
+/// Scenario: agent-profiles: Setup asks no key with a profile
+#[test]
+fn three_answers_with_a_profile_ask_no_key() {
+    let mac = Mac::new("");
+    let seeded = seed_profile(&mac.space, "agents/admin", "anthropic");
+    let (code, shown) = mac.answers_with(
+        &["--json"],
+        &[
+            ("sent to the models of the route", "yes"),
+            ("Download it?", "yes"),
+            ("How many tokens may admin use in a day?", ""),
+        ],
+    );
+    assert_eq!(code, 0, "{shown}");
+    for part in [
+        seeded.profile.as_str(),
+        seeded.route.as_str(),
+        "sent to the models of the route",
+        "Trying the walls",
+        "All walls hold",
+    ] {
+        assert!(shown.contains(part), "no `{part}`: {shown}");
+    }
+    assert!(!shown.contains("Your key of DeepSeek"), "the key was asked: {shown}");
+    assert!(!shown.contains("fkp_"), "a profile token reached the terminal: {shown}");
+    let profile_json = format!("\"profile\":\"{}\"", seeded.profile);
+    let route_json = format!("\"route\":\"{}\"", seeded.route);
+    assert!(shown.contains(&profile_json), "--json has no profile: {shown}");
+    assert!(shown.contains(&route_json), "--json has no route: {shown}");
+    assert!(shown.contains("\"ready\":true") && shown.contains("\"tokens_per_day\":5000000"));
+    // The same command without --json says in words what the Mac now uses.
+    let (code, shown) = mac.answers(&[
+        ("sent to the models of the route", "yes"),
+        ("How many tokens may admin use in a day?", ""),
+    ]);
+    assert_eq!(code, 0, "{shown}");
+    for part in [
+        seeded.profile.as_str(),
+        seeded.route.as_str(),
+        "works with the profile",
+        "Say yes to admin in the app",
+    ] {
+        assert!(shown.contains(part), "no `{part}`: {shown}");
+    }
+    assert!(!shown.contains("Your key of DeepSeek"), "the key was asked: {shown}");
+    let settings = fs::read_to_string(mac.settings()).unwrap();
+    for gone in ["DEEPSEEK_KEY", "model =", "model_at", "key =", "env ="] {
+        assert!(!settings.contains(gone), "`{gone}` stayed in runner.toml: {settings}");
+    }
+    for kept in
+        ["sha256", "harness = \"plugins/dsh\"", "tokens_per_day = 5000000", "takes = \"every task for it\""]
+    {
+        assert!(settings.contains(kept), "`{kept}` is missing: {settings}");
+    }
+    assert_eq!(fs::metadata(mac.settings()).unwrap().permissions().mode() & 0o077, 0);
+    // No provider key is in any file of this Mac, of the tools or of the server folder.
+    for (file, bytes) in
+        [everything(&mac.someone.home), everything(mac.space.temp.path()), everything(mac.tools.path())]
+            .concat()
+    {
+        assert!(!contains(&bytes, PROVIDER_KEY), "{}", file.display());
+    }
+    assert!(!shown.contains(PROVIDER_KEY));
+    let path = "/v1/agent/setup?agent=agents/admin";
+    let how = mac.space.server.with(&mac.space.key, "GET", path, b"").is(200).json();
+    assert_eq!((&how["uses"]["tokens_per_day"], &how["runs"]), (&json!(5_000_000), &json!(false)), "{how}");
+}
 /// Scenario: built-in-agents: The default
 /// Scenario: built-in-agents: Without a yes
 #[test]

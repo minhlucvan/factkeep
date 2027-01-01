@@ -388,7 +388,7 @@ impl Shift<'_> {
         let calls = self.boxed.place.state().join(proxy::CALLS);
         let before = fs::metadata(&calls).map_or(0, |calls| calls.len());
 
-        let inner = Inner { run: &self.boxed.run, env: &self.boxed.env };
+        let inner = Inner { run: &self.boxed.run, env: &self.boxed.env, values: &self.boxed.environment };
         let log = self.new_log()?;
         let found = Mutex::new(Found { heard: Some(Instant::now()), ..Found::default() });
         if let Work::Task(claimed) = work {
@@ -671,10 +671,14 @@ impl Shift<'_> {
             }
             (id, new)
         };
-        let value = model_value(&session, &self.boxed.model)
-            .ok_or_else(|| format!("the harness knows no model `{}`", self.boxed.model))?;
-        let set = json!({"sessionId": id, "configId": "model", "value": value});
-        talk.call("session/set_config_option", &set, begin, stop)?;
+        // A profile's route chooses the model at the router, so the harness keeps its own choice there. An older file
+        // names one model for the harness, as before.
+        if let Some(model) = &self.boxed.model {
+            let value = model_value(&session, model)
+                .ok_or_else(|| format!("the harness knows no model `{model}`"))?;
+            let set = json!({"sessionId": id, "configId": "model", "value": value});
+            talk.call("session/set_config_option", &set, begin, stop)?;
+        }
         Ok((id, forgot))
     }
 

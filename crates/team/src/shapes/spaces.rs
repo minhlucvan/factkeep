@@ -214,6 +214,12 @@ pub struct AgentLine {
     /// The program in whose window it works, as a person said it. Only a server says this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program: Option<String>,
+    /// The profile that it gets, as a key. Only a server says this, from its assignment or from Default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// What people call that profile. Only a server says this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_name: Option<String>,
     /// How it stands.
     pub stands: Stands,
     /// The version of the newest decision about that. Nothing if nobody decided yet: then it is in the team.

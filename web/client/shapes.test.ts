@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Accepted, AcceptedWay, Agents, AgentCopies, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FileLooked, FileOpened, FileSaved, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LeftOver, Logins, MadeKey, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe, WayBack } from "./shapes.ts";
+import type { Accepted, AcceptedWay, Agents, AgentCopies, AgentSetup, Assigned, AtWork, Beginning, BundlePages, Called, ChangedCollection, Computer, Favourites, FieldRefused, FieldSet, FileLooked, FileOpened, FileSaved, FollowableList, Followed, Found, Graph, HarnessAgents, Head, Journal, Keys, LaunchPreview, LeftOver, Logins, MadeKey, ModelsView, ProfilesView, VaultView, MandateAsked, MandateChanged, MandateList, MandateStory, Me, Members, Messages, NeedsYes, NewsLine, NewsTold, Offered, Page, PageSaved, PageSteps, PageStepsRead, Places, Reviewed, RoleSet, Rows, RunChanged, RunList, RunStory, SpaceMade, Spaces, StartText, StepsDecided, StepsRead, StoredThere, TaskLine, Task, Tasks, TaskStory, TextFile, Tips, Today, Trash, Tried, Trust, Undone, Versions, WaitsForMe, WayBack } from "./shapes.ts";
 
 // A Rust test reads the part between the two marks as JSON, and compares each with a real answer. TypeScript compares
 // them with the types. So neither can change alone. `fr\u006fm` is written so that `cargo xtask check` does not take it
@@ -134,6 +134,7 @@ const samples = /* samples */ {
     "agents": [
       {
         "agent": "agents/writer", "approved": 1, "heard_at": "2026-02-06T09:00:00Z", "job": "Writes short texts.",
+        "profile": "default", "profile_name": "Default",
         "quiet": false, "seat": { "place": "writes", "tools": {}, "window": true }, "stands": "team"
       }
     ]
@@ -1323,6 +1324,7 @@ const samples = /* samples */ {
   "offered": { "offers": [{ "name": "admin", "about": "Looks after the space", "handbook": "# admin", "writes": true }], "plugins": [{ "key": "plugins/care", "title": "Morning round", "about": "Asks admin", "files": ["plugin.toml"] }] },
   "agent_setup": {
     "agent": "agents/analyst", "version": 1, "approved": 1, "runs": true, "handbook": "# Role", "beside": [], "computer": "laptop",
+    "profile": "default", "profile_name": "Default",
     "uses": { "tokens": 900, "tokens_per_day": 1000, "spent": true, "minutes": 240, "starts_per_day": 50, "memory_mb": 2048, "disk_mb": 10240, "hosts": ["shop.example"] }
   },
   "agent_setup_before": {
@@ -1382,6 +1384,42 @@ const samples = /* samples */ {
     ],
     "total": 2,
     "files_wait": 0
+  },
+  "vault": {
+    "where": "server",
+    "may_manage": false,
+    "entries": [],
+    "recipes": {
+      "providers": [
+        { "key": "deepseek", "name": "DeepSeek", "about": "DeepSeek's models, through its Anthropic-compatible address", "kind": "model", "protocol": "anthropic", "base_url": "https://api.deepseek.com/anthropic", "models": ["deepseek-flash", "deepseek-v4-pro"], "get_at": "https://platform.deepseek.com/api_keys" },
+        { "key": "anthropic", "name": "Anthropic", "about": "Claude models, through the Anthropic Messages door", "kind": "model", "protocol": "anthropic", "base_url": "https://api.anthropic.com", "models": ["claude-sonnet"], "get_at": "https://console.anthropic.com/settings/keys" },
+        { "key": "openai", "name": "OpenAI", "about": "OpenAI's models, through the OpenAI door", "kind": "model", "protocol": "openai", "base_url": "https://api.openai.com/v1", "models": ["gpt-5"], "get_at": "https://platform.openai.com/api-keys" },
+        { "key": "openrouter", "name": "OpenRouter", "about": "Many models behind one OpenAI-compatible address", "kind": "model", "protocol": "openai", "base_url": "https://openrouter.ai/api/v1", "get_at": "https://openrouter.ai/keys" },
+        { "key": "custom", "name": "Another provider", "about": "An address that speaks the Anthropic or OpenAI protocol", "kind": "model" }
+      ],
+      "services": [
+        { "key": "github", "name": "GitHub", "about": "A token for the repositories this profile may use", "kind": "service", "env": "GITHUB_TOKEN", "hosts": ["api.github.com"], "get_at": "https://github.com/settings/tokens" },
+        { "key": "stripe", "name": "Stripe", "about": "A secret key for the payments this profile may use", "kind": "service", "env": "STRIPE_SECRET_KEY", "hosts": ["api.stripe.com"], "get_at": "https://dashboard.stripe.com/apikeys" },
+        { "key": "slack", "name": "Slack", "about": "A bot token for the Slack workspace this profile may use", "kind": "service", "env": "SLACK_BOT_TOKEN", "hosts": ["slack.com"], "get_at": "https://api.slack.com/apps" },
+        { "key": "notion", "name": "Notion", "about": "An integration token for the pages this profile may use", "kind": "service", "env": "NOTION_API_KEY", "hosts": ["api.notion.com"], "get_at": "https://www.notion.so/my-integrations" },
+        { "key": "postgres", "name": "Postgres", "about": "A connection address for a Postgres database", "kind": "service", "env": "DATABASE_URL" }
+      ]
+    }
+  },
+  "models": {
+    "router": "local", "may_manage": false, "routes": [], "providers": [],
+    "usage": { "tokens": 0, "calls": 0, "by_route": [], "by_profile": [] }
+  },
+  "profiles": {
+    "may_manage": false,
+    "profiles": [{ "key": "default", "name": "Default", "about": "", "grants": [], "hosts": [], "agents": [], "is_default": true, "key_ready": false }]
+  },
+  "launch": {
+    "profile": "default", "name": "Default", "program": "claude", "program_name": "Claude Code",
+    "command": "factkeep launch default -- claude",
+    "env": [],
+    "may_open": false,
+    "why": "The command is to be run on this Mac: factkeep launch opens the program there. The profile has no model route yet. A window agent runs outside Factkeep's wall and can read everything in its environment. Provider keys stay in Factkeep; only this profile's grants and a profile key go to the program."
   }
 } /* end */ satisfies {
   graph: Graph;
@@ -1460,6 +1498,10 @@ const samples = /* samples */ {
   file_opened: FileOpened;
   file_saved: FileSaved;
   harness_agents: HarnessAgents;
+  vault: VaultView;
+  models: ModelsView;
+  profiles: ProfilesView;
+  launch: LaunchPreview;
   talk: Messages;
   looked: FileLooked;
   looked_text: FileLooked;

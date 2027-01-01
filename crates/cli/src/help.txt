@@ -5,16 +5,16 @@ Usage: factkeep [OPTIONS] <COMMAND>
 Commands. A key is like team/spend. team/ is all below:
   get      Facts by key, all, or a linked page
     factkeep get team/spend
-  find     By words. Also --scope team/ --status stale --kind derived
+  find     By words. Also --scope, --status, --kind
     factkeep find spend
   check    What needs attention
     factkeep check team/
   explain  What it rests on, and the reverse
     factkeep explain team/pace
-  add      Add a fact
+  add      A fact
     factkeep add team/spend --value 1200 --kind extracted --source may.md --quote 'We spent 1,200'
     factkeep add team/pace --value 60 --kind derived --rests-on team/spend
-  set      Change fields. --saw is the version you read; a new value needs its source again
+  set      Change fields. --saw is the version you read; a new value needs its source
     factkeep set team/spend --saw 1 --value 1240 --source june.md
   apply    All or none, from a file or -
     factkeep apply batch.json
@@ -31,7 +31,7 @@ Commands. A key is like team/spend. team/ is all below:
   edge     Copy a server to Git
   folder   Keep notes in step
   space    Kinds as files
-For a team; each --help has more:
+For a team; --help has more:
   login    https://SERVER
   start    An order for an agent
   inbox    Your tasks. --wait for one
@@ -59,6 +59,7 @@ For a team; each --help has more:
   mandate  Approve ahead
   query    TOOL 'QUESTION'
   runner   Answer for tools
+  launch   Open Claude Code or Codex with a profile
   plugin   test FOLDER
   agent    pull NAME
   hook     For a plugin
@@ -68,14 +69,14 @@ Fields for add/set. Write _ for - in a batch:
   --value, --kind  A new fact needs both. Kinds: observed, extracted, derived, asserted
   --status  proposed (default), supported, stale, disputed, superseded, wrong
   --source, --quote, --rests-on, --text
-  --public, --valid-from, --valid-until, --due  Days: public, true from, until, look again
+  --public, --valid-from, --valid-until, --due  Days: public, from, until, look again
 With `saw`, a batch changes a fact. batch.json:
   [{"key": "team/spend", "saw": 2, "set": {"value": 1260, "source": "july.md"}},
    {"key": "team/rent", "set": {"value": 300, "kind": "asserted"}}]
 
 All commands:
   --json            Print JSON
-  --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER, FACTKEEP_STORE, .factkeep.toml
+  --store ADDRESS   vault://FOLDER, sqlite://FILE, https://SERVER, FACTKEEP_STORE
   --as-of DATE      What it held on a day
   --public-by DATE  What anyone could know
   --help, --version

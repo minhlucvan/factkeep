@@ -17,6 +17,10 @@ pub const WAIT: Duration = Duration::from_secs(60);
 /// programs on a slow computer its answer can come after the 60 s of a plain request.
 pub const TOOL_WAIT: Duration = Duration::from_secs(180);
 
+/// The vault master key that every test server uses: 32 bytes as 64 hex digits. Tests never touch a real Keychain
+/// or key file, because the server reads this first.
+pub const VAULT_KEY: &str = "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20";
+
 pub fn factkeep(args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_factkeep"));
     command.args(args).stdin(Stdio::null());
@@ -27,6 +31,9 @@ pub fn factkeep(args: &[&str]) -> Command {
     for name in ["STORE", "AGENT", "MODEL", "SESSION", "PERSON"] {
         command.env_remove(format!("FACTKEEP_{name}"));
     }
+    // Access seals with this key, and never with the login Keychain or a key file of the person who runs the tests.
+    command.env_remove("FACTKEEP_VAULT_KEY_FILE");
+    command.env("FACTKEEP_VAULT_KEY", VAULT_KEY);
     command
 }
 
