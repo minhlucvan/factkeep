@@ -4,6 +4,8 @@
 
 This is not a promise and not a guide yet. It writes down what the 0.5 program does today, step by step and as a tree, so that the owner can name what to fix. Every step has an id (`S1.3`, `S2.4`…); a comment can be "S1.3: …".
 
+The same path with the screenshots taken on the walk, the notes beside each step and a comment box under every step is in [onboarding-ux.html](onboarding-ux.html) (its screenshots are in `onboarding-ux/`).
+
 **How it was written.** On 1–2 January 2027 I made a fresh `factkeep server new /tmp/fk-walk/team` on a Mac, opened the link it printed in a new Chrome window (dark look), made the space **Larkmoor Seeds** as **Ana Lee**, and walked the first day with the mouse and keyboard. Steps marked **seen** were looked at on that program; steps marked **code** were read from the app, specs and tests in `web/app`, `crates/` and `knowledge/`, and were not walked in this session. The counting of what is "seen" is exact; the labels in the code steps are quoted from the code.
 
 The walk's own rough places are collected at the end, numbered `N1`–`N12`, each next to the step it belongs to; they are my notes, for the owner to keep or throw away.

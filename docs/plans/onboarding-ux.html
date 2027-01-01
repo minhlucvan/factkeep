@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding UX of Factkeep 0.5 — review</title>
+<style>
+:root { --bg:#121216; --panel:#1a1a20; --panel2:#202028; --ink:#ececf1; --soft:#a5a5b2; --line:#2c2c37; --accent:#7db0ff; --green:#7ee2a8; --amber:#ffd479; --pink:#ff9bd0; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; background:#26262f; color:#d9d9e6; padding:1px 5px; border-radius:5px; }
+nav.toc { position:fixed; top:0; left:0; width:300px; height:100vh; overflow-y:auto; padding:22px 16px 90px 22px; background:#0e0e12; border-right:1px solid var(--line); }
+nav.toc .brand { font-weight:700; letter-spacing:.02em; font-size:13px; color:var(--soft); margin-bottom:4px; }
+nav.toc h2 { font-size:17px; margin:0 0 2px; }
+nav.toc .sub { color:var(--soft); font-size:12.5px; margin-bottom:16px; }
+nav.toc a.top { display:block; padding:4px 0; color:var(--ink); font-size:13.5px; }
+nav.toc .tocsec { margin:12px 0 2px; }
+nav.toc h4 { margin:14px 0 4px; font-size:11.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--soft); }
+nav.toc .tsid { display:inline-block; min-width:38px; color:var(--soft); font: 11.5px ui-monospace, Menlo, monospace; }
+nav.toc a { display:block; padding:3px 0; font-size:13px; color:#cfcfdb; }
+nav.toc a:hover { color:#fff; }
+main { margin-left:300px; padding:34px 44px 110px; max-width:1240px; }
+header.hero h1 { font-size:32px; margin:6px 0 8px; letter-spacing:-.01em; }
+header.hero .kicker { text-transform:uppercase; letter-spacing:.1em; font-size:11.5px; color:var(--soft); margin:0; }
+header.hero .lead { color:#c9c9d6; max-width:78ch; }
+.howto { border:1px solid var(--line); background:var(--panel); border-radius:12px; padding:12px 16px; margin:16px 0 8px; max-width:86ch; font-size:13.5px; }
+.howto b { color:#fff; }
+.legend { display:flex; gap:14px; flex-wrap:wrap; align-items:center; color:var(--soft); font-size:12.5px; margin:10px 0 4px; }
+.tag { display:inline-block; font-size:11px; font-weight:600; padding:1px 8px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; }
+.tag.seen { color:#0c2a1b; background:var(--green); border-color:transparent; }
+.tag.code { color:#1b1b22; background:#c8c8d6; border-color:transparent; }
+.tag.partly { color:#332400; background:var(--amber); border-color:transparent; }
+h2.part { font-size:23px; margin:46px 0 4px; letter-spacing:-.01em; border-bottom:1px solid var(--line); padding-bottom:8px; }
+.partlead { color:var(--soft); font-size:13.5px; margin:6px 0 18px; }
+pre.tree { background:#0d0d11; border:1px solid var(--line); border-radius:12px; padding:16px 18px; overflow-x:auto; font: 12.2px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color:#c9d4e4; }
+article.step { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 22px 16px; margin:16px 0; scroll-margin-top:16px; }
+article.step.has-comment { border-color:#3d6d4d; box-shadow:0 0 0 1px #2f5a3d inset; }
+article.step > header { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+article.step h3 { margin:0; font-size:17.5px; }
+.sid { font: 600 12px ui-monospace, Menlo, monospace; color:var(--soft); min-width:40px; }
+article.step .body p { margin:7px 0; color:#d7d7e2; font-size:14px; }
+article.step .body p b { color:#fff; }
+.shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; margin:12px 0 4px; }
+.shots.one { grid-template-columns:minmax(0, 720px); }
+figure { margin:0; background:#0e0e12; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+figure .zoom { display:block; cursor:zoom-in; }
+figure img { display:block; width:100%; height:auto; }
+figcaption { font-size:11.5px; color:var(--soft); padding:6px 9px; }
+.notebox { margin:10px 0 0; border-left:3px solid #5a4a22; background:#1f1c14; color:#f0e4c8; border-radius:0 8px 8px 0; padding:8px 12px; font-size:13px; }
+.notebox b { color:var(--amber); margin-right:4px; }
+.comment { margin-top:12px; }
+.comment label { display:block; font-size:11.5px; color:var(--soft); margin-bottom:4px; }
+.comment label .hint { opacity:.7; font-weight:400; }
+.comment textarea { width:100%; resize:vertical; background:#0f0f14; color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:8px 10px; font:13.5px/1.45 -apple-system, system-ui, sans-serif; min-height:38px; }
+.comment textarea:focus { outline:2px solid #3a5f9e; border-color:transparent; }
+#notes ol { padding-left:22px; } #notes li { margin:9px 0; font-size:13.5px; color:#d7d7e2; max-width:92ch; }
+#notes .at { color:var(--soft); font: 11.5px ui-monospace, Menlo, monospace; }
+#notes .back { font-size:11.5px; }
+.bar { position:fixed; bottom:0; left:0; right:0; z-index:50; display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 18px; background:#0b0b0f; border-top:1px solid var(--line); font-size:13px; }
+.bar .count { color:var(--soft); margin-right:auto; }
+.bar button { background:#24242e; color:#ececf1; border:1px solid var(--line); border-radius:8px; padding:6px 12px; font:13px -apple-system, system-ui, sans-serif; cursor:pointer; }
+.bar button:hover { background:#2e2e3a; }
+.bar button.main { background:#2f5fc4; border-color:transparent; color:#fff; }
+.bar button.ok { background:#2a5c3b; border-color:transparent; color:#d8f5e2; }
+.bar button.danger { color:#ffb3b3; }
+.lightbox { position:fixed; inset:0; background:#000c; display:none; align-items:center; justify-content:center; z-index:80; padding:24px; cursor:zoom-out; }
+.lightbox.open { display:flex; } .lightbox img { max-width:96vw; max-height:92vh; border-radius:10px; box-shadow:0 20px 80px #000; }
+textarea#general { width:100%; min-height:80px; background:#0f0f14; color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:14px/1.5 -apple-system, system-ui, sans-serif; }
+@media (max-width: 980px) { nav.toc { position:static; width:auto; height:auto; border-right:0; border-bottom:1px solid var(--line); } main { margin-left:0; padding:20px 16px 110px; } }
+</style>
+</head>
+<body>
+<nav class="toc">
+  <div class="brand">FACTKEEP 0.5 · REVIEW</div>
+  <h2>The onboarding path</h2>
+  <div class="sub">2 January 2027 · walked in Chrome, dark look</div>
+  <a class="top" href="#map">The map (tree)</a>
+  <a class="top" href="#notes">My notes (N1–N12)</a>
+  <a class="top" href="#notwalked">Not walked here</a>
+  <a class="top" href="#send">Send the comments</a>
+  <div class="tocsec"><h4>1. The first day</h4><a href="#s1-1"><span class="tsid">S1.1</span> Make your space</a><a href="#s1-2"><span class="tsid">S1.2</span> “Larkmoor Seeds is ready”</a><a href="#s1-3"><span class="tsid">S1.3</span> Home of a new space</a><a href="#s1-4"><span class="tsid">S1.4</span> Start here, the page of your own</a><a href="#s1-5"><span class="tsid">S1.5</span> A Company starter page</a><a href="#s1-6"><span class="tsid">S1.6</span> The 3-minute tour</a><a href="#s1-7"><span class="tsid">S1.7</span> The first page of one's own</a><a href="#s1-8"><span class="tsid">S1.8</span> Home after the first page</a></div><div class="tocsec"><h4>2. An ordinary day</h4><a href="#s2-1"><span class="tsid">S2.1</span> Home</a><a href="#s2-2"><span class="tsid">S2.2</span> Today</a><a href="#s2-3"><span class="tsid">S2.3</span> Graph</a><a href="#s2-4"><span class="tsid">S2.4</span> Search and the command palette</a><a href="#s2-5"><span class="tsid">S2.5</span> A page's history and its menu</a><a href="#s2-6"><span class="tsid">S2.6</span> Trash, favourites, folders, comments, numbers</a><a href="#s2-7"><span class="tsid">S2.7</span> Settings</a><a href="#s2-8"><span class="tsid">S2.8</span> The space menu</a><a href="#s2-9"><span class="tsid">S2.9</span> Bring in notes</a><a href="#s2-10"><span class="tsid">S2.10</span> Create a space</a><a href="#s2-11"><span class="tsid">S2.11</span> Create a space with AI</a><a href="#s2-12"><span class="tsid">S2.12</span> The next day</a></div><div class="tocsec"><h4>3. Agents and AI</h4><a href="#s3-1"><span class="tsid">S3.1</span> A new agent</a><a href="#s3-2"><span class="tsid">S3.2</span> The built-in admin</a><a href="#s3-3"><span class="tsid">S3.3</span> A task, a hand-over, a yes</a><a href="#s3-4"><span class="tsid">S3.4</span> Access: Vault, Models, Profiles</a><a href="#s3-5"><span class="tsid">S3.5</span> An agent's profile and “In a window”</a><a href="#s3-6"><span class="tsid">S3.6</span> The command line and plugins</a></div>
+</nav>
+<main>
+<header class="hero">
+  <p class="kicker">Factkeep 0.5 · onboarding UX · for review</p>
+  <h1>The onboarding path of 0.5</h1>
+  <p class="lead">The steps a new person walks through, from a first open to a working team — for the owner to read and comment. Not a promise and not a guide yet: it writes down what the 0.5 program does today, step by step and as a tree, so the owner can name what to fix.</p>
+  <div class="legend"><span><span class="tag seen">seen</span> walked live on the 0.5 program</span><span><span class="tag partly">partly seen</span> some of it walked</span><span><span class="tag code">code</span> read from the app, specs and tests, not walked in this session</span></div>
+  <div class="howto"><b>How to comment.</b> Type in the box under any step (or the general box at the end). Comments stay in this browser only; press <b>Copy all comments</b> (then paste them in the chat) or <b>Download .md</b> at the bottom when you are done. Every step has an id like <b>S1.3</b> and every rough spot a note <b>N4</b>; a comment can simply be “S1.3: …”.</div>
+</header>
+
+<section id="map">
+  <h2 class="part">The map</h2>
+  <p class="partlead">The whole path at a glance. Ids point at the steps below; “seen” and “code” are explained above. The walk was made on a fresh <code>factkeep server new /tmp/fk-walk/team</code>, in Chrome, the space <b>Larkmoor Seeds</b> as <b>Ana Lee</b>.</p>
+  <pre class="tree">A person arrives
+├─ A. Desktop app, first run                 (code — docs/desktop.md, first-day spec)
+│   └─ makes "My space" → Home; no account, key, terminal or folder
+├─ B. Browser first day: factkeep server new → the link with /begin#code   (seen)
+│   └─ S1.1 Make your space ──► S1.2 "Larkmoor Seeds is ready" ──► S1.3 Home
+└─ C. A blank space made before 0.5, or with factkeep server workspace add  (code)
+    └─ the first time a person opens it in the app: the three Company pages + Start here, once
+
+Home of a new space (no page of the person's own beyond Start here)          (seen)
+├─ Welcome to Factkeep · "Write anything here. It saves as you go, and every version is kept."
+├─ [Write a page] ──► S1.7 first page of one's own
+├─ YOUR PAGES: Start here ──► S1.4
+├─ COMPANY: "Every person and helper in this space reads these; fill them in as you go."
+│   ├─ About the company ──► S1.5
+│   ├─ How we work here
+│   └─ Products and services
+└─ GET STARTED
+    ├─ Take the 3-minute tour ──► S1.6 (5 steps)
+    ├─ Bring in notes ──► S2.9
+    └─ Create a space ──► S2.10 (S2.11 with AI)
+
+Side list (personal space)                                                      (seen)
+├─ Larkmoor Seeds (space menu) ──► S2.8
+├─ Search ⌘K ──► S2.4
+├─ New page
+├─ Home · Today (S2.2) · Graph (S2.3)
+├─ Pages: Start here, Spring seed list, …
+├─ Company: Handbook, Policies, Mandates, Kinds, [Views, Skills]
+├─ Trash
+└─ Ana Lee ──► S2.7 (Settings: Look / Your account / Your computers · Space / Members / Agents / Plugins / Safety · Access: Vault / Models / Profiles)
+
+The first page written
+└─ Home changes (seen): "Good morning, Ana Lee" · "Pick up where you left off, or start something new."
+   ├─ YOUR PAGES: Start here, Spring seed list
+   └─ the Company section is gone from Home; Company stays at the side
+      └─ "Create a space · Bring in notes from a folder · Take the 3-minute tour"
+
+Working with agents and AI                                                      (mostly code)
+├─ a new agent (Claude Code, Codex, another program) ──► S3.1
+├─ the built-in admin, in every space ──► S3.2
+├─ a task, hand work over, a plan first, a yes ──► S3.3
+├─ Create a space → Start with AI → "Set up this space" for admin ──► S2.11
+├─ Settings → Access → Vault, Models, Profiles ──► S3.4
+├─ an agent's Profile and "In a window" → Open Claude Code ──► S3.5
+└─ the command line: factkeep launch, factkeep start, factkeep mcp, plugins ──► S3.6</pre>
+</section>
+
+<section class="part" id="part1">
+  <h2 class="part">1. The first day</h2>
+  <p class="partlead">From the link to the first page of one's own. Everything in this part was walked live (S1.1–S1.4, S1.6–S1.8) or is a frame of the 0.5 film (S1.5).</p>
+  <article class="step tag-seen" id="s1-1">
+  <header><span class="sid">S1.1</span><h3>Make your space</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>The link printed by <code>factkeep server new</code> opens <code>/begin#code</code>. The page says <b>Make your space</b>, with an icon of two people.</p>
+<p>Fields: <b>Your name</b> (placeholder “Ana Lee”, autofocus) and <b>What is it called?</b> (placeholder “Larkmoor Seeds”).</p>
+<p>Two plain lines: <b>Closed to others.</b> Only people and agents that you let in can see it. <b>Your own pages.</b> Write now; bring in a folder later if you want.</p>
+<p>One button: <b>Make the space</b>. Enter in the second field sends the form. No key, no terminal, no folder, no agent, no account, no code.</p></div>
+  <div class="shots"><figure><a href="onboarding-ux/01-make.webp" class="zoom"><img src="onboarding-ux/01-make.webp" alt="Make your space (empty)" loading="lazy"></a><figcaption>Make your space (empty)</figcaption></figure><figure><a href="onboarding-ux/02-make-filled.webp" class="zoom"><img src="onboarding-ux/02-make-filled.webp" alt="Filled: Ana Lee / Larkmoor Seeds" loading="lazy"></a><figcaption>Filled: Ana Lee / Larkmoor Seeds</figcaption></figure></div>
+  <div class="notebox"><b>N1</b> The form's placeholders are “Ana Lee” and “Larkmoor Seeds” — the invented names of the film. A new person may think they are examples to keep or real defaults. Consider neutral examples or a line that says “you can change this later”.</div><div class="notebox"><b>N2</b> Nothing on the form says the space can be renamed, that another person can be invited, or that AI comes later. That is on purpose (no setup), but the two bullets are the only words on what this is.</div><div class="notebox"><b>N11</b> After “Make the space”, Chrome offered “Save password?” in this walk. It is the browser's, not Factkeep's; still, the sign-in form of a space with no password may be inviting it (autocomplete on the fields).</div>
+  <div class="comment"><label>Comment on S1.1 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.1" data-title="Make your space" rows="2" placeholder="What to fix or keep in S1.1…"></textarea></div>
+</article><article class="step tag-seen" id="s1-2">
+  <header><span class="sid">S1.2</span><h3>“Larkmoor Seeds is ready”</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>After the form, the same tab shows a flag and <b>“Larkmoor Seeds is ready”</b>: “You are signed in on this browser. Open your space and start writing.” One button: <b>Open Larkmoor Seeds</b>.</p>
+<p>The address stays <code>/begin</code>; no key is shown. The button opens Home.</p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/03-ready.webp" class="zoom"><img src="onboarding-ux/03-ready.webp" alt="The ready page: one button, no key" loading="lazy"></a><figcaption>The ready page: one button, no key</figcaption></figure></div>
+  
+  <div class="comment"><label>Comment on S1.2 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.2" data-title="“Larkmoor Seeds is ready”" rows="2" placeholder="What to fix or keep in S1.2…"></textarea></div>
+</article><article class="step tag-seen" id="s1-3">
+  <header><span class="sid">S1.3</span><h3>Home of a new space</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>The first screen of the space, at <code>/s/&lt;address&gt;/home</code>; tab title “Home · Factkeep”; “Saved” at the top right.</p>
+<p><b>Side list:</b> Larkmoor Seeds ▸ · Search ⌘K · New page · Home · Today · Graph · <b>Pages</b> (Start here) · <b>Company</b> (Handbook, Policies, Mandates, Kinds) · Trash · <b>Ana Lee</b>.</p>
+<p><b>Home:</b> a home sign, “Home”, <b>Welcome to Factkeep</b>, “Write anything here. It saves as you go, and every version is kept.”, a solid <b>Write a page</b> button.</p>
+<p><b>YOUR PAGES</b>: Start here. <b>COMPANY</b>: “Every person and helper in this space reads these; fill them in as you go.”, then About the company, How we work here, Products and services. <b>GET STARTED</b>: “New here? Take a quick look around. Nothing changes until you choose.”, then <b>Take the 3-minute tour</b> (“A quick walkthrough: write a page, keep its history, and see how helpers ask first.”); below the fold, Bring in notes and Create a space.</p>
+<p>This is the state after the 0.5 seed change: a new space has the three Company pages and <b>Start here</b>, a page of the person's own. Until another page is written, Home shows Your pages (Start here), Company and Get started.</p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/04-home-new.webp" class="zoom"><img src="onboarding-ux/04-home-new.webp" alt="Home of the new space, before any page of the person's own" loading="lazy"></a><figcaption>Home of the new space, before any page of the person's own</figcaption></figure></div>
+  <div class="notebox"><b>N3</b> On a 921-pixel window <b>Get started</b> is at the very bottom; on a shorter laptop it is below the fold. The two paths a new person is meant to find first (tour and bring in notes) sit under Your pages and Company.</div><div class="notebox"><b>N10</b> The new side list has <b>Kinds</b> under Company from the first minute (with Handbook, Policies, Mandates). “Kinds” is a word from the manual; a new person has no way to guess it. Policies and Mandates are empty rooms on the first day.</div><div class="notebox"><b>N12</b> The address bar shows <code>/s/f5e01fd352af7ae6/home</code> — a random 16-hex address a new person sees at once. It is the space's address (the design); saying so in a word would help.</div>
+  <div class="comment"><label>Comment on S1.3 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.3" data-title="Home of a new space" rows="2" placeholder="What to fix or keep in S1.3…"></textarea></div>
+</article><article class="step tag-seen" id="s1-4">
+  <header><span class="sid">S1.4</span><h3>Start here, the page of your own</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>Open <b>Start here</b> from Your pages or the side list (<code>/pages/start-here</code>). A small sign and the title; under it a green dot and “Approved by Ana Lee, just now”; “Add a comment” with the avatar “A”.</p>
+<p>The text: “This page is yours. It is here so that a space on its first day has something of your own to write in. Change it, or throw it away and write another.”</p>
+<p><b>What do you want to write down?</b> — “Say in a few plain words what you want to keep, plan or share. A line is enough to begin.” <b>What happens to it?</b> — “The page saves as you write, and every version stays. Add a table, a picture or a link to another page whenever it helps.” <b>To fill in</b> — “What is this space for, in your own words?”, “What do you want to write down first?”, “Who do you want to work on it with?” “+ Add to this page” at the end.</p>
+<p>Click into the text and type: the header becomes “Start here  Writing. Esc when done”, top right “Saved”. After the change the page says “You changed this after your yes: <b>the text</b>. just now.  <b>Yes, take it</b>  <b>See what changed</b>”. <b>See what changed</b> opens a Before/Now panel with the added words underlined in green. <b>Yes, take it</b> shows a toast “You said yes.” and the page is “Approved by Ana Lee, just now” again.</p>
+<p>The header still says “Writing. Esc when done” after Escape and after Yes, until the page is left.</p></div>
+  <div class="shots"><figure><a href="onboarding-ux/05-start-here.webp" class="zoom"><img src="onboarding-ux/05-start-here.webp" alt="Start here, opened" loading="lazy"></a><figcaption>Start here, opened</figcaption></figure><figure><a href="onboarding-ux/06-start-here-edit.webp" class="zoom"><img src="onboarding-ux/06-start-here-edit.webp" alt="Typing: “Writing. Esc when done”, “Saved”" loading="lazy"></a><figcaption>Typing: “Writing. Esc when done”, “Saved”</figcaption></figure><figure><a href="onboarding-ux/07-start-here-diff.webp" class="zoom"><img src="onboarding-ux/07-start-here-diff.webp" alt="“You changed this after your yes… See what changed”: Before / Now" loading="lazy"></a><figcaption>“You changed this after your yes… See what changed”: Before / Now</figcaption></figure><figure><a href="onboarding-ux/08-start-here-yes.webp" class="zoom"><img src="onboarding-ux/08-start-here-yes.webp" alt="After “Yes, take it”: toast “You said yes.”, approved again" loading="lazy"></a><figcaption>After “Yes, take it”: toast “You said yes.”, approved again</figcaption></figure></div>
+  <div class="notebox"><b>N4</b> Start here and the three Company pages arrive “Approved by Ana Lee, just now” — they are the person's first view of an approved page, and they wrote none of it. The approval line is true (the seed approves in the maker's name), but a new person reads it as “I approved this” (or “who is Ana Lee?”).</div><div class="notebox"><b>N5</b> On the very first edit of Start here the page says “You changed this after your yes: the text. just now. Yes, take it / See what changed”. The person never gave a yes to Start here; the message and the “Yes, take it” button (the same as for a team's approval) teach that editing one's own page asks for an approval. The first page the person writes (S1.7) has no such line — the two pages behave differently in the first five minutes.</div><div class="notebox"><b>N6</b> After pressing Escape and after <b>Yes, take it</b>, the header still says “Writing. Esc when done” until the page is left. It is not clear whether the person is still writing or not.</div>
+  <div class="comment"><label>Comment on S1.4 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.4" data-title="Start here, the page of your own" rows="2" placeholder="What to fix or keep in S1.4…"></textarea></div>
+</article><article class="step tag-code" id="s1-5">
+  <header><span class="sid">S1.5</span><h3>A Company starter page</h3><span class="tag code">code</span></header>
+  <div class="body"><p><b>About the company</b> (<code>handbook/about</code>), <b>How we work here</b> (<code>handbook/how-we-work</code>) and <b>Products and services</b> (<code>handbook/offer</code>) are ordinary pages in the same editor, each approved in the maker's name on the day the space is made.</p>
+<p>They hold short headings and questions under <b>To fill in</b>; no price, date, client name or number is in them. Every person and agent in the space reads them; only people change them. Changing one asks “Yes, take it” as in S1.4.</p>
+<p><i>The picture is a frame of the 0.5 film <code>first-day</code> (light look); the walk was in the dark look.</i></p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/20-about.png" class="zoom"><img src="onboarding-ux/20-about.png" alt="About the company, from the film first-day" loading="lazy"></a><figcaption>About the company, from the film first-day</figcaption></figure></div>
+  
+  <div class="comment"><label>Comment on S1.5 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.5" data-title="A Company starter page" rows="2" placeholder="What to fix or keep in S1.5…"></textarea></div>
+</article><article class="step tag-seen" id="s1-6">
+  <header><span class="sid">S1.6</span><h3>The 3-minute tour</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>From Get started on Home, <b>Take the 3-minute tour</b> opens <code>/tour</code>: <b>A three-minute tour</b>, five progress bars, “STEP 1 OF 5 · ABOUT 3 MINUTES”, a <b>Skip tour</b> link. Each step has a heading, a sentence, up to three points with signs, an EXAMPLE box, and <b>Back</b> / <b>Next</b>.</p>
+<p><b>1. Welcome to Factkeep</b> — “A calm place for notes, and for the people and helpers around them. Start with a page; everything else is optional.” Write anything · Keep the story · Helpers ask first.</p>
+<p><b>2. Write anything</b> — “A page is a title and some words. Make one from Home or with New page, and it saves as you type.” Start blank · Folders are optional · Search from anywhere. Example: “Tea notes”.</p>
+<p><b>3. Every page keeps its story</b> — “Every save is a version. Open History beside a page to see what changed, who did it, and when.” History sits beside the page · Look back without losing now. Example: a History panel.</p>
+<p><b>4. Helpers ask first</b> — “Assistants are optional. Add one when you want a hand; it suggests, and you stay in charge.” Suggestions wait in Today · You decide · Only a person approves. Example: “Waiting for you · Spring tea price” with “Yes, this one” / “No, and say why”.</p>
+<p><b>5. Make it yours</b> — “That's the whole idea. Start with one space; add people, helpers or a folder only when you want them.” Home · Search · Pages; “The desktop app is free, and needs no sign-in to write.” and “Take this tour again from Home whenever you like.” Buttons: <b>Back</b>, <b>Back to Home</b>, <b>Write your first page</b>.</p></div>
+  <div class="shots"><figure><a href="onboarding-ux/12-tour-1.webp" class="zoom"><img src="onboarding-ux/12-tour-1.webp" alt="Step 1 — Welcome to Factkeep" loading="lazy"></a><figcaption>Step 1 — Welcome to Factkeep</figcaption></figure><figure><a href="onboarding-ux/13-tour-2.webp" class="zoom"><img src="onboarding-ux/13-tour-2.webp" alt="Step 2 — Write anything" loading="lazy"></a><figcaption>Step 2 — Write anything</figcaption></figure><figure><a href="onboarding-ux/14-tour-3.webp" class="zoom"><img src="onboarding-ux/14-tour-3.webp" alt="Step 3 — Every page keeps its story" loading="lazy"></a><figcaption>Step 3 — Every page keeps its story</figcaption></figure><figure><a href="onboarding-ux/15-tour-4.webp" class="zoom"><img src="onboarding-ux/15-tour-4.webp" alt="Step 4 — Helpers ask first" loading="lazy"></a><figcaption>Step 4 — Helpers ask first</figcaption></figure><figure><a href="onboarding-ux/16-tour-5.webp" class="zoom"><img src="onboarding-ux/16-tour-5.webp" alt="Step 5 — Make it yours" loading="lazy"></a><figcaption>Step 5 — Make it yours</figcaption></figure></div>
+  
+  <div class="comment"><label>Comment on S1.6 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.6" data-title="The 3-minute tour" rows="2" placeholder="What to fix or keep in S1.6…"></textarea></div>
+</article><article class="step tag-seen" id="s1-7">
+  <header><span class="sid">S1.7</span><h3>The first page of one's own</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>From Home, <b>Write a page</b> opens a new page at <code>/pages/untitled-&lt;4 random&gt;</code>: “Untitled” as the heading, a focused title field (“Untitled”), and “Write, or type / for blocks”.</p>
+<p>Type the title (“Spring seed list”), press Enter, type the text. Header: “Writing. Esc when done”; top right “Saved”; the side list gains <b>Spring seed list</b>; the tab becomes “Spring seed list · Factkeep”.</p>
+<p>There is no “Draft” line and no approve button on this page — in a space with one person and no assistant, a page the person writes is theirs (the 0.5 rule). “+ Add to this page” is at the end.</p></div>
+  <div class="shots"><figure><a href="onboarding-ux/09-own-edit.webp" class="zoom"><img src="onboarding-ux/09-own-edit.webp" alt="Writing the first page: title, then text" loading="lazy"></a><figcaption>Writing the first page: title, then text</figcaption></figure><figure><a href="onboarding-ux/10-own-saved.webp" class="zoom"><img src="onboarding-ux/10-own-saved.webp" alt="Saved: Spring seed list" loading="lazy"></a><figcaption>Saved: Spring seed list</figcaption></figure></div>
+  
+  <div class="comment"><label>Comment on S1.7 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.7" data-title="The first page of one's own" rows="2" placeholder="What to fix or keep in S1.7…"></textarea></div>
+</article><article class="step tag-seen" id="s1-8">
+  <header><span class="sid">S1.8</span><h3>Home after the first page</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>Home now says <b>Good morning, Ana Lee</b> and “Pick up where you left off, or start something new.”, with <b>Write a page</b>, <b>YOUR PAGES</b> (Start here, Spring seed list), and one quiet line: “Create a space · Bring in notes from a folder · Take the 3-minute tour”.</p>
+<p>The <b>Company</b> section is gone from Home; Company stays in the side list, and Start here is still in Your pages. The side list has no Team rows (Members, Tasks, Journal) — a personal space is one person, the built-in admin and no folder.</p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/11-home-after.webp" class="zoom"><img src="onboarding-ux/11-home-after.webp" alt="Home after the first page" loading="lazy"></a><figcaption>Home after the first page</figcaption></figure></div>
+  <div class="notebox"><b>N7</b> At 00:20 (after midnight) Home and Today say <b>“Good morning, Ana Lee”</b>. The greeting counts any hour before 12 as morning; it should say evening/night after midnight (or its own words for that).</div>
+  <div class="comment"><label>Comment on S1.8 <span class="hint">(saved in this browser)</span></label><textarea data-step="S1.8" data-title="Home after the first page" rows="2" placeholder="What to fix or keep in S1.8…"></textarea></div>
+</article>
+</section>
+
+<section class="part" id="part2">
+  <h2 class="part">2. An ordinary day</h2>
+  <p class="partlead">What the person sees the next time they open the space. S2.1–S2.4 were walked; the rest is read from the app and the tests.</p>
+  <article class="step tag-seen" id="s2-1">
+  <header><span class="sid">S2.1</span><h3>Home</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p>The same as S1.8. <b>Write a page</b> is the first action; the pages follow; only links that matter to the person stay quiet below.</p>
+<p>When something waits, Home adds “N things wait for you.” with an <b>Open Today</b> button above the welcome (spec <code>first-day</code>; seen in the film and tests, not in this walk).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.1 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.1" data-title="Home" rows="2" placeholder="What to fix or keep in S2.1…"></textarea></div>
+</article><article class="step tag-seen" id="s2-2">
+  <header><span class="sid">S2.2</span><h3>Today</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p><code>/today</code>: a sun sign, <b>Good morning, Ana Lee</b>, “Saturday 2 January” (the program's clock), a week strip Fri 1 → Fri 8 with Sat 2 boxed, and <b>“Nothing waits for you”</b> / “Your agents ask when they need you.”</p>
+<p>In a space with agents or work, this is where waits, the person's tasks, questions, mentions and briefs appear (docs/today.md).</p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/17-today.webp" class="zoom"><img src="onboarding-ux/17-today.webp" alt="Today on a quiet day" loading="lazy"></a><figcaption>Today on a quiet day</figcaption></figure></div>
+  <div class="notebox"><b>N7</b> At 00:20 (after midnight) Home and Today say <b>“Good morning, Ana Lee”</b>. The greeting counts any hour before 12 as morning; it should say evening/night after midnight (or its own words for that).</div>
+  <div class="comment"><label>Comment on S2.2 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.2" data-title="Today" rows="2" placeholder="What to fix or keep in S2.2…"></textarea></div>
+</article>
+<article class="step tag-seen" id="s2-3">
+  <header><span class="sid">S2.3</span><h3>Graph</h3><span class="tag seen">seen</span></header>
+  <div class="body"><p><code>/graph</code>: top row <b>Graph</b> · <b>Map</b> · <b>Trace</b>; chips <b>Everything 5</b> · <b>Waits for you 0</b> · <b>Out of date 0</b> · <b>Not approved yet 1</b> · <b>Not connected 5</b>; “Search in the graph”; zoom controls at the bottom right; a note “5 things, 0 lines”.</p>
+<p>Left panel <b>Show</b>: Lines (Rests on, Links to, Made by, Approved by), Also show (Measured values, Tasks, People and agents), Colour by <b>Place</b>, and a legend: Handbook 3, Other 2, “A green ring: approved”. The five things are About the company, How we work here, Products and services, Start here and Spring seed list.</p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/18-graph.webp" class="zoom"><img src="onboarding-ux/18-graph.webp" alt="Graph on the second day" loading="lazy"></a><figcaption>Graph on the second day</figcaption></figure></div>
+  <div class="notebox"><b>N8</b> On a two-page space the Graph says “Not approved yet 1” (Spring seed list — a page in a personal space that never needs a yes) and “Not connected 5” (every node). For a new person the first look at the graph is a set of numbers that mostly say something is missing.</div>
+  <div class="comment"><label>Comment on S2.3 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.3" data-title="Graph" rows="2" placeholder="What to fix or keep in S2.3…"></textarea></div>
+</article>
+<article class="step tag-partly" id="s2-4">
+  <header><span class="sid">S2.4</span><h3>Search and the command palette</h3><span class="tag partly">partly seen</span></header>
+  <div class="body"><p>The side list's <b>Search</b> (shown with ⌘K) opens a dialog <b>“Find a page, do something, or ask”</b> with a search field. Before typing, it lists <b>Anywhere</b>: Side list (S L), Show or hide the keys (?), New page (A P), New task (A T), Hand work to the team (H), Invite a person, New agent, Settings (⌘,), Connect a plugin, Go to Today (G T), Go to Home (G H), then Go to the pages (G P), Go to the tasks (G K), Go to the agents (G A), Go to the members (G M), Go to the journal (G J).</p>
+<p>Typing a page's words finds the page; the keyboard shortcuts are shown as two letters. Pressing ⌘K on the Graph page in this walk did not open the dialog; the side list's Search did.</p>
+<p>“or ask” is in the title: asking is only possible when a model and profile answer (S3).</p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/19-palette.webp" class="zoom"><img src="onboarding-ux/19-palette.webp" alt="The command palette, opened from the side list's Search" loading="lazy"></a><figcaption>The command palette, opened from the side list's Search</figcaption></figure></div>
+  <div class="notebox"><b>N9</b> ⌘K on the Graph page did not open the palette in my walk; the side list's Search did open it. The palette is also the only place where New task, Hand work to the team, Invite a person, New agent, Connect a plugin and “ask” live, so a shortcut that does not answer on every page is a gap. In a personal space the palette still lists Go to the agents / members / journal, and titles the dialog “...or ask” although no model answers yet.</div>
+  <div class="comment"><label>Comment on S2.4 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.4" data-title="Search and the command palette" rows="2" placeholder="What to fix or keep in S2.4…"></textarea></div>
+</article>
+<article class="step tag-code" id="s2-5">
+  <header><span class="sid">S2.5</span><h3>A page's history and its menu</h3><span class="tag code">code</span></header>
+  <div class="body"><p>Beside a page: a star (favourite), comments, the history/version panel (open “the panel beside a page and choose History”, the tour's step 3), a split view, and a “…” menu with the page's actions (copy, move, trash, and so on).</p>
+<p>Every save is a version; bringing an old version back adds a new one and never overwrites (docs/history.md, tour step 3). The <b>Trash</b> in the side list holds removed pages (seen in the tests; not in this walk).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.5 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.5" data-title="A page's history and its menu" rows="2" placeholder="What to fix or keep in S2.5…"></textarea></div>
+</article>
+<article class="step tag-code" id="s2-6">
+  <header><span class="sid">S2.6</span><h3>Trash, favourites, folders, comments, numbers</h3><span class="tag code">code</span></header>
+  <div class="body"><p>The side list's <b>Trash</b> lists removed pages; a star keeps a page at hand; folders group pages; comments sit on words; a table or a view of numbers is made from a page's fields (docs/pages.md, docs/views.md, docs/comments.md). Not walked here.</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.6 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.6" data-title="Trash, favourites, folders, comments, numbers" rows="2" placeholder="What to fix or keep in S2.6…"></textarea></div>
+</article>
+<article class="step tag-code" id="s2-7">
+  <header><span class="sid">S2.7</span><h3>Settings</h3><span class="tag code">code</span></header>
+  <div class="body"><p>Reachable from the palette (Settings ⌘,), from the space menu (“Settings of this space”) and from the person's menu at the foot of the side list. Three groups:</p>
+<p><b>You:</b> Look · Your account · Your computers. <b>&lt;the space's name&gt;:</b> Space · Members · Agents · Plugins · Safety. <b>Access:</b> Vault · Models · Profiles.</p>
+<p>In a personal space the Team rows stay out of the side list, while settings still has Members and Agents.</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.7 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.7" data-title="Settings" rows="2" placeholder="What to fix or keep in S2.7…"></textarea></div>
+</article>
+<article class="step tag-code" id="s2-8">
+  <header><span class="sid">S2.8</span><h3>The space menu</h3><span class="tag code">code</span></header>
+  <div class="body"><p>The name at the top of the side list opens: <b>Your spaces</b> (each space, to switch; role in small words) · <b>Settings of this space</b> · <b>Invite a person</b> (a manager) · <b>New space</b> (a manager) · <b>Add one with a key</b> (leads to <code>/sign-in</code>).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.8 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.8" data-title="The space menu" rows="2" placeholder="What to fix or keep in S2.8…"></textarea></div>
+</article>
+<article class="step tag-code" id="s2-9">
+  <header><span class="sid">S2.9</span><h3>Bring in notes</h3><span class="tag code">code</span></header>
+  <div class="body"><p><b>Bring in notes</b> (Get started on a new Home; a quiet link on an everyday Home; Settings → Space) opens <code>/bring-in</code>. Choose a folder of Markdown notes, review the names that will come in (names that may hold a secret are left out and counted), and press <b>Bring in N notes</b>. Notes come in as a copy; the folder is not changed (docs/start.md, docs/existing-notes.md).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.9 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.9" data-title="Bring in notes" rows="2" placeholder="What to fix or keep in S2.9…"></textarea></div>
+</article>
+<article class="step tag-code" id="s2-10">
+  <header><span class="sid">S2.10</span><h3>Create a space</h3><span class="tag code">code</span></header>
+  <div class="body"><p><b>Create a space</b> opens <code>/create-space</code>: <b>Name of the new space</b>; <b>Files and folders</b> with <b>Add a folder…</b> and <b>Add files…</b> (“Any kind of file: notes, PDFs, pictures, spreadsheets. Nothing yet.”); a checkbox <b>Start with AI</b>; and <b>Create space</b> / <b>Back to Home</b>.</p>
+<p>On its own it makes a new space with the starter pages (S1.3) and copies the files in; the new space opens from “Open &lt;name&gt;”.</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.10 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.10" data-title="Create a space" rows="2" placeholder="What to fix or keep in S2.10…"></textarea></div>
+</article><article class="step tag-code" id="s2-11">
+  <header><span class="sid">S2.11</span><h3>Create a space with AI</h3><span class="tag code">code</span></header>
+  <div class="body"><p>Ticking <b>Start with AI</b> shows: “<b>Assistant: admin</b> — the built-in assistant of the new space.”, a textarea <b>What should the space be for?</b>, and the hint “After you press <b>Create space and task</b>, the new space opens with the task <b>Set up this space</b>. Hand it over to admin there. Admin writes a plan first; you approve the plan, and then it builds the space.” The button becomes <b>Create space and task</b>.</p>
+<p>What it makes: the space first (with the starter pages), the chosen files kept as a hidden handout, and a real task whose own page is <b>Set up this space</b> — plan first, not handed over, with the files as its inputs. Its text has <b>What I want</b> (the person's words, or “Arrange these files into a clear, calm space of their own.”), <b>Files I brought</b>, and <b>How to do it, for the assistant</b> (“Plan first. Write a plan that says what the space will hold: … Do not write any page yet. After I approve the plan, build the space in this space: …”). The browser goes straight to that task's page.</p>
+<p>On a task's page the person has <b>Hand over</b> (and, in the menu, <b>Hand over, plan first</b>); before handing over, a change by someone else says “… changed this page while you had it open. Read what is new before you hand it over.” with <b>I read it</b>. After the hand-over the task waits for the assistant's plan; the plan waits in Today for the person's yes (S3.3).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.11 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.11" data-title="Create a space with AI" rows="2" placeholder="What to fix or keep in S2.11…"></textarea></div>
+</article><article class="step tag-code" id="s2-12">
+  <header><span class="sid">S2.12</span><h3>The next day</h3><span class="tag code">code</span></header>
+  <div class="body"><p>Open the space again: Home, no setup. Today shows the week and what waits; a task or an agent's question waits as “N things wait for you” on Home and in Today; a page's history beside it holds every version. The tour can be taken again from the quiet link on Home.</p></div>
+  
+  
+  <div class="comment"><label>Comment on S2.12 <span class="hint">(saved in this browser)</span></label><textarea data-step="S2.12" data-title="The next day" rows="2" placeholder="What to fix or keep in S2.12…"></textarea></div>
+</article>
+</section>
+
+<section class="part" id="part3">
+  <h2 class="part">3. Agents and AI</h2>
+  <p class="partlead">Where a helper comes in: a new agent, the built-in admin, work handed over, the vault, models, profiles and the window command. None of this part was walked in this session; labels are quoted from the code, specs and tests.</p>
+  <article class="step tag-code" id="s3-1">
+  <header><span class="sid">S3.1</span><h3>A new agent</h3><span class="tag code">code</span></header>
+  <div class="body"><p>The palette's <b>New agent</b> (or Members → New agent) opens a small form: a name, what it does (“about”), and a program with <b>Claude Code</b> chosen by default (the menu offers Claude Code, Codex, “Another program”). Creating it opens its agent page at <code>/agents/&lt;name&gt;</code>: <b>Give work</b>, <b>Start it</b>, <b>Bring it back</b>, <b>Take it back</b>, properties (With — its program, Profile, Model key), and tabs Overview, Inbox, Outbox, Tasks, Journal, Settings.</p>
+<p>A person says yes to an agent's handbook before it comes in (docs/people.md, docs/your-agent.md).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S3.1 <span class="hint">(saved in this browser)</span></label><textarea data-step="S3.1" data-title="A new agent" rows="2" placeholder="What to fix or keep in S3.1…"></textarea></div>
+</article><article class="step tag-code" id="s3-2">
+  <header><span class="sid">S3.2</span><h3>The built-in admin</h3><span class="tag code">code</span></header>
+  <div class="body"><p>Every space has <b>admin</b> from its first day (<code>agents/admin</code>), with its handbook and a folder of its own. In a personal space it is the only assistant, and the Team rows stay hidden; its page is reachable from members/agents or the palette.</p>
+<p>Its seed sets <code>place = "writes"</code> and <code>window = true</code> and no program; “In a window” is shown only when an agent has a program and a profile whose route has a saved key (S3.5).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S3.2 <span class="hint">(saved in this browser)</span></label><textarea data-step="S3.2" data-title="The built-in admin" rows="2" placeholder="What to fix or keep in S3.2…"></textarea></div>
+</article><article class="step tag-code" id="s3-3">
+  <header><span class="sid">S3.3</span><h3>A task, a hand-over, a yes</h3><span class="tag code">code</span></header>
+  <div class="body"><p><b>New task</b> (A T) or <b>Hand work to the team</b> (H) from the palette, a task's page from a page or the tasks list, and the board list the work. A task's own page is a real page; its person hands it over with <b>Hand over</b> or <b>Hand over, plan first</b>.</p>
+<p>An agent that works claims it, asks a question when it needs one, and hands in; the result waits in Today for a person's yes. Until then the desk shows the read-only result and <b>Yes, take it</b> / <b>No, and say why</b>; the agent never approves its own work (tour step 4, docs/tasks.md).</p></div>
+  
+  
+  <div class="comment"><label>Comment on S3.3 <span class="hint">(saved in this browser)</span></label><textarea data-step="S3.3" data-title="A task, a hand-over, a yes" rows="2" placeholder="What to fix or keep in S3.3…"></textarea></div>
+</article><article class="step tag-code" id="s3-4">
+  <header><span class="sid">S3.4</span><h3>Access: Vault, Models, Profiles</h3><span class="tag code">code</span></header>
+  <div class="body"><p><b>Settings → Access</b> has three parts. <b>Vault</b> — “Services” with <b>+ Add a service</b> (DeepSeek, Anthropic, OpenAI, OpenRouter or another compatible address for models; GitHub, Stripe, Slack, Notion, Postgres or another for services; also other secrets and values), each saved once and never read back; “The router adds this key to model calls; no agent ever sees it.” for a provider key.</p>
+<p><b>Models</b> — <b>Routes</b> with <b>+ New route</b>: a Name, a <b>Door</b> (Anthropic Messages or OpenAI), and one to eight models added in order; “A route tries its models in order. It uses one door, and every model in it speaks that door.”; and <b>Providers</b>; “Provider keys never reach an agent. A route falls back when a model fails or runs out. Today: …”.</p>
+<p><b>Profiles</b> — “A profile is one model route, the services it may use, and the hosts it may reach. Give one to each agent once.” <b>New profile</b>: Name, a line about it, a <b>Model</b> route. Its page has <b>Model</b>, <b>Services &amp; secrets</b> with <b>+ Add</b> (“Give something to Coder”: choose a service/secret/value, <b>How the agent gets it</b>: Environment or tools, <b>Give it</b>; e.g. GitHub → <code>GITHUB_TOKEN</code>), and <b>Hosts</b> (the host the grant may reach, e.g. <code>api.github.com</code>).</p>
+<p>The walk's screenshots of this are the film <code>access</code> and its still; the flow: a DeepSeek key and a GitHub token in Vault, a route “Smart” naming <code>deepseek-flash</code>, a profile “Coder” with the route and the GitHub grant, then the agent's page. DeepSeek is reached through the Anthropic Messages door in these recipes, so a Claude Code window can use a DeepSeek key through the router.</p></div>
+  
+  
+  <div class="comment"><label>Comment on S3.4 <span class="hint">(saved in this browser)</span></label><textarea data-step="S3.4" data-title="Access: Vault, Models, Profiles" rows="2" placeholder="What to fix or keep in S3.4…"></textarea></div>
+</article><article class="step tag-code" id="s3-5">
+  <header><span class="sid">S3.5</span><h3>An agent's profile and “In a window”</h3><span class="tag code">code</span></header>
+  <div class="body"><p>An agent's page shows <b>Profile</b> (the name of its profile and its route) and <b>Model key</b> (“Saved. The router adds it to model calls; the agent never sees it.”, or “A provider in its route has no key yet. Add it in Vault.”). A manager can change the profile from the profile row.</p>
+<p>When the agent's program is Claude Code (or Codex), its profile has a route on that door, and the provider's key is saved, the page has <b>In a window</b>: <b>Open Claude Code</b> (or <b>Open Codex</b>) opens a dialog <b>Open Claude Code with Coder</b>: “A new terminal window starts with these settings. Nothing is typed, and no provider key is shown.”, the environment names it would get (for example <code>ANTHROPIC_BASE_URL</code>, <code>ANTHROPIC_AUTH_TOKEN</code>, <code>GITHUB_TOKEN</code>), a warning, and “The command carries no secret: <code>factkeep launch coder -- claude</code>”, with <b>Open Claude Code</b>, <b>Copy command</b> and <b>Cancel</b>.</p>
+<p><i>The picture is the still of the 0.5 film <code>access</code>.</i></p></div>
+  <div class="shots one"><figure><a href="onboarding-ux/21-access.png" class="zoom"><img src="onboarding-ux/21-access.png" alt="The Access film's still: Open Claude Code with Coder" loading="lazy"></a><figcaption>The Access film's still: Open Claude Code with Coder</figcaption></figure></div>
+  
+  <div class="comment"><label>Comment on S3.5 <span class="hint">(saved in this browser)</span></label><textarea data-step="S3.5" data-title="An agent's profile and “In a window”" rows="2" placeholder="What to fix or keep in S3.5…"></textarea></div>
+</article><article class="step tag-code" id="s3-6">
+  <header><span class="sid">S3.6</span><h3>The command line and plugins</h3><span class="tag code">code</span></header>
+  <div class="body"><p><code>factkeep launch &lt;profile&gt; -- claude</code> (or <code>-- codex</code>) starts the program with the router and a profile token; <code>factkeep start admin</code> (or an agent's name) starts an agent on the command line; <code>factkeep mcp</code> and <b>Connect a plugin</b> join a program; <code>factkeep runner setup</code> asks three questions when a profile answers and runs agents on a Mac; a runner asks the server for its agent's profile at each start (docs/agents-that-run.md, docs/commands.md). Not walked here.</p></div>
+  
+  
+  <div class="comment"><label>Comment on S3.6 <span class="hint">(saved in this browser)</span></label><textarea data-step="S3.6" data-title="The command line and plugins" rows="2" placeholder="What to fix or keep in S3.6…"></textarea></div>
+</article>
+</section>
+
+<section id="notes">
+  <h2 class="part">My notes while walking</h2>
+  <p class="partlead">The places I would look at first; none is a decision. Confirm or reject each one — the step it belongs to is beside it.</p>
+  <ol><li id="note-N1"><b>N1</b> <span class="at">S1.1</span> — The form's placeholders are “Ana Lee” and “Larkmoor Seeds” — the invented names of the film. A new person may think they are examples to keep or real defaults. Consider neutral examples or a line that says “you can change this later”. <a class="back" href="#s1-1">go</a></li>
+<li id="note-N2"><b>N2</b> <span class="at">S1.1</span> — Nothing on the form says the space can be renamed, that another person can be invited, or that AI comes later. That is on purpose (no setup), but the two bullets are the only words on what this is. <a class="back" href="#s1-1">go</a></li>
+<li id="note-N3"><b>N3</b> <span class="at">S1.3</span> — On a 921-pixel window <b>Get started</b> is at the very bottom; on a shorter laptop it is below the fold. The two paths a new person is meant to find first (tour and bring in notes) sit under Your pages and Company. <a class="back" href="#s1-3">go</a></li>
+<li id="note-N4"><b>N4</b> <span class="at">S1.4, S1.5</span> — Start here and the three Company pages arrive “Approved by Ana Lee, just now” — they are the person's first view of an approved page, and they wrote none of it. The approval line is true (the seed approves in the maker's name), but a new person reads it as “I approved this” (or “who is Ana Lee?”). <a class="back" href="#s1-4">go</a></li>
+<li id="note-N5"><b>N5</b> <span class="at">S1.4</span> — On the very first edit of Start here the page says “You changed this after your yes: the text. just now. Yes, take it / See what changed”. The person never gave a yes to Start here; the message and the “Yes, take it” button (the same as for a team's approval) teach that editing one's own page asks for an approval. The first page the person writes (S1.7) has no such line — the two pages behave differently in the first five minutes. <a class="back" href="#s1-4">go</a></li>
+<li id="note-N6"><b>N6</b> <span class="at">S1.4</span> — After pressing Escape and after <b>Yes, take it</b>, the header still says “Writing. Esc when done” until the page is left. It is not clear whether the person is still writing or not. <a class="back" href="#s1-4">go</a></li>
+<li id="note-N7"><b>N7</b> <span class="at">S1.8, S2.2</span> — At 00:20 (after midnight) Home and Today say <b>“Good morning, Ana Lee”</b>. The greeting counts any hour before 12 as morning; it should say evening/night after midnight (or its own words for that). <a class="back" href="#s1-8">go</a></li>
+<li id="note-N8"><b>N8</b> <span class="at">S2.3</span> — On a two-page space the Graph says “Not approved yet 1” (Spring seed list — a page in a personal space that never needs a yes) and “Not connected 5” (every node). For a new person the first look at the graph is a set of numbers that mostly say something is missing. <a class="back" href="#s2-3">go</a></li>
+<li id="note-N9"><b>N9</b> <span class="at">S2.4</span> — ⌘K on the Graph page did not open the palette in my walk; the side list's Search did open it. The palette is also the only place where New task, Hand work to the team, Invite a person, New agent, Connect a plugin and “ask” live, so a shortcut that does not answer on every page is a gap. In a personal space the palette still lists Go to the agents / members / journal, and titles the dialog “...or ask” although no model answers yet. <a class="back" href="#s2-4">go</a></li>
+<li id="note-N10"><b>N10</b> <span class="at">S1.3, S2.2</span> — The new side list has <b>Kinds</b> under Company from the first minute (with Handbook, Policies, Mandates). “Kinds” is a word from the manual; a new person has no way to guess it. Policies and Mandates are empty rooms on the first day. <a class="back" href="#s1-3">go</a></li>
+<li id="note-N11"><b>N11</b> <span class="at">S1.1</span> — After “Make the space”, Chrome offered “Save password?” in this walk. It is the browser's, not Factkeep's; still, the sign-in form of a space with no password may be inviting it (autocomplete on the fields). <a class="back" href="#s1-1">go</a></li>
+<li id="note-N12"><b>N12</b> <span class="at">S1.3, S2.1</span> — The address bar shows <code>/s/f5e01fd352af7ae6/home</code> — a random 16-hex address a new person sees at once. It is the space's address (the design); saying so in a word would help. <a class="back" href="#s1-3">go</a></li></ol>
+</section>
+
+<section id="notwalked">
+  <h2 class="part">Not walked, not tested here</h2>
+  <p class="partlead" style="max-width:92ch">The desktop app's first run (A), the ready page on a Mac and the self-update were not walked in this session; the browser first day was. Bring in notes (S2.9), Create a space and Create a space with AI (S2.10–S2.11), Settings and the space menu (S2.7–S2.8), the history beside a page (S2.5) and the whole of S3 were read from the app, the specs and the tests; they were not clicked through. No change was made for this document: the program, the spec and the tests are as the 0.5 tree had them; the walk's space is a throwaway server in <code>/tmp/fk-walk/team</code>.</p>
+</section>
+
+<section id="send">
+  <h2 class="part">Send the comments</h2>
+  <p class="partlead">Anything general goes here (optional). Then use the bar at the bottom: <b>Copy all comments</b> to paste them in the chat, or <b>Download .md</b> to keep a file.</p>
+  <div class="comment"><textarea id="general" data-step="general" data-title="general" rows="3" placeholder="Anything that is not tied to one step…"></textarea></div>
+</section>
+</main>
+
+<div class="bar" id="bar">
+  <span class="count" id="count">No comments yet</span>
+  <button class="main" id="copy">Copy all comments</button>
+  <button id="download">Download .md</button>
+  <button class="danger" id="clear">Clear</button>
+</div>
+<div class="lightbox" id="lightbox"><img alt=""></div>
+<script>
+(function () {
+  var KEY = "fk-onboarding-comments-v1";
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll("textarea[data-step]"));
+  var barCount = document.getElementById("count");
+  var status = null;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function titles() { var t = {}; boxes.forEach(function (b) { t[b.dataset.step] = b.dataset.title || ""; }); return t; }
+  function update() {
+    var n = 0;
+    boxes.forEach(function (b) { if ((state[b.dataset.step] || "").trim()) n++; });
+    barCount.textContent = n ? (n + (n === 1 ? " comment" : " comments")) : "No comments yet";
+    boxes.forEach(function (b) { var card = b.closest("article.step"); if (card) card.classList.toggle("has-comment", !!(state[b.dataset.step] || "").trim()); });
+  }
+  function markdown() {
+    var t = titles(); var lines = ["# Comments on the onboarding path of 0.5", ""];
+    boxes.forEach(function (b) { var v = (state[b.dataset.step] || "").trim(); if (v) lines.push("- **" + b.dataset.step + "** (" + t[b.dataset.step] + "): " + v.replace(/\s*\n\s*/g, " ")); });
+    lines.push("");
+    return lines.join("\n");
+  }
+  boxes.forEach(function (b) {
+    b.value = state[b.dataset.step] || "";
+    b.addEventListener("input", function () { state[b.dataset.step] = b.value; save(); update(); });
+  });
+  update();
+  document.getElementById("copy").addEventListener("click", function () {
+    var md = markdown(); var btn = this;
+    function done(ok) { btn.textContent = ok ? "Copied ✓" : "Copy failed — use Download"; btn.classList.add("ok"); setTimeout(function () { btn.textContent = "Copy all comments"; btn.classList.remove("ok"); }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(md).then(function () { done(true); }, function () { done(false); }); }
+    else { done(false); }
+  });
+  document.getElementById("download").addEventListener("click", function () {
+    var blob = new Blob([markdown()], { type: "text/markdown" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "onboarding-comments.md"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  document.getElementById("clear").addEventListener("click", function () {
+    if (!confirm("Clear all comments in this browser?")) return;
+    state = {}; save(); boxes.forEach(function (b) { b.value = ""; }); update();
+  });
+  var box = document.getElementById("lightbox"); var img = box.querySelector("img");
+  document.querySelectorAll("figure .zoom").forEach(function (a) {
+    a.addEventListener("click", function (ev) { ev.preventDefault(); img.src = a.getAttribute("href"); box.classList.add("open"); });
+  });
+  box.addEventListener("click", function () { box.classList.remove("open"); img.src = ""; });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") box.classList.remove("open"); });
+})();
+</script>
+</body>
+</html>
