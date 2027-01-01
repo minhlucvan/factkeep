@@ -1,4 +1,4 @@
-//! The way to a new, empty canvas from the side of the app.
+//! The way to a new, empty canvas from the New page window.
 
 import { useRef, useState } from "react";
 
@@ -12,7 +12,7 @@ import { emptyCanvas } from "./model.ts";
 const TITLE = "Untitled canvas";
 
 /** Makes an empty canvas and goes to it. The key is free, so nobody's canvas is ever replaced. */
-export function NewCanvasButton() {
+export function NewCanvasButton({ onDone }: { onDone?: () => void } = {}) {
     const space = useSpace();
     const { go } = useGoing();
     const { tell } = useTelling();
@@ -41,6 +41,7 @@ export function NewCanvasButton() {
                 }
             }
             go(`/w/${key}`);
+            onDone?.();
         } catch (error) {
             tell(whyOf(error));
         } finally {
