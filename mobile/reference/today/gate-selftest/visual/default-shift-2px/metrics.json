@@ -1,0 +1,263 @@
+{
+  "tool": "visual_gate.py",
+  "version": "1.0.0",
+  "ok": false,
+  "verdict": "fail",
+  "dimensions": {
+    "reference": [
+      780,
+      1688
+    ],
+    "actual": [
+      780,
+      1688
+    ],
+    "expected": [
+      780,
+      1688
+    ],
+    "comparison": [
+      780,
+      1688
+    ],
+    "match": true,
+    "referenceResized": false
+  },
+  "reference": {
+    "path": "mobile/reference/today/web.png",
+    "sha256": "a9454fa0524d63aca3f82d70abc4239033d85be7f957d49af123d754a1f1a636",
+    "bytes": 80431,
+    "width": 780,
+    "height": 1688,
+    "mode": "RGB",
+    "alphaCompositedOverWhite": false
+  },
+  "actual": {
+    "path": "mobile/reference/today/gate-selftest/inputs/shift-2.png",
+    "sha256": "a11599d3676df229da34eb119b3505a3d63ef1d307e1c45be00198de0be42c38",
+    "bytes": 82993,
+    "width": 780,
+    "height": 1688,
+    "mode": "RGB",
+    "alphaCompositedOverWhite": false
+  },
+  "alphaCompositing": "alpha channels are composited over white before comparison",
+  "thresholds": {
+    "maeMax": 6.0,
+    "rmseMax": 16.0,
+    "ssimMin": 0.9,
+    "withinMin": 0.9,
+    "tolerance": 24,
+    "regionsGated": true,
+    "quadrantsGated": false,
+    "contentMaeMax": 90.0,
+    "contentWithinMin": 0.35,
+    "contentThreshold": 8,
+    "alignMaxShift": 0,
+    "alignGated": true,
+    "toleranceOutOf": 255
+  },
+  "metrics": {
+    "pixels": 1316640,
+    "mae": 4.677056,
+    "rmse": 26.963766,
+    "withinTolerance": 0.964361,
+    "tolerance": 24,
+    "ssim": 0.919272,
+    "maxChannelDiff": 225.0
+  },
+  "content": {
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "threshold": 8,
+    "pixels": 71325,
+    "fraction": 0.054172,
+    "mae": 54.036775,
+    "rmse": 89.844394,
+    "withinTolerance": 0.566912
+  },
+  "alignment": {
+    "bestShift": [
+      2,
+      2
+    ],
+    "bestShiftReduced": [
+      1,
+      1
+    ],
+    "residualMae": 0.0,
+    "downsample": 2,
+    "searchRadius": 8,
+    "maxShift": 0,
+    "enabled": true,
+    "method": "grayscale, BOX-downsampled x2, Gaussian blur 0.6; minimize overlap MAE over shifts within +/-8 comparison px; positive means actual content sits down/right of reference"
+  },
+  "checks": [
+    {
+      "id": "global.mae",
+      "scope": "global",
+      "metric": "mae",
+      "value": 4.677056,
+      "op": "<=",
+      "limit": 6.0,
+      "ok": true
+    },
+    {
+      "id": "global.rmse",
+      "scope": "global",
+      "metric": "rmse",
+      "value": 26.963766,
+      "op": "<=",
+      "limit": 16.0,
+      "ok": false
+    },
+    {
+      "id": "global.ssim",
+      "scope": "global",
+      "metric": "ssim",
+      "value": 0.919272,
+      "op": ">=",
+      "limit": 0.9,
+      "ok": true
+    },
+    {
+      "id": "global.withinTolerance",
+      "scope": "global",
+      "metric": "withinTolerance",
+      "value": 0.964361,
+      "op": ">=",
+      "limit": 0.9,
+      "ok": true
+    },
+    {
+      "id": "global.contentMae",
+      "scope": "global",
+      "metric": "content.mae",
+      "value": 54.036775,
+      "op": "<=",
+      "limit": 90.0,
+      "ok": true
+    },
+    {
+      "id": "global.contentWithinTolerance",
+      "scope": "global",
+      "metric": "content.withinTolerance",
+      "value": 0.566912,
+      "op": ">=",
+      "limit": 0.35,
+      "ok": true
+    },
+    {
+      "id": "global.alignX",
+      "scope": "global",
+      "metric": "alignment.bestShift.x",
+      "value": 2,
+      "op": "abs <=",
+      "limit": 0,
+      "ok": false
+    },
+    {
+      "id": "global.alignY",
+      "scope": "global",
+      "metric": "alignment.bestShift.y",
+      "value": 2,
+      "op": "abs <=",
+      "limit": 0,
+      "ok": false
+    }
+  ],
+  "failures": [
+    "global.rmse: rmse 26.963766 <= limit 16.0 failed",
+    "global.alignX: |alignment.bestShift.x| 2 > limit 0 failed",
+    "global.alignY: |alignment.bestShift.y| 2 > limit 0 failed"
+  ],
+  "quadrants": [
+    {
+      "name": "top-left",
+      "rect": [
+        0,
+        0,
+        390,
+        844
+      ],
+      "metrics": {
+        "pixels": 329160,
+        "mae": 10.218285,
+        "rmse": 40.610186,
+        "withinTolerance": 0.923955,
+        "tolerance": 24,
+        "ssim": 0.825788,
+        "maxChannelDiff": 225.0
+      }
+    },
+    {
+      "name": "top-right",
+      "rect": [
+        390,
+        0,
+        390,
+        844
+      ],
+      "metrics": {
+        "pixels": 329160,
+        "mae": 3.508265,
+        "rmse": 23.087944,
+        "withinTolerance": 0.973183,
+        "tolerance": 24,
+        "ssim": 0.937315,
+        "maxChannelDiff": 225.0
+      }
+    },
+    {
+      "name": "bottom-left",
+      "rect": [
+        0,
+        844,
+        390,
+        844
+      ],
+      "metrics": {
+        "pixels": 329160,
+        "mae": 3.969702,
+        "rmse": 24.481726,
+        "withinTolerance": 0.969264,
+        "tolerance": 24,
+        "ssim": 0.933699,
+        "maxChannelDiff": 225.0
+      }
+    },
+    {
+      "name": "bottom-right",
+      "rect": [
+        390,
+        844,
+        390,
+        844
+      ],
+      "metrics": {
+        "pixels": 329160,
+        "mae": 1.011973,
+        "rmse": 11.250936,
+        "withinTolerance": 0.991041,
+        "tolerance": 24,
+        "ssim": 0.980945,
+        "maxChannelDiff": 155.0
+      }
+    }
+  ],
+  "regions": [],
+  "ssimMethod": "luminance SSIM (BT.601: 0.299R + 0.587G + 0.114B), 11x11 Gaussian window sigma=1.5, C1=(0.01*255)^2, C2=(0.03*255)^2, mean over all pixels",
+  "heatmap": {
+    "gain": 4.0,
+    "scale": "per-pixel mean |RGB delta| x gain clamped to 0..255, magma-like ramp"
+  },
+  "artifacts": {
+    "metrics": "metrics.json",
+    "diffHeatmap": "diff-heatmap.png",
+    "sideBySide": "side-by-side.png"
+  },
+  "outDir": "mobile/reference/today/gate-selftest/visual/default-shift-2px"
+}

@@ -1,0 +1,77 @@
+{
+  "tool": "visual_gate.py",
+  "version": "1.0.0",
+  "ok": false,
+  "verdict": "fail",
+  "error": {
+    "code": "dimension_mismatch",
+    "message": "Dimension mismatch: actual is 390x844, expected 780x1688 (reference native size 780x1688). Pass --width/--height to compare at a different size."
+  },
+  "reference": {
+    "path": "mobile/reference/today/web.png",
+    "sha256": "a9454fa0524d63aca3f82d70abc4239033d85be7f957d49af123d754a1f1a636",
+    "bytes": 80431,
+    "width": 780,
+    "height": 1688,
+    "mode": "RGB",
+    "alphaCompositedOverWhite": false
+  },
+  "actual": {
+    "path": "mobile/reference/today/gate-selftest/inputs/half-390x844.png",
+    "sha256": "357f905ec113e8d65f94c436945b413351ec6ad9abf01bd0cc255018ef41c16a",
+    "bytes": 62440,
+    "width": 390,
+    "height": 844,
+    "mode": "RGB",
+    "alphaCompositedOverWhite": false
+  },
+  "dimensions": {
+    "reference": [
+      780,
+      1688
+    ],
+    "actual": [
+      390,
+      844
+    ],
+    "expected": [
+      780,
+      1688
+    ],
+    "comparison": [
+      780,
+      1688
+    ],
+    "match": false,
+    "referenceResized": false
+  },
+  "thresholds": {
+    "maeMax": 6.0,
+    "rmseMax": 16.0,
+    "ssimMin": 0.9,
+    "withinMin": 0.9,
+    "tolerance": 24,
+    "regionsGated": true,
+    "quadrantsGated": false,
+    "contentMaeMax": 90.0,
+    "contentWithinMin": 0.35,
+    "contentThreshold": 8,
+    "alignMaxShift": 0,
+    "alignGated": true,
+    "toleranceOutOf": 255
+  },
+  "metrics": null,
+  "checks": [],
+  "failures": [
+    "dimension_mismatch"
+  ],
+  "quadrants": [],
+  "regions": [],
+  "artifacts": {
+    "metrics": "metrics.json",
+    "diffHeatmap": null,
+    "sideBySide": null
+  },
+  "ssimMethod": "luminance SSIM (BT.601: 0.299R + 0.587G + 0.114B), 11x11 Gaussian window sigma=1.5, C1=(0.01*255)^2, C2=(0.03*255)^2, mean over all pixels",
+  "outDir": "mobile/reference/today/gate-selftest/visual/default-dimension-mismatch"
+}

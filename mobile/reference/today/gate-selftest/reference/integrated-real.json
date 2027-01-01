@@ -1,0 +1,56 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "id": "package",
+      "ok": true,
+      "detail": "web.png + web.html + web.aria.txt + web.meta.json"
+    },
+    {
+      "id": "dimensions",
+      "ok": true,
+      "detail": "780x1688 PNG, 390x844 CSS at 2x"
+    },
+    {
+      "id": "title",
+      "ok": true,
+      "detail": "title: Today · Factkeep"
+    },
+    {
+      "id": "url",
+      "ok": true,
+      "detail": "url: http://127.0.0.1:4610/today"
+    },
+    {
+      "id": "labels",
+      "ok": true,
+      "detail": "12 provenance labels present in reference"
+    },
+    {
+      "id": "topbar",
+      "ok": true,
+      "detail": "menu/back/forward controls and bar"
+    },
+    {
+      "id": "days",
+      "ok": true,
+      "detail": "days group, day buttons, pressed state"
+    },
+    {
+      "id": "sections",
+      "ok": true,
+      "detail": "three labelled sections"
+    },
+    {
+      "id": "actions",
+      "ok": true,
+      "detail": "New task button and Everything link"
+    }
+  ],
+  "summary": {
+    "width": 780,
+    "height": 1688,
+    "labels": 12,
+    "missing": []
+  }
+}

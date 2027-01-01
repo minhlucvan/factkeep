@@ -1,0 +1,350 @@
+{
+  "schema": 1,
+  "demo": {
+    "workspace": "Larkmoor Seeds",
+    "person": "Me",
+    "server": "Demo fixture",
+    "note": "Invented data. No server connection in this MVP run."
+  },
+  "greeting": "Good morning, Me",
+  "dateLabel": "Thursday 31 December",
+  "selectedDayIndex": 1,
+  "days": [
+    {
+      "weekday": "Wed",
+      "day": "30",
+      "label": "Wednesday 30 December",
+      "selected": false
+    },
+    {
+      "weekday": "Thu",
+      "day": "31",
+      "label": "Thursday 31 December",
+      "selected": true
+    },
+    {
+      "weekday": "Fri",
+      "day": "1",
+      "label": "Friday 1 January",
+      "selected": false
+    },
+    {
+      "weekday": "Sat",
+      "day": "2",
+      "label": "Saturday 2 January",
+      "selected": false
+    },
+    {
+      "weekday": "Sun",
+      "day": "3",
+      "label": "Sunday 3 January",
+      "selected": false
+    },
+    {
+      "weekday": "Mon",
+      "day": "4",
+      "label": "Monday 4 January",
+      "selected": false
+    },
+    {
+      "weekday": "Tue",
+      "day": "5",
+      "label": "Tuesday 5 January",
+      "selected": false
+    },
+    {
+      "weekday": "Wed",
+      "day": "6",
+      "label": "Wednesday 6 January",
+      "selected": false
+    }
+  ],
+  "waiting": [
+    {
+      "id": "chioggia",
+      "kind": "price",
+      "icon": "document",
+      "title": "What a kilo of Chioggia costs us, in EUR",
+      "summary": "reporter changed it, and it waits: it moves from 50 to 70, by 40 percent, and 20 percent is the limit",
+      "by": "reporter",
+      "when": "just now",
+      "status": "waits",
+      "body": [
+        "This page was there before, but no earlier version of it is approved. So a yes is for all of it.",
+        "The price moves from 50 to 70, by 40 percent. The policy allows 20 percent before a person must look. That is why this waits for you."
+      ],
+      "properties": [
+        {
+          "name": "Why",
+          "value": "It moves from 50 to 70, by 40 percent, and 20 percent is the limit."
+        },
+        {
+          "name": "Touches",
+          "value": "No other page rests on it."
+        },
+        {
+          "name": "Saw",
+          "value": "50 → 70"
+        }
+      ]
+    },
+    {
+      "id": "sown-march",
+      "kind": "agent",
+      "icon": "pencil",
+      "title": "Say what is sown in March",
+      "summary": "stock asks you something",
+      "by": "stock",
+      "when": "12 min ago",
+      "status": "waits",
+      "body": [
+        "stock is unsure which varieties go into the ground in March.",
+        "It asks whether the spring sowing note should include the trial rows or only the named varieties."
+      ],
+      "properties": [
+        {
+          "name": "Asks",
+          "value": "Trial rows in the March note?"
+        },
+        {
+          "name": "Area",
+          "value": "Varieties / sowing"
+        }
+      ]
+    },
+    {
+      "id": "red-kuri",
+      "kind": "note",
+      "icon": "sprout",
+      "title": "Red Kuri",
+      "summary": "Ines changed it after a yes",
+      "by": "Ines",
+      "when": "26 min ago",
+      "status": "waits",
+      "body": [
+        "Ines updated the germination note after a yes.",
+        "The change is small, but the page is approved as it stands, so a yes is for the whole page."
+      ],
+      "properties": [
+        {
+          "name": "Changed",
+          "value": "Germination note"
+        },
+        {
+          "name": "By",
+          "value": "Ines"
+        }
+      ]
+    },
+    {
+      "id": "germination",
+      "kind": "page",
+      "icon": "leaf",
+      "title": "Germination test",
+      "summary": "reporter changed it after a yes",
+      "by": "reporter",
+      "when": "41 min ago",
+      "status": "waits",
+      "body": [
+        "reporter added the result of the December germination test.",
+        "The page still says what it said before; only the test result was added."
+      ],
+      "properties": [
+        {
+          "name": "Added",
+          "value": "December result"
+        },
+        {
+          "name": "By",
+          "value": "reporter"
+        }
+      ]
+    },
+    {
+      "id": "labels",
+      "kind": "agent",
+      "icon": "agents",
+      "title": "labels",
+      "summary": "stock prepared this agent. Is its handbook right?",
+      "by": "stock",
+      "when": "1 h ago",
+      "status": "waits",
+      "body": [
+        "stock prepared an agent called labels.",
+        "Read the handbook: what it does, what it asks first, and what it never does. Say yes to start it."
+      ],
+      "properties": [
+        {
+          "name": "Agent",
+          "value": "labels"
+        },
+        {
+          "name": "Prepared by",
+          "value": "stock"
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-1",
+      "title": "Write the March sowing note",
+      "detail": "for the seed list",
+      "when": "Today",
+      "icon": "pencil",
+      "pageId": "spring-catalogue"
+    },
+    {
+      "id": "task-2",
+      "title": "Check the Chioggia price",
+      "detail": "with the grower",
+      "when": "Today",
+      "icon": "document",
+      "pageId": "black-krim"
+    },
+    {
+      "id": "task-3",
+      "title": "Send the spring catalogue",
+      "detail": "to the team",
+      "when": "Tomorrow",
+      "icon": "page",
+      "pageId": "spring-catalogue"
+    }
+  ],
+  "news": [
+    {
+      "id": "news-black-krim",
+      "title": "Black Krim",
+      "summary": "Ana changed it after a yes",
+      "when": "just now",
+      "icon": "sprout",
+      "pageId": "black-krim"
+    },
+    {
+      "id": "news-folder",
+      "title": "The folder Larkmoor was brought in",
+      "summary": "152 pages came in from larkmoor",
+      "when": "9 min ago",
+      "icon": "folder",
+      "pageId": "spring-catalogue"
+    },
+    {
+      "id": "news-spring",
+      "title": "Spring catalogue",
+      "summary": "Me wrote to you",
+      "when": "yesterday",
+      "icon": "page",
+      "pageId": "spring-catalogue"
+    },
+    {
+      "id": "news-seed",
+      "title": "Seed that sleeps",
+      "summary": "Ines finished it. It goes to Varieties / Seed that sleeps",
+      "when": "26 min ago",
+      "icon": "leaf",
+      "pageId": "seed-sleeps"
+    }
+  ],
+  "pages": [
+    {
+      "id": "black-krim",
+      "title": "Black Krim",
+      "kind": "Variety",
+      "summary": "Dark, a bit salty. Splits after heavy rain, so pick it early.",
+      "author": "Ana",
+      "updated": "just now",
+      "approved": "Approved by Ana, just now",
+      "properties": [
+        {
+          "name": "Plant",
+          "value": "tomato"
+        },
+        {
+          "name": "Status",
+          "value": "for sale"
+        },
+        {
+          "name": "Stock",
+          "value": "340"
+        },
+        {
+          "name": "Germination",
+          "value": "57"
+        },
+        {
+          "name": "Tested",
+          "value": "28 Dec 2026"
+        },
+        {
+          "name": "Supplier",
+          "value": "Stonecrop Nursery"
+        }
+      ],
+      "body": [
+        "Dark, a bit salty. Splits after heavy rain, so pick it early.",
+        "The trial rows did well this year. Stock is steady enough for the spring list."
+      ],
+      "comments": [
+        {
+          "by": "Iris",
+          "when": "1 h ago",
+          "text": "The early pick from the low tunnel was the best of the lot."
+        }
+      ]
+    },
+    {
+      "id": "seed-sleeps",
+      "title": "Seed that sleeps",
+      "kind": "Note",
+      "summary": "Some seed needs a cold night before it wakes.",
+      "author": "Ines",
+      "updated": "26 min ago",
+      "approved": "Approved by Ines",
+      "properties": [
+        {
+          "name": "Area",
+          "value": "Varieties"
+        },
+        {
+          "name": "Author",
+          "value": "Ines"
+        }
+      ],
+      "body": [
+        "Some seed needs a cold night before it wakes. We keep the Kuri and the Blue Lake in the cold room for three weeks.",
+        "Do not start them on the heat mat until the cold night is done."
+      ],
+      "comments": []
+    },
+    {
+      "id": "spring-catalogue",
+      "title": "Spring catalogue",
+      "kind": "Report",
+      "summary": "What we plan to offer this spring.",
+      "author": "Me",
+      "updated": "yesterday",
+      "approved": "Draft",
+      "properties": [
+        {
+          "name": "Season",
+          "value": "Spring 2027"
+        },
+        {
+          "name": "Pages",
+          "value": "12"
+        }
+      ],
+      "body": [
+        "A short list of the varieties we plan to offer this spring.",
+        "The final list waits for the trialling notes from Ines and the price decision on Chioggia."
+      ],
+      "comments": []
+    }
+  ],
+  "savedStory": {
+    "approved": 0,
+    "refused": 0,
+    "added": 0,
+    "note": "Numbers only; no facts are changed on a server in demo mode."
+  }
+}

@@ -1,5 +1,16 @@
 /target
 node_modules
+/mobile/core/target
+/mobile/out
+/mobile/harness/node_modules
+/mobile/swift/.build
+/mobile/android/.gradle
+/mobile/android/mvp/.gradle
+/mobile/android/mvp/build
+/mobile/android/mvp/app/build
+/mobile/android/mvp/local.properties
+/mobile/android/mvp/keystore.properties
+/mobile/android/mvp/app/target
 .DS_Store
 .obsidian/workspace*
 .claude/settings.local.json

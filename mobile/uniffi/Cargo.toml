@@ -1,0 +1,37 @@
+[package]
+name = "factkeep-mobile-uniffi"
+description = "UniFFI facade over the shared Factkeep mobile core (E1 lab proof)."
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own so the lab does not join the root Factkeep workspace.
+[workspace]
+
+[lib]
+name = "factkeep_mobile_uniffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["cli"]
+
+[features]
+default = []
+# The bindgen CLI is only for generating bindings; hosts link the library.
+cli = ["uniffi/cli"]
+
+[dependencies]
+factkeep-mobile-core = { path = "../core" }
+factkeep-mobile-live = { path = "../live" }
+serde_json = "=1.0.157"
+thiserror = "=2.0.27"
+uniffi = { version = "=0.32.2" }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+# `nm` cannot read the LTO bitcode objects, but the staticlib still links:
+# scripts/prove.sh links and runs the Swift consumer against this archive.
+strip = true

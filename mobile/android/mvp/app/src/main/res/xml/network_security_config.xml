@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release configuration (round 26, M-01): NO cleartext traffic at all, including loopback. The
+     debug-only overlay (src/debug/res/xml/network_security_config.xml) adds the 127.0.0.1 /
+     localhost exception for the loopback lab. Every server must be HTTPS. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

@@ -1,0 +1,30 @@
+- main:
+  - status
+  - button "Show or hide the list of pages"
+  - button "Back"
+  - button "Forward"
+  - navigation "Where you are": Today
+  - heading "Good morning, Me" [level=1]
+  - paragraph: Thursday 31 December
+  - group "Days":
+    - button "Wednesday 30 December": Wed 30
+    - button "Thursday 31 December" [pressed]: Thu 31
+    - button "Friday 1 January": Fri 1
+    - button "Saturday 2 January": Sat 2
+    - button "Sunday 3 January": Sun 3
+    - button "Monday 4 January": Mon 4
+    - button "Tuesday 5 January": Tue 5
+    - button "Wednesday 6 January": Wed 6
+  - region "Nothing waits for you":
+    - heading "Nothing waits for you" [level=2]
+    - paragraph: Your agents ask when they need you.
+  - region "Your day":
+    - heading "Your day" [level=2]
+    - button "New task"
+    - paragraph: Nothing planned for this week.
+  - region "Went without you":
+    - heading "Went without you" [level=2]
+    - link "Everything":
+      - /url: /journal
+    - paragraph: Nothing new.
+- status

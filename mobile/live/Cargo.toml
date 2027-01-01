@@ -1,0 +1,29 @@
+[package]
+name = "factkeep-mobile-live"
+description = "Live transport for the native Factkeep app: the real server's /v1 API over Bearer/TLS."
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own so the lab's build tools do not join the Factkeep workspace.
+[workspace]
+
+[lib]
+name = "factkeep_mobile_live"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "factkeep-live"
+path = "src/main.rs"
+
+[dependencies]
+factkeep-mobile-core = { path = "../core" }
+factkeep-store-remote = { path = "../../crates/store-remote" }
+factkeep-contract = { path = "../../crates/contract" }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true

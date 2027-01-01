@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window background tokens only; every in-app colour lives in ui/theme/FactkeepTokens.kt. -->
+    <color name="fk_window_background">#FFFFFF</color>
+    <color name="fk_launcher_background">#FAEFC3</color>
+</resources>

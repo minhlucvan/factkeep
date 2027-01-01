@@ -1,0 +1,278 @@
+{
+  "schema": 1,
+  "spec": "capture",
+  "title": "Capture — empty, validation, filled and saved",
+  "kind": "implemented-behaviour",
+  "source_basis": "implemented",
+  "design_contract": "mobile/design/mvp.md",
+  "reference": {
+    "web_reference": null,
+    "note": "Capture is a mobile-only screen with NO web reference capture/spec in this lab. Implemented behaviour only."
+  },
+  "sources": [
+    "mobile/swift/Mvp/CaptureScreen.swift",
+    "mobile/swift/Mvp/AppStore.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/CaptureScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt"
+  ],
+  "states": [
+    {
+      "id": "capture-empty",
+      "title": "Capture — blank form (Save disabled + helper)",
+      "summary": "Empty Title and Note fields; Save page is disabled until the trimmed title is non-empty, with the helper \"Add a title to save.\".",
+      "data": {
+        "source": "Host store draft (captureTitle/captureBody) — not in AppState; screen/tab = capture",
+        "fields": [
+          "captureTitle",
+          "captureBody",
+          "screen",
+          "tab"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "savePage validation/toast when dispatched"
+        ],
+        "view": [
+          "\"Capture\"",
+          "\"Title\"",
+          "\"Note\"",
+          "\"What is this about?\"",
+          "\"Write the note. Each non-empty line becomes a paragraph.\"",
+          "\"Add a title to save.\"",
+          "\"Save page\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Title and Note fields have persistent labels",
+          "Save page disabled state is exposed and the helper text is associated",
+          "helper/validation text is text, not colour-only"
+        ],
+        "roles": [
+          "text field",
+          "button (disabled)",
+          "heading"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. field borders use soft/act, not line; 2 pt act focus ring.",
+      "evidence": [
+        "mobile/out/mvp-shots/capture-light.png",
+        "mobile/out/mvp-shots/capture-dark.png",
+        "mobile/out/android/live-emulator/03-key-entered.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/CaptureScreen.swift",
+          "match": "struct FKCaptureScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/CaptureScreen.swift",
+          "match": "Add a title to save."
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/CaptureScreen.kt",
+          "match": "fun CaptureScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/CaptureScreen.kt",
+          "match": "Add a title to save."
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Capture draft lives in host state, not AppState/core (design §10.5 MVP debt); draft survives tab switches but is not core-derived.",
+        "All Capture copy is view-owned MVP debt."
+      ]
+    },
+    {
+      "id": "capture-validation",
+      "title": "Capture — blank/whitespace title rejected",
+      "summary": "A blank title cannot create a page: the UI keeps Save disabled and shows the helper; if savePage is dispatched anyway the core keeps the screen on capture, leaves added at 0, keeps the draft and shows the warn toast \"A page needs a title.\".",
+      "data": {
+        "source": "Rust AppState: savePage title \"   \" is rejected; savedStory.added stays 0, pages unchanged, toast warn; host draft retained",
+        "fields": [
+          "toast",
+          "savedStory.added",
+          "pages[]",
+          "screen"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "toast \"A page needs a title.\"",
+          "trim/reject rule"
+        ],
+        "view": [
+          "\"Add a title to save.\"",
+          "disabled Save state"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "disabled Save + helper; warn toast announced",
+          "draft text is not lost after a rejected save"
+        ],
+        "roles": [
+          "button (disabled)",
+          "status/toast"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. warn toast uses warn/red tone.",
+      "evidence": [
+        "mobile/out/mvp-shots/capture-light.png",
+        "mobile/out/mvp-shots/capture-dark.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/CaptureScreen.swift",
+          "match": "Add a title to save."
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func saveCapture"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/CaptureScreen.kt",
+          "match": "Add a title to save."
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "class SavePage"
+        }
+      ],
+      "known_gaps": [
+        "There is no dedicated QA render of the post-submit warn toast state; the blank-form renders show the disabled Save + helper, and the host --smoke check emptyTitleRejected verifies the core rejection.",
+        "No web reference/capture."
+      ]
+    },
+    {
+      "id": "capture-filled",
+      "title": "Capture — title and body filled (Save enabled)",
+      "summary": "With a non-empty title and note text the Save page action is enabled; each non-empty body line becomes a paragraph when saved.",
+      "data": {
+        "source": "Host store draft: captureTitle = \"Trial note\", captureBody = \"First line.\\n\\nSecond line.\" (set by the QA snapshot driver); no core state yet",
+        "fields": [
+          "captureTitle",
+          "captureBody"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "paragraph split + trim on save"
+        ],
+        "view": [
+          "field labels/helper",
+          "\"Save page\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Save page enabled and labelled",
+          "fields labelled; body can wrap multi-line"
+        ],
+        "roles": [
+          "text field",
+          "button"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/capture-title-light.png",
+        "mobile/out/mvp-shots/capture-title-dark.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/CaptureScreen.swift",
+          "match": "store.saveCapture"
+        },
+        {
+          "file": "mobile/swift/Mvp/CaptureScreen.swift",
+          "match": "store.captureTitle"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/CaptureScreen.kt",
+          "match": "fun CaptureScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/CaptureScreen.kt",
+          "match": "Save page"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "The snapshot driver sets the draft directly; interactive typing/IME is NOT RUN on a device (keyboard/IME out of scope for this gate).",
+        "No Android dedicated filled-capture render in mobile/out."
+      ]
+    },
+    {
+      "id": "capture-saved",
+      "title": "Capture — saved: new Note page opens",
+      "summary": "A valid save adds a Note page + news entry, increments savedStory.added, switches to the page screen under tab today and shows the ok toast \"Saved “{title}”\"; the draft clears only after a successful save.",
+      "data": {
+        "source": "Rust AppState after savePage: pages[] +1 (Note), news[] +1 (\"You added a page\"), savedStory.added = 1, page set, screen \"page\", tab \"today\", toast ok",
+        "fields": [
+          "page",
+          "pages[]",
+          "news[]",
+          "savedStory.added",
+          "screen",
+          "tab",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "new Note page fields",
+          "toast \"Saved “{title}”\"",
+          "news summary \"You added a page\""
+        ],
+        "view": [
+          "\"Page\" / \"Back\" / \"Comments\" / \"No comments yet.\" on the opened page"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "after save, Page heading is announced/focused (host focus debt: focus move open with H-03)",
+          "ok toast announced; draft cleared only after success"
+        ],
+        "roles": [
+          "heading",
+          "status/toast"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. ok toast green/ok tone; Draft chip grey.",
+      "evidence": [
+        "mobile/out/mvp-shots/page-added-light.png",
+        "mobile/out/mvp-shots/page-added-dark.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func saveCapture"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "case .savePage"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "class SavePage"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "fun PageScreen"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Save is synchronous fixture behaviour; live Capture persists to the server (see live spec) and a failed write keeps the draft.",
+        "Android save flow is covered by JVM tests, not a dedicated render."
+      ]
+    }
+  ]
+}

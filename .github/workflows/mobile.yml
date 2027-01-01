@@ -1,0 +1,145 @@
+# Mobile CI (R22): Rust core/live/UniFFI tests, Android JVM unit tests with the real Rust core,
+# SwiftUI host build + headless fixture smoke, and the shared design-token drift check.
+#
+# NOT covered here: release signing/upload (the owner's key; see mobile/android/mvp/RELEASE.md),
+# emulator/device walks, and the gates that need checked-in renders under the git-ignored
+# `mobile/out` (spec-gates evidence, check-snapshots, design-system gallery, mvp smoke screenshots
+# stay local). Actions are pinned by commit SHA. This workflow could not be run on GitHub from the
+# lab host; the same commands were run locally and are recorded in
+# mobile/out/android/r22-release/NOTES.md. The YAML was parsed locally.
+name: mobile
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/mobile.yml'
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mobile-rust:
+    name: mobile Rust (core, live, uniffi) + design tokens
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            mobile/core -> target
+            mobile/live -> target
+            mobile/uniffi -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Rust toolchain from rust-toolchain.toml (1.99.0; mobile crates use edition 2024)
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo --version
+          rustc --version
+      - name: Rust core tests
+        run: cargo test --locked --manifest-path mobile/core/Cargo.toml
+      - name: Rust live transport tests
+        run: cargo test --locked --manifest-path mobile/live/Cargo.toml
+      - name: Rust UniFFI facade tests
+        run: cargo test --locked --manifest-path mobile/uniffi/Cargo.toml
+      - name: Design tokens in sync
+        run: node mobile/harness/design-tokens.mjs --check
+
+  mobile-android-jvm:
+    name: Android JVM unit tests (real Rust core via UniFFI/JNA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # GitHub's ubuntu runners ship the Android SDK here (platform-tools + cmdline-tools); the
+      # step below adds compileSdk 36 / build-tools 36.0.0 if the runner image lacks them.
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            mobile/uniffi -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Rust toolchain from rust-toolchain.toml (1.99.0; mobile crates use edition 2024)
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo --version
+      - name: Build the host UniFFI library for JNA (the JVM tests load this, not the Android .so)
+        run: cargo build --locked --release --manifest-path mobile/uniffi/Cargo.toml
+      - name: Ensure Android SDK platform 36 and build-tools 36.0.0
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: JVM unit tests via the Gradle wrapper
+        working-directory: mobile/android/mvp
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain -Pkotlin.compiler.execution.strategy=in-process
+      - name: Upload JVM test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-jvm-test-results
+          path: mobile/android/mvp/app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+
+  mobile-swift-build:
+    name: SwiftUI host build + headless smoke (macOS, no GUI)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            mobile/uniffi -> target
+            mobile/core -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Rust toolchain from rust-toolchain.toml (1.99.0; mobile crates use edition 2024)
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo --version
+      - name: Build the SwiftUI/AppKit host (build only; no window)
+        run: mobile/swift/Mvp/run.sh build
+      - name: Headless fixture smoke
+        run: ./mobile/core/target/mvp/factkeep-mvp --fixture mobile/mvp/fixture.json --smoke

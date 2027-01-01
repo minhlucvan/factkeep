@@ -1,0 +1,642 @@
+{
+  "schema": 1,
+  "screen": "today",
+  "title": "Today",
+  "topbar": {
+    "title": "Today",
+    "actions": []
+  },
+  "tools": [
+    {
+      "id": "today.tool.search",
+      "label": "Search",
+      "icon": "search",
+      "enabled": false,
+      "action": {
+        "id": "openSearch",
+        "params": {}
+      }
+    },
+    {
+      "id": "today.tool.journal",
+      "label": "Journal",
+      "icon": "journal",
+      "enabled": false,
+      "action": {
+        "id": "openJournal",
+        "params": {}
+      }
+    },
+    {
+      "id": "today.tool.graph",
+      "label": "Graph",
+      "icon": "graph",
+      "enabled": false,
+      "action": {
+        "id": "openGraph",
+        "params": {}
+      }
+    },
+    {
+      "id": "today.tool.members",
+      "label": "Members",
+      "icon": "members",
+      "enabled": false,
+      "action": {
+        "id": "openMembers",
+        "params": {}
+      }
+    },
+    {
+      "id": "today.tool.trust",
+      "label": "Trust",
+      "icon": "trust",
+      "enabled": false,
+      "action": {
+        "id": "openTrust",
+        "params": {}
+      }
+    }
+  ],
+  "body": [
+    {
+      "kind": "heading",
+      "id": "today.greeting",
+      "role": "greeting",
+      "text": "Good morning, Ana",
+      "icon": "sun"
+    },
+    {
+      "kind": "text",
+      "id": "today.date",
+      "role": "date",
+      "text": "Thursday 31 December",
+      "tone": "soft"
+    },
+    {
+      "kind": "dayStrip",
+      "id": "today.days",
+      "label": "Days",
+      "days": [
+        {
+          "id": "today.day[0]",
+          "index": 0,
+          "weekday": "Wed",
+          "day": "30",
+          "label": "Wednesday 30 December",
+          "selected": false,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 0
+            }
+          },
+          "a11y": {
+            "label": "Wednesday 30 December",
+            "hint": "Shows this day",
+            "value": "Not selected",
+            "role": "button",
+            "selected": false,
+            "disabled": false
+          }
+        },
+        {
+          "id": "today.day[1]",
+          "index": 1,
+          "weekday": "Thu",
+          "day": "31",
+          "label": "Thursday 31 December",
+          "selected": true,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 1
+            }
+          },
+          "a11y": {
+            "label": "Thursday 31 December",
+            "hint": "Shows this day",
+            "value": "Selected",
+            "role": "button",
+            "selected": true,
+            "disabled": false
+          }
+        },
+        {
+          "id": "today.day[2]",
+          "index": 2,
+          "weekday": "Fri",
+          "day": "1",
+          "label": "Friday 1 January",
+          "selected": false,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 2
+            }
+          },
+          "a11y": {
+            "label": "Friday 1 January",
+            "hint": "Shows this day",
+            "value": "Not selected",
+            "role": "button",
+            "selected": false,
+            "disabled": false
+          }
+        },
+        {
+          "id": "today.day[3]",
+          "index": 3,
+          "weekday": "Sat",
+          "day": "2",
+          "label": "Saturday 2 January",
+          "selected": false,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 3
+            }
+          },
+          "a11y": {
+            "label": "Saturday 2 January",
+            "hint": "Shows this day",
+            "value": "Not selected",
+            "role": "button",
+            "selected": false,
+            "disabled": false
+          }
+        },
+        {
+          "id": "today.day[4]",
+          "index": 4,
+          "weekday": "Sun",
+          "day": "3",
+          "label": "Sunday 3 January",
+          "selected": false,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 4
+            }
+          },
+          "a11y": {
+            "label": "Sunday 3 January",
+            "hint": "Shows this day",
+            "value": "Not selected",
+            "role": "button",
+            "selected": false,
+            "disabled": false
+          }
+        },
+        {
+          "id": "today.day[5]",
+          "index": 5,
+          "weekday": "Mon",
+          "day": "4",
+          "label": "Monday 4 January",
+          "selected": false,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 5
+            }
+          },
+          "a11y": {
+            "label": "Monday 4 January",
+            "hint": "Shows this day",
+            "value": "Not selected",
+            "role": "button",
+            "selected": false,
+            "disabled": false
+          }
+        },
+        {
+          "id": "today.day[6]",
+          "index": 6,
+          "weekday": "Tue",
+          "day": "5",
+          "label": "Tuesday 5 January",
+          "selected": false,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 6
+            }
+          },
+          "a11y": {
+            "label": "Tuesday 5 January",
+            "hint": "Shows this day",
+            "value": "Not selected",
+            "role": "button",
+            "selected": false,
+            "disabled": false
+          }
+        },
+        {
+          "id": "today.day[7]",
+          "index": 7,
+          "weekday": "Wed",
+          "day": "6",
+          "label": "Wednesday 6 January",
+          "selected": false,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 7
+            }
+          },
+          "a11y": {
+            "label": "Wednesday 6 January",
+            "hint": "Shows this day",
+            "value": "Not selected",
+            "role": "button",
+            "selected": false,
+            "disabled": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "today.waiting",
+      "title": "Waiting for you",
+      "count": 5,
+      "body": [
+        {
+          "kind": "card",
+          "id": "today.waiting.card",
+          "body": [
+            {
+              "kind": "row",
+              "id": "row.item.chioggia",
+              "rowKind": "waiting",
+              "icon": "document",
+              "title": "What a kilo of Chioggia costs us, in EUR",
+              "summary": "reporter changed it, and it waits: it moves from 50 to 70, by 40 percent, and 20 percent is the limit",
+              "meta": "by reporter · just now",
+              "chips": [
+                {
+                  "id": "row.item.chioggia.chips[0]",
+                  "text": "Waits",
+                  "tone": "yellow"
+                },
+                {
+                  "id": "row.item.chioggia.chips[1]",
+                  "text": "Price",
+                  "tone": "grey"
+                }
+              ],
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "What a kilo of Chioggia costs us, in EUR. reporter, just now. reporter changed it, and it waits: it moves from 50 to 70, by 40 percent, and 20 percent is the limit. Waits.",
+                "hint": "Opens review",
+                "disabled": true
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.waiting.divider[1]"
+            },
+            {
+              "kind": "row",
+              "id": "row.item.sown-march",
+              "rowKind": "waiting",
+              "icon": "pencil",
+              "title": "Say what is sown in March",
+              "summary": "stock asks you something",
+              "meta": "by stock · 12 min ago",
+              "chips": [
+                {
+                  "id": "row.item.sown-march.chips[0]",
+                  "text": "Waits",
+                  "tone": "yellow"
+                },
+                {
+                  "id": "row.item.sown-march.chips[1]",
+                  "text": "Agent",
+                  "tone": "teal"
+                }
+              ],
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Say what is sown in March. stock, 12 min ago. stock asks you something. Waits.",
+                "hint": "Opens review",
+                "disabled": true
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.waiting.divider[2]"
+            },
+            {
+              "kind": "row",
+              "id": "row.item.red-kuri",
+              "rowKind": "waiting",
+              "icon": "sprout",
+              "title": "Red Kuri",
+              "summary": "Ines changed it after a yes",
+              "meta": "by Ines · 26 min ago",
+              "chips": [
+                {
+                  "id": "row.item.red-kuri.chips[0]",
+                  "text": "Waits",
+                  "tone": "yellow"
+                },
+                {
+                  "id": "row.item.red-kuri.chips[1]",
+                  "text": "Note",
+                  "tone": "grey"
+                }
+              ],
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Red Kuri. Ines, 26 min ago. Ines changed it after a yes. Waits.",
+                "hint": "Opens review",
+                "disabled": true
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.waiting.divider[3]"
+            },
+            {
+              "kind": "row",
+              "id": "row.item.germination",
+              "rowKind": "waiting",
+              "icon": "leaf",
+              "title": "Germination test",
+              "summary": "reporter changed it after a yes",
+              "meta": "by reporter · 41 min ago",
+              "chips": [
+                {
+                  "id": "row.item.germination.chips[0]",
+                  "text": "Waits",
+                  "tone": "yellow"
+                },
+                {
+                  "id": "row.item.germination.chips[1]",
+                  "text": "Page",
+                  "tone": "grey"
+                }
+              ],
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Germination test. reporter, 41 min ago. reporter changed it after a yes. Waits.",
+                "hint": "Opens review",
+                "disabled": true
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.waiting.divider[4]"
+            },
+            {
+              "kind": "row",
+              "id": "row.item.labels",
+              "rowKind": "waiting",
+              "icon": "agents",
+              "title": "labels",
+              "summary": "stock prepared this agent. Is its handbook right?",
+              "meta": "by stock · 1 h ago",
+              "chips": [
+                {
+                  "id": "row.item.labels.chips[0]",
+                  "text": "Waits",
+                  "tone": "yellow"
+                },
+                {
+                  "id": "row.item.labels.chips[1]",
+                  "text": "Agent",
+                  "tone": "teal"
+                }
+              ],
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "teal",
+              "enabled": false,
+              "a11y": {
+                "label": "labels. stock, 1 h ago. stock prepared this agent. Is its handbook right?. Waits.",
+                "hint": "Opens review",
+                "disabled": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "today.tasks",
+      "title": "Your day",
+      "body": [
+        {
+          "kind": "card",
+          "id": "today.tasks.card",
+          "body": [
+            {
+              "kind": "row",
+              "id": "row.task.task-1",
+              "rowKind": "task",
+              "icon": "pencil",
+              "title": "Write the March sowing note",
+              "summary": "for the seed list",
+              "chips": [
+                {
+                  "id": "row.task.task-1.chips[0]",
+                  "text": "Today",
+                  "tone": "grey"
+                }
+              ],
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Write the March sowing note. for the seed list. Today. Opens Spring catalogue."
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.tasks.divider[1]"
+            },
+            {
+              "kind": "row",
+              "id": "row.task.task-2",
+              "rowKind": "task",
+              "icon": "document",
+              "title": "Check the Chioggia price",
+              "summary": "with the grower",
+              "chips": [
+                {
+                  "id": "row.task.task-2.chips[0]",
+                  "text": "Today",
+                  "tone": "grey"
+                }
+              ],
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Check the Chioggia price. with the grower. Today. Opens Black Krim."
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.tasks.divider[2]"
+            },
+            {
+              "kind": "row",
+              "id": "row.task.task-3",
+              "rowKind": "task",
+              "icon": "page",
+              "title": "Send the spring catalogue",
+              "summary": "to the team",
+              "chips": [
+                {
+                  "id": "row.task.task-3.chips[0]",
+                  "text": "Tomorrow",
+                  "tone": "grey"
+                }
+              ],
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Send the spring catalogue. to the team. Tomorrow. Opens Spring catalogue."
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.tasks.divider.allTasks"
+            },
+            {
+              "kind": "row",
+              "id": "today.tasks.all",
+              "rowKind": "info",
+              "title": "All tasks",
+              "trailing": {
+                "kind": "chevron"
+              },
+              "enabled": false,
+              "a11y": {
+                "label": "All tasks",
+                "hint": "Opens all tasks",
+                "disabled": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "today.news",
+      "title": "Went without you",
+      "body": [
+        {
+          "kind": "card",
+          "id": "today.news.card",
+          "body": [
+            {
+              "kind": "row",
+              "id": "row.news.news-black-krim",
+              "rowKind": "news",
+              "icon": "sprout",
+              "title": "Black Krim",
+              "summary": "Ana changed it after a yes",
+              "meta": "just now",
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Black Krim. Ana changed it after a yes. just now. Opens Black Krim."
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.news.divider[1]"
+            },
+            {
+              "kind": "row",
+              "id": "row.news.news-folder",
+              "rowKind": "news",
+              "icon": "folder",
+              "title": "The folder Larkmoor was brought in",
+              "summary": "152 pages came in from larkmoor",
+              "meta": "9 min ago",
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "The folder Larkmoor was brought in. 152 pages came in from larkmoor. 9 min ago. Opens Spring catalogue."
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.news.divider[2]"
+            },
+            {
+              "kind": "row",
+              "id": "row.news.news-spring",
+              "rowKind": "news",
+              "icon": "page",
+              "title": "Spring catalogue",
+              "summary": "Me wrote to you",
+              "meta": "yesterday",
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Spring catalogue. Me wrote to you. yesterday. Opens Spring catalogue."
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "today.news.divider[3]"
+            },
+            {
+              "kind": "row",
+              "id": "row.news.news-seed",
+              "rowKind": "news",
+              "icon": "leaf",
+              "title": "Seed that sleeps",
+              "summary": "Ines finished it. It goes to Varieties / Seed that sleeps",
+              "meta": "26 min ago",
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "Seed that sleeps. Ines finished it. It goes to Varieties / Seed that sleeps. 26 min ago. Opens Seed that sleeps."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "row",
+      "id": "today.footnote",
+      "rowKind": "info",
+      "icon": "info",
+      "title": "Live server · real workspace data",
+      "tone": "grey",
+      "enabled": true,
+      "a11y": {
+        "label": "Live server · real workspace data"
+      }
+    }
+  ],
+  "tabbar": {
+    "selected": "today",
+    "badge": 5
+  }
+}

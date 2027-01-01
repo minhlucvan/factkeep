@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "screen": "today",
+  "title": "Today",
+  "topbar": {
+    "title": "Today",
+    "actions": []
+  },
+  "banner": {
+    "kind": "error",
+    "text": "This key isn’t accepted. Go back to the demo, or connect again with a valid key."
+  },
+  "body": [
+    {
+      "kind": "heading",
+      "id": "today.greeting",
+      "role": "greeting",
+      "text": "Good morning",
+      "icon": "sun"
+    },
+    {
+      "kind": "text",
+      "id": "today.date",
+      "role": "date",
+      "text": "Thursday 31 December",
+      "tone": "soft"
+    },
+    {
+      "kind": "dayStrip",
+      "id": "today.days",
+      "label": "Days",
+      "days": [
+        {
+          "id": "today.day[0]",
+          "index": 0,
+          "weekday": "Thu",
+          "day": "31",
+          "label": "Thursday 31 December",
+          "selected": true,
+          "action": {
+            "id": "selectDay",
+            "params": {
+              "index": 0
+            }
+          },
+          "a11y": {
+            "label": "Thursday 31 December",
+            "hint": "Shows this day",
+            "value": "Selected",
+            "role": "button",
+            "selected": true,
+            "disabled": false
+          }
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "today.waiting",
+      "title": "Nothing waits for you",
+      "body": [
+        {
+          "kind": "card",
+          "id": "today.waiting.empty",
+          "body": [
+            {
+              "kind": "text",
+              "id": "today.waiting.empty.text",
+              "role": "summary",
+              "text": "Your agents ask when they need you.",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "today.tasks",
+      "title": "Your day",
+      "body": [
+        {
+          "kind": "card",
+          "id": "today.tasks.card",
+          "body": [
+            {
+              "kind": "text",
+              "id": "today.tasks.empty",
+              "role": "summary",
+              "text": "Nothing planned for this week.",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "today.news",
+      "title": "Went without you",
+      "body": [
+        {
+          "kind": "card",
+          "id": "today.news.card",
+          "body": [
+            {
+              "kind": "text",
+              "id": "today.news.empty",
+              "role": "summary",
+              "text": "Nothing new.",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "row",
+      "id": "today.footnote",
+      "rowKind": "info",
+      "icon": "info",
+      "title": "Live server",
+      "tone": "grey",
+      "enabled": true,
+      "a11y": {
+        "label": "Live server"
+      }
+    }
+  ],
+  "tabbar": {
+    "selected": "today"
+  }
+}

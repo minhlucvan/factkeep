@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "screen": "devices",
+  "title": "Devices",
+  "topbar": {
+    "title": "Devices",
+    "back": {
+      "id": "devices.back",
+      "icon": "back",
+      "label": "Back",
+      "enabled": true,
+      "action": {
+        "id": "back",
+        "params": {}
+      },
+      "a11y": {
+        "label": "Back",
+        "hint": "Returns to Settings",
+        "role": "button"
+      }
+    },
+    "actions": []
+  },
+  "body": [
+    {
+      "kind": "card",
+      "id": "devices.empty",
+      "body": [
+        {
+          "kind": "emptyState",
+          "id": "devices.emptyState",
+          "icon": "lock",
+          "title": "No devices here.",
+          "message": "Go back to Settings and choose Devices & keys.",
+          "action": {
+            "id": "devices.empty.back",
+            "title": "Go back",
+            "variant": "primary",
+            "icon": "back",
+            "enabled": true,
+            "busy": false,
+            "action": {
+              "id": "back",
+              "params": {}
+            },
+            "a11y": {
+              "label": "Go back",
+              "hint": "Returns to Settings",
+              "role": "button"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "tabbar": {
+    "selected": "settings",
+    "badge": 5
+  }
+}

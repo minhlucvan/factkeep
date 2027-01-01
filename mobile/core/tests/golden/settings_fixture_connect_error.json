@@ -1,0 +1,274 @@
+{
+  "schema": 1,
+  "screen": "settings",
+  "title": "Settings",
+  "topbar": {
+    "title": "Settings",
+    "actions": []
+  },
+  "body": [
+    {
+      "kind": "section",
+      "id": "settings.workspace",
+      "title": "Demo workspace",
+      "body": [
+        {
+          "kind": "card",
+          "id": "settings.workspace.card",
+          "body": [
+            {
+              "kind": "propertyList",
+              "id": "settings.workspace.list",
+              "rows": [
+                {
+                  "icon": "leaf",
+                  "label": "Workspace",
+                  "value": "Larkmoor Seeds"
+                },
+                {
+                  "icon": "person",
+                  "label": "Person",
+                  "value": "Me"
+                },
+                {
+                  "icon": "server",
+                  "label": "Server",
+                  "value": "Demo fixture",
+                  "trailing": {
+                    "id": "settings.workspace.server.chip",
+                    "text": "Not connected",
+                    "tone": "grey"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "divider",
+              "id": "settings.workspace.divider"
+            },
+            {
+              "kind": "row",
+              "id": "settings.workspace.note",
+              "rowKind": "info",
+              "icon": "info",
+              "title": "Invented data. No server connection in this MVP run.",
+              "tone": "grey",
+              "enabled": true,
+              "a11y": {
+                "label": "Invented data. No server connection in this MVP run."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "settings.connect",
+      "title": "Live server",
+      "body": [
+        {
+          "kind": "text",
+          "id": "connect.intro",
+          "role": "summary",
+          "text": "Connect to a Factkeep server. Fixture mode stays the default until you connect; after a successful sign-in the key is kept on this device, encrypted, so the app can sign in again.",
+          "tone": "soft"
+        },
+        {
+          "kind": "card",
+          "id": "connect.notice",
+          "tone": "red",
+          "body": [
+            {
+              "kind": "text",
+              "id": "connect.notice.text",
+              "role": "summary",
+              "text": "The server refused that key.",
+              "tone": "ink"
+            }
+          ]
+        },
+        {
+          "kind": "card",
+          "id": "connect.card",
+          "body": [
+            {
+              "kind": "field",
+              "id": "connectAddress",
+              "input": "text",
+              "label": "Server address",
+              "value": "http://127.0.0.1:4850",
+              "placeholder": "Paste the server URL",
+              "helper": "Plain http is allowed only on loopback (127.0.0.1 / localhost) for the lab; every other server must be HTTPS.",
+              "action": {
+                "id": "fieldChanged",
+                "params": {
+                  "field": "connectAddress"
+                }
+              },
+              "enabled": true
+            },
+            {
+              "kind": "field",
+              "id": "connectKey",
+              "input": "secure",
+              "label": "Key",
+              "value": "",
+              "placeholder": "Paste your person key",
+              "helper": "The key is kept on this device, encrypted, only after a successful sign-in.",
+              "enabled": true
+            },
+            {
+              "kind": "text",
+              "id": "connect.error",
+              "role": "error",
+              "text": "Couldn’t connect",
+              "tone": "red"
+            },
+            {
+              "kind": "text",
+              "id": "connect.error.message",
+              "role": "summary",
+              "text": "The key was not accepted.",
+              "tone": "soft"
+            },
+            {
+              "kind": "button",
+              "id": "connect.submit",
+              "title": "Connect",
+              "variant": "primary",
+              "enabled": false,
+              "busy": false,
+              "action": {
+                "id": "submitConnect",
+                "params": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "settings.activity",
+      "title": "Activity",
+      "body": [
+        {
+          "kind": "card",
+          "id": "settings.activity.card",
+          "body": [
+            {
+              "kind": "statGrid",
+              "id": "settings.activity.stats",
+              "columns": 2,
+              "items": [
+                {
+                  "label": "Waiting",
+                  "value": "5"
+                },
+                {
+                  "label": "Approved",
+                  "value": "0"
+                },
+                {
+                  "label": "Tasks",
+                  "value": "3"
+                },
+                {
+                  "label": "Refused",
+                  "value": "0"
+                },
+                {
+                  "label": "News",
+                  "value": "4"
+                },
+                {
+                  "label": "Added",
+                  "value": "0"
+                },
+                {
+                  "label": "Pages",
+                  "value": "3"
+                }
+              ]
+            },
+            {
+              "kind": "divider",
+              "id": "settings.activity.divider"
+            },
+            {
+              "kind": "text",
+              "id": "settings.activity.note",
+              "role": "helper",
+              "text": "Numbers only; no facts are changed on a server in demo mode.",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "settings.demo",
+      "title": "Demo",
+      "body": [
+        {
+          "kind": "card",
+          "id": "settings.demo.card",
+          "body": [
+            {
+              "kind": "row",
+              "id": "settings.reset",
+              "rowKind": "settings",
+              "icon": "reset",
+              "title": "Reset demo",
+              "summary": "Go back to how the fixture started",
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "red",
+              "enabled": true,
+              "action": {
+                "id": "requestReset",
+                "params": {}
+              },
+              "a11y": {
+                "label": "Reset demo. Go back to how the fixture started.",
+                "role": "button"
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "settings.demo.divider[1]"
+            },
+            {
+              "kind": "row",
+              "id": "settings.signOut",
+              "rowKind": "settings",
+              "icon": "signOut",
+              "title": "Sign out",
+              "summary": "Demo mode only.",
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": true,
+              "action": {
+                "id": "signOut",
+                "params": {}
+              },
+              "a11y": {
+                "label": "Sign out. Demo mode only.",
+                "role": "button"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tabbar": {
+    "selected": "settings",
+    "badge": 5
+  }
+}

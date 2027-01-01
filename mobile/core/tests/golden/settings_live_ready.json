@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "screen": "settings",
+  "title": "Settings",
+  "topbar": {
+    "title": "Settings",
+    "actions": []
+  },
+  "body": [
+    {
+      "kind": "section",
+      "id": "settings.workspace",
+      "title": "Live workspace",
+      "body": [
+        {
+          "kind": "card",
+          "id": "settings.workspace.card",
+          "body": [
+            {
+              "kind": "propertyList",
+              "id": "settings.workspace.list",
+              "rows": [
+                {
+                  "icon": "leaf",
+                  "label": "Workspace",
+                  "value": "larkmoor"
+                },
+                {
+                  "icon": "person",
+                  "label": "User",
+                  "value": "Ana"
+                },
+                {
+                  "icon": "server",
+                  "label": "Server",
+                  "value": "http://127.0.0.1:4850",
+                  "trailing": {
+                    "id": "settings.workspace.server.chip",
+                    "text": "Connected",
+                    "tone": "green"
+                  }
+                },
+                {
+                  "icon": "agents",
+                  "label": "Role",
+                  "value": "Manage"
+                },
+                {
+                  "icon": "clock",
+                  "label": "Last sync",
+                  "value": "just now"
+                }
+              ]
+            },
+            {
+              "kind": "divider",
+              "id": "settings.workspace.divider"
+            },
+            {
+              "kind": "row",
+              "id": "settings.workspace.note",
+              "rowKind": "info",
+              "icon": "info",
+              "title": "Live server · real workspace data",
+              "tone": "grey",
+              "enabled": true,
+              "a11y": {
+                "label": "Live server · real workspace data"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "settings.activity",
+      "title": "Activity",
+      "body": [
+        {
+          "kind": "card",
+          "id": "settings.activity.card",
+          "body": [
+            {
+              "kind": "statGrid",
+              "id": "settings.activity.stats",
+              "columns": 2,
+              "items": [
+                {
+                  "label": "Waiting",
+                  "value": "5"
+                },
+                {
+                  "label": "Approved",
+                  "value": "0"
+                },
+                {
+                  "label": "Tasks",
+                  "value": "3"
+                },
+                {
+                  "label": "Refused",
+                  "value": "0"
+                },
+                {
+                  "label": "News",
+                  "value": "4"
+                },
+                {
+                  "label": "Added",
+                  "value": "0"
+                },
+                {
+                  "label": "Pages",
+                  "value": "3"
+                }
+              ]
+            },
+            {
+              "kind": "divider",
+              "id": "settings.activity.divider"
+            },
+            {
+              "kind": "text",
+              "id": "settings.activity.note",
+              "role": "helper",
+              "text": "Numbers only; no facts are changed on a server in demo mode.",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "settings.liveSession",
+      "title": "Live session",
+      "body": [
+        {
+          "kind": "card",
+          "id": "settings.liveSession.card",
+          "body": [
+            {
+              "kind": "row",
+              "id": "settings.reload",
+              "rowKind": "settings",
+              "icon": "reset",
+              "title": "Reload from server",
+              "summary": "Refresh the workspace from the server.",
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": true,
+              "action": {
+                "id": "refresh",
+                "params": {}
+              },
+              "a11y": {
+                "label": "Reload from server. Refresh the workspace from the server.",
+                "role": "button"
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "settings.liveSession.divider[1]"
+            },
+            {
+              "kind": "row",
+              "id": "settings.devices",
+              "rowKind": "settings",
+              "icon": "lock",
+              "title": "Devices & keys",
+              "summary": "This device and the other keys in this space.",
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": true,
+              "action": {
+                "id": "openDevices",
+                "params": {}
+              },
+              "a11y": {
+                "label": "Devices & keys. This device and the other keys in this space.",
+                "hint": "Opens devices",
+                "role": "button"
+              }
+            },
+            {
+              "kind": "divider",
+              "id": "settings.liveSession.divider[2]"
+            },
+            {
+              "kind": "row",
+              "id": "settings.signOut",
+              "rowKind": "settings",
+              "icon": "signOut",
+              "title": "Sign out",
+              "summary": "Forget this key on this device",
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": true,
+              "action": {
+                "id": "requestSignOut",
+                "params": {}
+              },
+              "a11y": {
+                "label": "Sign out. Forget this key on this device.",
+                "role": "button"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tabbar": {
+    "selected": "settings",
+    "badge": 5
+  }
+}

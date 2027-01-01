@@ -1,0 +1,888 @@
+{
+  "kind": "SELF-TEST EVIDENCE — synthetic inputs only",
+  "warning": "This file has two parts. (1) currentNativeRun is a snapshot of the REAL reference-vs-native run produced by run-gates.mjs (authoritative copy: mobile/out/gates/visual/metrics.json + mobile/out/report.json). (2) visualGate and referenceGate are SELF-TESTS using synthetic inputs (copy/blank/shift/tampered packages); they are NOT a native render and NOT evidence that the Today slice passes. Copy cases reuse web.png as actual only to exercise the pass path.",
+  "generatedAt": "2026-12-30T22:13:57.674063+00:00",
+  "host": "macOS arm64; bundled Python with Pillow/numpy; Node 24",
+  "tools": {
+    "visualGate": "mobile/harness/visual_gate.py",
+    "referenceGateCandidate": "mobile/harness/check-reference.candidate.mjs",
+    "referenceGateIntegrated": "mobile/harness/check-reference.mjs"
+  },
+  "pythonPlaceholder": "$FACTKEEP_PYTHON = bundled runtime Python with PIL + numpy (run-gates.mjs sets this)",
+  "reference": {
+    "path": "mobile/reference/today/web.png",
+    "sha256": "a9454fa0524d63aca3f82d70abc4239033d85be7f957d49af123d754a1f1a636"
+  },
+  "profiles": {
+    "default": {
+      "maeMax": 6.0,
+      "rmseMax": 16.0,
+      "ssimMin": 0.9,
+      "withinMin": 0.9,
+      "tolerance": 24,
+      "contentMaeMax": 90.0,
+      "contentWithinMin": 0.35,
+      "alignMaxShift": 0
+    },
+    "today": {
+      "rmseMax": 27.0,
+      "source": "mobile/spec/today.json gates.visual (recorded per-screen waiver)",
+      "otherThresholds": "defaults unchanged"
+    }
+  },
+  "visualGate": {
+    "summary": {
+      "total": 9,
+      "expectationsMet": 9,
+      "caught": 0,
+      "expectationFailed": []
+    },
+    "inputs": "mobile/reference/today/gate-selftest/inputs/ (copy.png is a byte copy of web.png; blank/shift/half images are synthetic)",
+    "cases": [
+      {
+        "id": "default/copy",
+        "kind": "visual-self-test",
+        "profile": "default",
+        "purpose": "Byte-for-byte copy of web.png used as actual: proves the pass path.",
+        "input": "mobile/reference/today/gate-selftest/inputs/copy.png",
+        "inputSha256": "a9454fa0524d63aca3f82d70abc4239033d85be7f957d49af123d754a1f1a636",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/copy.png --out-dir mobile/reference/today/gate-selftest/visual/default-copy",
+        "expectedExit": 0,
+        "actualExit": 0,
+        "expectationMet": true,
+        "verdict": "pass",
+        "metrics": {
+          "pixels": 1316640,
+          "mae": 0.0,
+          "rmse": 0.0,
+          "withinTolerance": 1.0,
+          "tolerance": 24,
+          "ssim": 1.0,
+          "maxChannelDiff": 0.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 71325,
+          "fraction": 0.054172,
+          "mae": 0.0,
+          "rmse": 0.0,
+          "withinTolerance": 1.0
+        },
+        "alignment": {
+          "bestShift": [
+            0,
+            0
+          ],
+          "maxShift": 0,
+          "residualMae": 0.0,
+          "downsample": 2,
+          "searchRadius": 8
+        },
+        "failures": [],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/default-copy"
+      },
+      {
+        "id": "default/blank-white",
+        "kind": "visual-self-test",
+        "profile": "default",
+        "purpose": "Solid white 780x1688 frame: proves the gate fails a blank render.",
+        "input": "mobile/reference/today/gate-selftest/inputs/blank-white.png",
+        "inputSha256": "e7b2d1a1cd9acdbf0c2c9b9318ad142e9ecfc3c107d5a8c947fef13ecb354bbf",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/blank-white.png --out-dir mobile/reference/today/gate-selftest/visual/default-blank-white",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectationMet": true,
+        "verdict": "fail",
+        "metrics": {
+          "pixels": 1316640,
+          "mae": 6.089663,
+          "rmse": 32.500645,
+          "withinTolerance": 0.95399,
+          "tolerance": 24,
+          "ssim": 0.919273,
+          "maxChannelDiff": 225.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 71325,
+          "fraction": 0.054172,
+          "mae": 112.323318,
+          "rmse": 139.636634,
+          "withinTolerance": 0.150676
+        },
+        "alignment": {
+          "bestShift": [
+            0,
+            0
+          ],
+          "maxShift": 0,
+          "residualMae": 5.953424,
+          "downsample": 2,
+          "searchRadius": 8
+        },
+        "failures": [
+          "global.mae: mae 6.089663 <= limit 6.0 failed",
+          "global.rmse: rmse 32.500645 <= limit 16.0 failed",
+          "global.contentMae: content.mae 112.323318 <= limit 90.0 failed",
+          "global.contentWithinTolerance: content.withinTolerance 0.150676 >= limit 0.35 failed"
+        ],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/default-blank-white"
+      },
+      {
+        "id": "default/shift-2px",
+        "kind": "visual-self-test",
+        "profile": "default",
+        "purpose": "Reference content shifted 2px down-right on white: proves the gate fails a layout shift.",
+        "input": "mobile/reference/today/gate-selftest/inputs/shift-2.png",
+        "inputSha256": "a11599d3676df229da34eb119b3505a3d63ef1d307e1c45be00198de0be42c38",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/shift-2.png --out-dir mobile/reference/today/gate-selftest/visual/default-shift-2px",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectationMet": true,
+        "verdict": "fail",
+        "metrics": {
+          "pixels": 1316640,
+          "mae": 4.677056,
+          "rmse": 26.963766,
+          "withinTolerance": 0.964361,
+          "tolerance": 24,
+          "ssim": 0.919272,
+          "maxChannelDiff": 225.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 71325,
+          "fraction": 0.054172,
+          "mae": 54.036775,
+          "rmse": 89.844394,
+          "withinTolerance": 0.566912
+        },
+        "alignment": {
+          "bestShift": [
+            2,
+            2
+          ],
+          "maxShift": 0,
+          "residualMae": 0.0,
+          "downsample": 2,
+          "searchRadius": 8
+        },
+        "failures": [
+          "global.rmse: rmse 26.963766 <= limit 16.0 failed",
+          "global.alignX: |alignment.bestShift.x| 2 > limit 0 failed",
+          "global.alignY: |alignment.bestShift.y| 2 > limit 0 failed"
+        ],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/default-shift-2px"
+      },
+      {
+        "id": "default/shift-8px",
+        "kind": "visual-self-test",
+        "profile": "default",
+        "purpose": "Reference content shifted 8px down-right on white: larger shift still fails.",
+        "input": "mobile/reference/today/gate-selftest/inputs/shift-8.png",
+        "inputSha256": "57d1c080bfc28cd1b85a12ec22ac90ace3be4a03e9dd0646a899f0aa5f6456c4",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/shift-8.png --out-dir mobile/reference/today/gate-selftest/visual/default-shift-8px",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectationMet": true,
+        "verdict": "fail",
+        "metrics": {
+          "pixels": 1316640,
+          "mae": 8.124252,
+          "rmse": 37.831218,
+          "withinTolerance": 0.945619,
+          "tolerance": 24,
+          "ssim": 0.890134,
+          "maxChannelDiff": 225.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 71325,
+          "fraction": 0.054172,
+          "mae": 83.08752,
+          "rmse": 119.710706,
+          "withinTolerance": 0.424914
+        },
+        "alignment": {
+          "bestShift": [
+            8,
+            8
+          ],
+          "maxShift": 0,
+          "residualMae": 0.0,
+          "downsample": 2,
+          "searchRadius": 8
+        },
+        "failures": [
+          "global.mae: mae 8.124252 <= limit 6.0 failed",
+          "global.rmse: rmse 37.831218 <= limit 16.0 failed",
+          "global.ssim: ssim 0.890134 >= limit 0.9 failed",
+          "global.alignX: |alignment.bestShift.x| 8 > limit 0 failed",
+          "global.alignY: |alignment.bestShift.y| 8 > limit 0 failed"
+        ],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/default-shift-8px"
+      },
+      {
+        "id": "default/dimension-mismatch",
+        "kind": "visual-self-test",
+        "profile": "default",
+        "purpose": "390x844 actual without --width/--height: hard dimension mismatch, no metrics.",
+        "input": "mobile/reference/today/gate-selftest/inputs/half-390x844.png",
+        "inputSha256": "357f905ec113e8d65f94c436945b413351ec6ad9abf01bd0cc255018ef41c16a",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/half-390x844.png --out-dir mobile/reference/today/gate-selftest/visual/default-dimension-mismatch",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectationMet": true,
+        "verdict": "fail",
+        "metrics": null,
+        "content": null,
+        "alignment": null,
+        "failures": [
+          "dimension_mismatch"
+        ],
+        "error": {
+          "code": "dimension_mismatch",
+          "message": "Dimension mismatch: actual is 390x844, expected 780x1688 (reference native size 780x1688). Pass --width/--height to compare at a different size."
+        },
+        "artifacts": [
+          "metrics.json"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/default-dimension-mismatch"
+      },
+      {
+        "id": "default/scaled-390x844",
+        "kind": "visual-self-test",
+        "profile": "default",
+        "purpose": "--width/--height path: reference resized to 390x844, actual already 390x844; passes.",
+        "input": "mobile/reference/today/gate-selftest/inputs/half-390x844.png",
+        "inputSha256": "357f905ec113e8d65f94c436945b413351ec6ad9abf01bd0cc255018ef41c16a",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/half-390x844.png --out-dir mobile/reference/today/gate-selftest/visual/default-scaled-390x844 --width 390 --height 844",
+        "expectedExit": 0,
+        "actualExit": 0,
+        "expectationMet": true,
+        "verdict": "pass",
+        "metrics": {
+          "pixels": 329160,
+          "mae": 0.0,
+          "rmse": 0.0,
+          "withinTolerance": 1.0,
+          "tolerance": 24,
+          "ssim": 1.0,
+          "maxChannelDiff": 0.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 20486,
+          "fraction": 0.062237,
+          "mae": 0.0,
+          "rmse": 0.0,
+          "withinTolerance": 1.0
+        },
+        "alignment": {
+          "bestShift": [
+            0,
+            0
+          ],
+          "maxShift": 0,
+          "residualMae": 0.0,
+          "downsample": 1,
+          "searchRadius": 4
+        },
+        "failures": [],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/default-scaled-390x844"
+      },
+      {
+        "id": "today-rmse27/copy",
+        "kind": "visual-self-test",
+        "profile": "today (--rmse-max 27)",
+        "purpose": "Today per-screen waiver (rmseMax 27, from mobile/spec/today.json): copy still passes.",
+        "input": "mobile/reference/today/gate-selftest/inputs/copy.png",
+        "inputSha256": "a9454fa0524d63aca3f82d70abc4239033d85be7f957d49af123d754a1f1a636",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/copy.png --out-dir mobile/reference/today/gate-selftest/visual/today-rmse27-copy --rmse-max 27",
+        "expectedExit": 0,
+        "actualExit": 0,
+        "expectationMet": true,
+        "verdict": "pass",
+        "metrics": {
+          "pixels": 1316640,
+          "mae": 0.0,
+          "rmse": 0.0,
+          "withinTolerance": 1.0,
+          "tolerance": 24,
+          "ssim": 1.0,
+          "maxChannelDiff": 0.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 71325,
+          "fraction": 0.054172,
+          "mae": 0.0,
+          "rmse": 0.0,
+          "withinTolerance": 1.0
+        },
+        "alignment": {
+          "bestShift": [
+            0,
+            0
+          ],
+          "maxShift": 0,
+          "residualMae": 0.0,
+          "downsample": 2,
+          "searchRadius": 8
+        },
+        "failures": [],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/today-rmse27-copy"
+      },
+      {
+        "id": "today-rmse27/blank-white",
+        "kind": "visual-self-test",
+        "profile": "today (--rmse-max 27)",
+        "purpose": "Under the Today waiver a blank frame still fails (MAE 6.09 > 6, RMSE 32.5 > 27, content checks).",
+        "input": "mobile/reference/today/gate-selftest/inputs/blank-white.png",
+        "inputSha256": "e7b2d1a1cd9acdbf0c2c9b9318ad142e9ecfc3c107d5a8c947fef13ecb354bbf",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/blank-white.png --out-dir mobile/reference/today/gate-selftest/visual/today-rmse27-blank-white --rmse-max 27",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectationMet": true,
+        "verdict": "fail",
+        "metrics": {
+          "pixels": 1316640,
+          "mae": 6.089663,
+          "rmse": 32.500645,
+          "withinTolerance": 0.95399,
+          "tolerance": 24,
+          "ssim": 0.919273,
+          "maxChannelDiff": 225.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 71325,
+          "fraction": 0.054172,
+          "mae": 112.323318,
+          "rmse": 139.636634,
+          "withinTolerance": 0.150676
+        },
+        "alignment": {
+          "bestShift": [
+            0,
+            0
+          ],
+          "maxShift": 0,
+          "residualMae": 5.953424,
+          "downsample": 2,
+          "searchRadius": 8
+        },
+        "failures": [
+          "global.mae: mae 6.089663 <= limit 6.0 failed",
+          "global.rmse: rmse 32.500645 <= limit 27.0 failed",
+          "global.contentMae: content.mae 112.323318 <= limit 90.0 failed",
+          "global.contentWithinTolerance: content.withinTolerance 0.150676 >= limit 0.35 failed"
+        ],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/today-rmse27-blank-white"
+      },
+      {
+        "id": "today-rmse27/shift-2px",
+        "kind": "visual-self-test",
+        "profile": "today (--rmse-max 27)",
+        "purpose": "Under the Today waiver whole-frame RMSE 26.96 passes 27, but alignment fails (2,2): the waiver cannot hide a 2px shift.",
+        "input": "mobile/reference/today/gate-selftest/inputs/shift-2.png",
+        "inputSha256": "a11599d3676df229da34eb119b3505a3d63ef1d307e1c45be00198de0be42c38",
+        "command": "$FACTKEEP_PYTHON mobile/harness/visual_gate.py --reference mobile/reference/today/web.png --actual mobile/reference/today/gate-selftest/inputs/shift-2.png --out-dir mobile/reference/today/gate-selftest/visual/today-rmse27-shift-2px --rmse-max 27",
+        "expectedExit": 1,
+        "actualExit": 1,
+        "expectationMet": true,
+        "verdict": "fail",
+        "metrics": {
+          "pixels": 1316640,
+          "mae": 4.677056,
+          "rmse": 26.963766,
+          "withinTolerance": 0.964361,
+          "tolerance": 24,
+          "ssim": 0.919272,
+          "maxChannelDiff": 225.0
+        },
+        "content": {
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "threshold": 8,
+          "pixels": 71325,
+          "fraction": 0.054172,
+          "mae": 54.036775,
+          "rmse": 89.844394,
+          "withinTolerance": 0.566912
+        },
+        "alignment": {
+          "bestShift": [
+            2,
+            2
+          ],
+          "maxShift": 0,
+          "residualMae": 0.0,
+          "downsample": 2,
+          "searchRadius": 8
+        },
+        "failures": [
+          "global.alignX: |alignment.bestShift.x| 2 > limit 0 failed",
+          "global.alignY: |alignment.bestShift.y| 2 > limit 0 failed"
+        ],
+        "error": null,
+        "artifacts": [
+          "diff-heatmap.png",
+          "metrics.json",
+          "side-by-side.png"
+        ],
+        "outDir": "mobile/reference/today/gate-selftest/visual/today-rmse27-shift-2px"
+      }
+    ]
+  },
+  "referenceGate": {
+    "candidate": {
+      "note": "Stronger drop-in candidate; NOT wired into run-gates.mjs. 37 checks on the real reference.",
+      "realReference": {
+        "exit": 0,
+        "ok": true,
+        "summary": {
+          "checks": 37,
+          "passed": 37,
+          "failed": 0,
+          "groups": {
+            "package": {
+              "passed": 4,
+              "failed": 0
+            },
+            "meta": {
+              "passed": 5,
+              "failed": 0
+            },
+            "dimensions": {
+              "passed": 2,
+              "failed": 0
+            },
+            "html": {
+              "passed": 13,
+              "failed": 0
+            },
+            "aria": {
+              "passed": 2,
+              "failed": 0
+            },
+            "text": {
+              "passed": 4,
+              "failed": 0
+            },
+            "styles": {
+              "passed": 3,
+              "failed": 0
+            },
+            "consistency": {
+              "passed": 1,
+              "failed": 0
+            },
+            "spec": {
+              "passed": 3,
+              "failed": 0
+            }
+          }
+        },
+        "report": "mobile/reference/today/reference-check.json"
+      },
+      "tamper": [
+        {
+          "id": "candidate/missing-directory",
+          "mutation": "Point --dir at a directory that does not exist",
+          "command": "node mobile/harness/check-reference.candidate.mjs --dir <missing dir>",
+          "expectedExit": 1,
+          "actualExit": 1,
+          "expectationMet": true,
+          "caught": true,
+          "jsonPrinted": true,
+          "ok": false,
+          "failedChecks": [
+            "package.dir",
+            "package.files",
+            "package.styles",
+            "package.png",
+            "meta.parse",
+            "meta.url",
+            "meta.title",
+            "meta.viewport"
+          ]
+        },
+        {
+          "id": "candidate/missing-heading",
+          "mutation": "Delete <h1 id=\"title\">...</h1> from web.html",
+          "command": "node mobile/harness/check-reference.candidate.mjs --dir <tampered copy: missing-heading>",
+          "expectedExit": 1,
+          "actualExit": 1,
+          "expectationMet": true,
+          "caught": true,
+          "jsonPrinted": true,
+          "ok": false,
+          "failedChecks": [
+            "html.shell",
+            "html.heading"
+          ],
+          "gaps": [
+            "html.shell: main/bar/scroll/page/title ids present once",
+            "html.heading: h1#title / greeting heading missing"
+          ]
+        },
+        {
+          "id": "candidate/missing-day-button",
+          "mutation": "Delete the Friday 1 January <button> from web.html",
+          "command": "node mobile/harness/check-reference.candidate.mjs --dir <tampered copy: missing-day-button>",
+          "expectedExit": 1,
+          "actualExit": 1,
+          "expectationMet": true,
+          "caught": true,
+          "jsonPrinted": true,
+          "ok": false,
+          "failedChecks": [
+            "html.week.buttons"
+          ],
+          "gaps": [
+            "html.week.buttons: day button gaps: [{\"label\":\"Friday 1 January\",\"found\":false,\"contentOk\":false,\"pressedOk\":false,\"nowOk\":true}]; pressed true=1 false=6"
+          ]
+        },
+        {
+          "id": "candidate/meta-width-391",
+          "mutation": "Change web.meta.json width from 390 to 391",
+          "command": "node mobile/harness/check-reference.candidate.mjs --dir <tampered copy: meta-width-391>",
+          "expectedExit": 1,
+          "actualExit": 1,
+          "expectationMet": true,
+          "caught": true,
+          "jsonPrinted": true,
+          "ok": false,
+          "failedChecks": [
+            "meta.viewport",
+            "dimensions.metaMatchesPng"
+          ],
+          "gaps": [
+            "meta.viewport: meta viewport 391x844 @2x (expected 390x844 @2x)",
+            "dimensions.metaMatchesPng: meta 391x844@2x -> 782x1688px; PNG 780x1688"
+          ]
+        },
+        {
+          "id": "candidate/missing-styles",
+          "mutation": "Delete web.styles.json from the package",
+          "command": "node mobile/harness/check-reference.candidate.mjs --dir <tampered copy: missing-styles>",
+          "expectedExit": 1,
+          "actualExit": 1,
+          "expectationMet": true,
+          "caught": true,
+          "jsonPrinted": true,
+          "ok": false,
+          "failedChecks": [
+            "package.styles",
+            "styles.parse",
+            "styles.selectors",
+            "styles.tokens"
+          ],
+          "gaps": [
+            "package.styles: web.styles.json missing or empty",
+            "styles.parse: web.styles.json: missing or empty",
+            "styles.selectors: missing/bad style selectors: #bar, #bar .ib, #scroll, #page, .pic, #title, .today > .soft, .week, .week button, .week button.now, .week button small, .week button b, .part, .part-head, .part-head h2, .part > .soft, .button.quiet, .quiet-link, .news",
+            "styles.tokens: style token mismatch: .week button.now bg=undefined, #title fontWeight=undefined"
+          ]
+        },
+        {
+          "id": "candidate/aria-region-gap",
+          "mutation": "Delete the \"- region \\\"Went without you\\\":\" line from web.aria.txt",
+          "command": "node mobile/harness/check-reference.candidate.mjs --dir <tampered copy: aria-region-gap>",
+          "expectedExit": 1,
+          "actualExit": 1,
+          "expectationMet": true,
+          "caught": true,
+          "jsonPrinted": true,
+          "ok": false,
+          "failedChecks": [
+            "aria.lines.required",
+            "aria.counts"
+          ],
+          "gaps": [
+            "aria.lines.required: missing ARIA lines: - region \"Went without you\":",
+            "aria.counts: status=2/2 buttons=12/12 links=1/1 regions=2/3 headings=4/4 pressed=1/1"
+          ]
+        }
+      ],
+      "summary": {
+        "total": 6,
+        "expectationsMet": 6,
+        "caught": 6,
+        "expectationFailed": []
+      }
+    },
+    "integrated": {
+      "note": "The currently wired mobile/harness/check-reference.mjs (lead-owned, not overwritten).",
+      "realReference": {
+        "exit": 0,
+        "ok": true,
+        "summary": {
+          "width": 780,
+          "height": 1688,
+          "labels": 12,
+          "missing": []
+        },
+        "report": "mobile/reference/today/gate-selftest/reference/integrated-real.json"
+      },
+      "tamper": [
+        {
+          "id": "integrated/missing-heading",
+          "mutation": "Delete <h1 id=\"title\">...</h1> from web.html",
+          "command": "node mobile/harness/check-reference.mjs  (copied tree under /tmp/fk-refselftest/integrated, tampered: missing-heading)",
+          "expectedExit": 1,
+          "actualExit": 0,
+          "expectationMet": false,
+          "caught": false,
+          "jsonPrinted": true,
+          "ok": true,
+          "failedChecks": [],
+          "stderr": null
+        },
+        {
+          "id": "integrated/missing-day-button",
+          "mutation": "Delete the Friday 1 January <button> from web.html",
+          "command": "node mobile/harness/check-reference.mjs  (copied tree under /tmp/fk-refselftest/integrated, tampered: missing-day-button)",
+          "expectedExit": 1,
+          "actualExit": 0,
+          "expectationMet": false,
+          "caught": false,
+          "jsonPrinted": true,
+          "ok": true,
+          "failedChecks": [],
+          "stderr": null
+        },
+        {
+          "id": "integrated/meta-width-391",
+          "mutation": "Change web.meta.json width from 390 to 391",
+          "command": "node mobile/harness/check-reference.mjs  (copied tree under /tmp/fk-refselftest/integrated, tampered: meta-width-391)",
+          "expectedExit": 1,
+          "actualExit": 1,
+          "expectationMet": true,
+          "caught": true,
+          "jsonPrinted": true,
+          "ok": false,
+          "failedChecks": [
+            "dimensions"
+          ],
+          "stderr": null
+        },
+        {
+          "id": "integrated/missing-styles",
+          "mutation": "Delete web.styles.json from the package",
+          "command": "node mobile/harness/check-reference.mjs  (copied tree under /tmp/fk-refselftest/integrated, tampered: missing-styles)",
+          "expectedExit": 1,
+          "actualExit": 0,
+          "expectationMet": false,
+          "caught": false,
+          "jsonPrinted": true,
+          "ok": true,
+          "failedChecks": [],
+          "stderr": null
+        },
+        {
+          "id": "integrated/aria-region-gap",
+          "mutation": "Delete the \"- region \\\"Went without you\\\":\" line from web.aria.txt",
+          "command": "node mobile/harness/check-reference.mjs  (copied tree under /tmp/fk-refselftest/integrated, tampered: aria-region-gap)",
+          "expectedExit": 1,
+          "actualExit": 0,
+          "expectationMet": false,
+          "caught": false,
+          "jsonPrinted": true,
+          "ok": true,
+          "failedChecks": [],
+          "stderr": null
+        }
+      ],
+      "summary": {
+        "total": 5,
+        "expectationsMet": 1,
+        "caught": 1,
+        "expectationFailed": [
+          "integrated/missing-heading",
+          "integrated/missing-day-button",
+          "integrated/missing-styles",
+          "integrated/aria-region-gap"
+        ]
+      }
+    }
+  },
+  "notCovered": [
+    "visualGate and referenceGate in this file are synthetic self-tests, not product renders.",
+    "No iOS/Android build, device, accessibility-tree, gesture, motion or performance claim.",
+    "Synthetic blank/shift/half images and tampered reference packages are not files from the product."
+  ],
+  "currentNativeRun": {
+    "notASelfTest": true,
+    "source": "mobile/out/gates/visual/metrics.json (written by mobile/harness/run-gates.mjs)",
+    "sourceReport": "mobile/out/report.json",
+    "snapshotAt": "2026-12-30T22:14:13.348565+00:00",
+    "reportStatus": "automated gates passed; human review pending",
+    "humanReview": {
+      "id": "human-review",
+      "status": "PENDING",
+      "detail": "owner must inspect mobile/out/gates/visual/side-by-side.png and diff-heatmap.png; host render is not an iOS build; visual waiver RMSE 27 is visible and pending review"
+    },
+    "verdict": "pass",
+    "ok": true,
+    "failures": [],
+    "dimensions": {
+      "reference": [
+        780,
+        1688
+      ],
+      "actual": [
+        780,
+        1688
+      ],
+      "expected": [
+        780,
+        1688
+      ],
+      "comparison": [
+        780,
+        1688
+      ],
+      "match": true,
+      "referenceResized": false
+    },
+    "referenceSha256": "a9454fa0524d63aca3f82d70abc4239033d85be7f957d49af123d754a1f1a636",
+    "actualSha256": "6bcd6cbb78485a4364993ef307aaee2a12a451076cd3a52606b86ada3c4c88df",
+    "actualBytes": 110577,
+    "thresholds": {
+      "maeMax": 6.0,
+      "rmseMax": 27.0,
+      "ssimMin": 0.9,
+      "withinMin": 0.9,
+      "tolerance": 24,
+      "regionsGated": true,
+      "quadrantsGated": false,
+      "contentMaeMax": 90.0,
+      "contentWithinMin": 0.35,
+      "contentThreshold": 8,
+      "alignMaxShift": 0,
+      "alignGated": true,
+      "toleranceOutOf": 255
+    },
+    "metrics": {
+      "pixels": 1316640,
+      "mae": 4.459596,
+      "rmse": 26.697197,
+      "withinTolerance": 0.966603,
+      "tolerance": 24,
+      "ssim": 0.934762,
+      "maxChannelDiff": 225.0
+    },
+    "content": {
+      "background": [
+        255,
+        255,
+        255
+      ],
+      "threshold": 8,
+      "pixels": 71325,
+      "fraction": 0.054172,
+      "mae": 49.667545,
+      "rmse": 86.905877,
+      "withinTolerance": 0.601725
+    },
+    "alignment": {
+      "bestShift": [
+        0,
+        0
+      ],
+      "maxShift": 0,
+      "residualMae": 3.6798,
+      "downsample": 2,
+      "searchRadius": 8,
+      "enabled": true
+    },
+    "artifacts": {
+      "metrics": "mobile/out/gates/visual/metrics.json",
+      "diffHeatmap": "mobile/out/gates/visual/diff-heatmap.png",
+      "sideBySide": "mobile/out/gates/visual/side-by-side.png"
+    },
+    "note": "Today uses the recorded per-screen waiver rmseMax 27 (default stays 16) in mobile/spec/today.json gates.visual; human review of side-by-side.png/diff-heatmap.png is PENDING and is not auto-approved. Do not read this snapshot as an iOS/Android build: it is a host SwiftUI ImageRenderer render."
+  }
+}

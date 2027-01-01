@@ -1,0 +1,13 @@
+{
+  "name": "factkeep-mobile-harness",
+  "private": true,
+  "type": "module",
+  "description": "Reference capture and quality gates for the mobile port lab.",
+  "scripts": {
+    "capture": "node capture-reference.mjs",
+    "gates": "node run-gates.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.56.0"
+  }
+}

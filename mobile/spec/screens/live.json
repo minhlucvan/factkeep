@@ -1,0 +1,1977 @@
+{
+  "schema": 1,
+  "spec": "live",
+  "title": "Live-mode states — connect, live screens, refusal modal, banner, blocking errors",
+  "kind": "live-extension",
+  "source_basis": "implemented",
+  "design_contract": "mobile/design/mvp.md",
+  "reference": {
+    "web_reference": null,
+    "note": "Live surfaces exist only in the native host / Android live harness against a local seeded loopback server with throw-away key files. There is NO web reference or web-parity claim; production HTTPS/TLS, Keychain/Keystore, revocation and device runs are NOT RUN."
+  },
+  "sources": [
+    "mobile/swift/Mvp/LiveUI.swift",
+    "mobile/swift/Mvp/SearchScreen.swift",
+    "mobile/swift/Mvp/JournalScreen.swift",
+    "mobile/swift/Mvp/GraphScreen.swift",
+    "mobile/swift/Mvp/MembersScreen.swift",
+    "mobile/swift/Mvp/TrustScreen.swift",
+    "mobile/swift/Mvp/PageScreen.swift",
+    "mobile/swift/Mvp/LiveModes.swift",
+    "mobile/swift/Mvp/LiveBackend.swift",
+    "mobile/swift/Mvp/ReasonEditor.swift",
+    "mobile/swift/Mvp/RootView.swift",
+    "mobile/swift/Mvp/AppStore.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SearchScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/JournalScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/GraphScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/MembersScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TrustScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/ReviewScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/LiveEngine.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/state/AppViewModel.kt",
+    "mobile/swift/Mvp/TasksScreen.swift",
+    "mobile/swift/Mvp/TaskScreen.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TasksScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TaskScreen.kt",
+    "mobile/swift/Mvp/EditScreen.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/EditScreen.kt",
+    "mobile/swift/Mvp/DevicesScreen.swift",
+    "mobile/swift/Mvp/FKKeychain.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/state/SignInStore.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/state/SignInCrypto.kt"
+  ],
+  "states": [
+    {
+      "id": "live-connect-form",
+      "title": "Live connect — Android Settings form; Swift host uses --live URL --key-file",
+      "summary": "Android: Settings shows a Connect to a Factkeep server form (address, key, Connect) with typed connect errors and keeps fixture mode until connected; the key is used once and never stored. Swift host: no in-app connect form — live mode is started with --live URL --key-file PATH (missing/unreadable/empty key fails before any request).",
+      "data": {
+        "source": "Android host ViewModel ConnectForm (address/key/error, not AppState); Swift runtime options + key file path; the key is never in AppState",
+        "fields": [
+          "address",
+          "key (write-only)",
+          "connect.error kind/code/detail/retryable",
+          "connection (after connect)"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "live connection error kind/code/message/retryable from the live engine"
+        ],
+        "view": [
+          "Android \"Connect to a Factkeep server. Fixture mode stays the default until you connect; the key is used once and never stored.\"",
+          "\"Address\" / \"Key\" / \"Connect\" / \"Couldn't connect\"",
+          "Swift runtime flags usage"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "address and key fields have persistent labels",
+          "Connect is disabled until it can connect; typed error block is text, not colour-only",
+          "key is never displayed back, logged or put in state/reports"
+        ],
+        "roles": [
+          "text field",
+          "button",
+          "error text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. connect error block uses error/red tone; no raw hex in views.",
+      "evidence": [
+        "mobile/out/android/live-emulator/02-fixture-settings.png",
+        "mobile/out/android/live-emulator/03-key-entered.png",
+        "mobile/out/android/live-emulator/04-live-after-connect.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/LiveModes.swift",
+          "match": "func fkLoadLiveKey"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveModes.swift",
+          "match": "--live URL"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "ConnectForm"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "Connect to a Factkeep server"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/state/AppViewModel.kt",
+          "match": "ConnectForm"
+        }
+      ],
+      "known_gaps": [
+        "Platform difference: Android has an in-app Connect form; the Swift host has no connect form and takes --live URL --key-file PATH instead. No Swift connect-form render exists.",
+        "Key storage is a keyfile (Swift) or one-shot form value (Android); Keychain/Keystore is NOT RUN.",
+        "No web reference/capture."
+      ]
+    },
+    {
+      "id": "live-today",
+      "title": "Live Today — real workspace data",
+      "summary": "Live Today draws the same AppState keys from the server (greeting/date, whatever days[] carries, waiting/tasks/news); the footer/Settings show the live demo note and never the key. Single live day is rendered as given; no week is invented.",
+      "data": {
+        "source": "Rust live AppState: connection {mode: live, status: ready, address, user, workspace, role, lastSync}, greeting/date/days/waiting/tasks/news",
+        "fields": [
+          "connection.*",
+          "greeting",
+          "dateLabel",
+          "days[]",
+          "waiting[]",
+          "tasks[]",
+          "news[]"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "greeting/date/days/waiting/tasks/news",
+          "connection.*",
+          "demo.note (\"Live server · real workspace data\")"
+        ],
+        "view": [
+          "section headings/empty copy",
+          "tab bar",
+          "day strip rendering"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "same labels as fixture Today; day strip renders the live days[] (single day selected with the reference grey pill)",
+          "live footer/Settings show demo.note; key never rendered"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "selected state"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. selected day grey pill; live footer note.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/today-light.png",
+        "mobile/out/mvp-live-shots/today-dark.png",
+        "mobile/out/android/live-emulator/04-live-today.png",
+        "mobile/out/android/live-emulator/18-final-live-today.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "struct FKTodayScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "struct FKConnectionBanner"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "fun TodayScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "FkLiveBanner"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Live day strip is a single server day; do not invent a week.",
+        "Production HTTPS/TLS and device runs are NOT RUN; the live smoke uses a local seeded server only."
+      ]
+    },
+    {
+      "id": "live-review",
+      "title": "Live Review — real item with required-reason Refuse",
+      "summary": "Live Review shows a server item and dispatches approve/refuse/later to the server; Refuse opens the required-reason sheet instead of the fixture confirm. A failed decision keeps the item open and shows the server's message; a stale item triggers a resync.",
+      "data": {
+        "source": "Rust live AppState.item from the server; connection; server acknowledgements; then reload of /v1/today and /v1/my-tasks",
+        "fields": [
+          "item.*",
+          "connection.pending/error",
+          "toast",
+          "savedStory"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "item.*",
+          "toast \"Refused “{title}”\"",
+          "live error message/status"
+        ],
+        "view": [
+          "\"Review\" / \"Back\" / \"Approve\" / \"Refuse\" / \"Keep for later\"",
+          "live refusal sheet copy"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "same item labels as fixture Review",
+          "Approve/Refuse/Keep for later labelled; actions locked while a call is in flight",
+          "live Refuse opens the modal reason sheet (background hidden, focus trapped)"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "modal sheet"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/review-light.png",
+        "mobile/out/mvp-live-shots/review-dark.png",
+        "mobile/out/android/live-emulator/05-live-review.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/ReviewScreen.swift",
+          "match": "struct FKReviewScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/ReviewScreen.swift",
+          "match": "store.requestRefuse()"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "struct FKLiveRefuseSheet"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/ReviewScreen.kt",
+          "match": "fun ReviewScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/ReviewScreen.kt",
+          "match": "showReason"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Live Refuse cannot be sent without a non-empty trimmed reason; the fixture confirm stays no-reason.",
+        "No optimistic mutation: the core waits for the server decision and reloads; a failed write keeps the item open.",
+        "Production HTTPS/TLS and device runs are NOT RUN."
+      ]
+    },
+    {
+      "id": "live-page",
+      "title": "Live Page — read a real page",
+      "summary": "Live Page opens a server page by key/version and shows its title, meta, standing, properties, body and comments. In live mode the page can be edited from a live-only Edit page button (title + whole Markdown, version-checked save; see live-page-edit); fixture pages stay read-only. Real comment threads and their actions are described in live-page-threads.",
+      "data": {
+        "source": "Rust live AppState.page from the server (version, standing/approved, author, properties[], body[], comments[], threads[]); connection",
+        "fields": [
+          "page.*",
+          "connection.*"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "page.*",
+          "approved/standing display string"
+        ],
+        "view": [
+          "\"Page\" / \"Back\" / \"Comments\" / \"No comments yet.\"",
+          "chip labels"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "same labels as fixture Page: Back, title heading, properties, body paragraphs, comments"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "properties list"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/page-light.png",
+        "mobile/out/mvp-live-shots/page-dark.png",
+        "mobile/out/android/live-emulator/09-live-page-chioggia.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "struct FKPageScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "No comments yet."
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "fun PageScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "No comments yet."
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Live Page now shows the live-only Edit page button/editor (round 14; title + whole Markdown, no Tiptap parts/formatting or rich text); fixture pages stay read-only. A fresh live page with no threads shows the live-only Add a comment action (recorded in the round-6 live-host baseline).",
+        "H-04 Page hierarchy remains an open host P1."
+      ]
+    },
+    {
+      "id": "live-page-threads",
+      "title": "Live Page — comment threads with Reply / Resolve / Open again and Add a comment",
+      "summary": "A live page renders its server threads (open first, then resolved) as thread cards under Comments (N): each open thread shows Reply and, when mayResolve, Resolve; a resolved thread shows a Resolved chip and, when mayResolve, Open again; Add a comment starts a new thread in live mode even when there are no threads. Writes go to /v1/do/thread.begin|reply|resolve|open_again through the live core; the server is the truth and its ok/warn toast is shown.",
+      "data": {
+        "source": "Rust live AppState.page.threads ([{id, when, resolved, mayResolve, said[{by, when, text}]}]) and page.comments (flat, unchanged); connection.mode = live; toasts from the core",
+        "fields": [
+          "page.threads[]",
+          "page.comments[]",
+          "page.*",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "page.threads[] / page.comments[] content (fact-derived text, authors, relative when)",
+          "ok toasts: Commented / Replied / Resolved / Opened again",
+          "warn toasts: Write something first. / Couldn't add the comment: … / Couldn't reply: … / Couldn't resolve: … / Couldn't open it again: …"
+        ],
+        "view": [
+          "\"Comments\" / \"Comments (N)\"",
+          "\"Add a comment\"",
+          "\"Reply\" / \"Resolve\" / \"Resolved\" chip / \"Open again\"",
+          "composer copy: titles \"Add a comment\" / \"Reply\", labels Comment/Reply, Post/Reply, Cancel, placeholders, helper \"Write something first.\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "per-thread actions name their author: \"Reply to <author>\", \"Resolve thread started by <author>\", \"Open thread started by <author> again\"",
+          "Add a comment labelled; composer field labelled Comment/Reply with helper; primary disabled while trimmed text is empty; Cancel closes without sending",
+          "the composer is a modal sheet/AlertDialog: the shell is hidden from assistive tech and focus is trapped/restored"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "modal sheet",
+          "text field"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); Android UI XML bounds measured: Reply 65.1×48 dp, Resolve 81.1×48 dp, Open again 103.6×48 dp, stacked full-width at 200% font scale; real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-threads/page-threads-light.png",
+        "mobile/out/mvp-live-threads/page-threads-dark.png",
+        "mobile/out/mvp-live-threads/comment-dialog-light.png",
+        "mobile/out/mvp-live-threads/reply-dialog-light.png",
+        "mobile/out/android/r6-live-threads/r6-02-comment-dialog-filled.png",
+        "mobile/out/android/r6-live-threads/r6-03-after-comment.png",
+        "mobile/out/android/r6-live-threads/r6-06-after-resolve.png",
+        "mobile/out/android/r6-live-threads/lead-page-threads-open.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/Models.swift",
+          "match": "struct FKThread"
+        },
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "Add a comment"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "struct FKThreadComposerSheet"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func submitThreadComposer"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class CommentThread"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "Add a comment"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "match": "fun FkTextActionDialog"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data class ThreadReply"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture; the web has a full composer with mentions, inline anchors and task replies — this native slice is page-level threads only.",
+        "Write scope: add a comment, reply, resolve and open again; no edit/delete of said lines, mentions, anchors, doc answers, pagination, open/resolved counts, or optimistic/offline queueing.",
+        "Failed writes/resync are covered by live Rust mock tests; the host thread smoke (17 checks) and emulator walk exercised successful writes on a real lab. Multiple threads on one page were exercised on the host (thread smoke, 7 threads); the Android emulator walk used one thread (lead re-verified resolve/reopen).",
+        "TalkBack/VoiceOver speech and focus order are NOT RUN (no TalkBack on the emulator); content-desc labels were checked in UI XML only. The live-host page-threads/comment-dialog/reply-dialog baseline renders come from a fresh serve.sh lab (one open thread is seeded only in the thread-smoke evidence, not in the fresh-lab baseline)."
+      ]
+    },
+    {
+      "id": "live-search",
+      "title": "Live Search — find pages by words",
+      "summary": "Live Search finds pages by words through GET /v1/find?words=…: a search field with a Search button (and Return/IME Search) shows the server total and matching pages, each row with its title, the matching line and by · when. Tapping a row opens the page; Back from that page returns to the same query/results without refetching, and Back on Search returns to the Today root. Empty query shows “Type a word.”; no matches show “No page has these words. Try fewer, or another one.”; results show N page(s) or “The best N of M pages” typed on the web, and a blank field disables Search.",
+      "data": {
+        "source": "Rust live AppState.search from GET /v1/find?words=<query> ({query, results:[{key,title,line,by,when}], total, complete}) with screen = \"search\"; fixture state has search: null; connection and toast as elsewhere",
+        "fields": [
+          "screen (\"search\")",
+          "search.query",
+          "search.results[] (key, title, line, by, when)",
+          "search.total",
+          "search.complete",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "search.* (page keys, titles, matching lines, by/when labels)",
+          "warn toast Couldn't search: …",
+          "screen/search lifecycle and Back-to-results"
+        ],
+        "view": [
+          "\"Search\" topbar title and entry icon label",
+          "\"Search pages\" field label, \"Words to find\" placeholder",
+          "\"Search\" button / IME Search",
+          "\"Type a word.\" / \"No page has these words. Try fewer, or another one.\"",
+          "\"N page\" / \"N pages\" / \"The best N of M pages\"",
+          "row a11y \"Open <title>\" plus line and by · when"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Today topbar Search action labelled \"Search\" (44pt host / 48dp Compose; live only)",
+          "search field labelled \"Search pages\"; Search button disabled while trimmed input is empty or a find is in flight",
+          "result rows are one labelled clickable node: \"Open <title>\" plus the matching line and by · when when present",
+          "summary line is a status/live region; Back returns to the results or Today via the core rule"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "text field",
+          "status"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); Android UI XML bounds measured: Search action 48×48 dp, result rows 375.6×68.9–91 dp (200%: 375.6×172.2 dp wrap); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-search/search-results-light.png",
+        "mobile/out/mvp-live-search/search-price-light.png",
+        "mobile/out/mvp-live-search/search-none-light.png",
+        "mobile/out/mvp-live-search/today-light.png",
+        "mobile/out/mvp-live-search/live-search-smoke.json",
+        "mobile/out/android/r7-live-search/r7-03-search-results-chioggia.png",
+        "mobile/out/android/r7-live-search/r7-07-search-results-price.png",
+        "mobile/out/android/r7-live-search/r7-08-search-no-results.png",
+        "mobile/out/android/r7-live-search/r7-04-page-from-search.png",
+        "mobile/out/android/r7-live-search/r7-05-search-back-results.png",
+        "mobile/out/android/r7-live-search/lead-live-today-search.png",
+        "mobile/out/android/r7-live-search/lead-search-results.png",
+        "mobile/out/android/r7-live-search/lead-search-back-results.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/SearchScreen.swift",
+          "match": "struct FKSearchScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/SearchScreen.swift",
+          "match": "Search pages"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func submitSearch"
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "store.openSearch()"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SearchScreen.kt",
+          "match": "fun SearchScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SearchScreen.kt",
+          "match": "Search pages"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class SearchState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data class Find"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "AppEvent.OpenSearch"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture; the web has a Found route (`/pages?find=` → /api/pages/find) with highlighting and folders; this native slice is /v1/find first page only, no highlighting, no pagination/cursor, no search-as-you-type/debounce/history/drafts, and its status line does not repeat “ for <query>” (the query stays in the field).",
+        "The `The best N of M pages` branch is unit-tested only (the lab has one page, so total == results.count live); multi-result lists were not seen on the emulator; failed find (previous search kept + warn toast) is core-tested but not produced live; find outside Search / openSearch while not ready are ignored by the core.",
+        "Search is live-only: the fixture has no Search entry and never shows the screen; Today's live-only Search icon and the 5 new search snapshot scenarios changed/added live-host renders and are in the round-7 baseline re-record.",
+        "TalkBack/VoiceOver speech/focus/live-region announcements NOT RUN (TalkBack not installed); content-desc/status checked in UI XML only; Android dark mode, rotation and empty/no-results/field at 200% were not exercised (results at 200% were); Search on the R8 release APK was not walked; HTTPS/TLS, physical device, iOS and owner sign-off remain NOT DONE."
+      ]
+    },
+    {
+      "id": "live-journal",
+      "title": "Live Journal — everything that happened, the newest first",
+      "summary": "Live Journal is the activity feed from GET /v1/journal?limit=50: entries newest first, grouped under day headers (from the core's `day` label), each row showing the core's one-line `sentence` (e.g. “writer wrote Chioggia”, “You approved How we work here”) and its relative `when`. Rows with a `pageKey` open the page; Back from that page returns to the same journal without refetching, and Back on Journal returns to Today. The topbar has a Reload action; an empty feed shows “Nobody did anything yet.”.",
+      "data": {
+        "source": "Rust live AppState.journal from GET /v1/journal?limit=50 ({entries:[{id, when, day, sentence, act, by, title, pageKey}], complete}) with screen = \"journal\"; fixture state has journal: null; connection and toast as elsewhere",
+        "fields": [
+          "screen (\"journal\")",
+          "journal.entries[] (id, when, day, sentence, act, by, title, pageKey)",
+          "journal.complete",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "journal.entries[] content: sentence, day, when, by, title, act, pageKey (the signed-in person reads as “You”)",
+          "warn toast Couldn't open the journal: …",
+          "screen/journal lifecycle, Reload (re-fetch) and Back-to-journal"
+        ],
+        "view": [
+          "\"Journal\" topbar title and Today entry label",
+          "\"Everything that happened, the newest first\"",
+          "\"Nobody did anything yet.\"",
+          "\"Reload\" action label",
+          "day headers from the core's day label",
+          "row hint \"Opens the page\" and warning toast from the core when a value row has no readable text"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Today topbar Journal action labelled \"Journal\" (44pt host / 48dp Compose; live only, next to Search)",
+          "day labels are headings; each row is one labelled node with the sentence (hint \"Opens the page\" when clickable); static rows are not interactive",
+          "Journal topbar Back and Reload labelled; entering/returning announces the feed and its count"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); Android UI XML bounds measured: Journal 48×48 dp, Search 48×48 dp, rows 375.6×63.2 dp (200%: wrap 375.6×129.7 / 91 dp); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-journal/journal-light.png",
+        "mobile/out/mvp-live-journal/journal-dark.png",
+        "mobile/out/mvp-live-journal/journal-after-approve-light.png",
+        "mobile/out/mvp-live-journal/today-light.png",
+        "mobile/out/mvp-live-journal/live-journal-smoke.json",
+        "mobile/out/android/r8-live-journal/r8-02-journal-list.png",
+        "mobile/out/android/r8-live-journal/r8-04-back-to-journal.png",
+        "mobile/out/android/r8-live-journal/r8-09-after-approve-journal.png",
+        "mobile/out/android/r8-live-journal/r8-03-page-from-journal.png",
+        "mobile/out/android/r8-live-journal/r8-11-value-row-toast.png",
+        "mobile/out/android/r8-live-journal/lead-live-today-journal.png",
+        "mobile/out/android/r8-live-journal/lead-journal-list.png",
+        "mobile/out/android/r8-live-journal/lead-journal-back.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/JournalScreen.swift",
+          "match": "struct FKJournalScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/JournalScreen.swift",
+          "match": "Everything that happened, the newest first"
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "store.openJournal()"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func openJournal"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/JournalScreen.kt",
+          "match": "fun JournalScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class JournalState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data object OpenJournal"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "AppEvent.OpenJournal"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "match": "onJournal"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture; the web `/journal` has filters (by person / by kind), rich sentence styling (names/acts/places), pagination (cursor) and folder grouping; this native slice is the first 50 entries, one plain sentence per row, day headers only — no pagination/“Show older”, filters, search-within-feed or rich markup.",
+        "Sentences are the core's simplified web-style rules (documented deviations in CONTRACT/live README): no `thing()` phrasing/quoting, no plainTitle, under fallback is the key's last segment, multi-page/folder counts simplified, day labels have no weekday; `by` stays the display name while “You” is folded into the sentence.",
+        "A value/agent row key (e.g. price/chioggia) is tappable because pageKey is set; the existing openPage path answers “That page has no readable text.” and stays on the journal (verified on the Android emulator). Multi-day headers, the empty feed (“Nobody did anything yet.”) and a failed openJournal (warn toast, screen kept) were NOT produced live (fresh lab is all Today; grouping/empty/failure are unit/source-tested).",
+        "TalkBack/VoiceOver speech/focus/live-region announcements NOT RUN; content-desc/headings checked in UI XML only; Android dark mode/rotation of the Journal and 200% empty/busy states were not exercised (list at 200% was); first-open busy was not capturable on the live path (core switches to Journal only after the fetch; `Opening…` captured on Reload via a delayed proxy); Journal on the R8 release APK not walked; iOS, HTTPS/TLS, physical device, store signing and owner sign-off remain NOT DONE."
+      ]
+    },
+    {
+      "id": "live-graph",
+      "title": "Live Graph — what is here and how it ties together (list reading)",
+      "summary": "Live Graph is a list reading of GET /v1/graph: a Things (N) list (title as the server gives it, with kind · value · place · standing labels; only page things are tappable and open the Page) and a Connections (M) list of the core's one-line sentences (“Chioggia was made by writer”, “How we work here was approved by Ana”). Back from a page opened from a row returns to the same graph without refetching; Back on Graph returns to Today. The Android topbar has Reload (Opening… while loading); an empty graph shows “Nothing here yet.”.",
+      "data": {
+        "source": "Rust live AppState.graph from GET /v1/graph ({things:[{key, title, kind, place, standing, value, pageKey}], lines:[{id, sentence, kind, fromKey, fromTitle, toKey, toTitle, behind}], total, complete}) with screen = \"graph\"; fixture state has graph: null; connection and toast as elsewhere",
+        "fields": [
+          "screen (\"graph\")",
+          "graph.things[] (key, title, kind, place, standing, value, pageKey)",
+          "graph.lines[] (id, sentence, kind, fromKey, fromTitle, toKey, toTitle, behind)",
+          "graph.total",
+          "graph.complete",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "graph.things[] mapping (server title; kind/place/standing/value raw; pageKey only for pages)",
+          "graph.lines[] one-line sentences (rests on / links to / was made by / was approved by; friendly names; “ (older version)” when behind)",
+          "warn toast Couldn't open the graph: …",
+          "screen/graph lifecycle and Back-to-graph"
+        ],
+        "view": [
+          "\"Graph\" topbar title and Today entry label",
+          "\"Everything here, and how it ties together.\"",
+          "\"Things (N)\" / \"Connections (M)\" section headings",
+          "kind labels Page / Measured value / Task / Agent / Person / Mandate",
+          "standing labels Approved / Nobody looked yet / Waits for a yes / A person said no",
+          "\"Nothing here yet.\" / \"Reload\" / \"Opens the page\" hint"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Today topbar Graph action labelled \"Graph\" (44pt host / 48dp Compose; live only, beside Journal and Search)",
+          "section headings with counts; each thing row is one labelled node: title + kind/value/place/standing meta; page rows are buttons with hint \"Opens the page\"; static things and connection rows are labelled text with no tap",
+          "Graph topbar Back; Android Reload; entering/returning announces the counts (\"Graph. 5 things, 3 connections.\")"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); Android UI XML bounds measured: Journal/Search/Graph 48×48 dp, thing rows 63.2 dp (200%: wrap 91.0/125.3 dp), connection rows 48 dp (200% wrap 95.6/56.0 dp); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-graph/graph-light.png",
+        "mobile/out/mvp-live-graph/graph-dark.png",
+        "mobile/out/mvp-live-graph/graph-after-approve-light.png",
+        "mobile/out/mvp-live-graph/today-light.png",
+        "mobile/out/mvp-live-graph/live-graph-smoke.json",
+        "mobile/out/android/r9-live-graph/r9-02-graph-fresh.png",
+        "mobile/out/android/r9-live-graph/r9-04-back-to-graph.png",
+        "mobile/out/android/r9-live-graph/r9-09-graph-after-approve.png",
+        "mobile/out/android/r9-live-graph/r9-03-page-from-graph.png",
+        "mobile/out/android/r9-live-graph/r9-14-busy-reload.png",
+        "mobile/out/android/r9-live-graph/lead-live-today-graph.png",
+        "mobile/out/android/r9-live-graph/lead-graph-fresh.png",
+        "mobile/out/android/r9-live-graph/lead-graph-back.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/GraphScreen.swift",
+          "match": "struct FKGraphScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/GraphScreen.swift",
+          "match": "Everything here, and how it ties together."
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "store.openGraph()"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func openGraph"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/GraphScreen.kt",
+          "match": "fun GraphScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class GraphState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data object OpenGraph"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "AppEvent.OpenGraph"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "match": "onGraph"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture; this is a list reading, not the web /graph drawing: no node/line positions, zoom/pan/selection, kind filters, graph views (waits-only etc.), by-kind/by-person grouping or legend/summary copy; fixed /v1/graph (no place param/filters/pagination; total/complete decoded only).",
+        "Only page things (pageKey non-empty) are tappable; values/people/agents/tasks/mandates are static rows; connection rows are static sentences. Thing `title` is the server title as-is (e.g. `ana`, `chioggia`) while connection sentences use friendly names (Ana, writer, price/chioggia); `behind` appends “ (older version)” (core-tested, not produced live).",
+        "Fresh lab only has kinds agent/page/person/value and standings waits/nobody: task/mandate kinds, approved/refused standings (beyond handbook approved), an empty graph (“Nothing here yet.”) and a failed openGraph (warn toast, screen kept) were not produced live; behind lines, unknown kinds and out-of-range lines are core-tested only. First-open busy is not capturable on the live path; `Opening…` was captured on Reload via a delayed proxy.",
+        "TalkBack/VoiceOver speech/focus/live-region announcements NOT RUN; content-desc/headings checked in UI XML only; Android dark mode/rotation of the Graph and 200% busy/empty states were not exercised (list at 200% was); Graph on the R8 release APK not walked; iOS, HTTPS/TLS, physical device, store signing and owner sign-off remain NOT DONE."
+      ]
+    },
+    {
+      "id": "live-members",
+      "title": "Live Members — people and agents, what they may do, and how agents stand",
+      "summary": "Live Members is a read-only list from GET /v1/members joined with GET /v1/agents: people first, then agents (server key order), each row showing the display name with a “you” marker for the signed-in person, and a meta line `kind · may · standing` (Person/Agent; looks after it / writes / sees / says yes; agents only: Let go, Away since {heard}, or Here, nothing to do). Rows are static (no links); Back returns to Today; the Android topbar has Reload (Opening… while loading); an empty list shows “Nobody is here yet.”.",
+      "data": {
+        "source": "Rust live AppState.members from GET /v1/members (+ best-effort GET /v1/agents) ({members:[{key, name, kind, role, may, you, stands, place, quiet, byHand, heard}], complete}) with screen = \"members\"; fixture state has members: null; connection and toast as elsewhere",
+        "fields": [
+          "screen (\"members\")",
+          "members.members[] (key, name, kind, role, may, you, stands, place, quiet, byHand, heard)",
+          "members.complete",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "members.members[] mapping: display name, kind, role, may word, you, stands/place/quiet/byHand/heard, people-first order",
+          "best-effort /v1/agents join",
+          "warn toast Couldn't open the members: …",
+          "screen/members lifecycle, Reload and Back-to-root"
+        ],
+        "view": [
+          "\"Members\" topbar title and Today entry label",
+          "\"Everyone in the space, what they may do here, and what they do now.\"",
+          "kind labels Person / Agent",
+          "\"you\" marker",
+          "agent standing labels Let go / Away since {heard} / Here, nothing to do",
+          "\"Nobody is here yet.\" / \"Reload\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Today topbar Members action labelled \"Members\" (44pt host / 48dp Compose; live only, after Search/Graph)",
+          "each row is one labelled static node: name (+ “you”) + kind · may · standing (e.g. “Ana · you · Person · looks after it”, “writer · Agent · writes · Here, nothing to do”); no button trait / not clickable",
+          "Members topbar Back; Android Reload; entering/returning announces the count (\"Members. 2 members.\")"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); Android UI XML bounds measured: Journal/Search/Graph/Members 48×48 dp, rows 375.6×63.2–69.7 dp (200%: 97.5/125.3 dp wrap); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-members/members-light.png",
+        "mobile/out/mvp-live-members/members-dark.png",
+        "mobile/out/mvp-live-members/today-light.png",
+        "mobile/out/mvp-live-members/live-members-smoke.json",
+        "mobile/out/android/r10-live-members/r10-02-members-list.png",
+        "mobile/out/android/r10-live-members/r10-01-live-today.png",
+        "mobile/out/android/r10-live-members/r10-04-members-reopened.png",
+        "mobile/out/android/r10-live-members/r10-05-font200-members.png",
+        "mobile/out/android/r10-live-members/r10-06-busy-reload.png",
+        "mobile/out/android/r10-live-members/r10-03-today-after-members.png",
+        "mobile/out/android/r10-live-members/lead-live-today-members.png",
+        "mobile/out/android/r10-live-members/lead-members-list.png",
+        "mobile/out/android/r10-live-members/lead-today-after-members.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/MembersScreen.swift",
+          "match": "struct FKMembersScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/MembersScreen.swift",
+          "match": "Everyone in the space, what they may do here, and what they do now."
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "store.openMembers()"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func openMembers"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/MembersScreen.kt",
+          "match": "fun MembersScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class MembersState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data object OpenMembers"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "AppEvent.OpenMembers"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "match": "onMembers"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture; the web /people (Members) page has role editing, invite/new member, a table view, a detail page per person/agent, “coming agents” (agents in /v1/agents not yet members), an at-work join (what an agent works on now) and per-person journal links; this native slice is a read-only list of members joined with agent standing — no role editing, invite/remove, detail, filters or at-work.",
+        "Only name, kind, may, you and the agent standing label are rendered; `role`, `place`, `byHand` and `key` are decoded but not drawn; `may` for agents without an agent line follows the web rule (role read → sees, else writes). Raw `stands` values other than “out” are not shown; “Here, nothing to do” is used for every present non-quiet agent even when `heard` is non-empty.",
+        "Fresh lab has only a person (manage) and an agent (work, stands team, quiet false): “Let go”, “Away since …”, “sees”, “says yes”, an empty list (“Nobody is here yet.”), a failed /v1/members (warn toast, screen kept), a failed best-effort /v1/agents and a signed-out failure were not produced live (unit/source-tested; label helpers also checked with synthetic rows in the host members smoke). First-open busy is not capturable on the live path; `Opening…` was captured on Reload via a delayed proxy.",
+        "TalkBack/VoiceOver speech/focus/live-region announcements NOT RUN; content-desc/headings checked in UI XML only; Android dark mode/rotation of Members and 200% busy/empty states were not exercised (list at 200% was); Members on the R8 release APK not walked; iOS, HTTPS/TLS, physical device, store signing and owner sign-off remain NOT DONE."
+      ]
+    },
+    {
+      "id": "live-trust",
+      "title": "Live Trust — who may say yes, the policies that hold, and what always needs a person",
+      "summary": "Live Trust is a read-only page from GET /v1/trust: Who may say yes (approvers), Policies (N) (title + standsLabel · by approvedBy · for everyone/for words · when, “and N more”), Waiting for a yes (N) (title + sentence + when), and Rules (N) — the 36 fixed rules grouped by about (The rules we work by, What an agent is and may do, What gives rights, Approving, and moving what a person approved, Work that waits for a person) with each rule’s sentence. Rows are static; Back returns to Today; the Android topbar has Reload (Opening… while loading); empty sections show their own copy.",
+      "data": {
+        "source": "Rust live AppState.trust from GET /v1/trust ({approvers:[String], policies:[{key,title,stands,standsLabel,approvedBy,when,onlyFor}], waiting:[{key,title,sentence,when,newer,trashed}], rules:[{about,aboutName,aboutSays,words,needs,sentence}], more, complete}) with screen = \"trust\"; fixture state has trust: null; connection and toast as elsewhere",
+        "fields": [
+          "screen (\"trust\")",
+          "trust.approvers[]",
+          "trust.policies[]",
+          "trust.waiting[]",
+          "trust.rules[]",
+          "trust.more",
+          "trust.complete",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "trust.approvers display names",
+          "trust.policies: title, standsLabel (Holds now/Begins later/Ended), approvedBy, when, onlyFor",
+          "trust.waiting: title, sentence (You/Ana/Someone suggests… / wants this policy in the trash), when, newer, trashed",
+          "trust.rules: about, aboutName, aboutSays, words, needs, sentence (“{Words} needs {needs}.”)",
+          "warn toast Couldn't open the trust page: …",
+          "screen/trust lifecycle and Reload"
+        ],
+        "view": [
+          "\"Trust\" topbar title and Today entry label",
+          "\"Who may say yes, the policies that hold, and what always needs a person.\"",
+          "section headings Who may say yes / Policies (N) / Waiting for a yes (N) / Rules (N)",
+          "\"by {approvedBy}\" / \"for everyone\" / \"for {words}\" / \"and N more\"",
+          "empty copies: \"Nobody may say yes yet.\" / \"No policy holds now.\" / \"Nothing waits for a yes.\" / \"Nothing always needs a person.\"",
+          "\"Reload\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Today topbar Trust action labelled \"Trust\" (44pt host / 48dp Compose; live only, after Members)",
+          "section headings and about-group headings carry heading traits; each row one labelled static node (policy title+meta; waiting title+sentence+when; rule sentence verbatim); no button traits / not clickable",
+          "Trust topbar Back; Android Reload; entering/returning announces the rule count (\"Trust. 36 rules.\")"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); Android UI XML bounds measured: five topbar icons 48×48 dp each with \"Today\" fully visible at 224px, rule rows ≥48 dp (200%: long rule wraps to 375.6×125.7 dp); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-trust/trust-light.png",
+        "mobile/out/mvp-live-trust/trust-dark.png",
+        "mobile/out/mvp-live-trust/today-light.png",
+        "mobile/out/mvp-live-trust/live-trust-smoke.json",
+        "mobile/out/android/r11-live-trust/r11-02-trust-top.png",
+        "mobile/out/android/r11-live-trust/r11-03-trust-rules-agents.png",
+        "mobile/out/android/r11-live-trust/r11-05-trust-rules-waits.png",
+        "mobile/out/android/r11-live-trust/r11-06-trust-rules-end.png",
+        "mobile/out/android/r11-live-trust/r11-07b-font200-trust-rule.png",
+        "mobile/out/android/r11-live-trust/r11-10-busy-reload.png",
+        "mobile/out/android/r11-live-trust/lead-live-today-trust.png",
+        "mobile/out/android/r11-live-trust/lead-trust-top.png",
+        "mobile/out/android/r11-live-trust/lead-today-after-trust.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/TrustScreen.swift",
+          "match": "struct FKTrustScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/TrustScreen.swift",
+          "match": "Who may say yes, the policies that hold, and what always needs a person."
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "store.openTrust()"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func openTrust"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TrustScreen.kt",
+          "match": "fun TrustScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class TrustState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data object OpenTrust"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "AppEvent.OpenTrust"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "match": "onTrust"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture; the web /trust (Policies) page has policy views (Hold now / Later / Ended), sorting, filters by person/word, policy detail, mandate pages and approve/refuse of waiting policies; this native slice is a read-only list of approvers, policies, waiting and grouped fixed rules — no editing/creating, no approve/refuse, no mandates page, no views/sorting/filters, and `more` is only “and N more”.",
+        "The fresh lab has **0 policies and 0 waiting policies**: policy rows (standsLabel/approvedBy/onlyFor/when), waiting rows (You/Ana/Someone, newer/trashed), “and N more” and the empty copies for approvers/rules were not produced live (core mock tests + host synthetic label checks cover them). Rules below the first viewport are not in the PNG/e2e top screenshots; the smoke JSON and Android scrolled captures cover all 36 rules and 5 groups.",
+        "Trust is live-only: the fixture has no Trust entry; the live Today topbar now has five live-only icons (Graph → Journal → Search → Members → Trust; Android Journal → Search → Graph → Members → Trust) and 36/38 fresh-lab renders are in the round-11 baseline re-record.",
+        "TalkBack/VoiceOver speech/focus/live-region announcements NOT RUN (TalkBack not installed — labels/headings checked in UI XML only); Android dark mode/rotation of Trust and 200% policy/waiting rows were not exercised (long rule at 200% was); Trust on the R8 release APK not walked; HTTPS/TLS, physical device, store signing, iOS and owner sign-off remain NOT DONE."
+      ]
+    },
+    {
+      "id": "live-page-history",
+      "title": "Live Page history — versions of a page (read-only)",
+      "summary": "A live Page shows its versions under History (N) after comments/threads: newest first, one row per server version line — Version N, or Versions A–B when the same author's saves were merged within ten minutes — with a green Current chip on the version the page was read at, and by · when · from folder meta. Rows are static (no restore/diff/open). Opening a page from Search, Journal or Graph shows its newest version; opening from Today's news shows the version the line names; refresh while open re-reads the newest; a history-fetch failure is silent (page still opens). Fixture pages have no history and no section.",
+      "data": {
+        "source": "Rust live AppState.page.history from GET /v1/page/versions?key= ({versions:[{version, from, by, at, folder?}]}) attached best-effort on openPage, news prefetch, savePage and refresh-while-open; page.* and connection as elsewhere; fixture pages have history: []",
+        "fields": [
+          "page.history[] (version, from, by, when, current, folder)",
+          "page.*",
+          "connection.*"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "page.history mapping: version/from/by display name/when relative/current (= version the page was read at)/folder raw; newest-first server order; merged bursts keep from",
+          "page version selection on open (Search/Journal/Graph → newest; Today news → the line's version) and refresh",
+          "history-fetch failure is silent (page opens with empty/cached history, connection untouched, no toast)"
+        ],
+        "view": [
+          "\"History (N)\" heading (live-only, non-empty)",
+          "\"Version N\" when from == version else \"Versions A–B\"",
+          "\"Current\" chip",
+          "meta \"by {by}\" · \"{when}\" · \"from {folder}\" (empty parts dropped)",
+          "row a11y label e.g. \"Version 2, current. by Ana, just now.\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "History (N) is a heading; each row is one static labelled node (\"Version 2, current. by Ana, just now.\" / \"Version 1. by writer, just now.\"), no button trait/hint/action",
+          "section comes after comments/threads; rows wrap long text and grow at 200% (Android: 375.6×97.5 / 91.0 dp)"
+        ],
+        "roles": [
+          "heading",
+          "static text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host and 48 dp target token in Compose (FactkeepTokens.kt); Android history rows 375.6×69.7 dp (200%: 97.5/91.0 dp); no taps in this section; real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-history/page-history-1-light.png",
+        "mobile/out/mvp-live-history/page-history-1-dark.png",
+        "mobile/out/mvp-live-history/page-history-2-light.png",
+        "mobile/out/mvp-live-history/page-history-2-dark.png",
+        "mobile/out/mvp-live-history/live-history-smoke.json",
+        "mobile/out/android/r12-live-history/r12-03-history1.png",
+        "mobile/out/android/r12-live-history/r12-07-chioggia-v2-fresh.png",
+        "mobile/out/android/r12-live-history/r12-08b-font200-history-both.png",
+        "mobile/out/android/r12-live-history/r12-10-final-chioggia-history2.png",
+        "mobile/out/android/r12-live-history/lead-history1.png",
+        "mobile/out/android/r12-live-history/lead-search-reopen-v2.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/Models.swift",
+          "match": "struct FKPageVersion"
+        },
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "func fkVersionLabel"
+        },
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "History (\\(page.history.count))"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class PageVersionItem"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "internal fun pageHistoryTitle"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "History (${page.history.size})"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture; the web's Versions panel has folder/agent copy buttons, “nothing is overwritten” copy and restore-through-save; this native slice is a read-only history list — no restore/rollback, diff/compare, opening/selecting a version, paging/“show older”, decisions log (`review.versions`), or per-version content. `folder` stays the raw server key. Round 14 adds the Page editor (live-page-edit) which saves a new version with title + whole Markdown; direct restore of an old version, opening an old version and diff are still not offered.",
+        "The server merges versions by the same author saved within ten minutes into one line `{version: newest, from: oldest}`; `Versions A–B` was unit/host-helper-tested only (the live two-line case used different authors: writer then Ana). `current` is the version the page was read at; a page opened at an older version marks that version current until a refresh.",
+        "Fresh lab shows History (1) (chioggia v1); the 2-line case is a seeded person edit (Ana v2, then v1 writer) and was verified by core tests, the Swift smoke, the Android walk (fresh session) and the lead. The version-freshness fix (Search/Journal/Graph open the newest version; Today news opens the line's version; refresh re-reads newest) is live/core-tested and was re-verified on the emulator after the fix.",
+        "TalkBack/VoiceOver speech/focus NOT RUN (labels/headings only in UI XML); Android dark mode/rotation of the page/history and 200% page body around the section were not exercised (history rows at 200% were); history on the R8 release APK not walked; iOS, HTTPS/TLS, physical device, store signing and owner sign-off remain NOT DONE."
+      ]
+    },
+    {
+      "id": "live-refuse-reason",
+      "title": "Live Refuse — required-reason modal (empty → enabled)",
+      "summary": "A true modal bottom sheet \"What is wrong?\" names the item and asks for a reason; Refuse is disabled until a non-empty trimmed reason exists; Cancel, X (\"Cancel refusal\"), Escape and scrim dismiss without dispatching. The reason is sent as the decision text.",
+      "data": {
+        "source": "Host-level FKRefuseTarget {id,title} + reason text (view-owned); dispatched as refuse with reason; server rejects an empty reason (invalid) so the UI never sends one",
+        "fields": [
+          "target.id",
+          "target.title",
+          "reason (trimmed)",
+          "connection.pending/error"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "Refused “{title}” toast",
+          "server invalid error when blank"
+        ],
+        "view": [
+          "\"What is wrong?\"",
+          "\"What is wrong\" field label",
+          "\"Say what is wrong\" placeholder",
+          "\"“{title}” will be recorded as refused. Say what is wrong so an agent can fix it.\"",
+          "\"A reason is required before the refusal is sent.\" / \"The reason is sent with your refusal.\"",
+          "\"Cancel\" / \"Refuse\" / \"Cancel refusal\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "sheet accessibility label matches the visible title \"What is wrong?\"",
+          "reason editor is labelled \"What is wrong\"; helper associated; persistent label, wrapping 2–4 line editor",
+          "X \"Cancel refusal\" is 44×44; Cancel button available",
+          "true modal: background disabled and hidden from a11y, Tab trapped, focus moves to the reason field, Escape cancels, focus returns to Refuse on dismiss",
+          "Refuse disabled until non-empty trimmed reason; red-tinted when enabled"
+        ],
+        "roles": [
+          "modal sheet",
+          "text field",
+          "button"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. 2 pt act focus ring; soft border/side fill on the field.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/refuse-empty-light.png",
+        "mobile/out/mvp-live-shots/refuse-reason-light.png",
+        "mobile/out/mvp-live-shots/refuse-reason-dark.png",
+        "mobile/out/mvp-live-shots/gui-action-refuse-modal.json",
+        "mobile/out/android/live-emulator/06-live-refuse-reason.png",
+        "mobile/out/android/live-emulator/07-live-refuse-typed.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "struct FKLiveRefuseSheet"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "What is wrong?"
+        },
+        {
+          "file": "mobile/swift/Mvp/ReasonEditor.swift",
+          "match": "struct FKReasonEditor"
+        },
+        {
+          "file": "mobile/swift/Mvp/ReasonEditor.swift",
+          "match": "var label: String = \"What is wrong\""
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "match": "fun FkReasonDialog"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/ReviewScreen.kt",
+          "match": "FkReasonDialog"
+        }
+      ],
+      "known_gaps": [
+        "GUI focus/keys/Escape are verified by gui-action-refuse-modal.json in a real host window (5/5), not by a static render.",
+        "Android live evidence (06/07) is the emulator reason dialog; TalkBack walk is NOT RUN.",
+        "No web reference/capture.",
+        "L-05 in-app re-auth is not implemented (signed-out recovery is restart)."
+      ]
+    },
+    {
+      "id": "live-offline-banner",
+      "title": "Live refresh failure — yellow banner over kept workspace",
+      "summary": "When a refresh fails after data has loaded, the workspace stays on screen and a yellow banner under the topbar shows the message, \"Live · <status> · showing the last loaded workspace\" and a Retry action (Retrying… while pending); content is never blanked and \"offline\" is never claimed without the banner.",
+      "data": {
+        "source": "Rust live AppState.connection {status != ready, lastSync != null, error, pending}; loaded workspace data retained",
+        "fields": [
+          "connection.status",
+          "connection.error",
+          "connection.pending",
+          "connection.lastSync",
+          "waiting[]/tasks[]/news[]/pages[]"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "connection.error.message/status/pending"
+        ],
+        "view": [
+          "\"Live · {status} · showing the last loaded workspace\"",
+          "\"Retry\" / \"Retrying…\"",
+          "banner layout"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "banner announced on appear (L-A3 done; focus move remains open with H-03)",
+          "Retry is a secondary 44 pt action; disabled \"Retrying…\" while pending",
+          "message is plain text, not colour-only"
+        ],
+        "roles": [
+          "banner/status",
+          "button"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. yellow/warn banner on all six screens; Retry secondary.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/error-banner-light.png",
+        "mobile/out/mvp-live-shots/error-banner-dark.png",
+        "mobile/out/android/live-emulator/11-live-offline-banner.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "struct FKConnectionBanner"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "showing the last loaded workspace"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "FkLiveBanner"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "showing the last loaded workspace"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "L-03 partial: the lead sentence may still carry raw transport detail from the core; plain-language mapping is incomplete.",
+        "Focus move to the banner/Retry after failure remains open with H-03."
+      ]
+    },
+    {
+      "id": "live-first-load-error",
+      "title": "Live first-load error — blocking screen, no fabricated data",
+      "summary": "When the first load fails (not ready and lastSync == nil) a full-screen blocking state shows a kind-specific title, plain message, \"Live · <status>\" chip (plus Retrying when pending), the address, Retry/Retrying… and a note that nothing has been loaded; there is no tab bar and no workspace data is fabricated.",
+      "data": {
+        "source": "Rust live AppState.connection {status != ready, lastSync == null, error, pending, address}; no workspace rows/counts",
+        "fields": [
+          "connection.status",
+          "connection.error",
+          "connection.address",
+          "connection.pending"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "connection status/error/address/pending"
+        ],
+        "view": [
+          "kind titles e.g. \"The server didn’t answer\"",
+          "\"Live · <status>\" chip",
+          "\"Retry\" / \"Retrying…\"",
+          "\"Nothing has been loaded yet… To change the address or key, quit and start the app again.\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "full-screen: no tab bar, no workspace rows (data not fabricated)",
+          "heading announced; Retry focused (announcements done; focus move open with H-03)",
+          "Retry shown only when retryable or the note explains it cannot help"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status chip"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. red X tile 64 (decorative), grey Live chip.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/first-load-error-light.png",
+        "mobile/out/mvp-live-shots/first-load-error-dark.png",
+        "mobile/out/mvp-live-shots/error-banner-light.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "struct FKLiveErrorScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "func fkLiveErrorTitle"
+        },
+        {
+          "file": "mobile/swift/Mvp/RootView.swift",
+          "match": "case .firstLoadError"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "liveBlockFor"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "LiveBlock.FirstLoad"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "L-03 partial: raw transport detail may remain secondary; plain-language mapping is incomplete.",
+        "The offline banner render is included as the companion refresh-failure state; the first-load renders are first-load-error-light/dark."
+      ]
+    },
+    {
+      "id": "live-signed-out",
+      "title": "Live signed out — blocking screen, no workspace data",
+      "summary": "On sign-out, a 401 or a wrong key the core clears workspace data and a full-screen blocking state shows \"You’re signed out\", an explanation that the key isn’t accepted and the app must be restarted with a valid key, the server address, a single primary Quit app and the footer \"No workspace data is shown while signed out.\"; there is no tab bar.",
+      "data": {
+        "source": "Rust live AppState.connection.status == signedOut (sign-out, 401 or bad key); waiting/tasks/news/pages cleared; address retained",
+        "fields": [
+          "connection.status",
+          "connection.address",
+          "waiting[]/tasks[]/news[]/pages[] (empty)"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "signedOut state clears workspace data; address"
+        ],
+        "view": [
+          "\"You’re signed out\"",
+          "\"This key isn’t accepted. Restart the app with a valid key to keep reviewing.\"",
+          "\"Server: {address}\"",
+          "\"Quit app\"",
+          "\"No workspace data is shown while signed out.\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "full-screen: no tab bar and no workspace rows/counts",
+          "heading + body announced; single primary Quit app",
+          "the key itself is never shown; recovery is restart (no in-app re-auth)"
+        ],
+        "roles": [
+          "heading",
+          "button"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. grey lock tile 64 (decorative).",
+      "evidence": [
+        "mobile/out/mvp-live-shots/signed-out-light.png",
+        "mobile/out/mvp-live-shots/signed-out-dark.png",
+        "mobile/out/mvp-live-shots/bad-key-signedout-light.png",
+        "mobile/out/mvp-live-shots/bad-key-signedout-dark.png",
+        "mobile/out/android/live-emulator/13-live-signed-out.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "struct FKLiveSignedOutScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveUI.swift",
+          "match": "You’re signed out"
+        },
+        {
+          "file": "mobile/swift/Mvp/RootView.swift",
+          "match": "case .signedOut"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "liveBlockFor"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "LiveBlock.SignedOut"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "In-app re-auth is not implemented; recovery is quit/restart (L-05).",
+        "Production TLS/Keychain/revocation/device runs are NOT RUN."
+      ]
+    },
+    {
+      "id": "live-settings",
+      "title": "Live Settings — session controls",
+      "summary": "Live Settings adds Live session: Reload from server (dispatches refresh/reload, info toast \"Reloaded from the server.\"), Sign out (confirm first), Connected/Not connected chip, role, last sync and the live caveat; Activity counts are scoped to this session on this Mac. In round 17 the live Settings gained a live-only 'Devices & keys' row opening the Devices screen (see live-devices); the Sign out copy now says it forgets the saved key on this device.",
+      "data": {
+        "source": "Rust live AppState.connection.*, stats, demo.note; session counters savedStory",
+        "fields": [
+          "connection.*",
+          "stats",
+          "demo.note",
+          "savedStory"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "connection.*",
+          "demo.note",
+          "stats.*",
+          "toast \"Reloaded from the server.\""
+        ],
+        "view": [
+          "\"Live workspace\"",
+          "\"Live session\"",
+          "\"Reload from server\" / \"Fetches the workspace again.\"",
+          "\"Sign out\" / \"Ends this session on this Mac.\"",
+          "live caveat"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "status chip text not colour-only",
+          "Reload from server announces the info toast",
+          "Sign out confirms first (L-A1, GUI-action 4/4)",
+          "Activity counts labelled as this session on this Mac (L-A7)"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "alert/dialog (sign-out confirm)"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/settings-light.png",
+        "mobile/out/mvp-live-shots/settings-dark.png",
+        "mobile/out/android/live-emulator/10-live-settings.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "Live workspace"
+        },
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "Reload from server"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "Sign out on this Mac?"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "LiveSections"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "Reload from server"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Sign-out confirm is a native alert with GUI-action JSON evidence (4/4), not a static render.",
+        "L-03 partial; in-app re-auth not implemented; production device/TLS NOT RUN.",
+        "Devices & keys row and its subline are recorded in the round-17 baseline (settings-* moved by 1/3 bits); key management itself is live-devices."
+      ]
+    },
+    {
+      "id": "live-tasks",
+      "title": "Live Tasks — all tasks, grouped by who does them",
+      "summary": "Live Tasks is a read-only list from GET /v1/tasks, reached from a live-only 'All tasks' row at the end of Today's 'Your day' section (the five topbar icons stay unchanged). It shows the count ('3 tasks' / '1 task' / 'No tasks'), the web subtitle 'All tasks of all pages', and tasks grouped by doer in the order 'You', then other doers by name, then 'Nobody yet'. Each row has the title, a stage chip ('To do' / 'In work' / 'Waits for a yes' / 'Done' / 'Dropped') and soft meta 'asked by X' plus ' · on {pageTitle}', ' · until {date}', ' · made {title}[, {title}]' and ' and N more' when present. Tapping a row opens the task detail. An empty board shows 'Nobody asked for anything yet.'; when more exist it adds 'Not all tasks are shown.'. Android's topbar adds Reload (Opening… while loading). Back returns to Today; the persistent bottom tab bar stays visible like Trust. The route is read-only: no create/claim/move/drop, no filters or paging.",
+      "data": {
+        "source": "Rust live AppState.taskBoard from GET /v1/tasks ({groups:[{name, lines:[{key, title, where, whereLabel, forName, askedBy, pageTitle, made:[title], madeMore, until}]}], total, complete, more}) with screen = \"tasks\"; fixture state has taskBoard: null; connection, toast and task as elsewhere",
+        "fields": [
+          "screen (\"tasks\")",
+          "taskBoard.groups[]",
+          "taskBoard.groups[].lines[]",
+          "taskBoard.total",
+          "taskBoard.complete",
+          "taskBoard.more",
+          "task (null unless a detail is open)",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "taskBoard.groups: doer groups ordered You first, then others by name, then Nobody yet; lines keep server order",
+          "taskBoard.total / complete / more; where (is when present, else derived from state/decide) and whereLabel (To do / In work / Waits for a yes / Done / Dropped)",
+          "line: title, key, forName (doer: claimed.by else for; Nobody yet), askedBy (You when it is you), pageTitle via ask/names with fallback, made up to 2 titles + madeMore, until raw",
+          "warn toast Couldn't open tasks: …; lifecycle openTasks failure keeps screen/board, signedOut goes Today",
+          "Back from Tasks returns to Today (clears board); refresh re-fetches /v1/tasks; cross-route clearing"
+        ],
+        "view": [
+          "\"All tasks\" live-only entry at the end of Today's \"Your day\" section",
+          "\"Tasks\" topbar title and heading; \"All tasks of all pages\"",
+          "count text: \"No tasks\" / \"1 task\" / \"{n} tasks\"",
+          "meta joining: \"asked by {askedBy}\" + \" · on {pageTitle}\" + \" · until {until}\" + \" · made {a}, {b}\" + \" and {n} more\" (empty parts omitted)",
+          "empty copy \"Nobody asked for anything yet.\"; more note \"Not all tasks are shown.\"",
+          "\"Reload\" (Android topbar)"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Today 'All tasks' row: live-only, 44pt host / 48dp Compose, label \"All tasks\", hint \"Opens all tasks\", button",
+          "group headings carry heading traits; each task row is one button node with title + stage + meta folded into one label (e.g. \"Compare the two offers. To do. asked by You, on Chioggia.\"), hint \"Opens the task\"",
+          "Tasks topbar Back; Android Reload; entering/returning announces \"Tasks. 3 tasks.\" / \"Tasks. No tasks.\""
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status"
+        ],
+        "targets": "Static target tokens only: 44pt host rows/buttons and 48dp Compose targets; Android UI XML bounds measured: Today 'All tasks' row 375.6×48 dp, list rows 375.6×69.7 dp at 1.0 font and 375.6×164.2 / 130.0 / 97.5 dp at 200%; real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with grey/blue/yellow/green stage chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-tasks/tasks-light.png",
+        "mobile/out/mvp-live-tasks/tasks-dark.png",
+        "mobile/out/mvp-live-tasks/tasks-empty-light.png",
+        "mobile/out/mvp-live-tasks/tasks-empty-dark.png",
+        "mobile/out/mvp-live-tasks/today-light.png",
+        "mobile/out/mvp-live-tasks/live-tasks-smoke.json",
+        "mobile/out/android/r13-live-tasks/r13-01-live-today-all-tasks.png",
+        "mobile/out/android/r13-live-tasks/r13-02-tasks-list.png",
+        "mobile/out/android/r13-live-tasks/r13-05-back-tasks.png",
+        "mobile/out/android/r13-live-tasks/r13-06-back-today.png",
+        "mobile/out/android/r13-live-tasks/r13-07-font200-tasks-list.png",
+        "mobile/out/android/r13-live-tasks/lead-live-today.png",
+        "mobile/out/android/r13-live-tasks/lead-tasks-list.png",
+        "mobile/out/android/r13-live-tasks/lead-back-today.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/TasksScreen.swift",
+          "match": "struct FKTasksScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/TasksScreen.swift",
+          "match": "All tasks of all pages"
+        },
+        {
+          "file": "mobile/swift/Mvp/TasksScreen.swift",
+          "match": "func fkTaskRowLabel"
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "Text(\"All tasks\")"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func openTasks"
+        },
+        {
+          "file": "mobile/swift/Mvp/Models.swift",
+          "match": "struct FKTaskBoard"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TasksScreen.kt",
+          "match": "fun TasksScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TasksScreen.kt",
+          "match": "All tasks of all pages"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TasksScreen.kt",
+          "match": "internal fun taskRowLabel"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "AppEvent.OpenTasks"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class TaskBoardState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data object OpenTasks"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "\"tasks\" -> TasksScreen"
+        }
+      ],
+      "known_gaps": [
+        "Read-only: no task.ask/assign/claim/move/drop/change or any task.* write; no tick/state menu; no page or task links; no filters, sort, board columns, search, or paging (more only adds the note).",
+        "The fresh lab has no tasks, so the populated list, the non-To do labels (In work / Waits for a yes / Done / Dropped) and 'more' are seeded/mock-tested only; the 3 seeded live tasks are all To do with empty made/madeMore/until.",
+        "No device walk of the failed openTasks toast, signed-out/not-ready openTasks, Tasks from a non-Today tab, dark/rotation or R8 release; TalkBack/VoiceOver and 200% Dynamic Type except the Android 200% rows are NOT RUN.",
+        "Today's own task rows come from /v1/my-tasks, not the board; on assigned-task labs 'Your day' can be empty while 'All tasks' shows the board."
+      ]
+    },
+    {
+      "id": "live-task",
+      "title": "Live Task — where it stands, what was asked, and what happened",
+      "summary": "A read-only task detail from GET /v1/task?task={full key}, reached by opening a Tasks row: stage chip and large wrapping title; meta 'For {forName} · asked by {askedBy}, {askedWhen}'; optional 'On {pageTitle}' and/or 'Until {until}' (combined 'On X · until Y' when both); the goal in paragraphs; and only non-empty sections — 'What happened (N)' (step rows: action, 'by {byName} · {when}', optional words), 'What came out of it (N)', 'Needs a yes (N)', 'Waits for (N)', 'Missing results (N)', 'Note'. All content rows are static: no links, no actions, no tick/state menu. Back returns to the same Tasks list without refetching; Android's topbar adds Reload.",
+      "data": {
+        "source": "Rust live AppState.task from GET /v1/task?task={key} ({line, task:{title,goal,asked_by,asked_at,for,page}, steps:[{version,at,by,state,note}], made/decide/blocked_by/missing}) plus one best-effort POST /v1/ask/names for titles; screen = \"task\"; taskBoard is kept for Back; fixture state has task: null",
+        "fields": [
+          "screen (\"task\")",
+          "task.key",
+          "task.title",
+          "task.where / whereLabel",
+          "task.goal",
+          "task.forName",
+          "task.askedBy",
+          "task.askedWhen",
+          "task.pageKey / pageTitle",
+          "task.until",
+          "task.note",
+          "task.made[] / blockedBy[] / needsYes[] / missing[]",
+          "task.steps[] (version, when, byName, action, words)",
+          "taskBoard (kept)",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "task mapping: title, where/whereLabel, goal (leading title line stripped), forName/askedBy display names, askedWhen relative, pageKey/pageTitle, until raw, note",
+          "task.made / blockedBy / needsYes / missing as {key,title} refs via ask/names with page-key / task-last-segment fallbacks; note = line.note",
+          "task.steps: oldest first, when relative, byName display (You when it is you), action words (started it / took it / asked / answered / finished it / said yes / gave it back / opened it again / dropped it) and changed words",
+          "warn toast Couldn't open the task: …; failure keeps the board and screen tasks; signedOut goes Today",
+          "Back on task returns to tasks keeping the board (no refetch); refresh re-fetches the open task"
+        ],
+        "view": [
+          "\"Task\" topbar title; stage chip; title; \"For {forName} · asked by {askedBy}, {askedWhen}\"",
+          "\"On {pageTitle}\", \"Until {until}\", or \"On X · until Y\"",
+          "goal paragraphs (blank-line split, single breaks kept)",
+          "section headings: \"What happened (N)\", \"What came out of it (N)\", \"Needs a yes (N)\", \"Waits for (N)\", \"Missing results (N)\", \"Note\"",
+          "step row meta \"by {byName} · {when}\"; step action + optional words; \"Reload\" (Android topbar)"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Task topbar Back; Android Reload; entering announces \"Task. {title}.\" (Swift)",
+          "stage chip and title carry heading semantics; step rows are static single labelled nodes (e.g. \"started it. by You, just now.\"); ref rows and note are static text with section heading traits",
+          "no button traits in the content: nothing links to pages, tasks or actions in this read-only round"
+        ],
+        "roles": [
+          "heading",
+          "status"
+        ],
+        "targets": "Static target tokens only: 44pt host / 48dp Compose topbar buttons; Android UI XML measured step row 375.6×63.2 dp at 1.0 font and 375.6×91.0 dp at 200%, goal/meta wrap; real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with grey/blue/yellow/green stage chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-tasks/task-light.png",
+        "mobile/out/mvp-live-tasks/task-dark.png",
+        "mobile/out/mvp-live-tasks/server-truth-task.json",
+        "mobile/out/mvp-live-tasks/live-tasks-smoke.json",
+        "mobile/out/android/r13-live-tasks/r13-03-task-detail.png",
+        "mobile/out/android/r13-live-tasks/r13-04-task-b.png",
+        "mobile/out/android/r13-live-tasks/r13-04b-task-c.png",
+        "mobile/out/android/r13-live-tasks/r13-08-font200-task-detail.png",
+        "mobile/out/android/r13-live-tasks/lead-task-detail.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/TaskScreen.swift",
+          "match": "struct FKTaskScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/TaskScreen.swift",
+          "match": "What happened ("
+        },
+        {
+          "file": "mobile/swift/Mvp/TaskScreen.swift",
+          "match": "func fkTaskDetailMeta"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func openTask"
+        },
+        {
+          "file": "mobile/swift/Mvp/Models.swift",
+          "match": "struct FKTaskDetail"
+        },
+        {
+          "file": "mobile/swift/Mvp/RootView.swift",
+          "match": "fkAnnounce(\"Task. "
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TaskScreen.kt",
+          "match": "fun TaskScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TaskScreen.kt",
+          "match": "What happened"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TaskScreen.kt",
+          "match": "internal fun taskDetailMeta"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class TaskDetailState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data class OpenTask"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "\"task\" -> TaskScreen"
+        }
+      ],
+      "known_gaps": [
+        "Read-only: no claim/take/ask/answer/finish/drop/change, no tick/state menu, no page or task links from the detail, no chain above/below/beside, no question or run steps.",
+        "The seeded live tasks are open To do with one step, empty made/blockedBy/needsYes/missing/note and a single-paragraph goal; multi-step actions (asked/answered/said yes/gave it back/opened it again/dropped it), the four ref sections, 'Note', and multi-paragraph goals are mock/core/helper-tested only. The fresh lab has no tasks, so the detail is seeded evidence only (not a fresh-lab snapshot).",
+        "No device walk of openTask failure, signed-out/not-ready openTask, reload/busy Opening…, dark/rotation, or refresh-while-detail; TalkBack/VoiceOver and 200% Dynamic Type except the Android 200% detail are NOT RUN.",
+        "The ref sections and Note may only be proven by tests/helpers; no live lab with made pages or needs-yes was produced in round 13."
+      ]
+    },
+    {
+      "id": "live-page-edit",
+      "title": "Live Page editor — Edit page, title + Markdown body, version-checked save",
+      "summary": "A live Page shows a live-only 'Edit page' button after the author/updated line and before the summary/body. It opens the **Edit page** screen from the newest raw GET /v1/page?key=: soft 'Based on version {N}'; a Title field prefilled with the page title; a Body (Markdown) multiline field prefilled with the page's raw stored Markdown (may start with '# Title' or be empty); helper 'The body is Markdown. Every save keeps an older version.'; a pinned Save page button (disabled while the trimmed title is empty; 'Saving…' while busy on Android) and Back (= cancel). Saving sends title + whole Markdown with saw = the version read. Success reopens the page at the new version with the new title/body, the new History line current, and the toast 'Saved “{title}”' (or '— both changes are kept.' when the server joined a concurrent text save). A stale version returns the server's 'both' conflict: nothing is saved, the editor and the typed draft stay (connection stays ready), with the warn toast 'Someone else changed this page while you were editing. Nothing was saved.'; other failures keep the editor and say 'Couldn't save the page: …'; an empty title says 'A page needs a title.' with no request. Back cancels to the cached page (no server call, no refetch); Edit again loads the newest version. Read-write: title + whole Markdown only — no Tiptap parts/formatting, delete, trash, restore, decide or comments from the editor; the Page's other sections (comments/threads/history) are unchanged.",
+      "data": {
+        "source": "Rust live AppState.edit from GET /v1/page?key= raw text.markdown/title/version with screen = \"edit\"; saveEdit POST /v1/do/page.save {key, saw, title, text} and reloads GET /v1/page?key={key}&version={new} + /v1/page/versions; fixture state has edit: null; connection, toast, page/threads/history as elsewhere",
+        "fields": [
+          "screen (\"edit\")",
+          "edit.key",
+          "edit.title",
+          "edit.body",
+          "edit.version",
+          "page (kept)",
+          "page.history (after save)",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "edit: raw stored Markdown body, title (text.title fallback page title), version read; editPage always reads the newest raw page and never refetches while editing",
+          "saveEdit: trimmed title (empty -> 'A page needs a title.', no request), POST page.save {key, saw, title, text}",
+          "success: reload page at the new version, History newest-first with the new line current, page_versions updated, toast 'Saved “{title}”' / 'Saved “{title}” — both changes are kept.' (joined)",
+          "both conflict: nothing saved; editor + edit unchanged; warn 'Someone else changed this page while you were editing. Nothing was saved.'; no connection error",
+          "other failures: editor + edit unchanged; warn 'Couldn't save the page: …'; no connection error; follow-up page read failure still goes to page with the Saved toast",
+          "Back = cancel (cached page, no request); refresh while editing is a no-op; Tab/routes clear edit; entering edit always refetches"
+        ],
+        "view": [
+          "\"Edit page\" live-only Page button and Edit page topbar title",
+          "\"Based on version {N}\"",
+          "\"Title\" and \"Body (Markdown)\" field labels",
+          "\"The body is Markdown. Every save keeps an older version.\" / \"Write the page in Markdown.\"",
+          "\"Save page\" / \"Saving…\" and the pinned Save bar (Swift)",
+          "editor empty-state copy (Swift: \"Open a page and choose Edit page to change its title and words.\"; Android: \"Nothing is being edited.\" / \"Go back to the page and choose Edit page.\")"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Page 'Edit page' button: live-only, 44pt host / 48dp Compose, button, hint 'Opens the editor' (Swift) / click label 'Edit page' (Android)",
+          "'Based on version N' is exposed (live region on Android; printed in the editor); editors announce 'Edit page. Based on version N.' on entry (Swift)",
+          "Title and Body (Markdown) fields carry labels; helper text is associated with the body field; Save page is a button disabled while the trimmed title is empty; conflict/empty-title/save toasts are announced by the existing toast/live-region paths",
+          "Back cancels; 200% wrap; VoiceOver/TalkBack, focus traversal, keyboard avoidance and Dynamic Type are NOT RUN on a device"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status",
+          "text field"
+        ],
+        "targets": "Static tokens only: 44pt host rows/buttons/pinned Save bar; 48dp Compose targets. Android UI XML measured: Edit page button 375.6×48 dp, Title field 375.6×55.8 dp, Body field 375.6×226.7 dp; 200% Title 375.6×63.2 dp, Body 375.6×359.2 dp, helper 375.6×56.6 dp with Save/Back on screen. Real hit rects, VoiceOver/TalkBack, keyboard focus and Dynamic Type are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens; fields and buttons reuse the Capture form tokens; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-edit/edit-light.png",
+        "mobile/out/mvp-live-edit/edit-dark.png",
+        "mobile/out/mvp-live-edit/edit-saved-light.png",
+        "mobile/out/mvp-live-edit/edit-saved-dark.png",
+        "mobile/out/mvp-live-edit/edit-conflict-light.png",
+        "mobile/out/mvp-live-edit/edit-conflict-dark.png",
+        "mobile/out/mvp-live-edit/live-edit-smoke.json",
+        "mobile/out/mvp-live-edit/server-truth-page.json",
+        "mobile/out/mvp-live-shots/edit-light.png",
+        "mobile/out/mvp-live-shots/edit-dark.png",
+        "mobile/out/android/r14-live-edit/r14-01-live-page-edit-button.png",
+        "mobile/out/android/r14-live-edit/r14-02-editor.png",
+        "mobile/out/android/r14-live-edit/r14-02b-editor-filled.png",
+        "mobile/out/android/r14-live-edit/r14-03-saved-page-history2.png",
+        "mobile/out/android/r14-live-edit/r14-04-reedit.png",
+        "mobile/out/android/r14-live-edit/r14-05-after-cancel.png",
+        "mobile/out/android/r14-live-edit/r14-06-font200-editor.png",
+        "mobile/out/android/r14-live-edit/lead-live-page.png",
+        "mobile/out/android/r14-live-edit/lead-editor.png",
+        "mobile/out/android/r14-live-edit/lead-saved-page-history2.png",
+        "mobile/out/android/r14-live-edit/lead-after-cancel.png",
+        "mobile/out/android/r14-live-edit/lead-page-after-save.json"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/EditScreen.swift",
+          "match": "struct FKEditScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/EditScreen.swift",
+          "match": "func fkEditBasedOnText"
+        },
+        {
+          "file": "mobile/swift/Mvp/EditScreen.swift",
+          "match": "The body is Markdown. Every save keeps an older version."
+        },
+        {
+          "file": "mobile/swift/Mvp/EditScreen.swift",
+          "match": "func fkEditAnnouncement"
+        },
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "title: \"Edit page\""
+        },
+        {
+          "file": "mobile/swift/Mvp/Models.swift",
+          "match": "struct FKPageEdit"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func editPage"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func saveEdit"
+        },
+        {
+          "file": "mobile/swift/Mvp/RootView.swift",
+          "match": "fkEditAnnouncement"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/EditScreen.kt",
+          "match": "fun EditScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/EditScreen.kt",
+          "match": "EDIT_BODY_HELPER"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/EditScreen.kt",
+          "match": "internal fun editBasedOn"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "AppEvent.EditPage"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class PageEditState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data object EditPage"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "\"edit\" -> EditScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/state/AppViewModel.kt",
+          "match": "AppEvent.SaveEdit"
+        }
+      ],
+      "known_gaps": [
+        "Whole title + whole-Markdown body only: no rich-text/Tiptap parts, formatting toolbar, structured edits, per-part merge or conflict-merge UI (the server's clashes/newest are not shown; the user Backs and re-opens Edit to load the newest). No delete/trash/restore/decide/comment from the editor, no autosave/dirty tracking/unsaved-changes prompt, no deep link straight to the editor.",
+        "The seeded live flows produced: open → save (title + body) → History (2) → re-edit → Back, and a stale-save conflict with a losing draft (Swift seeded evidence); the Android device walk covered open → modify body → save (History (2)) → re-edit → Back, not conflict. joined toast (— both changes are kept.), empty-body save, title-only save, empty-title save attempt, 'Couldn't open the editor' / 'Couldn't save the page' failures, follow-up read failure and Tab/routes clearing are core/JVM/Swift-smoke tested only.",
+        "The editor edits the raw stored Markdown: a seeded page's markdown may start with '# Title' (visible in the body field); changing only the title field leaves that heading in the body unless the user edits it. There is no markdown preview or formatting assistance.",
+        "Dark mode/rotation of the editor, long-body scrolling, 200% Dynamic Type beyond the Android editor screen, TalkBack/VoiceOver, keyboard/IME behaviour and the R8 release APK are NOT RUN; HTTPS/TLS, physical device, store signing, iOS and human design/UX review remain open."
+      ]
+    },
+    {
+      "id": "live-devices",
+      "title": "Live Devices & keys — this device, sign out on this device, and ending other keys",
+      "summary": "A live Settings sub-screen opened from the live-only 'Devices & keys' row: the workspace's keys from GET /v1/keys, grouped as This device (the key the app is signed in with: name, a This device chip, role, Key {id}, made/ends/ended, one static labelled row) and Other keys (N) (name, role, Key {id}, made/ends/ended; an ended key shows an Ended chip and no action; an active key has an End button with a confirm). It states 'Signing out forgets this key on this device. The server does not end the key you are signed in with — end it from another key that may manage.' and offers Sign out on this device (confirm; local sign-out; the shells forget the saved key). End on another key calls /v1/do/key.end and reloads the list (the ended key stays listed, inactive) with the toast 'Ended “{name}”'; failures keep the list and say 'Couldn't end that key: …'. There is no Revoke this device button — the server refuses ending the session key; a device's key is ended from another manage session or the browser. Back returns to Settings (this is a Settings sub-screen; tab bar stays). Android's saved sign-in uses Android Keystore (AES-256-GCM) + SharedPreferences and auto-signs in on the next launch; the Swift host's Keychain save/load was environment-blocked (macOS Security OSStatus 100001).",
+      "data": {
+        "source": "Rust live AppState.devices from GET /v1/keys ({keys:[{id,name,role,kind,made_at,ends_at,ended_at}], yours, complete}) with screen = \"devices\"; endKey POST /v1/do/key.end {id}; existing signOut; fixture state has devices: null; connection/toast as elsewhere. Platform shells add secure saved sign-in outside the core (Android Keystore AES-GCM + SharedPreferences; Swift Keychain).",
+        "fields": [
+          "screen (\"devices\")",
+          "devices.keys[] (id, name, role, kind, made, ends, ended, you, active)",
+          "devices.yours",
+          "devices.complete",
+          "connection.*",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "devices keys: display names, you/active, order you first then by name/id; made/ends/ended labels",
+          "openDevices from live settings (reload on devices); Back devices→settings; refresh; clearing on Tab/SignOut/signedOut/routes",
+          "endKey another: POST key.end, reload list (ended key listed inactive), toast Ended “{name}”; failures keep list + warn Couldn't end that key: …; self-end success path future-only (kept mock-tested); real self-end refusal keeps list (connection invalid) + warn",
+          "signOut (local): signedOut state, address kept, all data/routes/devices cleared; shells forget stored key on signOut/signedOut/disconnect"
+        ],
+        "view": [
+          "Settings live row 'Devices & keys' (sub 'This device and the other keys in this space.')",
+          "'Devices' topbar; 'N keys'; 'This device' / 'This device' chip / 'Other keys (N)'",
+          "'Key {id}', 'made {made}', 'ends …' / 'ended …'; 'Ended' chip; 'No other keys.'",
+          "note 'Signing out forgets this key on this device. The server does not end the key you are signed in with — end it from another key that may manage.'",
+          "'Sign out on this device' + confirm 'Sign out on this device?' / 'This device forgets its key and returns to the demo. The key stays valid on the server.' [Sign out][Cancel]",
+          "'End' + confirm 'End “{name}”'s key?' / 'That key will stop working.' [End key][Cancel]",
+          "Android sign-in form: 'A key for this device is saved.'; notice 'Your saved key has ended. Sign in again.'"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Settings 'Devices & keys' row: 48 dp button node, contentDescription 'Devices & keys'",
+          "This device row: one static labelled node (e.g. 'Ana. manage. This device. Key be0ec804. made just now.'); Other keys rows labelled ('writer. work. made just now.' / ended variant)",
+          "Sign out on this device button; End button per active other key (Android exposes the text 'End' as the clickable node name — a per-row 'End writer's key' label was not in UI XML); confirm dialogs are native",
+          "Devices topbar Back; Android Reload; busy live region; Swift announces 'Devices. N keys.'; 200% rows grow (Ana 375.6×142.5 dp, writer 375.6×96.0 dp); VoiceOver/TalkBack and keyboard traversal NOT RUN"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "status",
+          "dialog"
+        ],
+        "targets": "Static tokens only: 44pt host / 48dp Compose. Android UI XML measured: Devices & keys row [89,1400][991,1527] (48 dp), This device row [47,433][1033,662], Other key row [47,1161][1033,1304], End button [47,1325][207,1451], topbar Back/Reload 48 dp; real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with grey/green chips for Ended / Other keys; the Keystore/Keychain layer is not visual. Light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-live-devices/devices-light.png",
+        "mobile/out/mvp-live-devices/devices-dark.png",
+        "mobile/out/mvp-live-devices/devices-ended-light.png",
+        "mobile/out/mvp-live-devices/devices-ended-dark.png",
+        "mobile/out/mvp-live-devices/live-devices-smoke.json",
+        "mobile/out/mvp-live-devices/keychain-findings.txt",
+        "mobile/out/mvp-live-devices/remember-saved-signin.json",
+        "mobile/out/mvp-live-devices/server-truth-keys-initial.json",
+        "mobile/out/mvp-live-devices/server-truth-keys-ended.json",
+        "mobile/out/mvp-live-shots/devices-light.png",
+        "mobile/out/mvp-live-shots/devices-dark.png",
+        "mobile/out/android/r17-live-devices/r17-02-relaunch-auto-live.png",
+        "mobile/out/android/r17-live-devices/r17-04-devices.png",
+        "mobile/out/android/r17-live-devices/r17-05-writer-ended.png",
+        "mobile/out/android/r17-live-devices/r17-07-signed-out.png",
+        "mobile/out/android/r17-live-devices/r17-08-relaunch-fixture.png",
+        "mobile/out/android/r17-live-devices/r17-09-external-revoke.png",
+        "mobile/out/android/r17-live-devices/r17-10-font200-devices.png",
+        "mobile/out/android/r17-live-devices/r17-11-relaunch-after-revoke.png",
+        "mobile/out/android/r17-live-devices/lead-auto-relaunch.png",
+        "mobile/out/android/r17-live-devices/lead-devices.png",
+        "mobile/out/android/r17-live-devices/lead-writer-ended.png",
+        "mobile/out/android/r17-live-devices/lead-signed-out.png",
+        "mobile/out/android/r17-live-devices/lead-relaunch-fixture.png",
+        "mobile/out/android/r17-live-devices/lead-keys-after.json"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/DevicesScreen.swift",
+          "match": "struct FKDevicesScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/DevicesScreen.swift",
+          "match": "func fkDeviceRowLabel"
+        },
+        {
+          "file": "mobile/swift/Mvp/DevicesScreen.swift",
+          "match": "func fkDevicesStatusText"
+        },
+        {
+          "file": "mobile/swift/Mvp/Models.swift",
+          "match": "struct FKDeviceKey"
+        },
+        {
+          "file": "mobile/swift/Mvp/Models.swift",
+          "match": "struct FKDevices"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func openDevices"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func endKey"
+        },
+        {
+          "file": "mobile/swift/Mvp/RootView.swift",
+          "match": "case .devices: FKDevicesScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "Devices & keys"
+        },
+        {
+          "file": "mobile/swift/Mvp/LiveModes.swift",
+          "match": "func fkRunLiveDevicesSmoke"
+        },
+        {
+          "file": "mobile/swift/Mvp/FKKeychain.swift",
+          "match": "enum FKKeychain"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+          "match": "fun DevicesScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+          "match": "internal fun deviceRowLabel"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+          "match": "internal fun devicesCountText"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "Devices & keys"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class DevicesState"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/model/AppState.kt",
+          "match": "data class DeviceKeyItem"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data object OpenDevices"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "data class EndKey"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "match": "\"devices\" -> DevicesScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/state/SignInStore.kt",
+          "match": "class SignInStore"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/state/SignInCrypto.kt",
+          "match": "object SignInCrypto"
+        }
+      ],
+      "known_gaps": [
+        "Read-only list + Sign out on this device + End another key only: no creating, renaming, renewing or role-editing keys, no per-key detail, no key secrets, no paging; ended keys stay listed; kind is decoded but not shown; complete is unused.",
+        "No Revoke this device: the server refuses ending the key you are signed in with (400 invalid: this is the key you are signed in with: sign in with another one that may manage, then end this one). A device's key is ended from another manage session (this screen, signed in with another manage key) or the browser. The core keeps a self-end success path for future servers (mock-tested only); the real refusal is core-tested and was seen via the CLI; the UI never offers it.",
+        "Saved sign-in: Android's Keystore path is verified on the emulator (encrypted prefs, auto sign-in after relaunch, forgotten on sign out / back to demo, on signedOut and after an external revoke). Swift host Keychain save/load/clear and saved sign-in are implemented but BLOCKED in this session (macOS Security OSStatus 100001 Operation not permitted; the smoke reports keychainRoundTrip as blocked; the remember flag warns and a no-key-file launch gives the clear error) — not proven; iOS is not built.",
+        "Auto sign-in failure paths on device (wrong/ended saved key at launch clearing + notice, offline/retryable keeping the key, Connect reusing a saved key without retyping) are JVM/core only. Keystore invalidated/tampered-key recovery is not walked.",
+        "End button on Android exposes only the text 'End' as the clickable node name in UI XML (a per-row label is polish). After a voluntary sign-out the signed-out screen still shows the generic 'This key isn't accepted. Go back to the demo, or connect again…' copy. Dark mode/rotation of Devices, 200% confirm dialogs, TalkBack/VoiceOver, Devices/auto sign-in on the R8 release APK, HTTPS/TLS, physical device, iOS and performance are NOT RUN/verified."
+      ]
+    }
+  ]
+}

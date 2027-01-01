@@ -1,0 +1,718 @@
+{
+  "schema": 1,
+  "algorithm": "dhash-64",
+  "description": "64-bit difference hash: luminance box-downscaled to 9x8, each row compared on 8 adjacent pairs (64 bits, hex). Hamming distance is the number of differing bits.",
+  "tolerance": 8,
+  "recordedAt": "2026-12-31T12:37:38.851Z",
+  "recording_note": "Recorded once from current renders. Swift fixture: fresh render from mobile/core/target/mvp/factkeep-mvp. Android fixture quality, Android live-emulator and live-host entries are recorded evidence baselines only (no re-render). If a later fresh render drifts, report it; do not silently re-record. Round 18 re-record (reviewed, 31 Dec 2026, UI quality pass 'composed calm'): all 26 Swift fixture and 54 live-host renders were re-rendered on the 33,831,088-byte binary after the design pass (cards/surfaces, compact Today + labelled tool pills, trailing count chips, redesigned Devices, waiting-row parity, root title at 18pt, overlay-scroller gutter removed). Drift was reviewed before recording: 14 fixture entries and 17 live-host entries exceeded tolerance (hamming 9-15); the rest moved within tolerance. Android groups were untouched (their recorded evidence dirs did not change); entries remain 97 (26 + 8 + 9 + 54).",
+  "groups": {
+    "swift-fixture": {
+      "kind": "fresh-render",
+      "re_render": true,
+      "evidenceDir": "mobile/out/mvp-shots",
+      "command": "mobile/core/target/mvp/factkeep-mvp --fixture mobile/mvp/fixture.json --snapshot <tmpdir> --appearance light",
+      "entries": {
+        "today-light": {
+          "file": "today-light.png",
+          "hash": "0080c9c0c0cac2aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 13710
+        },
+        "today-dark": {
+          "file": "today-dark.png",
+          "hash": "c07f363f3f353d15",
+          "width": 780,
+          "height": 1688,
+          "ink": 13582
+        },
+        "today-empty-light": {
+          "file": "today-empty-light.png",
+          "hash": "0080c188c08c00aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 7407
+        },
+        "today-empty-dark": {
+          "file": "today-empty-dark.png",
+          "hash": "c07f3e773d730055",
+          "width": 780,
+          "height": 1688,
+          "ink": 7304
+        },
+        "inbox-light": {
+          "file": "inbox-light.png",
+          "hash": "94c0c8cac2c8c2aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 15115
+        },
+        "inbox-dark": {
+          "file": "inbox-dark.png",
+          "hash": "6b3f37353d373955",
+          "width": 780,
+          "height": 1688,
+          "ink": 14845
+        },
+        "inbox-approved-light": {
+          "file": "inbox-approved-light.png",
+          "hash": "a8c8c2c2c20096aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 10887
+        },
+        "inbox-approved-dark": {
+          "file": "inbox-approved-dark.png",
+          "hash": "57353d393d006955",
+          "width": 780,
+          "height": 1688,
+          "ink": 10727
+        },
+        "inbox-refused-light": {
+          "file": "inbox-refused-light.png",
+          "hash": "94c0c2c2c8c2c4aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 12453
+        },
+        "inbox-refused-dark": {
+          "file": "inbox-refused-dark.png",
+          "hash": "6b3f3d3d37394d55",
+          "width": 780,
+          "height": 1688,
+          "ink": 12181
+        },
+        "inbox-empty-light": {
+          "file": "inbox-empty-light.png",
+          "hash": "30f0e400000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 3072
+        },
+        "inbox-empty-dark": {
+          "file": "inbox-empty-dark.png",
+          "hash": "cd0f1b0000000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 3022
+        },
+        "review-light": {
+          "file": "review-light.png",
+          "hash": "c390b498a2928cea",
+          "width": 780,
+          "height": 1688,
+          "ink": 14197
+        },
+        "review-dark": {
+          "file": "review-dark.png",
+          "hash": "386f4b675d613115",
+          "width": 780,
+          "height": 1688,
+          "ink": 14465
+        },
+        "page-light": {
+          "file": "page-light.png",
+          "hash": "80c4a484848284aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 7250
+        },
+        "page-dark": {
+          "file": "page-dark.png",
+          "hash": "78394161617d7b55",
+          "width": 780,
+          "height": 1688,
+          "ink": 7333
+        },
+        "page-draft-light": {
+          "file": "page-draft-light.png",
+          "hash": "80c084988c8200aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 6819
+        },
+        "page-draft-dark": {
+          "file": "page-draft-dark.png",
+          "hash": "783d616773710055",
+          "width": 780,
+          "height": 1688,
+          "ink": 6957
+        },
+        "page-added-light": {
+          "file": "page-added-light.png",
+          "hash": "808084e40000c0aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 2532
+        },
+        "page-added-dark": {
+          "file": "page-added-dark.png",
+          "hash": "6070711100004145",
+          "width": 780,
+          "height": 1688,
+          "ink": 2531
+        },
+        "capture-light": {
+          "file": "capture-light.png",
+          "hash": "8286a5f4b40080aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 3966
+        },
+        "capture-dark": {
+          "file": "capture-dark.png",
+          "hash": "417b5a0b09000155",
+          "width": 780,
+          "height": 1688,
+          "ink": 3855
+        },
+        "capture-title-light": {
+          "file": "capture-title-light.png",
+          "hash": "828681f4b40080aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 2923
+        },
+        "capture-title-dark": {
+          "file": "capture-title-dark.png",
+          "hash": "4163700b09002555",
+          "width": 780,
+          "height": 1688,
+          "ink": 2847
+        },
+        "settings-light": {
+          "file": "settings-light.png",
+          "hash": "88b0b0b9b98ac8ea",
+          "width": 780,
+          "height": 1688,
+          "ink": 8236
+        },
+        "settings-dark": {
+          "file": "settings-dark.png",
+          "hash": "754f4f464c753715",
+          "width": 780,
+          "height": 1688,
+          "ink": 8073
+        }
+      }
+    },
+    "android-fixture-quality": {
+      "kind": "recorded",
+      "re_render": false,
+      "evidenceDir": "mobile/out/android/quality",
+      "entries": {
+        "light-today": {
+          "file": "light-today.png",
+          "hash": "02a0cc81c2d3c3a4",
+          "width": 1080,
+          "height": 2400,
+          "ink": 25039
+        },
+        "dark-today": {
+          "file": "dark-today.png",
+          "hash": "c15c337c3d2c3c0b",
+          "width": 1080,
+          "height": 2400,
+          "ink": 25153
+        },
+        "dark-settings": {
+          "file": "dark-settings.png",
+          "hash": "715c5953536d3e1b",
+          "width": 1080,
+          "height": 2400,
+          "ink": 13767
+        },
+        "dark-inbox": {
+          "file": "dark-inbox.png",
+          "hash": "c12f2c3c3c3d200b",
+          "width": 1080,
+          "height": 2400,
+          "ink": 25228
+        },
+        "font200-today": {
+          "file": "font200-today.png",
+          "hash": "86b498d2c8d2caae",
+          "width": 1080,
+          "height": 2400,
+          "ink": 29833
+        },
+        "font200-settings": {
+          "file": "font200-settings.png",
+          "hash": "86b0a1aee88ca4ae",
+          "width": 1080,
+          "height": 2400,
+          "ink": 20101
+        },
+        "landscape-settings": {
+          "file": "landscape-settings.png",
+          "hash": "0381c593c6c581aa",
+          "width": 2400,
+          "height": 1080,
+          "ink": 10182
+        },
+        "review-before-back": {
+          "file": "review-before-back.png",
+          "hash": "8224d0a48081bce4",
+          "width": 1080,
+          "height": 2400,
+          "ink": 18483
+        }
+      }
+    },
+    "android-live-emulator": {
+      "kind": "recorded",
+      "re_render": false,
+      "evidenceDir": "mobile/out/android/live-emulator",
+      "entries": {
+        "03-key-entered": {
+          "file": "03-key-entered.png",
+          "hash": "a6a68c84928cace4",
+          "width": 1080,
+          "height": 2400,
+          "ink": 26893
+        },
+        "04-live-today": {
+          "file": "04-live-today.png",
+          "hash": "a6a68c84928cace4",
+          "width": 1080,
+          "height": 2400,
+          "ink": 26893
+        },
+        "05-live-review": {
+          "file": "05-live-review.png",
+          "hash": "83c081810000bca4",
+          "width": 1080,
+          "height": 2400,
+          "ink": 10657
+        },
+        "06-live-refuse-reason": {
+          "file": "06-live-refuse-reason.png",
+          "hash": "4165031135d25b2b",
+          "width": 1080,
+          "height": 2400,
+          "ink": 163918
+        },
+        "07-live-refuse-typed": {
+          "file": "07-live-refuse-typed.png",
+          "hash": "41c065411335bcaa",
+          "width": 1080,
+          "height": 2400,
+          "ink": 102374
+        },
+        "09-live-page-chioggia": {
+          "file": "09-live-page-chioggia.png",
+          "hash": "838090c000000094",
+          "width": 1080,
+          "height": 2400,
+          "ink": 7714
+        },
+        "10-live-settings": {
+          "file": "10-live-settings.png",
+          "hash": "87a6a1c881a8acd4",
+          "width": 1080,
+          "height": 2400,
+          "ink": 27023
+        },
+        "11-live-offline-banner": {
+          "file": "11-live-offline-banner.png",
+          "hash": "82a2a2a1e0cc8994",
+          "width": 1080,
+          "height": 2400,
+          "ink": 82418
+        },
+        "13-live-signed-out": {
+          "file": "13-live-signed-out.png",
+          "hash": "820030b0e86000d4",
+          "width": 1080,
+          "height": 2400,
+          "ink": 12042
+        }
+      }
+    },
+    "live-host": {
+      "kind": "recorded",
+      "re_render": false,
+      "evidenceDir": "mobile/out/mvp-live-shots",
+      "entries": {
+        "bad-key-signedout-dark": {
+          "file": "bad-key-signedout-dark.png",
+          "hash": "00000c0f33130033",
+          "width": 780,
+          "height": 1688,
+          "ink": 10843
+        },
+        "bad-key-signedout-light": {
+          "file": "bad-key-signedout-light.png",
+          "hash": "000030f0ccd200cc",
+          "width": 780,
+          "height": 1688,
+          "ink": 10849
+        },
+        "capture-dark": {
+          "file": "capture-dark.png",
+          "hash": "417b5a0b09000155",
+          "width": 780,
+          "height": 1688,
+          "ink": 3855
+        },
+        "capture-light": {
+          "file": "capture-light.png",
+          "hash": "8286a5f4b40080aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 3966
+        },
+        "comment-dialog-dark": {
+          "file": "comment-dialog-dark.png",
+          "hash": "78704e716155671d",
+          "width": 780,
+          "height": 1688,
+          "ink": 14678
+        },
+        "comment-dialog-light": {
+          "file": "comment-dialog-light.png",
+          "hash": "8080b082010b1962",
+          "width": 780,
+          "height": 1688,
+          "ink": 34863
+        },
+        "devices-dark": {
+          "file": "devices-dark.png",
+          "hash": "601f0b3d39000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 9186
+        },
+        "devices-light": {
+          "file": "devices-light.png",
+          "hash": "80e0f4c2c60000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 9306
+        },
+        "edit-dark": {
+          "file": "edit-dark.png",
+          "hash": "3173362c7b002555",
+          "width": 780,
+          "height": 1688,
+          "ink": 3980
+        },
+        "edit-light": {
+          "file": "edit-light.png",
+          "hash": "c486c951840080aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 3991
+        },
+        "error-banner-dark": {
+          "file": "error-banner-dark.png",
+          "hash": "5f3d54dc797c3d55",
+          "width": 780,
+          "height": 1688,
+          "ink": 24812
+        },
+        "error-banner-light": {
+          "file": "error-banner-light.png",
+          "hash": "a0c2a8208683c2aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 24803
+        },
+        "first-load-error-dark": {
+          "file": "first-load-error-dark.png",
+          "hash": "00000c0b0f450000",
+          "width": 780,
+          "height": 1688,
+          "ink": 13516
+        },
+        "first-load-error-light": {
+          "file": "first-load-error-light.png",
+          "hash": "000030f4e8ba0000",
+          "width": 780,
+          "height": 1688,
+          "ink": 13599
+        },
+        "graph-dark": {
+          "file": "graph-dark.png",
+          "hash": "76617d7d775f2d55",
+          "width": 780,
+          "height": 1688,
+          "ink": 7060
+        },
+        "graph-light": {
+          "file": "graph-light.png",
+          "hash": "8884808088a0d0aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 7062
+        },
+        "inbox-dark": {
+          "file": "inbox-dark.png",
+          "hash": "5939000000000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 2448
+        },
+        "inbox-light": {
+          "file": "inbox-light.png",
+          "hash": "a4c60000000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 2485
+        },
+        "journal-dark": {
+          "file": "journal-dark.png",
+          "hash": "3e4d590100000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 3152
+        },
+        "journal-light": {
+          "file": "journal-light.png",
+          "hash": "c0b0a480000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 3155
+        },
+        "members-dark": {
+          "file": "members-dark.png",
+          "hash": "3d714d0000000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 2255
+        },
+        "members-light": {
+          "file": "members-light.png",
+          "hash": "c284b000000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 2316
+        },
+        "page-dark": {
+          "file": "page-dark.png",
+          "hash": "78704e7179590055",
+          "width": 780,
+          "height": 1688,
+          "ink": 6523
+        },
+        "page-light": {
+          "file": "page-light.png",
+          "hash": "8080b08484a200aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 6501
+        },
+        "page-threads-dark": {
+          "file": "page-threads-dark.png",
+          "hash": "78704e7179590055",
+          "width": 780,
+          "height": 1688,
+          "ink": 6523
+        },
+        "page-threads-light": {
+          "file": "page-threads-light.png",
+          "hash": "8080b08484a200aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 6501
+        },
+        "refuse-empty-dark": {
+          "file": "refuse-empty-dark.png",
+          "hash": "38387161517f5157",
+          "width": 780,
+          "height": 1688,
+          "ink": 14822
+        },
+        "refuse-empty-light": {
+          "file": "refuse-empty-light.png",
+          "hash": "c3c08284230121a9",
+          "width": 780,
+          "height": 1688,
+          "ink": 37859
+        },
+        "refuse-reason-dark": {
+          "file": "refuse-reason-dark.png",
+          "hash": "38387161517f5b47",
+          "width": 780,
+          "height": 1688,
+          "ink": 14822
+        },
+        "refuse-reason-light": {
+          "file": "refuse-reason-light.png",
+          "hash": "c3c0828423016539",
+          "width": 780,
+          "height": 1688,
+          "ink": 37832
+        },
+        "reply-dialog-dark": {
+          "file": "reply-dialog-dark.png",
+          "hash": "78704e7179590055",
+          "width": 780,
+          "height": 1688,
+          "ink": 6523
+        },
+        "reply-dialog-light": {
+          "file": "reply-dialog-light.png",
+          "hash": "8080b08484a200aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 6501
+        },
+        "review-dark": {
+          "file": "review-dark.png",
+          "hash": "3838716100003115",
+          "width": 780,
+          "height": 1688,
+          "ink": 8291
+        },
+        "review-light": {
+          "file": "review-light.png",
+          "hash": "c3c0849200008cea",
+          "width": 780,
+          "height": 1688,
+          "ink": 8285
+        },
+        "search-empty-dark": {
+          "file": "search-empty-dark.png",
+          "hash": "636f600000000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 8054
+        },
+        "search-empty-light": {
+          "file": "search-empty-light.png",
+          "hash": "82908000000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 8095
+        },
+        "search-none-dark": {
+          "file": "search-none-dark.png",
+          "hash": "6373760000000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 8318
+        },
+        "search-none-light": {
+          "file": "search-none-light.png",
+          "hash": "828c8800000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 8349
+        },
+        "search-page-dark": {
+          "file": "search-page-dark.png",
+          "hash": "78704e7179590055",
+          "width": 780,
+          "height": 1688,
+          "ink": 6534
+        },
+        "search-page-light": {
+          "file": "search-page-light.png",
+          "hash": "8080b08484a200aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 6509
+        },
+        "search-price-dark": {
+          "file": "search-price-dark.png",
+          "hash": "63736f7100000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 8742
+        },
+        "search-price-light": {
+          "file": "search-price-light.png",
+          "hash": "828c9082000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 8802
+        },
+        "search-results-dark": {
+          "file": "search-results-dark.png",
+          "hash": "6373711300000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 8480
+        },
+        "search-results-light": {
+          "file": "search-results-light.png",
+          "hash": "828c8492000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 8526
+        },
+        "settings-dark": {
+          "file": "settings-dark.png",
+          "hash": "714b4d4d466f3d55",
+          "width": 780,
+          "height": 1688,
+          "ink": 7682
+        },
+        "settings-light": {
+          "file": "settings-light.png",
+          "hash": "84b4b0b2b990c0aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 7812
+        },
+        "signed-out-dark": {
+          "file": "signed-out-dark.png",
+          "hash": "00000c0f33130033",
+          "width": 780,
+          "height": 1688,
+          "ink": 10823
+        },
+        "signed-out-light": {
+          "file": "signed-out-light.png",
+          "hash": "000030f0ccd000cc",
+          "width": 780,
+          "height": 1688,
+          "ink": 10829
+        },
+        "tasks-dark": {
+          "file": "tasks-dark.png",
+          "hash": "706d000000000055",
+          "width": 780,
+          "height": 1688,
+          "ink": 1094
+        },
+        "tasks-light": {
+          "file": "tasks-light.png",
+          "hash": "80900000000000aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 1137
+        },
+        "today-dark": {
+          "file": "today-dark.png",
+          "hash": "5a5cd8397d6d3d55",
+          "width": 780,
+          "height": 1688,
+          "ink": 9245
+        },
+        "today-light": {
+          "file": "today-light.png",
+          "hash": "a5a020c68092c0aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 9370
+        },
+        "trust-dark": {
+          "file": "trust-dark.png",
+          "hash": "7b71715979777755",
+          "width": 780,
+          "height": 1688,
+          "ink": 8328
+        },
+        "trust-light": {
+          "file": "trust-light.png",
+          "hash": "848484a4848888aa",
+          "width": 780,
+          "height": 1688,
+          "ink": 8289
+        }
+      }
+    }
+  }
+}

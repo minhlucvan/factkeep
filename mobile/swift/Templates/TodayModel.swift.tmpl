@@ -1,0 +1,48 @@
+import Foundation
+
+// Generated model: mirrors the JSON returned by factkeep-mobile-core.
+struct TodayModel: Codable {
+    let topbar: Topbar
+    let greeting: String
+    let date: String
+    let days: [DayItem]
+    let selectedDayIndex: Int
+    let sections: [SectionItem]
+    let counts: Counts
+
+    struct Topbar: Codable {
+        let title: String
+        let menuLabel: String
+        let backLabel: String
+        let forwardLabel: String
+        let navLabel: String
+    }
+
+    struct DayItem: Codable {
+        let weekday: String
+        let day: String
+        let label: String
+        let selected: Bool
+    }
+
+    struct SectionItem: Codable {
+        let id: String
+        let title: String
+        let body: String
+        let action: ActionItem?
+        let empty: Bool
+    }
+
+    struct ActionItem: Codable {
+        let kind: String
+        let label: String
+        let icon: String?
+        let intent: String
+    }
+
+    struct Counts: Codable {
+        let days: Int
+        let sections: Int
+        let actions: Int
+    }
+}

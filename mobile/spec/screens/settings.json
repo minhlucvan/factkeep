@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "spec": "settings",
+  "title": "Settings — fixture and live",
+  "kind": "implemented-behaviour",
+  "source_basis": "implemented",
+  "design_contract": "mobile/design/mvp.md",
+  "reference": {
+    "web_reference": null,
+    "note": "Settings has no web capture/spec in this lab. Fixture Settings is a mobile-only screen; live Settings is a live-extension state. No web-parity claim."
+  },
+  "sources": [
+    "mobile/swift/Mvp/SettingsScreen.swift",
+    "mobile/swift/Mvp/AppStore.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt"
+  ],
+  "states": [
+    {
+      "id": "settings-fixture",
+      "title": "Settings — fixture demo workspace",
+      "summary": "Shows the demo workspace/person/server/note, activity counts from state, appearance (host-only), Reset demo (confirm) and info-only Sign out.",
+      "data": {
+        "source": "Rust AppState.demo, stats, savedStory; fixture mode (state.connection == null)",
+        "fields": [
+          "demo.workspace",
+          "demo.person",
+          "demo.server",
+          "demo.note",
+          "stats",
+          "savedStory"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "demo.*",
+          "savedStory.note",
+          "stats.*",
+          "toast (sign-out info; reset)"
+        ],
+        "view": [
+          "\"Settings\"",
+          "\"Demo workspace\"",
+          "\"Workspace\"",
+          "\"Person\"",
+          "\"Server\"",
+          "\"Activity\"",
+          "\"Waiting\"/\"Tasks\"/\"News\"/\"Pages\"/\"Approved\"/\"Refused\"/\"Added\"",
+          "\"Demo\"",
+          "\"Reset demo\"",
+          "\"Sign out\"",
+          "confirm copy"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "stat rows read as label + value",
+          "Reset demo opens confirm naming the consequence; Cancel available; Escape cancels",
+          "Sign out is info-only: stays on Settings and shows the core info toast",
+          "appearance picker is host-only (System/Light/Dark) and labelled"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "alert/dialog (Reset confirm)",
+          "text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/settings-light.png",
+        "mobile/out/mvp-shots/settings-dark.png",
+        "mobile/out/android/quality/dark-settings.png",
+        "mobile/out/android/live-emulator/17-final-fixture-settings.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "struct FKSettingsScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "Demo workspace"
+        },
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "Reset demo"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "fun SettingsScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "FixtureSections"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Appearance picker is a host-only addition (design review P2) not in the design contract.",
+        "Reset demo confirm is a native alert with no dedicated QA render (design review P2); source/smoke cover it.",
+        "Android Settings dark evidence exists; a dedicated light fixture Settings render is not in mobile/out/quality."
+      ]
+    },
+    {
+      "id": "settings-live",
+      "title": "Settings — live workspace session",
+      "summary": "Live Settings shows Live workspace (workspace, user, server + Connected/Not connected, role, last sync, demo note), Activity (session-scoped), Live session Reload from server and Sign out (confirm first).",
+      "data": {
+        "source": "Rust live AppState: connection {mode, status, address, user, workspace, role, pending, error, lastSync}, stats, demo.note",
+        "fields": [
+          "connection.*",
+          "stats",
+          "demo.note"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "connection.* (status/address/user/workspace/role/lastSync/error)",
+          "demo.note (\"Live server · real workspace data\")",
+          "stats.*",
+          "toast \"Reloaded from the server.\""
+        ],
+        "view": [
+          "\"Live workspace\"",
+          "\"Connected\"/\"Not connected\"",
+          "\"Role\"",
+          "\"Last sync\"",
+          "\"Live session\"",
+          "\"Reload from server\" / \"Fetches the workspace again.\"",
+          "\"Sign out\" / \"Ends this session on this Mac.\"",
+          "\"Sign out on this Mac?\" / consequence / Cancel / Sign out",
+          "live caveat"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "status chip text is not colour-only",
+          "Reload from server dispatches refresh/reload and announces the info toast",
+          "Sign out confirms once first (L-A1); Cancel available",
+          "Activity counts are labelled as this session on this Mac (L-A7)"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "alert/dialog (sign-out confirm)",
+          "text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. Connected green chip; offline grey chip.",
+      "evidence": [
+        "mobile/out/mvp-live-shots/settings-light.png",
+        "mobile/out/mvp-live-shots/settings-dark.png",
+        "mobile/out/android/live-emulator/10-live-settings.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "Live workspace"
+        },
+        {
+          "file": "mobile/swift/Mvp/SettingsScreen.swift",
+          "match": "Reload from server"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "Sign out on this Mac?"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "LiveSections"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "match": "Reload from server"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Sign-out confirm is a native alert with GUI-action JSON evidence (gui-action-signout-confirm.json, 4/4), no static render.",
+        "L-03 is partial: raw transport jargon from the core remains secondary; in-app re-auth is not implemented (restart required).",
+        "Production HTTPS/TLS, Keychain/Keystore, revocation and device runs are NOT RUN."
+      ]
+    }
+  ]
+}

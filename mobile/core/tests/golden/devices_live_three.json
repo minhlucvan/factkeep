@@ -1,0 +1,219 @@
+{
+  "schema": 1,
+  "screen": "devices",
+  "title": "Devices",
+  "topbar": {
+    "title": "Devices",
+    "back": {
+      "id": "devices.back",
+      "icon": "back",
+      "label": "Back",
+      "enabled": true,
+      "action": {
+        "id": "back",
+        "params": {}
+      },
+      "a11y": {
+        "label": "Back",
+        "hint": "Returns to Settings",
+        "role": "button"
+      }
+    },
+    "actions": []
+  },
+  "body": [
+    {
+      "kind": "text",
+      "id": "devices.count",
+      "role": "caption",
+      "text": "3 keys",
+      "tone": "soft"
+    },
+    {
+      "kind": "section",
+      "id": "devices.this",
+      "title": "This device",
+      "body": [
+        {
+          "kind": "card",
+          "id": "devices.this.card",
+          "body": [
+            {
+              "kind": "row",
+              "id": "row.device.me1",
+              "rowKind": "device",
+              "icon": "lock",
+              "title": "Ana",
+              "summary": "manage",
+              "chips": [
+                {
+                  "id": "devices.this.chip",
+                  "text": "This device",
+                  "tone": "teal"
+                }
+              ],
+              "tone": "teal",
+              "enabled": true,
+              "a11y": {
+                "label": "Ana, manage, this device, key me1, made just now."
+              }
+            },
+            {
+              "kind": "keyPill",
+              "id": "key.pill.me1",
+              "text": "Key me1",
+              "value": "me1",
+              "tone": "grey"
+            },
+            {
+              "kind": "text",
+              "id": "key.meta.me1",
+              "role": "meta",
+              "text": "made just now",
+              "tone": "soft"
+            },
+            {
+              "kind": "text",
+              "id": "devices.this.helper",
+              "role": "helper",
+              "text": "Signing out forgets this key on this device. The server does not end the key you are signed in with — end it from another key that may manage.",
+              "tone": "soft"
+            },
+            {
+              "kind": "divider",
+              "id": "devices.this.divider"
+            },
+            {
+              "kind": "row",
+              "id": "devices.signOut",
+              "rowKind": "settings",
+              "icon": "signOut",
+              "title": "Sign out on this device",
+              "trailing": {
+                "kind": "chevron"
+              },
+              "tone": "grey",
+              "enabled": true,
+              "action": {
+                "id": "requestSignOut",
+                "params": {}
+              },
+              "a11y": {
+                "label": "Sign out on this device",
+                "hint": "Asks once, then signs out and forgets this key on this device",
+                "role": "button"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "section",
+      "id": "devices.others",
+      "title": "Other keys (2)",
+      "body": [
+        {
+          "kind": "card",
+          "id": "devices.key.w1",
+          "body": [
+            {
+              "kind": "row",
+              "id": "row.key.w1",
+              "rowKind": "key",
+              "icon": "key",
+              "title": "writer",
+              "summary": "work",
+              "trailing": {
+                "kind": "button",
+                "button": {
+                  "id": "key.end.w1",
+                  "title": "End",
+                  "variant": "smallDanger",
+                  "enabled": true,
+                  "busy": false,
+                  "action": {
+                    "id": "requestEndKey",
+                    "params": {
+                      "id": "w1",
+                      "name": "writer"
+                    }
+                  },
+                  "a11y": {
+                    "label": "End writer's key",
+                    "hint": "Ends that key; it will stop working",
+                    "role": "button"
+                  }
+                }
+              },
+              "tone": "grey",
+              "enabled": true,
+              "a11y": {
+                "label": "writer, work, key w1, made 5 min ago."
+              }
+            },
+            {
+              "kind": "keyPill",
+              "id": "key.pill.w1",
+              "text": "Key w1",
+              "value": "w1",
+              "tone": "grey"
+            },
+            {
+              "kind": "text",
+              "id": "key.meta.w1",
+              "role": "meta",
+              "text": "made 5 min ago",
+              "tone": "soft"
+            }
+          ]
+        },
+        {
+          "kind": "card",
+          "id": "devices.key.old",
+          "body": [
+            {
+              "kind": "row",
+              "id": "row.key.old",
+              "rowKind": "key",
+              "icon": "key",
+              "title": "writer",
+              "summary": "work",
+              "chips": [
+                {
+                  "id": "key.ended.old",
+                  "text": "Ended",
+                  "tone": "grey"
+                }
+              ],
+              "tone": "grey",
+              "enabled": false,
+              "a11y": {
+                "label": "writer, work, key old, made 5 min ago, ended just now.",
+                "disabled": true
+              }
+            },
+            {
+              "kind": "keyPill",
+              "id": "key.pill.old",
+              "text": "Key old",
+              "value": "old",
+              "tone": "grey"
+            },
+            {
+              "kind": "text",
+              "id": "key.meta.old",
+              "role": "meta",
+              "text": "made 5 min ago · ended just now",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tabbar": {
+    "selected": "settings",
+    "badge": 5
+  }
+}

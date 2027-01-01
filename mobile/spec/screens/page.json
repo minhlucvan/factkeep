@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "spec": "page",
+  "title": "Page — approved, draft and just-added notes",
+  "kind": "implemented-behaviour",
+  "source_basis": "implemented",
+  "design_contract": "mobile/design/mvp.md",
+  "reference": {
+    "web_reference": null,
+    "note": "Page reading (screen \"page\") has no web capture/spec in this lab. Implemented behaviour only; no web-parity claim."
+  },
+  "sources": [
+    "mobile/swift/Mvp/PageScreen.swift",
+    "mobile/swift/Mvp/Components.swift",
+    "mobile/swift/Mvp/AppStore.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepRows.kt"
+  ],
+  "states": [
+    {
+      "id": "page-approved",
+      "title": "Page — approved page with properties, body and a comment",
+      "summary": "Reading view for an approved page: kind, title, meta, approval status, summary, all properties, body paragraphs and comments. Page has no approve/refuse actions.",
+      "data": {
+        "source": "Rust AppState.page (copied from pages[] on openPage); screen \"page\"",
+        "fields": [
+          "page.* (id, title, kind, summary, author, updated, approved, properties[], body[], comments[])",
+          "screen",
+          "tab"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "page.* (all fact-derived text)",
+          "approved display string (\"Approved by Ana, just now\")"
+        ],
+        "view": [
+          "\"Page\"",
+          "\"Back\"",
+          "\"Comments\"",
+          "\"Comments ({n})\"",
+          "\"No comments yet.\"",
+          "status chip \"Approved\"/\"Draft\" (from state.approved)"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Back labelled \"Back\"; Escape backs out",
+          "page title has heading trait",
+          "every property label+value read; body paragraphs read in order",
+          "comments read by/when/text",
+          "no approve/refuse controls on Page"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "properties list"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/page-light.png",
+        "mobile/out/mvp-shots/page-dark.png",
+        "mobile/out/android/live-emulator/09-live-page-chioggia.png",
+        "mobile/out/mvp-live-comments/page-light.png",
+        "mobile/out/mvp-live-comments/page-dark.png",
+        "mobile/out/android/r5-live-comments/page-comments-live.png",
+        "mobile/out/android/r5-live-comments/page-comments-live-ui.xml"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "struct FKPageScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/Components.swift",
+          "match": "struct FKPropertyList"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "fun PageScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "No comments yet."
+        },
+        {
+          "file": "mobile/live/src/lib.rs",
+          "match": "fn fetch_threads"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "H-04 (properties-before-body hierarchy and repeated meta) is an open host P1 in the design review; the current render reflects the pre-fix order.",
+        "Comments are read-only: fixture pages have none; live pages load /v1/page/threads (open then resolved) into one flat list. No reply/resolve, thread grouping or anchors; comments-only failure keeps the page with a warn toast.",
+        "Approved/Draft chip is derived from the display string prefix in the view (D-R06 P2 / MVP debt)."
+      ]
+    },
+    {
+      "id": "page-draft",
+      "title": "Page — draft with empty comments",
+      "summary": "A draft page (Spring catalogue) showing Draft status, properties, body and the explicit \"No comments yet.\" empty state.",
+      "data": {
+        "source": "Rust AppState.page; approved display string = \"Draft\"; comments = []",
+        "fields": [
+          "page.approved",
+          "page.properties[]",
+          "page.body[]",
+          "page.comments[]"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "page.*",
+          "approved \"Draft\""
+        ],
+        "view": [
+          "\"Comments\"",
+          "\"No comments yet.\"",
+          "Draft chip"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "comments empty state grouped and read",
+          "all properties and body paragraphs read",
+          "Back available"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "static text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/page-draft-light.png",
+        "mobile/out/mvp-shots/page-draft-dark.png",
+        "mobile/out/android/emulator/today-after-approve-rust.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "struct FKPageScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "No comments yet."
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "fun PageScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "No comments yet."
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "Empty-comments copy is view-owned MVP debt (design §9.4).",
+        "The Android evidence is a post-approve Today render, not a dedicated draft Page render."
+      ]
+    },
+    {
+      "id": "page-added",
+      "title": "Page — just-saved Capture note (Draft, no properties, no comments)",
+      "summary": "A new Note page saved from Capture opens under the Today tab: title, Draft status, body paragraphs, no properties and \"No comments yet.\"; added count increments and news gets \"You added a page\".",
+      "data": {
+        "source": "Rust AppState after savePage: page = new Note (id you-note-N, author demo.person, approved \"Draft\", properties [], comments []); tab = today; screen = page; savedStory.added = 1",
+        "fields": [
+          "page.*",
+          "pages[]",
+          "news[]",
+          "savedStory.added",
+          "screen",
+          "tab",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "page.title/body/summary/author/approved",
+          "toast \"Saved “{title}”\"",
+          "news summary \"You added a page\""
+        ],
+        "view": [
+          "\"Page\"",
+          "\"Back\"",
+          "\"Comments\"",
+          "\"No comments yet.\"",
+          "\"Draft\" chip"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Back returns to Today",
+          "title heading; body paragraphs; comments empty state",
+          "no properties region is omitted (no empty Properties heading invented)"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "static text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/page-added-light.png",
+        "mobile/out/mvp-shots/page-added-dark.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func saveCapture"
+        },
+        {
+          "file": "mobile/swift/Mvp/PageScreen.swift",
+          "match": "struct FKPageScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "class SavePage"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "match": "fun PageScreen"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture.",
+        "No dedicated Android render of the just-added page in mobile/out (the save path is covered by DemoCoreTest JVM tests and the host smoke)."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+{
+  "schema": 1,
+  "spec": "inbox",
+  "title": "Inbox — data, empty and post-decision states",
+  "kind": "implemented-behaviour",
+  "source_basis": "implemented",
+  "design_contract": "mobile/design/mvp.md",
+  "reference": {
+    "web_reference": null,
+    "note": "Inbox is a mobile-only screen with NO web reference capture or semantic spec in this lab. This is an implemented-behaviour spec, not a web-parity claim."
+  },
+  "sources": [
+    "mobile/swift/Mvp/InboxScreen.swift",
+    "mobile/swift/Mvp/Components.swift",
+    "mobile/swift/Mvp/AppStore.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/InboxScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt"
+  ],
+  "states": [
+    {
+      "id": "inbox-data",
+      "title": "Inbox — data (5 waiting)",
+      "summary": "Inbox tab root lists the waiting items with the count; tapping a row opens Review; badge on the tab bar equals waitingCount.",
+      "data": {
+        "source": "Rust AppState: waiting[], waitingCount, tab/screen = inbox",
+        "fields": [
+          "waiting[]",
+          "waitingCount",
+          "toast",
+          "stats.waiting"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "waiting[].*",
+          "waitingCount",
+          "toast.text/kind"
+        ],
+        "view": [
+          "\"Inbox\" topbar title",
+          "\"{n} waiting\" count label",
+          "empty copy"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "waiting rows: single labelled button per row; concise title+meta+status label (D-R10), summary as hint",
+          "count heading \"{n} waiting\"",
+          "toast announced"
+        ],
+        "roles": [
+          "heading",
+          "button",
+          "selected tab"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/inbox-light.png",
+        "mobile/out/mvp-shots/inbox-dark.png",
+        "mobile/out/android/emulator/inbox-rust.png",
+        "mobile/out/android/emulator/final-inbox.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/InboxScreen.swift",
+          "match": "struct FKInboxScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/Components.swift",
+          "match": "struct FKWaitingRow"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/InboxScreen.kt",
+          "match": "fun InboxScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/InboxScreen.kt",
+          "match": "Nothing waits for you"
+        }
+      ],
+      "known_gaps": [
+        "No web reference/capture — no web-parity claim.",
+        "Row label length was shortened to a concise form after D-R10; that is a host-only decision.",
+        "Android emulator evidence is from the fixture build; real-talkback/focus walk NOT RUN."
+      ]
+    },
+    {
+      "id": "inbox-empty",
+      "title": "Inbox — empty",
+      "summary": "After all five items are decided (or with an empty fixture) Inbox shows its explicit empty state rather than a blank region.",
+      "data": {
+        "source": "Rust AppState: waiting = [], waitingCount = 0 (reachable by deciding all five or the QA empty fixture)",
+        "fields": [
+          "waiting[]",
+          "waitingCount"
+        ]
+      },
+      "copy_ownership": {
+        "core": [],
+        "view": [
+          "\"Nothing waits for you\"",
+          "\"Your agents ask when they need you.\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "empty state rendered as one grouped message with heading + body",
+          "tab bar remains available",
+          "no dead controls"
+        ],
+        "roles": [
+          "heading",
+          "static text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/inbox-empty-light.png",
+        "mobile/out/mvp-shots/inbox-empty-dark.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/InboxScreen.swift",
+          "match": "Nothing waits for you"
+        },
+        {
+          "file": "mobile/swift/Mvp/InboxScreen.swift",
+          "match": "Your agents ask when they need you."
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/InboxScreen.kt",
+          "match": "Nothing waits for you"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "match": "fun FkEmptyState"
+        }
+      ],
+      "known_gaps": [
+        "Empty copy is view-owned MVP debt (design §9.4 / §10.5) and must move into core before more states.",
+        "No web reference; no Android empty-state render in mobile/out (static source only)."
+      ]
+    },
+    {
+      "id": "inbox-approved",
+      "title": "Inbox — after Approve (toast + news)",
+      "summary": "Approve removes the item from waiting, prepends the news entry \"Approved by you\", increments savedStory.approved, returns to the Inbox root and shows the ok toast.",
+      "data": {
+        "source": "Rust AppState after approve event; savedStory.approved = 1, waitingCount = 4, news[0] = \"Approved by you\"",
+        "fields": [
+          "waiting[]",
+          "waitingCount",
+          "news[]",
+          "savedStory.approved",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "toast \"Approved “{title}”\"",
+          "news summary \"Approved by you\"",
+          "counts"
+        ],
+        "view": [
+          "toast placement/dismiss affordance"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "toast announced",
+          "tab bar Inbox badge reflects new waitingCount (4)",
+          "decision buttons locked while a dispatch is in flight"
+        ],
+        "roles": [
+          "button",
+          "status/toast"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. ok toast uses green/ok tone.",
+      "evidence": [
+        "mobile/out/mvp-shots/inbox-approved-light.png",
+        "mobile/out/mvp-shots/inbox-approved-dark.png",
+        "mobile/out/android/emulator/inbox-after-approve-rust.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/InboxScreen.swift",
+          "match": "struct FKInboxScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func approveActive"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/InboxScreen.kt",
+          "match": "fun InboxScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/core/AppEvents.kt",
+          "match": "class Approve"
+        }
+      ],
+      "known_gaps": [
+        "Toast is transient; auto-dismiss timer is host-owned (4 s ok/info, 5 s warn).",
+        "No web reference/capture."
+      ]
+    },
+    {
+      "id": "inbox-refused",
+      "title": "Inbox — after Refuse (warn toast + news)",
+      "summary": "Refuse removes the item, prepends \"Refused by you\", increments savedStory.refused, returns to root and shows the warn toast. Fixture refusal asks for confirmation first; live refusal requires a reason.",
+      "data": {
+        "source": "Rust AppState after refuse event; savedStory.refused = 1, waitingCount = 4, news[0] = \"Refused by you\"",
+        "fields": [
+          "waiting[]",
+          "waitingCount",
+          "news[]",
+          "savedStory.refused",
+          "toast"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "toast \"Refused “{title}”\"",
+          "news summary \"Refused by you\""
+        ],
+        "view": [
+          "fixture confirm copy \"Refuse this change?\" / Cancel / Refuse"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "confirm alert names the item and consequence; Cancel is available",
+          "warn toast announced; status is not colour-only"
+        ],
+        "roles": [
+          "alert/dialog",
+          "button",
+          "status/toast"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. warn toast uses red/warn tone.",
+      "evidence": [
+        "mobile/out/mvp-shots/inbox-refused-light.png",
+        "mobile/out/mvp-shots/inbox-refused-dark.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/InboxScreen.swift",
+          "match": "struct FKInboxScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/AppStore.swift",
+          "match": "func requestRefuse"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/InboxScreen.kt",
+          "match": "fun InboxScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/ReviewScreen.kt",
+          "match": "FkConfirmDialog"
+        }
+      ],
+      "known_gaps": [
+        "Fixture refusal has no reason field; live refusal requires one (see mobile/spec/screens/live.json).",
+        "No web reference/capture."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,514 @@
+{
+  "schema": 1,
+  "note": "Design-system building-block inventory. Each block must exist in BOTH shells (anchors checked by mobile/harness/design-system-gate.mjs) and be shown in the component gallery. The handbook is mobile/design/system.md; values are mobile/design/tokens.json.",
+  "gallery": {
+    "swift": {
+      "dir": "mobile/out/design-system/swift",
+      "pages": [
+        "tokens",
+        "controls",
+        "patterns"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "require200": false
+    },
+    "android": {
+      "dir": "mobile/out/design-system/android",
+      "pages": [
+        "tokens",
+        "controls",
+        "patterns"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "require200": true
+    }
+  },
+  "components": [
+    {
+      "id": "card",
+      "name": "Card / surface",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKCard"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkCard("
+        ]
+      ]
+    },
+    {
+      "id": "hairline",
+      "name": "Hairline / row divider",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKHairline"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkRowDivider("
+        ]
+      ]
+    },
+    {
+      "id": "section-header",
+      "name": "Section header (+ trailing count chip)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKSectionHeader"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkSectionHeading("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkCountChip("
+        ]
+      ]
+    },
+    {
+      "id": "chip",
+      "name": "Chip / tag (tone mapping)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKTag"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkChip("
+        ]
+      ]
+    },
+    {
+      "id": "icon-tile",
+      "name": "Icon tile (36 / 40)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKIconTile"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkIconTile("
+        ]
+      ]
+    },
+    {
+      "id": "button",
+      "name": "Buttons (primary, secondary, danger, quiet, small danger)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKButton"
+        ],
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "enum FKButtonKind"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkPrimaryButton("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkSecondaryButton("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkDangerButton("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkQuietButton("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkSmallDangerButton("
+        ]
+      ]
+    },
+    {
+      "id": "icon-button",
+      "name": "Icon button (44/48 target)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKIconButton"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkIconButton("
+        ]
+      ]
+    },
+    {
+      "id": "top-bar",
+      "name": "Top bar (root / pushed, title-only)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKTopBar"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "fun FkTopBar("
+        ]
+      ]
+    },
+    {
+      "id": "tab-bar",
+      "name": "Tab bar (+ badge)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKTabBar"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "fun FkTabBar("
+        ]
+      ]
+    },
+    {
+      "id": "tool-pills",
+      "name": "Today tool pills (Search, Journal, Graph, Members, Trust)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKToolPill"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "fun TodayTools("
+        ]
+      ]
+    },
+    {
+      "id": "list-rows",
+      "name": "List rows (waiting, task, news)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKWaitingRow"
+        ],
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKTaskRow"
+        ],
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKNewsRow"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepRows.kt",
+          "fun WaitingRow("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepRows.kt",
+          "fun TaskRow("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepRows.kt",
+          "fun NewsRow("
+        ]
+      ]
+    },
+    {
+      "id": "settings-row",
+      "name": "Settings / action row",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKListButton"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "fun SettingRow("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "fun SettingsActionRow("
+        ]
+      ]
+    },
+    {
+      "id": "property-list",
+      "name": "Property list (label over value)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKPropertyList"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "page.properties.forEachIndexed"
+        ]
+      ]
+    },
+    {
+      "id": "empty-state",
+      "name": "Empty state",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKEmptyState"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "fun FkEmptyState("
+        ]
+      ]
+    },
+    {
+      "id": "toast",
+      "name": "Toast",
+      "swift": [
+        [
+          "mobile/swift/Mvp/Components.swift",
+          "struct FKToastView"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepChrome.kt",
+          "fun FkToast("
+        ]
+      ]
+    },
+    {
+      "id": "banner",
+      "name": "Connection banner (live / offline / error)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/LiveUI.swift",
+          "struct FKConnectionBanner"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/FactkeepApp.kt",
+          "fun FkLiveBanner("
+        ]
+      ]
+    },
+    {
+      "id": "dialog-sheet",
+      "name": "Dialogs / sheets (confirm, reason, composer, edit form)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/LiveUI.swift",
+          "struct FKLiveRefuseSheet"
+        ],
+        [
+          "mobile/swift/Mvp/LiveUI.swift",
+          "struct FKThreadComposerSheet"
+        ],
+        [
+          "mobile/swift/Mvp/EditScreen.swift",
+          "struct FKEditForm"
+        ],
+        [
+          "mobile/swift/Mvp/ReasonEditor.swift",
+          "struct FKReasonEditor"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkConfirmDialog("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkReasonDialog("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkTextActionDialog("
+        ]
+      ]
+    },
+    {
+      "id": "form-field",
+      "name": "Form field (text)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/EditScreen.swift",
+          "TextField("
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepWidgets.kt",
+          "fun FkTextField("
+        ]
+      ]
+    },
+    {
+      "id": "device-card",
+      "name": "This-device card + sign-out row",
+      "swift": [
+        [
+          "mobile/swift/Mvp/DevicesScreen.swift",
+          "private func thisDeviceSection("
+        ],
+        [
+          "mobile/swift/Mvp/DevicesScreen.swift",
+          "private var signOutRow"
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+          "fun ThisDeviceCard("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+          "fun SignOutOnDeviceRow("
+        ]
+      ]
+    },
+    {
+      "id": "key-card",
+      "name": "Other-key card (+ Ended state) and monospaced key pill",
+      "swift": [
+        [
+          "mobile/swift/Mvp/DevicesScreen.swift",
+          "private func otherKeyCard("
+        ],
+        [
+          "mobile/swift/Mvp/DevicesScreen.swift",
+          "private func keyPill("
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+          "fun OtherKeyCard("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/DevicesScreen.kt",
+          "fun KeyPill("
+        ]
+      ]
+    },
+    {
+      "id": "day-strip",
+      "name": "Day strip / day cell",
+      "swift": [
+        [
+          "mobile/swift/Mvp/TodayScreen.swift",
+          "private var dayStrip"
+        ],
+        [
+          "mobile/swift/Mvp/TodayScreen.swift",
+          "private func dayCell("
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "private fun DayStrip("
+        ]
+      ]
+    },
+    {
+      "id": "stat-grid",
+      "name": "Activity stat grid",
+      "swift": [
+        [
+          "mobile/swift/Mvp/SettingsScreen.swift",
+          "private var activitySection"
+        ],
+        [
+          "mobile/swift/Mvp/SettingsScreen.swift",
+          "private func statCell("
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/SettingsScreen.kt",
+          "fun ActivityCard("
+        ]
+      ]
+    },
+    {
+      "id": "history-row",
+      "name": "History row (version + Current chip)",
+      "swift": [
+        [
+          "mobile/swift/Mvp/PageScreen.swift",
+          "private func historyRow("
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "fun PageHistoryRow("
+        ]
+      ]
+    },
+    {
+      "id": "thread-card",
+      "name": "Comment thread block / comment line",
+      "swift": [
+        [
+          "mobile/swift/Mvp/PageScreen.swift",
+          "private func threadBlock("
+        ],
+        [
+          "mobile/swift/Mvp/PageScreen.swift",
+          "private func commentRow("
+        ]
+      ],
+      "android": [
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "private fun ThreadCard("
+        ],
+        [
+          "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/PageScreen.kt",
+          "private fun CommentLine("
+        ]
+      ]
+    }
+  ]
+}

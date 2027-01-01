@@ -1,0 +1,37 @@
+# Version catalog for the Factkeep Android MVP.
+# Pinned to a mutually compatible set: AGP 8.13.2 (Gradle 8.13+, JDK 17, max API 36.1) with
+# Kotlin 2.3.10 (KGP 2.3.10 supports AGP 8.2.2-9.0.0 and Gradle 7.6.3-9.0.0; AGP 8.13.2 notes Kotlin 2.3 support).
+# Built and unit-tested 2026-12-31 with Gradle 8.13 + JDK 21 + Android SDK 36; see README.md.
+[versions]
+agp = "8.13.2"
+kotlin = "2.3.10"
+composeBom = "2025.12.01"
+activityCompose = "1.10.1"
+lifecycle = "2.9.1"
+coreKtx = "1.16.0"
+junit = "4.13.2"
+orgJson = "20240303"
+# JNA carries the UniFFI Kotlin bindings to the Rust library (and ships libjnidispatch.so per ABI).
+jna = "5.17.0"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+# JVM implementation of org.json so DemoCoreTest can run as a plain JUnit test (Android provides org.json at runtime).
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

@@ -1,0 +1,18 @@
+package dev.factkeep.mobile
+
+// GENERATED from mobile/spec/today.json — matches the Rust core's JSON.
+data class TodayModel(
+    val topbar: Topbar,
+    val greeting: String,
+    val date: String,
+    val days: List<DayItem>,
+    val selectedDayIndex: Int,
+    val sections: List<SectionItem>,
+    val counts: Counts,
+) {
+    data class Topbar(val title: String, val menuLabel: String, val backLabel: String, val forwardLabel: String, val navLabel: String)
+    data class DayItem(val weekday: String, val day: String, val label: String, val selected: Boolean)
+    data class SectionItem(val id: String, val title: String, val body: String, val action: ActionItem?, val empty: Boolean)
+    data class ActionItem(val kind: String, val label: String, val icon: String?, val intent: String)
+    data class Counts(val days: Int, val sections: Int, val actions: Int)
+}

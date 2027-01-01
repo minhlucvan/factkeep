@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "spec": "today-populated",
+  "title": "Today — populated data and dark",
+  "kind": "implemented-behaviour",
+  "source_basis": "implemented",
+  "design_contract": "mobile/design/mvp.md",
+  "reference": {
+    "web_reference": null,
+    "related_reference": "mobile/spec/today.json",
+    "note": "Today-empty has a web reference capture (mobile/reference/today/web.png) and the lab spec mobile/spec/today.json. The populated/data state and dark mode have NO web capture: this file describes implemented behaviour only, not web parity."
+  },
+  "sources": [
+    "mobile/swift/Mvp/TodayScreen.swift",
+    "mobile/swift/Mvp/Components.swift",
+    "mobile/swift/Mvp/RootView.swift",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+    "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/components/FactkeepRows.kt"
+  ],
+  "states": [
+    {
+      "id": "today-data",
+      "title": "Today — populated (5 waiting, 3 tasks, 4 news)",
+      "summary": "Fixture Today with the five waiting items, three tasks and four news rows; greeting, date and the eight-day strip come from state.",
+      "data": {
+        "source": "Rust AppState (UniFFI AppHandle initialized from mobile/mvp/fixture.json; the core owns counts and selection)",
+        "fields": [
+          "greeting",
+          "dateLabel",
+          "days[]",
+          "selectedDayIndex",
+          "waiting[]",
+          "waitingCount",
+          "tasks[]",
+          "news[]",
+          "stats"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "greeting",
+          "dateLabel",
+          "days[].label",
+          "waiting[].*",
+          "tasks[].*",
+          "news[].*",
+          "toast"
+        ],
+        "view": [
+          "section headings \"Waiting for you\" / \"Your day\" / \"Went without you\"",
+          "empty-section copy",
+          "tab labels Today/Inbox/Capture/Settings",
+          "chip labels"
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "Today tab selected; heading topbar",
+          "day cells expose full date + selected",
+          "waiting rows: composite title/meta/status, one focus stop, button only when it opens a review",
+          "task/news rows are buttons with \"Opens page\" hint only when pageId exists",
+          "tab bar has Today, Inbox, Capture, Settings; Inbox badge = waitingCount, hidden at 0"
+        ],
+        "roles": [
+          "heading (.isHeader / heading())",
+          "button",
+          "selected state on day + tab",
+          "decorative icons hidden"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files. Selected-day pill is the reference grey after H-01 (grep p.grey in TodayScreen.swift); no raw hex in views.",
+      "evidence": [
+        "mobile/out/mvp-shots/today-light.png",
+        "mobile/out/mvp-shots/today-dark.png",
+        "mobile/out/android/quality/light-today.png",
+        "mobile/out/android/quality/dark-today.png",
+        "mobile/out/android/quality/font200-today.png",
+        "mobile/out/android/emulator/today-rust.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "struct FKTodayScreen"
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "Waiting for you"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "fun TodayScreen"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "Nothing planned for this week."
+        }
+      ],
+      "known_gaps": [
+        "No web capture for populated Today or dark mode — no web-parity claim.",
+        "The web visual gate covers Today-empty only (mobile/spec/today.json).",
+        "Dark mode is a spot check/render, not a measured pixel-contrast audit.",
+        "Dynamic Type / fixed fonts (review H-02) remains an open host P1.",
+        "Row long-label and Today row height are open P2 findings in the design review."
+      ]
+    },
+    {
+      "id": "today-empty",
+      "title": "Today — empty (QA-only empty fixture)",
+      "summary": "Today with waiting/tasks/news/pages emptied by the snapshot driver; the committed fixture is unchanged.",
+      "data": {
+        "source": "QA-only empty fixture derived at snapshot time from mobile/mvp/fixture.json (greeting/date/days kept); not committed",
+        "fields": [
+          "waiting[]",
+          "tasks[]",
+          "news[]",
+          "pages[]"
+        ]
+      },
+      "copy_ownership": {
+        "core": [
+          "greeting",
+          "dateLabel",
+          "days[]",
+          "demo.*"
+        ],
+        "view": [
+          "\"Nothing waits for you\"",
+          "\"Your agents ask when they need you.\"",
+          "\"Nothing planned for this week.\"",
+          "\"Nothing new.\""
+        ]
+      },
+      "accessibility": {
+        "labels": [
+          "empty-state heading + body are read as a group (FkEmptyState / FKEmptyState)",
+          "section headings still present when empty",
+          "no dead controls in empty sections"
+        ],
+        "roles": [
+          "heading",
+          "static text"
+        ],
+        "targets": "Static target tokens only: 44 pt hit-area constants in the Swift host (FKButton height 48 / FKIconButton size 44) and 48 dp target token in Compose (FactkeepTokens.kt); real hit rects, VoiceOver/TalkBack, Dynamic Type and motion are NOT RUN on a device."
+      },
+      "theme": "Factkeep ink/soft/white tokens with yellow/green/teal/red/grey chips; light + dark via mobile/swift/Mvp/Theme.swift (FKP) and Android ui/theme/FactkeepTokens.kt + FactkeepTheme.kt; views declare no raw hex outside the token files.",
+      "evidence": [
+        "mobile/out/mvp-shots/today-empty-light.png",
+        "mobile/out/mvp-shots/today-empty-dark.png"
+      ],
+      "anchors": [
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "Nothing waits for you"
+        },
+        {
+          "file": "mobile/swift/Mvp/TodayScreen.swift",
+          "match": "Nothing new."
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "Nothing waits for you"
+        },
+        {
+          "file": "mobile/android/mvp/app/src/main/java/dev/factkeep/mobile/mvp/ui/screens/TodayScreen.kt",
+          "match": "Nothing new."
+        }
+      ],
+      "known_gaps": [
+        "Empty-state copy is view-owned MVP debt (design §9.4); it must move into core before more states.",
+        "The committed web reference (mobile/reference/today/web.png, mobile/spec/today.json) is the Today-empty web comparison; the QA empty fixture is a native-only test input, not a web-parity capture.",
+        "No dedicated Android empty render in mobile/out; Android empty copy is checked statically."
+      ]
+    }
+  ]
+}

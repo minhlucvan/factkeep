@@ -1,0 +1,342 @@
+{
+  "tool": "check-reference.mjs",
+  "version": "1.0.0-candidate",
+  "kind": "reference-contract",
+  "note": "CANDIDATE drop-in for mobile/harness/check-reference.mjs; reference-side only, never reads native code.",
+  "generatedAt": "2026-12-30T22:13:57.382Z",
+  "ok": false,
+  "referenceDir": "/tmp/fk-refselftest/candidate/missing-day-button",
+  "spec": "mobile/spec/today.json",
+  "expected": {
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "scale": 2
+    },
+    "png": [
+      780,
+      1688
+    ],
+    "stylesRequired": true
+  },
+  "dimensions": {
+    "png": [
+      780,
+      1688
+    ],
+    "meta": {
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 2
+    },
+    "expectedPng": [
+      780,
+      1688
+    ]
+  },
+  "meta": {
+    "url": "http://127.0.0.1:4610/today",
+    "title": "Today · Factkeep",
+    "width": 390,
+    "height": 844,
+    "deviceScaleFactor": 2,
+    "readyMs": 2308,
+    "capturedAt": "2026-12-30T22:00:55.615Z"
+  },
+  "files": {
+    "web.png": {
+      "bytes": 80431,
+      "sha256": "a9454fa0524d63aca3f82d70abc4239033d85be7f957d49af123d754a1f1a636"
+    },
+    "web.html": {
+      "bytes": 8517,
+      "sha256": "9ab3370b8c2d13917e509cde268954a3bd88b30c73e4122a38be382437cb47a5"
+    },
+    "web.aria.txt": {
+      "bytes": 1001,
+      "sha256": "21176c6f8cd41c8ae623c92376cf6d22ff85f3bbb0deeff8351a726d569b3233"
+    },
+    "web.txt": {
+      "bytes": 248,
+      "sha256": "745e4f10753891dcf9027b78058f116c33be6e21404c04eaa8656dffe1cecca3"
+    },
+    "web.meta.json": {
+      "bytes": 196,
+      "sha256": "730865c5871f73693773e6155202531193504ef7f07d280b7c6a888d6bc1da24"
+    },
+    "web.styles.json": {
+      "bytes": 10596,
+      "sha256": "1fd9ad6e8e0705b1aad6bcbc98278cd92074ad8161f262eb86f6d2ef8909243a"
+    }
+  },
+  "summary": {
+    "checks": 37,
+    "passed": 36,
+    "failed": 1,
+    "groups": {
+      "package": {
+        "passed": 4,
+        "failed": 0
+      },
+      "meta": {
+        "passed": 5,
+        "failed": 0
+      },
+      "dimensions": {
+        "passed": 2,
+        "failed": 0
+      },
+      "html": {
+        "passed": 12,
+        "failed": 1
+      },
+      "aria": {
+        "passed": 2,
+        "failed": 0
+      },
+      "text": {
+        "passed": 4,
+        "failed": 0
+      },
+      "styles": {
+        "passed": 3,
+        "failed": 0
+      },
+      "consistency": {
+        "passed": 1,
+        "failed": 0
+      },
+      "spec": {
+        "passed": 3,
+        "failed": 0
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "package.dir",
+      "group": "package",
+      "ok": true,
+      "detail": "reference package: /tmp/fk-refselftest/candidate/missing-day-button"
+    },
+    {
+      "id": "package.files",
+      "group": "package",
+      "ok": true,
+      "detail": "5 required files present and non-empty"
+    },
+    {
+      "id": "package.styles",
+      "group": "package",
+      "ok": true,
+      "detail": "web.styles.json present (10596 bytes)"
+    },
+    {
+      "id": "package.png",
+      "group": "package",
+      "ok": true,
+      "detail": "PNG integrity ok (IHDR, IDAT inflates, IEND): 780x1688"
+    },
+    {
+      "id": "meta.parse",
+      "group": "meta",
+      "ok": true,
+      "detail": "web.meta.json parses"
+    },
+    {
+      "id": "meta.url",
+      "group": "meta",
+      "ok": true,
+      "detail": "url: http://127.0.0.1:4610/today"
+    },
+    {
+      "id": "meta.title",
+      "group": "meta",
+      "ok": true,
+      "detail": "title: Today · Factkeep"
+    },
+    {
+      "id": "meta.viewport",
+      "group": "meta",
+      "ok": true,
+      "detail": "meta viewport 390x844 @2x (expected 390x844 @2x)"
+    },
+    {
+      "id": "meta.capture",
+      "group": "meta",
+      "ok": true,
+      "detail": "readyMs=2308, capturedAt=2026-12-30T22:00:55.615Z"
+    },
+    {
+      "id": "dimensions.png",
+      "group": "dimensions",
+      "ok": true,
+      "detail": "PNG 780x1688; expected 780x1688 (390x844 CSS @2x)"
+    },
+    {
+      "id": "dimensions.metaMatchesPng",
+      "group": "dimensions",
+      "ok": true,
+      "detail": "meta 390x844@2x -> 780x1688px; PNG 780x1688"
+    },
+    {
+      "id": "html.shell",
+      "group": "html",
+      "ok": true,
+      "detail": "main/bar/scroll/page/title ids present once"
+    },
+    {
+      "id": "html.topbar.controls",
+      "group": "html",
+      "ok": true,
+      "detail": "bar has 3 icon buttons with exact aria-label + title"
+    },
+    {
+      "id": "html.topbar.nav",
+      "group": "html",
+      "ok": true,
+      "detail": "crumb nav (Where you are: Today, aria-current) and Saved present"
+    },
+    {
+      "id": "html.hero",
+      "group": "html",
+      "ok": true,
+      "detail": "decorative sun tile .pic.tone-yellow is aria-hidden"
+    },
+    {
+      "id": "html.heading",
+      "group": "html",
+      "ok": true,
+      "detail": "h1#title contains <bdi>Good morning, Me</bdi>"
+    },
+    {
+      "id": "html.date",
+      "group": "html",
+      "ok": true,
+      "detail": "date paragraph Thursday 31 December present once"
+    },
+    {
+      "id": "html.week.group",
+      "group": "html",
+      "ok": true,
+      "detail": ".week is role=group aria-label=Days"
+    },
+    {
+      "id": "html.week.buttons",
+      "group": "html",
+      "ok": false,
+      "detail": "day button gaps: [{\"label\":\"Friday 1 January\",\"found\":false,\"contentOk\":false,\"pressedOk\":false,\"nowOk\":true}]; pressed true=1 false=6"
+    },
+    {
+      "id": "html.sections",
+      "group": "html",
+      "ok": true,
+      "detail": "3 section.part, each aria-labelledby links to its h2 (Nothing waits for you / Your day / Went without you)"
+    },
+    {
+      "id": "html.section.waiting",
+      "group": "html",
+      "ok": true,
+      "detail": "Nothing waits for you / Your agents ask when they need you."
+    },
+    {
+      "id": "html.section.day",
+      "group": "html",
+      "ok": true,
+      "detail": "Your day: New task button (quiet, aria-haspopup=dialog) + empty-state paragraph"
+    },
+    {
+      "id": "html.section.went",
+      "group": "html",
+      "ok": true,
+      "detail": "Went without you: Everything link to /journal + Nothing new."
+    },
+    {
+      "id": "html.clean",
+      "group": "html",
+      "ok": true,
+      "detail": "no sign-in form / Opening placeholder in captured HTML"
+    },
+    {
+      "id": "aria.lines.required",
+      "group": "aria",
+      "ok": true,
+      "detail": "28 required ARIA lines present"
+    },
+    {
+      "id": "aria.counts",
+      "group": "aria",
+      "ok": true,
+      "detail": "status=2/2 buttons=12/12 links=1/1 regions=3/3 headings=4/4 pressed=1/1"
+    },
+    {
+      "id": "text.labels",
+      "group": "text",
+      "ok": true,
+      "detail": "11 visible labels present"
+    },
+    {
+      "id": "text.order",
+      "group": "text",
+      "ok": true,
+      "detail": "greeting -> date -> waiting -> day -> went without you order holds"
+    },
+    {
+      "id": "text.days",
+      "group": "text",
+      "ok": true,
+      "detail": "8 day abbreviation/number pairs present in order"
+    },
+    {
+      "id": "text.clean",
+      "group": "text",
+      "ok": true,
+      "detail": "no sign-in or Opening placeholder in visible text"
+    },
+    {
+      "id": "styles.parse",
+      "group": "styles",
+      "ok": true,
+      "detail": "web.styles.json parses"
+    },
+    {
+      "id": "styles.selectors",
+      "group": "styles",
+      "ok": true,
+      "detail": "19 selectors present with 4-number rects"
+    },
+    {
+      "id": "styles.tokens",
+      "group": "styles",
+      "ok": true,
+      "detail": "pressed day bg rgb(237, 235, 232) and #title weight 700 match reference measurements"
+    },
+    {
+      "id": "consistency.labels",
+      "group": "consistency",
+      "ok": true,
+      "detail": "10 key labels appear in HTML, ARIA and visible text"
+    },
+    {
+      "id": "spec.parse",
+      "group": "spec",
+      "ok": true,
+      "detail": "spec parses: mobile/spec/today.json"
+    },
+    {
+      "id": "spec.reference",
+      "group": "spec",
+      "ok": true,
+      "detail": "5 spec reference paths exist"
+    },
+    {
+      "id": "spec.provenance",
+      "group": "spec",
+      "ok": true,
+      "detail": "12 non-decorative provenance labels appear in ARIA"
+    }
+  ],
+  "gaps": [
+    "html.week.buttons: day button gaps: [{\"label\":\"Friday 1 January\",\"found\":false,\"contentOk\":false,\"pressedOk\":false,\"nowOk\":true}]; pressed true=1 false=6"
+  ]
+}
