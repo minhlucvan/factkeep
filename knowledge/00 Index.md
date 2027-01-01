@@ -17,8 +17,10 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
+- [[D-a-model-call-carries-a-profile-token]]: A model call goes through Factkeep's router with a profile token, and no agent holds a provider key (active)
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-pdf-stands-in-a-closed-frame]]: A PDF is read by PDF.js, in a frame that has no login and no network (active)
+- [[D-a-profile-grants-env-or-tools]]: A profile grants a service as an environment variable or only to tools, and never a host of a model provider (active)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
 - [[D-a-space-is-code-underneath]]: A space is a set of files that agents can program, and people see an app (proposed)
@@ -38,6 +40,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (active)
 - [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
 - [[D-first-release-is-factkeep]]: The first release is called Factkeep (active)
+- [[D-keys-live-in-a-sealed-vault]]: Keys and values live once in a sealed vault of the server, and a saved secret is never shown again (active)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (active)
 - [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)

@@ -36,7 +36,7 @@
 
 - [x] 6.1 Docs and changelog: docs/agents-that-run.md, docs/deepagent.md, docs/settings.md, docs/limits.md, docs/people.md, docs/backup.md, docs/commands.md, docs/plans/secrets-models-and-profiles.md, CHANGELOG.md; the still-open offer-built-in-agents scenarios updated. Test: cargo xtask check
 - [x] 6.2 Walk the CLI and the server end to end through the real binary and loopback stand-ins: a vault provider, route and profile; assign to an agent; runner setup takes the profile path; factkeep launch runs a fake claude with the profile env; a bad or missing key and a removed grant are refused. The browser of the built app was not walked by hand: see verification.md
-- [ ] 6.3 Run the full gate cargo xtask verify as a managed background job; record its output in verification.md; commit on release/0.5 without push, tag or release.
+- [x] 6.3 Run the full gate cargo xtask verify as a managed background job; record its output in verification.md; commit on release/0.5 without push, tag or release.
 
 ## Workflow follow-up
 
