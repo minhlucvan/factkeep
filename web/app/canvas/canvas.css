@@ -31,25 +31,112 @@
   flex: 1 1 0;
   justify-content: flex-start;
 }
-.canvas-toolbar {
+.canvas-readonly {
+  margin: 0;
+}
+/* The design has one floating tool pill inside the board, over the drawing, not a row above it. */
+.canvas-board-wrap {
+  position: relative;
+}
+.canvas-board-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 2px;
+  max-width: calc(100% - 24px);
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 2px 4px rgb(35 33 30 / 0.04), 0 14px 28px -16px rgb(35 33 30 / 0.32);
+  transform: translateX(-50%);
 }
-.canvas-toolbar .button[aria-pressed="true"] {
+.canvas-tool {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+}
+.canvas-tool .i {
+  width: 16px;
+  height: 16px;
+}
+.canvas-tool:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.canvas-tool.is-on {
+  background: var(--sel);
+  color: var(--act);
+}
+.canvas-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.canvas-tool:disabled:hover {
+  background: transparent;
+  color: var(--soft);
+}
+.canvas-tool:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: 2px;
+}
+.canvas-tool.is-save {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
   background: var(--act);
   color: var(--on);
-  border-color: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.canvas-tool.is-save:hover {
+  background: var(--act);
+  color: var(--on);
+  filter: brightness(0.94);
+}
+.canvas-tool.is-save:disabled:hover {
+  background: var(--act);
+  color: var(--on);
+}
+.canvas-tool-sep {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  margin: 0 3px;
+  background: var(--line);
 }
 .canvas-zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-inline-start: auto;
+  padding: 3px 5px;
   color: var(--soft);
   font-size: 13px;
   white-space: nowrap;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgb(35 33 30 / 0.06);
 }
 .canvas-zoom .button {
   padding: 2px 7px;
@@ -421,13 +508,43 @@
   min-height: 60vh;
   aspect-ratio: auto;
 }
-@media (max-width: 420px) {
-  .canvas-toolbar {
-    gap: 4px;
+@media (max-width: 620px) {
+  .canvas-board-tools {
+    bottom: 8px;
+    gap: 0;
+    max-width: calc(100% - 8px);
+    padding: 2px;
+  }
+  .canvas-tool {
+    width: 27px;
+    height: 27px;
+  }
+  .canvas-tool .i {
+    width: 15px;
+    height: 15px;
+  }
+  .canvas-tool.is-save {
+    width: 27px;
+    padding: 0;
+  }
+  .canvas-tool.is-save .canvas-tool-label {
+    display: none;
+  }
+  .canvas-tool-sep {
+    margin: 0 1px;
   }
   .canvas-zoom {
-    margin-inline-start: 0;
+    top: 8px;
+    right: 8px;
+    padding: 2px 3px;
+    font-size: 12px;
   }
+  .canvas-zoom .button {
+    min-width: 24px;
+    padding: 2px 5px;
+  }
+}
+@media (max-width: 420px) {
   .canvas-panels {
     grid-template-columns: 1fr;
   }

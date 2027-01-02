@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 
 import type { Reviewed, Threads } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
+import { Sign, type SignName } from "../../design/signs.tsx";
 import { isMoved } from "../deciding.tsx";
 import { allOf, reviewOf, touchedBy } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
@@ -49,6 +50,16 @@ const detailOf = (element: CanvasElement): string | undefined => {
     }
     return undefined;
 };
+
+/** A tool in the board's floating pill: its sign is the button, and its name is the tooltip and what a screen reader says. */
+function CanvasTool({ sign, name, onClick, isOn, disabled, isSave = false }: { sign: SignName; name: string; onClick: () => void; isOn?: boolean; disabled?: boolean; isSave?: boolean }) {
+    return (
+        <button type="button" className={`canvas-tool${isOn ? " is-on" : ""}${isSave ? " is-save" : ""}`} aria-label={name} title={name} aria-pressed={isOn} disabled={disabled} onClick={onClick}>
+            <Sign name={sign} />
+            {isSave && <span className="canvas-tool-label">{name}</span>}
+        </button>
+    );
+}
 
 function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: Canvas; onDirty: (dirty: boolean) => void }) {
     const space = useSpace();
@@ -301,37 +312,9 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
                         <input aria-label="Canvas title" maxLength={200} value={title} onChange={(event) => { setTitle(event.target.value); setDirty(true); setNotice(undefined); }} />
                     </label>
                 )}
-                <div className="canvas-toolbar" role="toolbar" aria-label={TOOLBAR}>
-                    {mayEdit ? (
-                        <>
-                            <Button kind="line" onClick={() => addOne("sticky")}>Add sticky</Button>
-                            <Button kind="line" onClick={() => addOne("text")}>Add text</Button>
-                            <Button kind="line" onClick={() => addOne("shape")}>Add shape</Button>
-                            <Button kind="line" onClick={() => addOne("frame")}>Add frame</Button>
-                            <Button kind={isConnecting ? "main" : "line"} aria-pressed={isConnecting} onClick={() => { setNotice(undefined); if (isConnecting) cancelConnect(); else setTool("connect"); }}>
-                                {isConnecting ? "Cancel line" : "Connect two"}
-                            </Button>
-                            <Button kind="line" disabled={selectedIds.length < 2} onClick={groupSelected}>Group in frame</Button>
-                            <Button kind="line" disabled={selectedIds.length === 0} onClick={removeSelected}>Delete</Button>
-                        </>
-                    ) : (
-                        <p className="soft small">Only the newest version can be changed, and only by someone who may write.</p>
-                    )}
-                    <span className="canvas-zoom">
-                        <Button kind="quiet" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)}>-</Button>
-                        <span aria-live="polite">{Math.round(camera.zoom * 100)}%</span>
-                        <Button kind="quiet" aria-label="Zoom in" onClick={() => zoomBy(1.2)}>+</Button>
-                        <Button kind="quiet" onClick={() => setCamera(fitView(draft))}>Fit</Button>
-                    </span>
-                    {frames.length > 0 && (
-                        <Button kind="line" onClick={() => setPresenting(selectedFrame ?? frames[0]!.id)}>Present</Button>
-                    )}
-                    {mayEdit && (
-                        <Button kind="main" disabled={!canSave} onClick={() => void save()}>
-                            {saving ? "Saving..." : "Save canvas"}
-                        </Button>
-                    )}
-                </div>
+                {!mayEdit && (
+                    <p className="canvas-readonly soft small">Only the newest version can be changed, and only by someone who may write.</p>
+                )}
                 {isConnecting && (
                     <p className="canvas-hint" role="status">
                         {connectFrom === undefined ? "Pick the element the line starts at." : "Now pick the element the line ends at."}
@@ -344,20 +327,55 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
                         {notice.tone === "conflict" && <Button kind="line" onClick={() => location.reload()}>Load the newer version</Button>}
                     </p>
                 )}
-                <Surface
-                    canvas={draft}
-                    camera={camera}
-                    selectedIds={selectedIds}
-                    pins={pins}
-                    taskStates={taskStates}
-                    isConnecting={isConnecting}
-                    readOnly={!mayEdit}
-                    onPick={pick}
-                    onMove={moveSelected}
-                    onPan={panBy}
-                    onKey={onKey}
-                    onOpenCard={(key) => go(canvasThingAddress(key))}
-                />
+                <div className="canvas-board-wrap">
+                    <Surface
+                        canvas={draft}
+                        camera={camera}
+                        selectedIds={selectedIds}
+                        pins={pins}
+                        taskStates={taskStates}
+                        isConnecting={isConnecting}
+                        readOnly={!mayEdit}
+                        onPick={pick}
+                        onMove={moveSelected}
+                        onPan={panBy}
+                        onKey={onKey}
+                        onOpenCard={(key) => go(canvasThingAddress(key))}
+                    />
+                    <span className="canvas-zoom" role="group" aria-label="Zoom">
+                        <Button kind="quiet" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / 1.2)}>-</Button>
+                        <span aria-live="polite">{Math.round(camera.zoom * 100)}%</span>
+                        <Button kind="quiet" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.2)}>+</Button>
+                        <Button kind="quiet" onClick={() => setCamera(fitView(draft))}>Fit</Button>
+                    </span>
+                    {(mayEdit || frames.length > 0) && (
+                        <div className="canvas-board-tools" role="toolbar" aria-label={TOOLBAR}>
+                            {mayEdit ? (
+                                <>
+                                    <CanvasTool sign="select" name="Select" isOn={tool === "select"} onClick={cancelConnect} />
+                                    <CanvasTool sign="sticky" name="Add sticky" onClick={() => addOne("sticky")} />
+                                    <CanvasTool sign="text" name="Add text" onClick={() => addOne("text")} />
+                                    <CanvasTool sign="shape" name="Add shape" onClick={() => addOne("shape")} />
+                                    <CanvasTool sign="frame" name="Add frame" onClick={() => addOne("frame")} />
+                                    <CanvasTool sign="link" name={isConnecting ? "Cancel line" : "Connect two"} isOn={isConnecting} onClick={() => { setNotice(undefined); if (isConnecting) cancelConnect(); else setTool("connect"); }} />
+                                    <span className="canvas-tool-sep" aria-hidden="true" />
+                                    <CanvasTool sign="group" name="Group in frame" disabled={selectedIds.length < 2} onClick={groupSelected} />
+                                    <CanvasTool sign="trash" name="Delete" disabled={selectedIds.length === 0} onClick={removeSelected} />
+                                    {frames.length > 0 && (
+                                        <>
+                                            <span className="canvas-tool-sep" aria-hidden="true" />
+                                            <CanvasTool sign="screen" name="Present" onClick={() => setPresenting(selectedFrame ?? frames[0]!.id)} />
+                                        </>
+                                    )}
+                                    <span className="canvas-tool-sep" aria-hidden="true" />
+                                    <CanvasTool sign="save" name={saving ? "Saving..." : "Save canvas"} disabled={!canSave} isSave onClick={() => void save()} />
+                                </>
+                            ) : (
+                                <CanvasTool sign="screen" name="Present" onClick={() => setPresenting(selectedFrame ?? frames[0]!.id)} />
+                            )}
+                        </div>
+                    )}
+                </div>
                 <p className="canvas-status soft small" role="status">{status}</p>
                 <div className="canvas-panels">
                     <section className="canvas-panel" aria-label="Selected element">

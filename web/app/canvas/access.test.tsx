@@ -133,6 +133,20 @@ test("the canvas has a keyboard outline and reduced motion is respected", () => 
     expect(css).toContain(".canvas-pin");
 });
 
+/// The design puts the tools inside the board, over the drawing, with the pointer active. Each tool has a name, so an
+/// icon alone still says what it does to a screen reader and on hover.
+test("the canvas tools float inside the board and every icon has a name", () => {
+    expect(css).toContain(".canvas-board-wrap");
+    expect(css).toContain(".canvas-board-tools");
+    expect(css).toContain(".canvas-tool.is-on");
+    expect(editorSource).not.toContain("canvas-toolbar");
+    const wrap = editorSource.slice(editorSource.indexOf("canvas-board-wrap"));
+    expect(wrap).toContain("<Surface");
+    expect(wrap.indexOf("<Surface")).toBeLessThan(wrap.indexOf("canvas-board-tools"));
+    expect(editorSource).toContain("aria-label={name}");
+    expect(editorSource).toContain("title={name}");
+});
+
 /// Scenario: web-canvas: A sketch is saved
 test("a sketch is saved as one version of the canvas that was read", () => {
     let one = emptyCanvas();
