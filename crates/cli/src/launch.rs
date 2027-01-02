@@ -267,10 +267,8 @@ mod tests {
     }
 
     fn value_of(env: &[(OsString, OsString)], name: &str) -> Option<String> {
-        env.iter()
-            .find(|(known, _)| known.to_str() == Some(name))
-            .and_then(|(_, value)| value.to_str())
-            .map(str::to_owned)
+        // On Windows an environment name is not case-sensitive, as `get` and `set` already know.
+        get(env, name).and_then(|value| value.to_str().map(str::to_owned))
     }
 
     #[test]
@@ -327,12 +325,22 @@ mod tests {
 
     #[test]
     fn an_existing_no_proxy_keeps_its_names_and_gains_loopback() {
-        let inherited = vec![pair("NO_PROXY", "corp.example,localhost"), pair("no_proxy", "other.example")];
+        // On Windows a computer keeps one variable for both spellings; elsewhere a shell may hold both.
+        let inherited = if cfg!(windows) {
+            vec![pair("NO_PROXY", "corp.example,localhost")]
+        } else {
+            vec![pair("NO_PROXY", "corp.example,localhost"), pair("no_proxy", "other.example")]
+        };
         let env = child_env(&inherited, &[]);
         let names = value_of(&env, "NO_PROXY").unwrap();
-        for part in ["corp.example", "other.example", "localhost", "127.0.0.1"] {
+        let mut wanted = vec!["corp.example", "localhost", "127.0.0.1"];
+        if !cfg!(windows) {
+            wanted.push("other.example");
+        }
+        for part in wanted {
             assert!(names.split(',').any(|one| one == part), "{part}: {names}");
         }
+        // One spelling is enough on Windows; on a Unix computer both names carry the same list.
         assert_eq!(value_of(&env, "no_proxy").as_deref(), Some(names.as_str()));
     }
 
@@ -343,11 +351,9 @@ mod tests {
             program_of(&words(&["claude", "-p", "Hello"])).unwrap(),
             ("claude".into(), "claude".into(), vec!["-p".into(), "Hello".into()])
         );
-        let (program, executable, rest) = program_of(&words(&["/opt/invented/bin/codex", "run"])).unwrap();
-        assert_eq!(
-            (program.as_str(), executable.as_str(), rest),
-            ("codex", "/opt/invented/bin/codex", vec!["run".into()])
-        );
+        let codex = if cfg!(windows) { r"C:\invented\bin\codex" } else { "/opt/invented/bin/codex" };
+        let (program, executable, rest) = program_of(&words(&[codex, "run"])).unwrap();
+        assert_eq!((program.as_str(), executable.as_str(), rest), ("codex", codex, vec!["run".into()]));
         for bad in ["sh", "/bin/sh", "/bin/claude-other", ""] {
             assert!(program_of(&words(&[bad])).is_err(), "{bad}");
         }
