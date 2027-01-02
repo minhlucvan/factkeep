@@ -3248,6 +3248,10 @@
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
+          },
+          "properties": {
+            "description": "The properties of its page, as the front matter of a page holds them. Empty when it has none.",
+            "type": "string"
           }
         },
         "required": [

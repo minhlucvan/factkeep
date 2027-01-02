@@ -4,6 +4,11 @@ import { belowOf } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { coming } from "../on-need.ts";
 
+import "./page.css";
+
+export { useDoes } from "./doing.ts";
+export { WithProperties } from "./with-properties.tsx";
+
 export { coming };
 export { firstKeys } from "./first-keys.ts";
 export { beginPage, copyPage, KINDS, makePage, type KindOfPage, type Template, willBegin } from "./making.ts";
