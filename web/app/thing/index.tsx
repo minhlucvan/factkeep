@@ -354,7 +354,8 @@ function Decide({ review, hidden, rule, isReady, question, parts: { CoversBox, c
   const isOpen = version === latest && standing !== "approved" && decides;
   const waits = may && standing !== "approved";
   const own = ownLine(review, me.name);
-  const yes = version === latest && me.role !== "read" && (
+  // A canvas is a sketch on its page: a person's yes is for a plan or a task, which a canvas no longer carries.
+  const yes = version === latest && me.role !== "read" && review.kind !== "canvas" && (
     <section className={isLine ? "thing-line" : "thing-yes"} aria-label="Your yes">
       {isLine ? (own || waits) && <p>{own ?? (standing === "accepted" ? "A mandate accepted it already." : "It waits for your yes.")}</p> : <BeforeYes review={review} hidden={hidden} rule={rule} role={me.role} />}
       {covers.length > 0 && <CoversBox all={covers} />}
