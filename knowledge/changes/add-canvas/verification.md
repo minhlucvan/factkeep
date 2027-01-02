@@ -879,14 +879,20 @@ views, but it was still a `Body::Canvas` artifact and had no page properties. Re
   board save (5 checks: seeded property, board save keeps it, element added, Version 3) pass; the earlier
   page-variant DOM test (10 checks) still passes. `cargo test -p factkeep-core --lib`: 602 pass;
   `cargo test -p factkeep-app --lib`: 12 pass; web canvas: 36 pass; `tsc --noEmit`: exit 0.
-- **App check.** `cargo xtask app --check`: 226 test files, 1,390 tests passed; first load 199,767/200,000
-  (233 spare); largest later chunk 156,523 (`page/editor/index`); `page/one` 115,917; `Today` 104,260;
-  `new-page-window` 64,504; 575 built files. `cargo xtask check`: exit 0; `openspec validate add-canvas
-  --strict`: valid; `cargo test -p factkeep --test documents`: 15 pass after the guides changed.
+- **App check.** `cargo xtask app --check`: 226 test files, 1,390 tests passed; first load 199,746/200,000
+  (254 spare); largest later chunk 156,521 (`page/editor/index`); `page/one` 115,915; `Today` 90,478;
+  `page/canvas-properties` 43,100; `new-page-window` 21,845; 577 built files. `cargo xtask check`: exit 0;
+  `openspec validate add-canvas --strict`: valid; `cargo test -p factkeep --test documents`: 15 pass after
+  the guides changed. The first attempt imported the page property component statically through the page
+  front and put the first load at 235,944 bytes, 35,944 over budget. The page front now exposes it as a
+  `coming` part, loaded only on a canvas page; `cargo xtask check` also required this boundary and caught the
+  first direct import into `app/page/doing.ts`, `with-properties.tsx` and `page.css`. The oversized state was
+  not committed to the built app.
 - **Commits.** `6928a06a4` (contract, server, app properties), `8e15787d1` (borrow fix), `4271b1eef`
   (server test and draft preservation), `dd8696340` (first property on an empty page), `d2df19d21` (views
-  and kinds read canvas properties), then the refreshed built app and these documents. CI on the new head
-  had not finished when this was written.
+  and kinds read canvas properties), `001311441` (OpenAPI schema and the page-front boundary), `5a45c1e1d`
+  (lazy canvas-properties part), then the refreshed built app and these documents. CI on the new head had
+  not finished when this was written.
 - **Demo.** 6 real captures and the 5-step HTML + 6-frame WebP were rebuilt with the property rows and the
   Status column: `docs/demo/canvas-flow-real.html` (330 KB) and `docs/demo/canvas-flow-real.webp` (191 KB).
 
