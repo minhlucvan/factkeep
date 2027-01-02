@@ -14,6 +14,7 @@ pub(crate) const MASTER_KEY_ENV: &str = "FACTKEEP_VAULT_KEY";
 /// The variable that names a key file instead of the one in the config folder.
 pub(crate) const MASTER_KEY_FILE_ENV: &str = "FACTKEEP_VAULT_KEY_FILE";
 /// The Keychain item that holds the master key of a Mac.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only a Mac has a login Keychain"))]
 const KEYCHAIN_SERVICE: &str = "dev.factkeep.vault";
 /// What the agent token key is derived from.
 const TOKEN_LABEL: &[u8] = b"factkeep agent token";
@@ -22,6 +23,7 @@ const TOKEN_LABEL: &[u8] = b"factkeep agent token";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Where {
     /// The login Keychain of this Mac.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only a Mac has a login Keychain"))]
     Keychain,
     /// An environment variable or a key file.
     Server,
