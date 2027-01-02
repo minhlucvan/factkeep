@@ -116,11 +116,11 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/remote-store/spec|remote-store]]: 7 scenarios
 - [[specs/review/spec|review]]: 12 scenarios
 - [[specs/review-app/spec|review-app]]: 60 scenarios
-- [[specs/server/spec|server]]: 51 scenarios
+- [[specs/server/spec|server]]: 60 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 41 scenarios
-- [[specs/team-app/spec|team-app]]: 51 scenarios
+- [[specs/team-app/spec|team-app]]: 54 scenarios
 - [[specs/team-commands/spec|team-commands]]: 33 scenarios
 - [[specs/tour/spec|tour]]: 7 scenarios
 - [[specs/vault/spec|vault]]: 14 scenarios
@@ -170,7 +170,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/plan-before-the-work/proposal|plan-before-the-work]]
 - [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
 - [[changes/read-and-change-office-files/proposal|read-and-change-office-files]]
-- [[changes/rename-space-and-you/proposal|rename-space-and-you]]
 - [[changes/run-another-harness/proposal|run-another-harness]]
 - [[changes/run-dsh-agents/proposal|run-dsh-agents]]
 - [[changes/run-html-you-trust/proposal|run-html-you-trust]]
