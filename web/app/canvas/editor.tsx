@@ -10,9 +10,9 @@ import { allOf, reviewOf, touchedBy } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling } from "../using.tsx";
 import { whyOf } from "../words.ts";
 import { canvasThingAddress, mayEditCanvas, nativeEngine, saveCanvas, watchLeaving } from "./engine.ts";
-import { PagesPanel, canvasQuestion, type CanvasReadExtra } from "./handoff.tsx";
+import { canvasQuestion, type CanvasReadExtra } from "./handoff.tsx";
 import { EMPTY_HINT, fitView, frameAt, framesOf, kindName, previewOf, problem, textOf, type Canvas, type CanvasElement } from "./model.ts";
-import { ActivityPanel, GiveWorkPanel, ProposalsPanel, ThreadsPanel, threadsQuestion } from "./panels.tsx";
+import { ActivityPanel, ThreadsPanel, threadsQuestion } from "./panels.tsx";
 import { PresentView } from "./present.tsx";
 import { Surface, type Camera } from "./surface.tsx";
 import "./canvas.css";
@@ -75,7 +75,8 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
     const speaks = space.me.role !== "read";
 
     const [draft, setDraft] = useState<Canvas>(() => ({ format: canvas.format, elements: canvas.elements.map((element) => ({ ...element, at: { ...element.at }, kind: { ...element.kind } as CanvasElement["kind"] })) }));
-    const [title, setTitle] = useState(review.title ?? "Untitled canvas");
+    // The page heading is the title, as on every page. It is not typed here a second time.
+    const title = review.title ?? "Untitled canvas";
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [camera, setCamera] = useState<Camera>(() => fitView(canvas));
     const [tool, setTool] = useState<"select" | "connect">("select");
@@ -85,7 +86,6 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
     const [dirty, setDirty] = useState(false);
     const [focusWords, setFocusWords] = useState(0);
     const [presenting, setPresenting] = useState<string>();
-    const [panel, setPanel] = useState<"threads" | "activity" | "proposals" | "pages" | "work">("threads");
     const textRef = useRef<HTMLTextAreaElement>(null);
     const saveNow = useRef<() => Promise<void>>(async () => undefined);
     const dirtyNow = useRef(false);
@@ -292,26 +292,12 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
 
     const status = saving ? "Saving..." : problemNow ? "This canvas cannot be saved: " + problemNow : dirty ? "Unsaved changes." : artifact ? "All changes are saved." : whyStored ? "What is stored did not come: " + whyOf(whyStored) : "Reading what is stored...";
 
-    const tabs: { id: "threads" | "activity" | "proposals" | "pages" | "work"; label: string }[] = [
-        { id: "threads", label: "Comments" },
-        { id: "activity", label: "Activity" },
-        { id: "proposals", label: "Proposals" },
-        { id: "pages", label: "Pages" },
-        ...(speaks ? [{ id: "work" as const, label: "Give work" }] : []),
-    ];
-
     return (
         <>
             {presenting && frames.some((one) => one.id === presenting) && (
                 <PresentView canvas={draft} frameId={presenting} onClose={() => setPresenting(undefined)} onOpenCard={(key) => go(canvasThingAddress(key))} />
             )}
             <div className="canvas-app">
-                {mayEdit && (
-                    <label className="canvas-title">
-                        <span className="soft">Title</span>
-                        <input aria-label="Canvas title" maxLength={200} value={title} onChange={(event) => { setTitle(event.target.value); setDirty(true); setNotice(undefined); }} />
-                    </label>
-                )}
                 {!mayEdit && (
                     <p className="canvas-readonly soft small">Only the newest version can be changed, and only by someone who may write.</p>
                 )}
@@ -432,20 +418,14 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
                         )}
                     </section>
                 </div>
-                <div className="canvas-side">
-                    <div className="canvas-tabs" role="tablist" aria-label="Canvas panels">
-                        {tabs.map((one) => (
-                            <button key={one.id} type="button" role="tab" aria-selected={panel === one.id} className={panel === one.id ? "canvas-tab is-on" : "canvas-tab"} onClick={() => setPanel(one.id)}>
-                                {one.label}
-                            </button>
-                        ))}
-                    </div>
-                    {panel === "threads" && <ThreadsPanel page={review.key} version={review.version} speaks={speaks} selected={selectedIds.length === 1 ? selectedIds[0] : undefined} onPick={(id) => pick(id)} />}
-                    {panel === "activity" && <ActivityPanel page={review.key} />}
-                    {panel === "proposals" && <ProposalsPanel page={review.key} version={review.version} onAccepted={() => { if (!dirty) onDirty(false); }} />}
-                    {panel === "pages" && <PagesPanel canvas={review.key} version={review.version} selectedIds={selectedIds} speaks={speaks} canvasTitle={title} />}
-                    {panel === "work" && speaks && <GiveWorkPanel page={review.key} version={review.version} selectedIds={selectedIds} />}
+                {/* One page like any other: its comments stand below what it shows. No separate canvas panels. */}
+                <div className="canvas-comments">
+                    <ThreadsPanel page={review.key} version={review.version} speaks={speaks} selected={selectedIds.length === 1 ? selectedIds[0] : undefined} onPick={(id) => pick(id)} />
                 </div>
+                <details className="canvas-activity">
+                    <summary>Activity</summary>
+                    <ActivityPanel page={review.key} />
+                </details>
             </div>
         </>
     );

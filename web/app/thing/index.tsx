@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Refusal } from "../../client/wire.ts";
 import type { Called, Page as PageShown, Reviewed, Role, TextFile } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { CanvasFromPanel, CanvasRead } from "../canvas/index.ts";
+import { CanvasRead } from "../canvas/index.ts";
 import { Compared } from "../comparing/index.tsx";
 import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
@@ -208,7 +208,6 @@ function Read({ review, asked, question, parts, isOlder, onCanvasDirty }: { revi
       <Files review={review} since={since} all={files} aim={asked.aim} onRead={(path) => setRead((now) => new Set([...now, path]))} onHidden={hide} />
     ) : (
       <>
-        <CanvasFromPanel review={review} />
         {!asked.isBeside && <Value review={review} />}
         {review.file ? <MadeFile at={{ name: key, version }} file={review.file} since={since ?? review.before} aim={asked.aim?.at} title={nameOfThing(review)} who={review.by} onRead={seen} onTold={() => setTold(true)} onHidden={() => hide("")} /> : review.frame && <MadePage at={{ name: key, version }} kind="page" onRead={seen} />}
         {asked.isBeside && since !== null ? <Beside review={review} since={since} /> : !isOwn && (since !== null || !isInHeading(review)) && <Compared told={besideFile(withoutTitle(review), isTold)} isWhole />}
@@ -389,7 +388,8 @@ function Decide({ review, hidden, rule, isReady, question, parts: { CoversBox, c
       {isLine && yes}
       {children}
       <Said called={called?.names} me={me.name} review={review} why={undefined} part={part} />
-      <Comments review={review} me={me.name} decides={may} onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")} />
+      {/* A canvas keeps its comments on the page itself, anchored to its elements, like every page keeps them in its text. */}
+      {review.kind !== "canvas" && <Comments review={review} me={me.name} decides={may} onSettle={(comment) => act("/api/settle", { key: comment }, "The comment is settled.")} />}
       {isOpen && isDraft(key) && <p className="soft">The yes to a draft stands in <To to="/today">Today</To>, with the place where it goes.</p>}
       {isOpen && isMandate(key) && <p className="soft">The yes to a mandate stands on <To to={mandateAddress(key)}>its page</To>, with what it would have done.</p>}
       {!isLine && yes}

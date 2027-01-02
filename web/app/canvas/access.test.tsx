@@ -147,6 +147,22 @@ test("the canvas tools float inside the board and every icon has a name", () => 
     expect(editorSource).toContain("title={name}");
 });
 
+/// The owner asked that a canvas be designed as a page, not as a separate app: the page heading is its title, the page
+/// keeps its comments, and the canvas-specific proposal, plan-page, task and give-work panels are not part of it.
+test("a canvas is one page: no title of its own and no proposal, pages or give-work panels", () => {
+    expect(editorSource).not.toContain("Canvas title");
+    expect(editorSource).not.toContain("canvas-title");
+    expect(editorSource).not.toContain("canvas-tabs");
+    expect(editorSource).not.toContain("ProposalsPanel");
+    expect(editorSource).not.toContain("PagesPanel");
+    expect(editorSource).not.toContain("GiveWorkPanel");
+    expect(editorSource).toContain("canvas-comments");
+    expect(editorSource).toContain("ThreadsPanel");
+    expect(css).toContain(".canvas-comments");
+    expect(css).not.toContain(".canvas-tabs");
+    expect(css).not.toContain(".canvas-title");
+});
+
 /// Scenario: web-canvas: A sketch is saved
 test("a sketch is saved as one version of the canvas that was read", () => {
     let one = emptyCanvas();

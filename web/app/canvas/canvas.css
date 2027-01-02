@@ -4,28 +4,6 @@
   flex-direction: column;
   gap: 10px;
 }
-.canvas-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 620px;
-}
-.canvas-title span {
-  font-size: 13px;
-  flex: none;
-}
-.canvas-title input {
-  flex: 1 1 auto;
-  min-width: 0;
-  font: inherit;
-  font-size: 17px;
-  font-weight: 600;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--ink);
-}
 .adds .nav {
   width: auto;
   flex: 1 1 0;
@@ -393,33 +371,27 @@
   font-weight: 700;
   pointer-events: none;
 }
-.canvas-side {
+/* A canvas page keeps its comments and activity below what it shows, as a page keeps its text. */
+.canvas-comments {
   border-top: 1px solid var(--line);
   padding-top: 10px;
   min-width: 0;
 }
-.canvas-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 6px;
-  margin-bottom: 8px;
+.canvas-comments .canvas-panel {
+  border-top: 0;
+  padding-top: 0;
 }
-.canvas-tab {
-  font: inherit;
-  padding: 5px 10px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
+.canvas-activity {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  min-width: 0;
 }
-.canvas-tab:hover {
-  background: var(--hover);
+.canvas-activity > summary {
+  cursor: pointer;
+  color: var(--soft);
 }
-.canvas-tab.is-on {
-  background: var(--act);
-  color: var(--on);
+.canvas-activity[open] > summary {
+  margin-bottom: 6px;
 }
 .canvas-thread,
 .canvas-proposal,
@@ -568,7 +540,6 @@
     transition: none;
   }
   .canvas-present,
-  .canvas-tab,
   .canvas-pin {
     animation: none;
     transition: none;
