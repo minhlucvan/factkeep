@@ -527,6 +527,7 @@ fn is_gone(record: &Record) -> bool {
 fn says(record: &Record) -> (String, Vec<Field>) {
     match Artifact::read(&record.fact) {
         Some(Ok(Artifact { title, body: Body::Markdown(text), .. })) => (title, fields(&text)),
+        Some(Ok(Artifact { title, body: Body::Canvas(canvas), .. })) => (title, fields(&canvas.properties)),
         Some(Ok(Artifact { title, .. })) => (title, Vec::new()),
         _ => (record.now().to_string(), Vec::new()),
     }

@@ -53,7 +53,12 @@ impl KnownPage {
             Ok(Artifact { title, body, from_file, trashed, .. }) => (title, Some(body), from_file, trashed),
             Err(_) => (key.to_string(), None, None, false),
         };
-        let text = if let Some(Body::Markdown(text)) = &body { text.as_str() } else { "" };
+        // A canvas page keeps its properties in the front matter of its body, as a page keeps them in its text.
+        let text = match &body {
+            Some(Body::Markdown(text)) => text.as_str(),
+            Some(Body::Canvas(canvas)) => canvas.properties.as_str(),
+            _ => "",
+        };
         // Most pages show no whole, and reading the parts of one costs more than looking for the word.
         let parts = if text.contains("whole") { parts(text) } else { Vec::new() };
         let shows_a_whole = parts.iter().filter_map(|part| PagePart::of(&part.kind)).any(|part| part.whole);

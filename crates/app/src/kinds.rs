@@ -137,7 +137,8 @@ pub fn text_of(fact: &Fact) -> Option<&str> {
 #[must_use]
 pub fn words_of(fact: &Fact) -> Option<&str> {
     // Most facts are no pages, and reading one whole costs more than this.
-    fact.value.get("_artifact")?.get("body")?.get("markdown")?.as_str()
+    let body = fact.value.get("_artifact")?.get("body")?;
+    body.get("markdown").or_else(|| body.get("canvas")?.get("properties"))?.as_str()
 }
 
 /// What a page says itself about its kind.
