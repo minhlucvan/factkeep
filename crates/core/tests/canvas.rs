@@ -115,8 +115,12 @@ fn a_long_outline_is_cut_and_names_the_way_on() {
 
 #[test]
 fn an_empty_canvas_has_an_empty_outline() {
-    let outline =
-        canvas_outline(&Canvas { format: Canvas::FORMAT, elements: Vec::new(), properties: String::new() }, |_| false, None, 20);
+    let outline = canvas_outline(
+        &Canvas { format: Canvas::FORMAT, elements: Vec::new(), properties: String::new() },
+        |_| false,
+        None,
+        20,
+    );
     assert!(outline.elements.is_empty());
     assert_eq!((outline.total, outline.left, outline.next), (0, 0, None));
 }

@@ -165,7 +165,8 @@ fn an_unknown_field_is_refused() {
 #[test]
 /// Scenario: canvas: The canvas is malformed
 fn an_unknown_format_is_refused() {
-    let error = refusal(Canvas { format: Canvas::FORMAT + 1, elements: a_sketch(), properties: String::new() });
+    let error =
+        refusal(Canvas { format: Canvas::FORMAT + 1, elements: a_sketch(), properties: String::new() });
     assert!(error.contains("format"), "{error}");
 }
 

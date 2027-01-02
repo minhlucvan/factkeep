@@ -538,6 +538,68 @@ fn a_canvas_has_no_public_link_or_guest_access() {
     assert_eq!(said["code"], json!("not_found"), "{other}");
 }
 
+/// The owner asked for the page properties of a canvas: its page read gives them, an ordinary page.set writes them,
+/// and the canvas keeps its elements. The fields stay in the canvas body, so a board save keeps them as well.
+#[test]
+fn a_canvas_page_holds_page_properties() {
+    let desk = desk();
+    let page = desk.server.with(&desk.reader, "GET", "/api/page?key=canvases%2Flaunch", b"").is(200).json();
+    assert_eq!((&page["key"], &page["version"]), (&json!(CANVAS), &json!(1)));
+    assert_eq!(page["properties"]["list"], json!([]));
+    assert_eq!(page["doc"], Value::Null, "a canvas has no page of text");
+
+    let set = act(
+        &desk.server,
+        &desk.ana,
+        "page.set",
+        &json!({"key": CANVAS, "in": "canvases", "name": "Status", "was": null, "now": "Pilot"}),
+    )
+    .is(200)
+    .json();
+    assert_eq!(set["version"], json!(2));
+    let page = desk.server.with(&desk.reader, "GET", "/api/page?key=canvases%2Flaunch", b"").is(200).json();
+    let row = page["properties"]["list"].as_array().unwrap().iter().find(|one| one["name"] == "Status").unwrap().clone();
+    assert_eq!(row["held"], json!("Pilot"));
+    assert_eq!(page["doc"], Value::Null);
+    let canvas = desk.canvas(&desk.reader, "");
+    assert_eq!((&canvas["version"], canvas["elements"].as_array().unwrap().len()), (&json!(2), 1));
+
+    // A board save carries the front matter back, and the next page read still sees the property.
+    let saved = json!({"artifacts": [{"key": CANVAS, "saw": 2, "artifact": {"_artifact": {
+        "title": "Launch sketch",
+        "body": {"canvas": {
+            "format": 1,
+            "elements": [sticky("s1", "Who is it for?"), sticky("s2", "A second note")],
+            "properties": "---\nStatus: Pilot\n---\n",
+        }},
+    }}}]});
+    desk.server.post(&desk.ana, "/v1/team/push", &saved).is(200);
+    let page = desk.server.with(&desk.reader, "GET", "/api/page?key=canvases%2Flaunch", b"").is(200).json();
+    let row = page["properties"]["list"].as_array().unwrap().iter().find(|one| one["name"] == "Status").unwrap().clone();
+    assert_eq!(row["held"], json!("Pilot"));
+    let canvas = desk.canvas(&desk.reader, "");
+    assert_eq!((&canvas["version"], canvas["elements"].as_array().unwrap().len()), (&json!(3), 2));
+
+    // A reader sees the property and cannot change it; an empty value takes it off the page alone.
+    act(
+        &desk.server,
+        &desk.reader,
+        "page.set",
+        &json!({"key": CANVAS, "in": "canvases", "name": "Status", "was": "Pilot", "now": "No"}),
+    )
+    .refused(403, "forbidden");
+    act(
+        &desk.server,
+        &desk.ana,
+        "page.set",
+        &json!({"key": CANVAS, "in": "canvases", "name": "Status", "was": "Pilot", "now": null}),
+    )
+    .is(200);
+    let canvas = desk.canvas(&desk.reader, "");
+    assert_eq!(canvas["version"], json!(4));
+    assert_eq!(canvas["elements"].as_array().unwrap().len(), 2);
+}
+
 /// A canvas stored in a newer format is refused with its reason, is not shown as another kind of page, and its
 /// stored version stays as it was. A reader that cannot read it also refuses to save over it.
 /// Scenario: canvas: An older reader opens it

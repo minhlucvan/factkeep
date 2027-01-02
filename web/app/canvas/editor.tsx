@@ -74,7 +74,7 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
     const mayEdit = mayEditCanvas(space.me.role, review.version, review.latest);
     const speaks = space.me.role !== "read";
 
-    const [draft, setDraft] = useState<Canvas>(() => ({ format: canvas.format, elements: canvas.elements.map((element) => ({ ...element, at: { ...element.at }, kind: { ...element.kind } as CanvasElement["kind"] })) }));
+    const [draft, setDraft] = useState<Canvas>(() => ({ format: canvas.format, elements: canvas.elements.map((element) => ({ ...element, at: { ...element.at }, kind: { ...element.kind } as CanvasElement["kind"] })), ...(canvas.properties !== undefined && { properties: canvas.properties }) }));
     // The page heading is the title, as on every page. It is not typed here a second time.
     const title = review.title ?? "Untitled canvas";
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
