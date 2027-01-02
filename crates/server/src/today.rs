@@ -8,7 +8,7 @@ use factkeep_contract::{Artifact, Body, Key, Version};
 
 use crate::caller::Caller;
 use crate::collection::newest;
-use crate::editor::{gone, is_page, page};
+use crate::editor::{field_text, gone, is_page};
 use crate::refused::Refused;
 
 /// Whether this is the Today of whoever asks, with their own key. A program on their computer has their name, and is not
@@ -25,7 +25,7 @@ pub(crate) fn may_change(caller: &Caller, key: &Key) -> Result<(), Refused> {
 /// What stands on a page now, and which version that is. The own Today begins without one, and with nothing on it.
 pub(crate) fn stands_now(caller: &Caller, key: &Key) -> Result<(Option<Version>, Artifact, String), Refused> {
     if let Some(record) = newest(caller, key)? {
-        let (artifact, text) = page(&record)?;
+        let (artifact, text) = field_text(&record)?;
         return Ok((Some(record.version), artifact, text));
     }
     if own_today(caller, key) { Ok((None, begun(), String::new())) } else { Err(gone(key)) }

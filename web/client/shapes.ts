@@ -224,7 +224,7 @@ export type CanvasKindShown =
 /** One thing on a canvas. Its id stays with it in every version. */
 export type CanvasElementShown = { id: string; frame?: string; at: CanvasAtShown; kind: CanvasKindShown };
 /** `Body::Canvas` format 1, as the server shows it. */
-export type CanvasShown = { format: number; elements: CanvasElementShown[] };
+export type CanvasShown = { format: number; elements: CanvasElementShown[]; properties?: string };
 export type Reviewed = Comparison & {
   /** What this app does not use. */
   by: string;

@@ -18,6 +18,9 @@ pub struct Canvas {
     /// The elements, in drawing order.
     #[serde(default)]
     pub elements: Vec<CanvasElement>,
+    /// The properties of its page, as the front matter of a page holds them. Empty when it has none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub properties: String,
 }
 
 impl Canvas {

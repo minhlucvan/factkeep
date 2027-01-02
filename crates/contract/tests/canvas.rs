@@ -19,7 +19,7 @@ fn sticky(id: &str, text: &str) -> CanvasElement {
 }
 
 fn canvas(elements: Vec<CanvasElement>) -> Canvas {
-    Canvas { format: Canvas::FORMAT, elements }
+    Canvas { format: Canvas::FORMAT, elements, properties: String::new() }
 }
 
 fn fact(canvas: Canvas) -> Fact {
@@ -165,7 +165,7 @@ fn an_unknown_field_is_refused() {
 #[test]
 /// Scenario: canvas: The canvas is malformed
 fn an_unknown_format_is_refused() {
-    let error = refusal(Canvas { format: Canvas::FORMAT + 1, elements: a_sketch() });
+    let error = refusal(Canvas { format: Canvas::FORMAT + 1, elements: a_sketch(), properties: String::new() });
     assert!(error.contains("format"), "{error}");
 }
 

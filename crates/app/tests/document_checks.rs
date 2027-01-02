@@ -71,6 +71,7 @@ fn a_key_in_a_canvas_is_found() {
             at: CanvasAt { x: 0.0, y: 0.0, width: 220.0, height: 120.0 },
             kind: CanvasKind::Sticky { text: text.into() },
         }],
+        properties: String::new(),
     };
     is_refused(&looked(&shelf, &artifact(Body::Canvas(canvas(KEY)))).unwrap_err(), "line 1");
     assert_eq!(looked(&shelf, &artifact(Body::Canvas(canvas("Tea 4")))).unwrap(), []);

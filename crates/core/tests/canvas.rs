@@ -46,6 +46,7 @@ fn sketch() -> Canvas {
                 CanvasKind::Card { key: Key::parse("pages/brief").unwrap(), version: Some(Version(2)) },
             ),
         ],
+        properties: String::new(),
     }
 }
 
@@ -115,7 +116,7 @@ fn a_long_outline_is_cut_and_names_the_way_on() {
 #[test]
 fn an_empty_canvas_has_an_empty_outline() {
     let outline =
-        canvas_outline(&Canvas { format: Canvas::FORMAT, elements: Vec::new() }, |_| false, None, 20);
+        canvas_outline(&Canvas { format: Canvas::FORMAT, elements: Vec::new(), properties: String::new() }, |_| false, None, 20);
     assert!(outline.elements.is_empty());
     assert_eq!((outline.total, outline.left, outline.next), (0, 0, None));
 }

@@ -37,7 +37,7 @@ fn frame(id: &str, title: &str) -> CanvasElement {
 }
 
 fn push_elements<S: Store>(world: &World<S>, saw: Option<u64>, elements: Vec<CanvasElement>) {
-    let canvas = serde_json::to_value(Canvas { format: 1, elements }).unwrap();
+    let canvas = serde_json::to_value(Canvas { format: 1, elements, properties: String::new() }).unwrap();
     let artifact = json!({"_artifact": {"title": "Launch sketch", "body": {"canvas": canvas}}});
     let made = factkeep_team::shapes::Made { key: key(CANVAS), saw: saw.map(Version), artifact };
     world.push(&ana(), &factkeep_team::shapes::Push { artifacts: vec![made], ..nothing(None) }).unwrap();

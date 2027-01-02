@@ -242,7 +242,7 @@ fn frame(id: &str, title: &str) -> CanvasElement {
 }
 
 fn push_elements<S: Store>(world: &World<S>, saw: Option<u64>, elements: Vec<CanvasElement>) {
-    let canvas = serde_json::to_value(Canvas { format: 1, elements }).unwrap();
+    let canvas = serde_json::to_value(Canvas { format: 1, elements, properties: String::new() }).unwrap();
     let artifact = json!({"_artifact": {"title": "Sketch", "body": {"canvas": canvas}}});
     let made = Made { key: key(CANVAS), saw: saw.map(Version), artifact };
     world.push(&ana(), &Push { artifacts: vec![made], ..nothing(None) }).unwrap();

@@ -92,8 +92,9 @@ pub(crate) fn opened(
     let is_only = shown.from_file.as_ref().is_some_and(|from| record.fact.text == from.words());
     let trashed = is_trashed(at(&history, newest)?);
     let asks = Artifact::asks(&at(&history, newest)?.fact);
-    // Nobody is asked for a yes to a Today.
-    let holds = if shown.version == newest && !trashed && !is_today(key) {
+    // Nobody is asked for a yes to a Today, and a canvas page keeps no holds of text: only its properties are read.
+    let is_canvas = matches!(Artifact::read(&record.fact), Some(Ok(Artifact { body: Body::Canvas(_), .. })));
+    let holds = if shown.version == newest && !trashed && !is_today(key) && !is_canvas {
         holds::add(server, caller, &history, &brought, shown.doc.get_or_insert_default())?
     } else {
         None
@@ -760,6 +761,26 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
     }
 }
 
+/// The text that holds the fields of a page: the text of a page, or the front matter that a canvas keeps for its
+/// properties. A canvas stays a canvas: only its properties are read and written through it.
+pub(crate) fn field_text(record: &Record) -> Result<(Artifact, String), Refused> {
+    match Artifact::read(&record.fact) {
+        Some(Ok(artifact)) => match &artifact.body {
+            Body::Markdown(text) => Ok((artifact, text.clone())),
+            Body::Canvas(canvas) => Ok((artifact, canvas.properties.clone())),
+            _ => {
+                let help = format!(
+                    "`{}` is no page of text, so the editor cannot open it: look at it below “Artifacts”",
+                    record.key
+                );
+                Err(Refused::invalid_as("no_text", &help))
+            }
+        },
+        Some(Err(problem)) => Err(Refused::invalid(format!("`{}` cannot be read: {problem}", record.key))),
+        None => Err(gone(&record.key)),
+    }
+}
+
 /// Says of each value who wrote it, and of the newest page what waits there.
 fn tell_who(
     caller: &Caller,
@@ -797,7 +818,7 @@ fn tell_who(
 }
 
 fn shown(caller: &Caller, record: &Record, newest: Version, history: &[Record]) -> Result<Shown, Refused> {
-    let (artifact, text) = page(record)?;
+    let (artifact, text) = field_text(record)?;
     let mut links = leads(caller, record, &artifact, &text);
     let properties = fields(&text);
     for field in &properties {
@@ -838,7 +859,8 @@ fn shown(caller: &Caller, record: &Record, newest: Version, history: &[Record]) 
         by: record.by.clone(),
         at: record.recorded_at,
         writes: caller.who.role >= Role::Work,
-        doc: Some(to_editor(&text)),
+        // A canvas shows its board in its own editor; only its properties are read as a page.
+        doc: if matches!(&artifact.body, Body::Canvas(_)) { None } else { Some(to_editor(&text)) },
         links_unknown: links.is_none(),
         links: links.unwrap_or_default(),
         look,
