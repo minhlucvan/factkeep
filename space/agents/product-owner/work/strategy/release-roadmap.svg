@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Kepcove release roadmap 0.5 to 1.0">
+  <rect width="1600" height="900" fill="#F6F1E7"/>
+  <rect x="0" y="0" width="1600" height="10" fill="#2F5D62"/>
+
+  <text x="80" y="92" font-family="Georgia, 'Times New Roman', serif" font-size="58" fill="#1E2A2A">Kepcove 0.5 → 1.0</text>
+  <text x="82" y="132" font-family="Helvetica, Arial, sans-serif" font-size="21" fill="#2F5D62">Open-source agent workspace for human + agent teams, with a fact ledger.</text>
+  <text x="82" y="164" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#7A8B6F" letter-spacing="1.5">BASELINE v0.4.0 + release/0.5 (0.5.0) · GATE WINS OVER DATE</text>
+
+  <!-- Timeline -->
+  <line x1="90" y1="360" x2="1510" y2="360" stroke="#D9E2DD" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- 0.5 -->
+  <circle cx="150" cy="360" r="13" fill="#7A8B6F"/>
+  <text x="150" y="320" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#1E2A2A">0.5</text>
+  <text x="150" y="402" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">04 Jan 2027</text>
+  <text x="150" y="450" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#1E2A2A">Home &amp; first day</text>
+  <text x="150" y="478" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">vault/router;</text>
+  <text x="150" y="498" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">self-update</text>
+
+  <!-- 0.6 -->
+  <circle cx="390" cy="360" r="14" fill="#2F5D62"/>
+  <text x="390" y="320" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#1E2A2A">0.6</text>
+  <text x="390" y="402" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">18 Jan 2027</text>
+  <text x="390" y="450" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#1E2A2A">Trusted sources</text>
+  <text x="390" y="478" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">&amp; first agents</text>
+  <text x="390" y="502" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#C97C5D">Private beta</text>
+
+  <!-- 0.7 -->
+  <circle cx="650" cy="360" r="14" fill="#2F5D62"/>
+  <text x="650" y="320" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#1E2A2A">0.7</text>
+  <text x="650" y="402" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">01 Feb 2027</text>
+  <text x="650" y="450" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#1E2A2A">Agent teams</text>
+  <text x="650" y="478" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">at work</text>
+  <text x="650" y="502" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#C97C5D">Public beta</text>
+
+  <!-- 0.8 -->
+  <circle cx="910" cy="360" r="14" fill="#2F5D62"/>
+  <text x="910" y="320" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#1E2A2A">0.8</text>
+  <text x="910" y="402" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">15 Feb 2027*</text>
+  <text x="910" y="450" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#1E2A2A">Apps, plugins</text>
+  <text x="910" y="478" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">&amp; sources</text>
+  <text x="910" y="502" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#C97C5D">Team beta</text>
+
+  <!-- 0.9 -->
+  <circle cx="1170" cy="360" r="14" fill="#7A8B6F"/>
+  <text x="1170" y="320" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" fill="#1E2A2A">0.9</text>
+  <text x="1170" y="402" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">01 Apr 2027</text>
+  <text x="1170" y="450" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="bold" fill="#1E2A2A">Security, scale</text>
+  <text x="1170" y="478" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">&amp; enterprise</text>
+  <text x="1170" y="502" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#C97C5D">RC</text>
+
+  <!-- 1.0 -->
+  <circle cx="1470" cy="360" r="18" fill="#1E2A2A"/>
+  <text x="1470" y="315" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="25" font-weight="bold" fill="#1E2A2A">1.0</text>
+  <text x="1470" y="405" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">Q1 2028*</text>
+  <text x="1470" y="450" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" fill="#1E2A2A">Stable</text>
+  <text x="1470" y="478" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#5B6663">GA when gate met</text>
+
+  <!-- Localization track -->
+  <text x="80" y="535" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#7A8B6F" letter-spacing="2">LOCALIZATION TRACK (EN + VI)</text>
+  <text x="80" y="559" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1E2A2A">0.6 L0 foundation · 0.7 L1 VI beta (core) · 0.8 L2 full EN+VI UI + docs T1 + /vi/ · 0.9 L3 content/team/agent/RTL · 1.0 L4 parity</text>
+
+  <!-- Gates -->
+  <line x1="80" y1="590" x2="1520" y2="590" stroke="#D9E2DD" stroke-width="1.5"/>
+  <text x="80" y="635" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#7A8B6F" letter-spacing="2">WHAT MUST BE TRUE</text>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#1E2A2A">
+    <text x="80" y="678">• 0.6: real connector E2E (folder/RSS, quote-check, stale) + agent admin/researcher chạy thật + 10 design partner.</text>
+    <text x="80" y="708">• 0.7: 40% activation · 20% W4 · 5 team pilot · 3 case study · public beta.</text>
+    <text x="80" y="738">• 0.8: 10+ trả/cam kết · apps/scripts an toàn · Git/Claude/REST sources · 5 team pilot · 3 case study.</text>
+    <text x="80" y="768">• 0.9: security audit 0 high/critical · tree/rights/search · OIDC SSO · encryption at rest · audit export verified · 0 P0.</text>
+    <text x="80" y="798">• 1.0 (Roadmap): 2 stores + 5 plugins by others pass 6 months · Quality 8/10 · docs/support/migration · GA.</text>
+  </g>
+
+  <!-- Footer -->
+  <line x1="80" y1="840" x2="1520" y2="840" stroke="#D9E2DD" stroke-width="1.5"/>
+  <text x="80" y="872" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#7A8B6F" letter-spacing="1.2">KEPCOVE / RELEASE ROADMAP / 01 JAN 2027</text>
+  <text x="1520" y="866" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#7A8B6F">Proposal only. Dates are targets; gates win. *0.8 needs 3 weeks or 7-8 makers.</text>
+  <text x="1520" y="884" text-anchor="end" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#7A8B6F">1.0 = Q1/2028 if Roadmap gate kept; 31/07/2027 only if owner redefines gate. i18n needs 1 maker + 1 VI editor; cloud needs owner decision.</text>
+</svg>
