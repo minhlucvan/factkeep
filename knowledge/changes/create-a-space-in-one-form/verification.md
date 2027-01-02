@@ -83,3 +83,27 @@ The frame walk opens the space menu, presses New space, sees the dialog "Create 
 - `cargo test -p factkeep --test server` as a whole: while stage 2 and c1b-rename are in flight, the one_click failure above is theirs; my `create_space::` five pass.
 - Walk tests of the old key-ending New space dialog: `c4c6-walks` replaced them with `walk/frame.rs::a_new_space_is_made_in_one_form_and_no_key_is_shown` and the `spaces` step in `walk.js`; both pass above. The other walks (agents, frame, harness, market, news) are `c4c6-walks`' and were not run by me.
 - A live desktop-app click for Built-in / Claude (the stage-2 desktop watcher is `c4c6-desktop`'s): the browser-side states and the server contract are tested; a browser walk of the key dialog / no-desktop notice / Claude prompt and the opens-a-program path need the desktop watcher build and are still to check.
+
+## Final gate (lead)
+
+On 2 January 2027 the lead ran the full gate on the integrated tree (`cargo xtask verify` with `CARGO_INCREMENTAL=0` and no debug info in the test profile):
+
+```text
+== format
+== lint
+== checks
+== app types
+== app types of the views
+== app tests
+== app
+== tests
+== desktop format
+== desktop lint
+== desktop tests
+== specs
+Totals: 98 passed, 0 failed (98 items)
+not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+verify passed
+```
+
+The server test binary: 1019 passed, 0 failed, 221 ignored. Web: 230 files, 1390 tests passed. Desktop unit tests: 35 passed, 21 ignored. The two prerequisite changes `add-a-three-minute-tour` and `create-a-space-with-an-assistant` were archived after this gate (their post-archive checks found only plan links to the moved folders, which were fixed); this change's delta is re-validated against the new main specs before its own archive.

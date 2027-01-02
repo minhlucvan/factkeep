@@ -59,3 +59,27 @@ In the working tree after the implementation:
 - The whole server test binary beyond the targeted modules above (`access`, `launch`, `router`, `set_up`,
   `shapes`, the boxed access test) and the browser walks: left to the lead's integration run.
 - The real npm/Node/launchctl setup and any call to a real model: the tests use stand-ins, as before.
+
+## Final gate (lead)
+
+On 2 January 2027 the lead ran the full gate on the integrated tree (`cargo xtask verify` with `CARGO_INCREMENTAL=0` and no debug info in the test profile):
+
+```text
+== format
+== lint
+== checks
+== app types
+== app types of the views
+== app tests
+== app
+== tests
+== desktop format
+== desktop lint
+== desktop tests
+== specs
+Totals: 98 passed, 0 failed (98 items)
+not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+verify passed
+```
+
+The server test binary: 1019 passed, 0 failed, 221 ignored. Web: 230 files, 1390 tests passed. Desktop unit tests: 35 passed, 21 ignored. The two prerequisite changes `add-a-three-minute-tour` and `create-a-space-with-an-assistant` were archived after this gate (their post-archive checks found only plan links to the moved folders, which were fixed); this change's delta is re-validated against the new main specs before its own archive.

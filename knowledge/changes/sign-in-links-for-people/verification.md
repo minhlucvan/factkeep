@@ -83,3 +83,27 @@ The whole server test binary compiled, including the changed ignored walks. `rus
 - `docs/start.md:93` — “sign in with your key.” → open the sign-in link the owner sent (if not already covered by C1's docs pass).
 - `docs/agent-team.md:33` — “sign in with your key. This shows it...” is a technical self-hosted step; decide whether C8 changes it too.
 - `docs/plans/onboarding-ux.md:178`, `docs/plans/onboarding-ux.html:291` and the mockup's “Before” notes describe the old menu; left untouched as plan/walk history.
+
+## Final gate (lead)
+
+On 2 January 2027 the lead ran the full gate on the integrated tree (`cargo xtask verify` with `CARGO_INCREMENTAL=0` and no debug info in the test profile):
+
+```text
+== format
+== lint
+== checks
+== app types
+== app types of the views
+== app tests
+== app
+== tests
+== desktop format
+== desktop lint
+== desktop tests
+== specs
+Totals: 98 passed, 0 failed (98 items)
+not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+verify passed
+```
+
+The server test binary: 1019 passed, 0 failed, 221 ignored. Web: 230 files, 1390 tests passed. Desktop unit tests: 35 passed, 21 ignored. The two prerequisite changes `add-a-three-minute-tour` and `create-a-space-with-an-assistant` were archived after this gate (their post-archive checks found only plan links to the moved folders, which were fixed); this change's delta is re-validated against the new main specs before its own archive.

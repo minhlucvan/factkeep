@@ -39,7 +39,7 @@ Eight sentences for the eight comments:
 
 This plan builds on work already done or planned; none of it is thrown away, but some wording and screens change:
 
-- **The desktop already opens without setup** — it makes “My space” and shows Home ([open-without-setup](../../knowledge/changes/open-without-setup/proposal.md), 16 of 17 tasks). C1 makes the browser speak the same way.
+- **The desktop already opens without setup** — it makes “My space” and shows Home ([open-without-setup](../../knowledge/changes/archive/2027-01-02-open-without-setup/proposal.md), 16 of 17 tasks). C1 makes the browser speak the same way.
 - **The three-minute tour exists** — five text steps at `/tour` ([add-a-three-minute-tour](../../knowledge/changes/archive/2027-01-02-add-a-three-minute-tour/proposal.md)). C2 rebuilds its content and presentation.
 - **Create a space with AI exists** — `/create-space`, Start with AI, the real task “Set up this space”, plan first ([create-a-space-with-an-assistant](../../knowledge/changes/archive/2027-01-02-create-a-space-with-an-assistant/proposal.md)). C3 changes the form and the hand-over; the task and plan flow stay.
 - **Vault, Models, Profiles and the router exist** ([secrets-models-and-profiles](secrets-models-and-profiles.md); main specs `vault`, `model-router`, `agent-profiles`, `command-line`). C5 removes one layer.

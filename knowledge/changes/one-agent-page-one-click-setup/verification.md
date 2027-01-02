@@ -28,3 +28,27 @@ Stage 2, as integrated (all runs in the `factkeep-0.5` worktree):
 - A Docker/boxed run and Windows/Linux; only macOS was tried.
 - The journey walk (`walk/journey.rs` + `walk.js::journey`) still describes the old first-day form/admin text; it is updated with the journey refresh after C3 and C2 (open in `open-without-setup` task 7.1).
 - `docs/film` scripts and `docs/plans/onboarding-ux` screenshots are refreshed separately; the new `docs/film/tour.mjs` captured the six tour pictures (real captures of the final stage 2+3 screens, invented Fernhill data).
+
+## Final gate (lead)
+
+On 2 January 2027 the lead ran the full gate on the integrated tree (`cargo xtask verify` with `CARGO_INCREMENTAL=0` and no debug info in the test profile):
+
+```text
+== format
+== lint
+== checks
+== app types
+== app types of the views
+== app tests
+== app
+== tests
+== desktop format
+== desktop lint
+== desktop tests
+== specs
+Totals: 98 passed, 0 failed (98 items)
+not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+verify passed
+```
+
+The server test binary: 1019 passed, 0 failed, 221 ignored. Web: 230 files, 1390 tests passed. Desktop unit tests: 35 passed, 21 ignored. The two prerequisite changes `add-a-three-minute-tour` and `create-a-space-with-an-assistant` were archived after this gate (their post-archive checks found only plan links to the moved folders, which were fixed); this change's delta is re-validated against the new main specs before its own archive.

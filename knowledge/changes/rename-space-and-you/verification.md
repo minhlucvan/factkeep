@@ -99,3 +99,27 @@ Facts are never rewritten, so a task whose `for` (or asker) names the old name k
 - `docs/settings.md:60` — add: “**An old page, comment or task still shows your old name.** Facts keep the name that was on them when they were written, and a task that names the old name leaves My tasks until it is given again. Your new name is on Members, your logins and the agents you look after.”
 - `README.md:36` — in the **A simpler first day in the browser.** bullet, after “signs this browser in as **You** in **My space** and opens **Home**” add: “both names can be changed later in **Settings** (**Space → Name**; **Your account → Name**)”.
 - `CHANGELOG.md:11` — in the **A simpler first day in the browser.** bullet, add: “**You** and **My space** can be changed in **Settings → Space → Name** and **Settings → You → Your account → Name**; a rename keeps you signed in and history keeps the old author.”
+
+## Final gate (lead)
+
+On 2 January 2027 the lead ran the full gate on the integrated tree (`cargo xtask verify` with `CARGO_INCREMENTAL=0` and no debug info in the test profile):
+
+```text
+== format
+== lint
+== checks
+== app types
+== app types of the views
+== app tests
+== app
+== tests
+== desktop format
+== desktop lint
+== desktop tests
+== specs
+Totals: 98 passed, 0 failed (98 items)
+not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+verify passed
+```
+
+The server test binary: 1019 passed, 0 failed, 221 ignored. Web: 230 files, 1390 tests passed. Desktop unit tests: 35 passed, 21 ignored. The two prerequisite changes `add-a-three-minute-tour` and `create-a-space-with-an-assistant` were archived after this gate (their post-archive checks found only plan links to the moved folders, which were fixed); this change's delta is re-validated against the new main specs before its own archive.

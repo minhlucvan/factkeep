@@ -4,27 +4,27 @@ Filled in as the work lands; see verification.md for red/green evidence and what
 
 ## 1. Change and contract
 
-- [ ] 1.1 Change artifacts and the contract between server, desktop and web (this design).
+- [x] 1.1 Change artifacts and the contract between server, desktop and web (this design).
 
 ## 2. Server and prompt (WS-A)
 
-- [ ] 2.1 A read says which agents will run built-in before their yes (admin included), and whether a desktop is there to start one; start/prompt actions queue fixed requests; the prompt builder names space, agent, join and waiting work with no secret; desktop next/done.
+- [x] 2.1 A read says which agents will run built-in before their yes (admin included), and whether a desktop is there to start one; start/prompt actions queue fixed requests; the prompt builder names space, agent, join and waiting work with no secret; desktop next/done.
 
 ## 3. Runner, CLI and desktop (WS-B)
 
-- [ ] 3.1 Non-interactive runner setup for the click (no TTY, key from Vault/model, default 5M limit, privacy/download are the click, walls, LaunchAgent); the advanced command keeps its questions.
-- [ ] 3.2 Desktop watcher: carries out runner-start and open requests with the bundled CLI and fixed programs; no page can call a shell command.
+- [x] 3.1 Non-interactive runner setup for the click (no TTY, key from Vault/model, default 5M limit, privacy/download are the click, walls, LaunchAgent); the advanced command keeps its questions.
+- [x] 3.2 Desktop watcher: carries out runner-start and open requests with the bundled CLI and fixed programs; no page can call a shell command.
 
 ## 4. Web (WS-C)
 
-- [ ] 4.1 One agent page for every agent, admin included: With, Model, one primary action, handbook and click-yes on the page, same tabs.
-- [ ] 4.2 One-click states: key dialog when needed, Starting…, Works by itself, Needs a DeepSeek key, cannot run here offers Claude; Claude prompt dialog with Copy prompt.
-- [ ] 4.3 Small add-agent form (Name, what it takes care of, With; presets one-click; admin not added again); first-steps points at admin’s page; the three-step setup page leaves the normal flow.
+- [x] 4.1 One agent page for every agent, admin included: With, Model, one primary action, handbook and click-yes on the page, same tabs.
+- [x] 4.2 One-click states: key dialog when needed, Starting…, Works by itself, Needs a DeepSeek key, cannot run here offers Claude; Claude prompt dialog with Copy prompt.
+- [x] 4.3 Small add-agent form (Name, what it takes care of, With; presets one-click; admin not added again); first-steps points at admin’s page; the three-step setup page leaves the normal flow.
 
 ## 5. Specs, walks, docs and gate (WS-D / lead)
 
-- [ ] 5.1 Update in place the owning open changes: built-in-agents, agents-as-pages, agent-page, marketplace, agent-onboarding, web-pages, agent-sessions, agent-wall, desktop-app; retire only with Reason and Migration where a promise is removed.
-- [ ] 5.2 Walks, films, README/CHANGELOG and docs; `cargo xtask app`, `cargo xtask check`, `cargo xtask verify`.
+- [x] 5.1 Update in place the owning open changes: built-in-agents, agents-as-pages, agent-page, marketplace, agent-onboarding, web-pages, agent-sessions, agent-wall, desktop-app; retire only with Reason and Migration where a promise is removed.
+- [x] 5.2 Walks, docs and the gate: the ignored browser walks and sample were updated (not run except the C3 and tour walks), README/CHANGELOG/docs and the decisions were updated by the lead, `cargo xtask app`, `cargo xtask check` and the full `cargo xtask verify` passed (`verify passed`; server 1019 passed, web 1390 passed, desktop 35 passed, openspec 98 passed).
 - [x] 5.3 Stage-2 ignored browser walks and sample updated for the one agent page and one-click setup (WS-D): `walk/{frame,agents,harness,market,news}.rs`, `walk/walk.js` (`agent`, `faces`, the agent row and new-space steps of `spaces` after c3-create-space landed `/home?create-space`), `web/sample/main.tsx`. Walk tests compile; browser runs and the journey walk are not done here (see below).
 
 ## Walk verification (WS-D, c4c6-walks)
@@ -56,3 +56,4 @@ Filled in as the work lands; see verification.md for red/green evidence and what
 - The exact new-page strings and selectors in the walks come from reading `web/app/agents/*`, `web/app/space/first-steps.tsx` and `/tmp/fk-stage2-contract.md`; no browser run has confirmed them. In particular the `READ` contrast/overflow checks now stand on the new `/agents/admin` page (and still in `each_word_can_be_read`, the harness test and `each_word_about_an_agent_can_be_read`), and the Start labels that need a desktop app rely on `GET /v1/desktop/next` presence lasting the page load (10s TTL).
 - `walk/parts.rs` needed no change (only the sample's admin sentence changed).
 - The two C3 New-space walks were updated from c3-create-space's final words/selectors (they had been left for C3 until it landed); they are unrun like the rest, and assume the new space lists 2 members (Ana + admin) and that `Open The garden` uses the server's new-space session cookie. The journey walk (`walk.js` `journey`) was not rewritten here (lead/c3 own it), so its admin setup lines (e.g. `Let it work in a window of my own`) are still pre-stage-2.
+- [ ] 5.3 Refresh the films (`docs/film/story.mjs`, `guide.mjs`) and the review screenshots (`docs/plans/onboarding-ux*`) after the final screens; the tour pictures were captured with the new `docs/film/tour.mjs`.

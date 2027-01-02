@@ -108,6 +108,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/desktop-update/spec|desktop-update]]: 24 scenarios
 - [[specs/edge-stores/spec|edge-stores]]: 16 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
+- [[specs/first-day/spec|first-day]]: 13 scenarios
 - [[specs/mcp-over-http/spec|mcp-over-http]]: 14 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 51 scenarios
 - [[specs/model-router/spec|model-router]]: 17 scenarios
@@ -166,7 +167,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
 - [[changes/one-agent-page-one-click-setup/proposal|one-agent-page-one-click-setup]]
 - [[changes/open-in-a-window/proposal|open-in-a-window]]
-- [[changes/open-without-setup/proposal|open-without-setup]]
 - [[changes/plan-before-the-work/proposal|plan-before-the-work]]
 - [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
 - [[changes/read-and-change-office-files/proposal|read-and-change-office-files]]

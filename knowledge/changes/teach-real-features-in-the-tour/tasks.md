@@ -26,7 +26,7 @@
 
 ## 5. Docs, guards and verification
 
-- [ ] 5.1 After `knowledge/specs/tour/spec.md` exists (lead archives `add-a-three-minute-tour`), check the delta's MODIFIED and REMOVED requirement names against the archived spec, update them if the archive differs, and validate: `pnpm exec openspec validate teach-real-features-in-the-tour --strict --no-interactive`
+- [x] 5.1 After the lead archived `add-a-three-minute-tour` (`knowledge/specs/tour/spec.md` exists), the MODIFIED and REMOVED requirement names were checked against the archived spec and `pnpm exec openspec validate teach-real-features-in-the-tour --strict` → valid; the delta is ready for its archive.
 - [x] 5.2 Run the targeted checks and record the outputs in `verification.md`: `pnpm --dir web exec vitest run app/tour app/page app/welcome`, `pnpm --dir web exec vitest run`, `pnpm --dir web run types`, `cargo test -p factkeep --test server -- app::`, `cargo test -p factkeep-review`, `cargo test -p xtask app::`, and `cargo xtask check`.
 - [x] 5.3 Walk the built tour: `/tour` six steps with pictures, Try it of each step, Skip/Back/Next, the ending, a read-only view if possible, and `/pages/start-here?panel=history`. Record what was seen in `verification.md`. (Walked as manager and read-only: all six steps, pictures loaded 1200x750, every Try it, Skip/Back/Next, ending; recorded under Green.)
 - [x] 5.4 Ask the lead for the final `cargo xtask verify` (the owner of that run); paste what it printed in `verification.md` under Green and Not run. Do not commit, push, tag or release.
