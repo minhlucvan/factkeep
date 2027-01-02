@@ -24,6 +24,8 @@ pub(crate) struct Inner {
     pub(crate) folder: PathBuf,
     /// The next question for a history breaks.
     pub(crate) no_history: AtomicBool,
+    /// Every question for a history breaks until this is put back: for a test that must not depend on speed.
+    pub(crate) away: AtomicBool,
     /// What someone else does right before the next question for a history.
     meanwhile: std::sync::Mutex<Option<Meanwhile>>,
     /// The next question for what changed breaks, and not by an error.
@@ -82,6 +84,7 @@ impl Shelf {
             store: SqliteStore::open(&folder.join(FACTS), clock).unwrap(),
             folder,
             no_history: AtomicBool::new(false),
+            away: AtomicBool::new(false),
             meanwhile: std::sync::Mutex::default(),
             panics: AtomicBool::new(false),
             torn: std::sync::Mutex::default(),
@@ -167,7 +170,7 @@ impl Store for Shelf {
     }
 
     async fn history(&self, keys: &[Key], at: At) -> Result<Vec<Vec<Record>>, StoreError> {
-        if self.no_history.swap(false, Ordering::SeqCst) {
+        if self.away.load(Ordering::SeqCst) || self.no_history.swap(false, Ordering::SeqCst) {
             return Err(StoreError::Backend("the disk is away".into()));
         }
         let meanwhile = self.meanwhile.lock().unwrap().take();

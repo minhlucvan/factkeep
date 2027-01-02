@@ -125,14 +125,16 @@ fn an_error_is_told_and_tried_again() {
     let (follower, said) = follow(&shelf);
     follower.wait(CommitId(0), NEVER).unwrap();
     let decision = factkeep_contract::Review::decision_key(&key("teas/ash"));
+    // The disk is away before the commits it would read exist, so no fast follower can read them first.
+    shelf.away.store(true, Ordering::SeqCst);
     shelf.save("teas/ash", page("Ash", "leaf"));
     shelf.save(decision.as_str(), page("No decision", "x"));
     for _ in 0..3 {
-        shelf.no_history.store(true, Ordering::SeqCst);
         let behind = follower.wait(CommitId(2), NEVER).err().unwrap();
         assert!(behind.why.as_deref().is_some_and(|why| why.contains("the disk is away")), "{behind:?}");
     }
     // Now it is over, and the trouble of before refuses nobody.
+    shelf.away.store(false, Ordering::SeqCst);
     assert_eq!(upto(&follower, CommitId(2)), Ok(CommitId(2)));
     let said = said.all();
     assert!(said.len() == 1 && said[0].contains("the disk is away"), "once is enough: {said:?}");
