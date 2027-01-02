@@ -32,6 +32,13 @@
 - [Content & SEO](gtm/03-content-seo.md) - content pillars, bài viết, comparison pages, keyword clusters, lịch biên tập.
 - [Sales playbook](gtm/04-sales-playbook.md) - team ICP, discovery, demo, pilot 3-5 seat, objections, pricing, case study, CRM/metrics.
 
+## Logo & nhận diện (mới)
+
+- **[Nghiên cứu thiết kế logo](brand/logo-research.md)** - nguyên tắc logo, đối thủ (Paperclip/Notion/AFFiNE/Alook/AppFlowy), bản đồ mô-típ, tiêu chí chọn, pháp lý và test.
+- **[10 logo concepts + ý nghĩa](brand/logo-concepts.md)** - The Margin, Cove Monogram, The Kept Word, Kept Line, Bookmark Cove, Cove Mouth, Two Banks, Ledger Seal, Quoted K, Keep Key; điểm, rủi ro, shortlist.
+- **[Contact sheet](brand/logo-concepts/kepcove-logo-concepts.png)** và [thư mục SVG/PNG](brand/logo-concepts/) - 10 file concept, generator `_generate.py`, README.
+- Brand book đã cập nhật liên kết ở [mục 8.4](brand/brand-book.md); The Margin hiện là concept 01, chưa concept nào được chốt.
+
 ## Bằng chứng gốc cho Phương án B
 
 - [Bản tổng hợp nghiên cứu định vị thay thế](research/alternative-positioning.md)

@@ -46,7 +46,7 @@
 | Tên Kepcove, descriptor, tagline, CTA, brand line, campaign hook | `[proposal]` từ brand strategy; owner chưa duyệt chính thức; naming chưa được legal clearance | Không dùng công khai cho đến khi owner + legal duyệt |
 | Kiến trúc A' (Kepcove only, rút Factkeep khỏi công khai) | `[proposal]`; rollout plan đề xuất | Nội bộ; 0.5 chuẩn bị, 0.6 chuyển công khai |
 | Palette paper/ink/cove/moss/clay/mist | Có trên concept board 01/01/2027 | Dùng cho draft nội bộ và design brief; xem 8.2 về token mở rộng |
-| Dấu hiệu The Margin, wordmark serif, icon chữ K + chấm | Định hướng trên concept board, **chưa final** | Chỉ tham khảo/trình bày concept; không in, không phát hành như logo chính thức |
+| Dấu hiệu The Margin, wordmark serif, icon chữ K + chấm | Định hướng trên concept board, **chưa final**; đang có [10 logo concepts](logo-concepts.md) để chọn (The Margin là concept 01) | Chỉ tham khảo/trình bày concept; không in, không phát hành như logo chính thức |
 | Font chữ | Concept board dùng Georgia/Helvetica làm placeholder; chưa chọn font cuối | Chưa dùng làm font thương hiệu chính thức |
 | Ảnh, phim, website, brand kit | Chưa có | Chưa có |
 | Claim theo version | v0.4.0 và `release/0.5` (0.5.0) đã ship; 0.5.0 có Home/onboarding/vault/router/self-update; **i18n chưa có**; 0.6-0.9 dự kiến | Chỉ claim những gì release notes và tag xác nhận; xem [localization-plan](../strategy/localization-plan.md) cho EN+VI |
@@ -809,6 +809,8 @@ Không khẳng định app v0.4 đang dùng đúng bộ token này; app có CSS 
 #### 8.4.1 Ý tưởng
 
 **The Margin** là một ghi chú bên lề và nguồn của nó: một đường dọc mảnh, một chấm nguồn phía trên. Trong icon, đường lề và hai nhánh tạo thành chữ K. Nó nói được cả ba thứ cùng lúc: ghi chép, nguồn, sự cẩn thận. Đây là dấu hiệu cốt lõi của Kepcove; không thay bằng não, robot, mạng nhện, tia sáng, sóng, lá cây hay hải đăng.
+
+**Bộ 10 concept để chọn (02/01/2027):** xem [logo-concepts.md](logo-concepts.md) và [contact sheet](logo-concepts/kepcove-logo-concepts.png). Trong bộ đó, **The Margin là concept 01**; 02-10 là các hướng khác (Cove Monogram, Kept Line, Quoted K, Cove Mouth, Two Banks, Bookmark Cove, Ledger Seal, The Kept Word, Keep Key) để test. Chưa concept nào được chốt; nghiên cứu và tiêu chí ở [logo-research.md](logo-research.md). Nếu owner chọn hướng khác The Margin, cập nhật mục 8.4 này và brand rollout trước khi dùng công khai.
 
 #### 8.4.2 Tham chiếu dựng từ concept board (không phải thông số production cuối)
 
