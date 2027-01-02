@@ -17,7 +17,7 @@ Replace `<name>` with a short verb phrase, such as `add-vault-store`.
 | 5. Write the contract and the tests, then see them fail | `cargo test -p <crate>` | `verification.md`, `## Red` |
 | 6. Implement | `cargo test -p <crate>` | `verification.md`, `## Green` |
 | 7. Run everything | `cargo xtask verify` | `verification.md`, `## Not run` |
-| 8. Make the promise permanent. This refuses if step 7 fails | `cargo xtask archive <name>` | `knowledge/specs/`, `knowledge/00 Index.md` |
+| 8. Make the promise permanent. This refuses if step 7 fails. `--fast` skips the two extra full gates and runs `cargo xtask check` instead — use it only after `cargo xtask verify` already passed on this tree | `cargo xtask archive <name> [--fast]` | `knowledge/specs/`, `knowledge/00 Index.md` |
 
 ## Rules
 

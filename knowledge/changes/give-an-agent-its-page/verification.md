@@ -128,7 +128,7 @@ Not run for this step: `cargo xtask verify` as a whole, the walks in a browser, 
 
 ## Stage 2 — one click (C4 + C6), the read of the one page
 
-Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md). WS-A added `builtin`, `desktop` and `start` to `GET /v1/agent/setup` and kept every existing field.
+Through [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md). WS-A added `builtin`, `desktop` and `start` to `GET /v1/agent/setup` and kept every existing field.
 
 ### Red
 

@@ -90,7 +90,7 @@ Without the faults, `cargo test --locked -p factkeep-app -p factkeep-server -p f
 
 ## Stage 2 — one click (C4 + C6), server side
 
-Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md). WS-A is the server: the setup read, the one-click actions, the prompt of a window agent, and the fixed requests for the desktop app of this server. The runner, the desktop watcher and the page are in their own changes.
+Through [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md). WS-A is the server: the setup read, the one-click actions, the prompt of a window agent, and the fixed requests for the desktop app of this server. The runner, the desktop watcher and the page are in their own changes.
 
 ### Red
 

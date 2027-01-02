@@ -19,33 +19,75 @@ A new space's Home SHALL show a **Get started** section with a **Take the 3-minu
 - **WHEN** Home is opened
 - **THEN** its pages are listed before a quiet tour link, and no Get started section stands there
 
-### Requirement: The tour has five steps and ends at Home or a first page
-The tour at `/tour` SHALL show five steps in order: Welcome to Factkeep, Write anything, Every page keeps its story, Helpers ask first, Make it yours. It SHALL show “Step n of 5”, about 3 minutes, Back, Next before the last step, and Skip tour to Home. The last step SHALL offer Back to Home and, to someone who may write, Write your first page.
+### Requirement: The tour asks for nothing
+The tour SHALL be a read-only guide over the app. It MUST NOT ask for an account, sign-in, key, folder or assistant. Opening any step MUST NOT ask the space for data, send an action or a request, or add a page; the step's own picture is the only file it loads. Someone who may only read SHALL be able to take every step and MUST see no write or create action: no Write a page, Bring in notes, Hand work or Create a space, and no Write your first page at the end.
 
-#### Scenario: The tour starts at Welcome to Factkeep
+#### Scenario: The tour asks for no setup
+- **GIVEN** the tour
+- **WHEN** any of its six steps is drawn
+- **THEN** no sign-in form, key, account prompt, assistant setup or marketplace link appears, and there is no form to send
+
+#### Scenario: The tour adds no page and sends no request
+- **GIVEN** the tour and a space whose answers and actions would record any use
+- **WHEN** every one of its six steps is drawn
+- **THEN** the space is asked no question and sent no action, no page is added, and no request is made
+
+#### Scenario: Someone who may only read can take the tour
+- **GIVEN** a person who may only read
+- **WHEN** each of the six steps is drawn
+- **THEN** every step is there with its picture and text, the write and create Try its stand nowhere, Write your first page is not offered, and Search, History, Today, Settings and Back to Home are offered where each belongs
+
+### Requirement: The tour is six steps with a picture, a text and a Try it
+The tour at `/tour` SHALL show six value-first steps in order: Write a page, Find anything, Look back, Bring in notes, Ask a helper, Make it yours. Each SHALL show a real picture of the app, two to four sentences on what the person can do and why, and a **Try it** action. It SHALL show “Step n of 6 · about 3 minutes”, a clickable step index, Skip tour to Home, Back, and Next before the last step; no EXAMPLE box or principle-only step.
+
+#### Scenario: The tour starts at Write a page
 - **GIVEN** the tour
 - **WHEN** it is opened
-- **THEN** it says “Step 1 of 5” and “about 3 minutes”, starts with “Welcome to Factkeep”, links “Skip tour” to Home, has a disabled Back and offers Next
+- **THEN** it says “Step 1 of 6” and “about 3 minutes”, starts with Write a page, links Skip tour to Home, has a disabled Back and offers Next
 
-#### Scenario: The tour has five steps in order
+#### Scenario: The tour has six steps in order
 - **GIVEN** the tour
-- **WHEN** each of its five steps is drawn
-- **THEN** it says “Step 1 of 5” through “Step 5 of 5” and its headings are Welcome to Factkeep, Write anything, Every page keeps its story, Helpers ask first and Make it yours, in that order
+- **WHEN** each of its six steps is drawn
+- **THEN** it says “Step 1 of 6” through “Step 6 of 6” and its headings are Write a page, Find anything, Look back, Bring in notes, Ask a helper and Make it yours, in that order
+
+#### Scenario: Every step has a picture, a text and a Try it action
+- **GIVEN** a person who may write and manage the space
+- **WHEN** each of the six steps is drawn
+- **THEN** the step has a picture from `/built/tour-<n>-<name>.webp` with alt text, two to four sentences of text and one Try it action
+
+### Requirement: Every Try it opens the real feature
+A **Try it** SHALL open the real thing it names, as a link to the real address or the same action as the app's own control: Write a page via `useNewPage`; Find anything: Search; Look back: `/pages/start-here?panel=history`; Bring in notes: `/bring-in`; Ask a helper: Hand work and Today; Make it yours: `/home?create-space` and Settings. Opening a step MUST NOT perform its action. Someone who may only read SHALL see only Search, History, Today and Settings.
+
+#### Scenario: Each Try it opens the real action
+- **GIVEN** the tour and a person who may manage the space
+- **WHEN** a step is drawn
+- **THEN** its Try it is the same writing, finding, hand-over or settings action or the real link for that feature
+
+### Requirement: A page address can open its History
+A page address with `panel=history` SHALL open the panel beside the page on History when the page is shown. The rest of the address SHALL stay for the page, and an unknown panel name SHALL open nothing.
+
+#### Scenario: A link opens a page's History
+- **GIVEN** a page address with `panel=history`
+- **WHEN** the page is opened
+- **THEN** the panel stands open on History, the rest of the address is kept for the page, and an unknown panel name opens nothing
+
+### Requirement: The tour ends at Home or a first page
+On the last step the tour SHALL offer Back to Home and, to someone who may write, Write your first page; someone who may only read SHALL see Back to Home and no write action. There SHALL be no Next button on the last step and no stored “done” state.
 
 #### Scenario: The tour ends at Home or a first page
 - **GIVEN** the last step of the tour and a person who may write
 - **WHEN** the step is drawn
 - **THEN** Back to Home links to `/home`, Write your first page is offered, and no Next button stands there
 
-### Requirement: The tour asks for nothing
-The tour SHALL be a read-only guide over the app. It MUST NOT ask for an account, sign-in, key, folder or assistant. Someone who may only read SHALL be able to take the whole tour and MUST see no write action at the end.
+### Requirement: The tour's pictures are real captures served beside it
+The six pictures SHALL be real captures of the app, kept flat at `web/app/tour/pictures/tour-<n>-<name>.webp`: each a 1200×750 WebP of at most 80 KB, at most 400 KB together. The app SHALL serve each at `/built/<name>` as `image/webp` under the app's own CSP to a signed-in session only. The pictures MUST NOT enter the Vite manifest or the first load.
 
-#### Scenario: The tour asks for no setup
-- **GIVEN** the tour
-- **WHEN** any of its five steps is drawn
-- **THEN** no sign-in form, key, account prompt, assistant setup or marketplace link appears, and there is no form to send
+#### Scenario: The tour's pictures are real captures kept beside it
+- **GIVEN** the six source files beside the tour
+- **WHEN** the app is built and the pictures are read and requested
+- **THEN** each file exists as a 1200×750 WebP within the size budget, each is in the app and answers a signed-in request with `image/webp`, and a signed-out request is refused
 
-#### Scenario: Someone who may only read can take the tour
-- **GIVEN** a person who may only read
-- **WHEN** the last step is drawn
-- **THEN** Back to Home links to `/home` and no Write your first page action stands there
+#### Scenario: The pictures stay out of the first load
+- **GIVEN** the app's first-load page
+- **WHEN** it is requested by a signed-in person
+- **THEN** it names no `.webp` picture and none of the six tour pictures

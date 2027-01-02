@@ -38,7 +38,7 @@
 
 ## 5. Stage 2 — one click (C4 + C6)
 
-Stage 2 of [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md): the runner, the bundled CLI and
+Stage 2 of [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md): the runner, the bundled CLI and
 the desktop watcher. The server and the page are in their own changes; this part prepares the runner with no terminal
 and carries out the fixed requests of the desktop app.
 

@@ -55,7 +55,7 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 
 ## 7. Stage 2 — one click (C4 + C6), sessions and the wall
 
-Stage 2 of [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md), the part about a start request and the prompt.
+Stage 2 of [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md), the part about a start request and the prompt.
 
 - [x] 7.1 `agent-sessions`: a start request is not a run — a start request claims no task, makes no login and no session reports work until the runner itself asks. File: `crates/cli/tests/server/one_click.rs`. `cargo test -p factkeep --test server one_click::`
 - [x] 7.2 `agent-wall`: the prompt holds no key — with a DeepSeek key saved in Vault, the prompt, the fixed requests and the server log hold no FactKeep key, no provider key and no secret-looking token. Same test file

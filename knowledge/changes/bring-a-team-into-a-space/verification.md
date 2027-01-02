@@ -1724,7 +1724,7 @@ $ cargo test -p factkeep --test server (after the test takes that table out too)
 
 ## Stage 2 — one click (C4 + C6), the click and the prompt
 
-Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md).
+Through [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md).
 
 ### Red and Green
 

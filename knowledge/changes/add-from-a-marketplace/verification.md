@@ -21,7 +21,7 @@ With the program of 0.3.0 and the pages of this branch in front of it, in a thro
 
 ## Stage 2 — one click (C4 + C6), presets and admin
 
-Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md).
+Through [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md).
 
 ### Red and Green
 

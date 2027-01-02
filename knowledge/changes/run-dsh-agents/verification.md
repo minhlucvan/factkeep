@@ -457,7 +457,7 @@ The programs on the computer were the same before and after, so none was left. T
 
 ## Stage 2 — one click (C4 + C6), sessions and the wall
 
-Through [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md).
+Through [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md).
 
 ### Red and Green
 

@@ -59,7 +59,7 @@ The owner approved the design and asked for it by the next release on 26 Decembe
 
 ## 6. Stage 2 — one click (C4 + C6), the click and the prompt
 
-Stage 2 of [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md). The click is the yes and the prompt carries the work; the advanced paste text and `/start` stay.
+Stage 2 of [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md). The click is the yes and the prompt carries the work; the advanced paste text and `/start` stay.
 
 - [x] 6.1 The prompt of a window agent: space title and address, `agents/<name>`, `factkeep login <address> --as agents/<name>` with what to do if a code is shown, its handbook first, and the waiting work — the words of "Set up this space" cut to 1200 characters and its files' titles and names, the other tasks' titles. No key, no provider key, no person's name, no secret-looking token. File: `crates/server/src/start.rs`. `cargo test -p factkeep --test server one_click::`
 - [x] 6.2 The click is the yes (the version that was read; refused when stale), and `POST /v1/do/agent.prompt` records one fixed `open` request for Claude Code, Claude Cowork or Codex when a desktop app is there; `another` keeps the prompt to copy; a built-in agent has no prompt. Files: `crates/server/src/{offered.rs,desktop.rs,api/actions/offers.rs,api/actions/desktop.rs,api/table.rs}`. Same tests

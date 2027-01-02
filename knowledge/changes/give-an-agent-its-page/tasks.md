@@ -28,7 +28,7 @@ The order follows the numbers. 1.1 and 1.2 each stand alone and can land first.
 
 ## 5. Stage 2 — one click (C4 + C6), the read of the one page
 
-Stage 2 of [one-agent-page-one-click-setup](../one-agent-page-one-click-setup/proposal.md). This part is the server read that the one page of every agent uses.
+Stage 2 of [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md). This part is the server read that the one page of every agent uses.
 
 - [x] 5.1 `AgentSetup` gains `builtin`, `desktop` and `start`; the existing fields stay. Admin reads as Built-in while its `agent.toml` is the seed's; a window agent reads as not Built-in; `desktop` is a desktop app of this space seen within ten seconds; `start` is queued, preparing, failed with the plain sentence, or none. Files: `crates/server/src/{offered.rs,desktop.rs,api/table.rs}`. `cargo test -p factkeep --test server one_click::`; `cargo test -p factkeep-server desktop::`
 - [x] 5.2 Scenarios "A read says how an agent begins" in `specs/agent-page/spec.md`, and `pnpm exec openspec validate give-an-agent-its-page --strict`

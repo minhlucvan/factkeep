@@ -122,7 +122,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/store/spec|store]]: 41 scenarios
 - [[specs/team-app/spec|team-app]]: 54 scenarios
 - [[specs/team-commands/spec|team-commands]]: 33 scenarios
-- [[specs/tour/spec|tour]]: 7 scenarios
+- [[specs/tour/spec|tour]]: 13 scenarios
 - [[specs/vault/spec|vault]]: 14 scenarios
 - [[specs/vault-store/spec|vault-store]]: 47 scenarios
 
@@ -164,7 +164,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/measure-every-step/proposal|measure-every-step]]
 - [[changes/move-and-trash-a-place/proposal|move-and-trash-a-place]]
 - [[changes/offer-built-in-agents/proposal|offer-built-in-agents]]
-- [[changes/one-agent-page-one-click-setup/proposal|one-agent-page-one-click-setup]]
 - [[changes/open-in-a-window/proposal|open-in-a-window]]
 - [[changes/plan-before-the-work/proposal|plan-before-the-work]]
 - [[changes/put-parts-in-a-page/proposal|put-parts-in-a-page]]
@@ -184,7 +183,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/take-own-covers/proposal|take-own-covers]]
 - [[changes/talk-in-one-thread/proposal|talk-in-one-thread]]
 - [[changes/talk-to-agents-anywhere/proposal|talk-to-agents-anywhere]]
-- [[changes/teach-real-features-in-the-tour/proposal|teach-real-features-in-the-tour]]
 - [[changes/tell-who-wrote-a-value/proposal|tell-who-wrote-a-value]]
 - [[changes/trash-needs-a-yes/proposal|trash-needs-a-yes]]
 - [[changes/try-something-better/proposal|try-something-better]]
