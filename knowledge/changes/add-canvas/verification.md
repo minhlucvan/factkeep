@@ -803,10 +803,62 @@ rebuilt the app; `cargo xtask check` passed its 18 checks; `openspec validate ad
 later chunk at 156,503 bytes and 569 built files. The code is commit `4c7b621b` and the refreshed
 built app is `dc61f107`; the next CI run on the pull request tests this head.
 
+### A canvas is a page variant (2 January 2027)
+
+The owner said the Sketch page did not need a title, that the canvas should be designed more like a normal
+page, that it can have views, and that prose, Accept, Pages, Tasks and Give work were not needed: “canvas là
+1 phần của page hoặc 1 page variant là đc, design cho page không design cho mỗi canvas.” The canvas page had
+a second Title field, a five-tab canvas app (Comments, Activity, Proposals, Pages, Give work), a bottom
+approval with Yes and No, and a page made from a canvas carried a handoff panel with prose, approval and
+Create tasks.
+
+The app now treats a canvas as a page variant:
+
+- **One title.** The page heading is the only title; the `.canvas-title` input is gone. The heading, version
+  line, page tools (Star, Versions) and “How it is stored” stay from the page shell.
+- **Comments on the page.** `ThreadsPanel` is the page’s comment section (`.canvas-comments`) below the
+  board; the anchored thread, reply and resolve stay. The generic artifact comment list is hidden for a
+  canvas so one comment is not shown twice.
+- **No canvas app.** The `.canvas-tabs` bar and the Proposals (Accept/Reject), Pages, Give work and Activity
+  panels are gone from the canvas page; `CanvasFromPanel` is no longer rendered on ordinary pages, so the
+  plan prose, approval and Create tasks handoff no longer appear. A canvas gets no bottom Yes/No (`Decide`
+  skips it for `kind === "canvas"`), and no Activity inspector. The board’s floating tool pill, zoom,
+  selection and outline, Present and Save stay.
+- **Versions and views.** Version 2 and the page’s Versions control are kept. A normal view, `Sketches`,
+  reading the pages below `canvases` lists the canvas page as a row (captured).
+- **Backend and guards.** The canvas proposal and handoff server actions, agent tools, specs and their tests
+  stay in the tree; the app no longer exposes those panels on the canvas page. Whether the service features
+  themselves are removed is an open owner scope decision, recorded under “Still open”.
+
+Verified on the Linux remote at `fbf65594`:
+
+- `web/node_modules/.bin/vitest run --root web canvas`: 4 files, 36 tests passed (one new guard in
+  `web/app/canvas/access.test.tsx`: no title input, no tabs, no Proposals/Pages/GiveWork/Activity, comments on
+  the page).
+- `web/node_modules/.bin/tsc --noEmit --project web`: exit 0.
+- `cargo xtask app --check`: 226 test files, 1,390 tests passed; first load 199,647 bytes (353 spare), the
+  largest later chunk 156,502 bytes; `page/one` 114,219 bytes; `Today` 90,432 bytes; 569 built files.
+- `cargo xtask check`: exit 0. `openspec validate add-canvas --strict`: valid.
+- Real-app DOM test (`/tmp/canvas-page-dom-test.mjs` on the rebuilt binary): 10 checks passed — the heading
+  is the page title, no title field, no tab bar, no proposal/pages/give-work/activity panel, no
+  accept/reject/yes, comments on the page, the Versions control, tools inside the board, and a view lists
+  the canvas page as a row; no page errors.
+- Real screenshots and demo rebuilt: 6 captures (New page, canvas page, comments, Version 2, Versions,
+  view); 5-step `docs/demo/canvas-flow-real.html` (339 KB, self-contained) and 6-frame
+  `docs/demo/canvas-flow-real.webp` (202 KB, about 20 s). The HTML passed its interaction test (5 steps,
+  images loaded, lightbox, Next, Play/Pause). `docs/demo` stays untracked.
+- The user documents were updated to the page variant: `docs/pages.md`, `docs/comments.md`, `docs/views.md`,
+  `docs/tasks.md`, `docs/limits.md`, `docs/for-agents.md`.
+
+The code changes are `4817b390` (title, comments, no panels), `d553311c` (last tab style), `515352c1` (no
+Yes/No, no handoff panel) and `fbf65594` (no Activity inspector). The refreshed built app and the documents
+follow them. CI on the new head had not finished when this was written.
+
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.
 - **2.1–2.6 stay open.** The red runs that were kept are the ones recorded above (contract validation, proposal shape, manual pages, handoff linked facts); there is no recorded red run for every scenario of each capability, and this round did not invent them.
-- **7.4 stays open.** `cargo xtask verify` has not passed in a run recorded here: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4, now into `release/0.6`; its CI runs the full `cargo xtask verify` on the merged tree. The first ubuntu runs stopped at the two base lint errors, the manual topic line and the missing person rule for `canvas_page_approve`; on commit `5c039479` the ubuntu `verify` passed. On `923dd996` all four CI jobs passed (the macOS job after a queue cancellation and rerun; the Windows job after retries for three different load-sensitive server tests), as recorded above. The toolbar change (`4c7b621b`, built `dc61f107`) was checked with the app and canvas tests and had not yet run in CI when this was written.
+- **The scope of the canvas-only services is open.** The owner’s design direction removed the proposal decision, plan handoff, task creation, Give work and Activity panels from the canvas page. Their server actions, agent tools, specs and tests still pass and remain in the tree; removing them from the service, the specs and the agent documents is a larger scope decision for the owner.
+- **7.4 stays open.** `cargo xtask verify` has not passed in a run recorded here: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4, now into `release/0.6`; its CI runs the full `cargo xtask verify` on the merged tree. The first ubuntu runs stopped at the two base lint errors, the manual topic line and the missing person rule for `canvas_page_approve`; on commit `5c039479` the ubuntu `verify` passed. On `923dd996` all four CI jobs passed (the macOS job after a queue cancellation and rerun; the Windows job after retries for three different load-sensitive server tests), as recorded above. The toolbar change (`4c7b621b`, built `dc61f107`) was checked with the app and canvas tests and had not yet run in CI when this was written. The page-variant changes (`4817b390` through `fbf65594`, then the built app and these documents) passed the canvas tests, the app check, the real-app DOM test, the document tests and the repository checks; their CI run had not finished when this was written.
 - The built app files (`crates/review/built`, 569 files) are part of the commit; `web/node_modules` remains a local ignored symlink for `app --check`.
 - The workspace test step of `cargo xtask verify` stopped at the runner wall failures and did not complete; the canvas, server, documents and OpenAPI tests that this change owns passed separately.
