@@ -21,6 +21,11 @@ pub const SHOP_BASE_URL: &str = "shop.example";
 pub const TOOL_ONLY: &str = "invented-tool-only";
 
 /// The keys of what an agent was given, for a test to look for.
+/// Only the macOS tests of `set_up` read these fields.
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(dead_code, reason = "the one-click runner tests run on macOS only")
+)]
 pub struct Seeded {
     pub agent: String,
     pub route: String,
