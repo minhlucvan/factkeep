@@ -4,7 +4,7 @@ import { isItsPage, placeAddress, shownAt, skillAddress } from "./places.ts";
 
 const at = (query: string) => shownAt(new URLSearchParams(query));
 
-// Scenario: agents-as-pages: An address of before
+/// Scenario: agents-as-pages: An address of before
 test("an address of 0.3.0 leads to where that stands now", () => {
   expect(["space", "drafts", "skills", "knowledge", "starts", "rights"].map((one) => at(`at=${one}`))).toEqual(["overview", "tasks", "handbook", "learned", "settings", "settings"]);
   expect(at("at=skills&skill=count")).toBe("skill");

@@ -7,7 +7,7 @@ import { allowed, changedCheck, doesNow, forARule, fromWords, limitsIn, pagesOf 
 const has = (own: Partial<KindProperty>): KindProperty => ({ id: "p-1", name: "Plant", field: "plant", type: "words", ...own });
 const called = (key: string) => (key === "types/supplier" ? "Supplier" : undefined);
 
-// Scenario: web-kinds: What is allowed stands beside each property
+/// Scenario: web-kinds: What is allowed stands beside each property
 test("what is allowed stands there in plain words", () => {
   expect(allowed(has({ type: "choice", choices: [{ id: "c-1", word: "tomato" }, { id: "c-2", word: "bean" }, { id: "c-3", word: "gone", removed: true }], needed: true }), called)).toBe("tomato, bean · needed");
   expect(allowed(has({ type: "number", min: 0, max: 100 }), called)).toBe("0 to 100");
@@ -19,7 +19,7 @@ test("what is allowed stands there in plain words", () => {
   expect(allowed(has({ type: "date" }), called)).toBe("Day");
 });
 
-// Scenario: web-kinds: Limits in words
+/// Scenario: web-kinds: Limits in words
 test("limits are read as people write them", () => {
   expect(limitsIn("0 to 100")).toEqual({ min: 0, max: 100 });
   expect(limitsIn(" -2.5 – 7 ")).toEqual({ min: -2.5, max: 7 });
@@ -29,7 +29,7 @@ test("limits are read as people write them", () => {
   for (const wrong of ["many", "9 to 1", "1 to", "0 to 100 kg"]) expect(limitsIn(wrong), wrong).toBeUndefined();
 });
 
-// Scenario: web-kinds: A sentence that no program can do yet
+/// Scenario: web-kinds: A sentence that no program can do yet
 test("only a sentence that happens by itself has a switch", () => {
   const one = { id: "s-1", words: "Order again", on: true };
   expect(doesNow({ ...one, stands: "note" })).toEqual({ says: "A note. Nothing happens by itself.", hasSwitch: false });
@@ -40,7 +40,6 @@ test("only a sentence that happens by itself has a switch", () => {
   expect(doesNow({ ...one, stands: "counts", locked: true }).hasSwitch).toBe(false);
 });
 
-// Scenario: web-kinds: An agent is asked for a rule
 test("the question names the words of the sentence as they stand", () => {
   const asked = forARule("types/variety", { id: "s-1", words: "When Stock falls below 100 g, order again" });
   expect(asked).toContain("When Stock falls below 100 g, order again");

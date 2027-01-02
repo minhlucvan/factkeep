@@ -20,7 +20,7 @@ const drawn = (shown: Page) =>
   );
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ").replaceAll(" ,", ",").trim();
 
-// Scenario: web-pages: Each value says who wrote it
+/// Scenario: web-pages: Each value says who wrote it
 test("who wrote a value stands at the end of its line, and a press there opens its window", () => {
   const html = drawn(page([{ name: "stock", held: "310", by: { agent: "agents/stock" }, at: AT }]));
   expect(plain(html)).toMatch(/^Stock 310 stock, /);
@@ -48,7 +48,7 @@ test("a name that only repeats the title has no row, and has one as soon as it s
   expect(plain(drawn(page([{ name: "name", held: "Zhu Ye" }])))).toContain("Name Zhu Ye");
 });
 
-// Scenario: web-pages: A value that is a page leads there
+/// Scenario: web-pages: A value that is a page leads there
 test("a value that is a page is a link, also for who may change it, and a pen beside it changes it", () => {
   const list = [{ name: "farm", held: "[[Hill]]" }];
   const html = drawn(page(list));
@@ -64,7 +64,7 @@ const named = (more: Partial<OwnName> = {}) =>
     <OfName name="Stock" known={[]} forPrograms="stock" ways={undefined} place="Varieties" onRename={() => {}} onFrom={() => {}} onOff={() => {}} onCopy={() => {}} onTell={() => {}} {...more} />,
   );
 
-// Scenario: web-pages: The name of a property has what one can do with it
+/// Scenario: web-pages: The name of a property has what one can do with it
 test("the name of a property opens its new name, where it comes from, and the way to take it off", () => {
   const html = named();
   expect(html).toContain('aria-label="Name of the property"');

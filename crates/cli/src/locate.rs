@@ -198,6 +198,57 @@ pub fn client(
     Ok((client, agent))
 }
 
+/// A client for a door that only a person's own key or the login of their computer may open, never an agent's key.
+///
+/// The doors that resolve an agent's access or a launch are such doors. A key in `FACTKEEP_KEY` counts only for the store that it
+/// names, as everywhere else.
+pub fn vault_client(address: &str, typed: Option<&str>, instance: &str) -> Result<Client, Problem> {
+    let logins = Logins::read()?;
+    let is_it = |named: &str| named.trim_end_matches('/') == address;
+    let named = named_store(typed)?.is_some_and(|named| is_it(&named))
+        || logins.last.as_deref().is_some_and(is_it)
+        || logins.keys.contains_key(address);
+    let given = if named { variable("FACTKEEP_KEY")? } else { None };
+    let key = match given {
+        Some(key) => key,
+        None => logins
+            .keys
+            .get(address)
+            .or_else(|| logins.keys.get(address.trim_end_matches('/')))
+            .cloned()
+            .ok_or_else(|| {
+                Problem::new(
+                    "no_key",
+                    format!(
+                        "this computer has no login of a person for {address}: run `factkeep login {address}` first"
+                    ),
+                )
+            })?,
+    };
+    Client::new(address, &key, instance, None).map_err(Error::Address).map_err(Problem::from)
+}
+
+/// The login of this computer for a server, for the doors that resolve an agent's access. It is always the login of a person's
+/// computer, never the key of an agent.
+pub fn computer_client(address: &str, instance: &str) -> Result<Client, Problem> {
+    let logins = Logins::read()?;
+    let key = logins
+        .keys
+        .get(address)
+        .or_else(|| logins.keys.get(address.trim_end_matches('/')))
+        .cloned()
+        .ok_or_else(|| {
+            Problem::new(
+                "no_key",
+                format!(
+                    "this computer has no login for {address}: a person must log it in with `factkeep login {address}` or \
+                     `factkeep runner setup`"
+                ),
+            )
+        })?;
+    Client::new(address, &key, instance, None).map_err(Error::Address).map_err(Problem::from)
+}
+
 /// A client for this agent, with the key that it got by its own login on this computer. No other key counts here.
 pub fn client_of(agent: &Key, address: &str, instance: &str) -> Result<Option<Client>, Problem> {
     let place = Agents::at(address)?;

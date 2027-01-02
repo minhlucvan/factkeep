@@ -65,7 +65,7 @@ export function footOf({ isFolder, isMandate }: OnePlace, { role, page, now }: P
  * into itself. */
 export function targetsFor(key: string, first: readonly { key: string; name: string }[]): { key: string; name: string }[] {
   const at = key.includes("/") ? key.slice(0, key.lastIndexOf("/")) : "";
-  const all = [...(at ? [{ key: "", name: "Spaces, on its own" }] : []), ...first];
+  const all = [...(at ? [{ key: "", name: "Pages, on its own" }] : []), ...first];
   return all.filter((one) => one.key !== at && one.key !== key && !one.key.startsWith(`${key}/`) && one.key !== "agents" && one.key !== "people");
 }
 

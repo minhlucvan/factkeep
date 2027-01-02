@@ -15,7 +15,7 @@ const drawn = (all: readonly One[], answers: Readonly<Record<string, Reviewed>> 
   renderToStaticMarkup(<GoingContext value={going}><Below all={all} told={answers} /></GoingContext>).replaceAll(/<[^>]+>/g, " ").replaceAll(/ +/g, " ");
 const question = comparisonsOf([guide])[0]!;
 
-// Scenario: decide-today: A corrected page that is out of date gets its yes
+/// Scenario: decide-today: A corrected page that is out of date gets its yes
 test("whoever says yes to a page that is out of date sees what changed below it, old and new", () => {
   expect(drawn([price])).toMatch(/Milk .*was: 1\.2 .*now: 1\.5/);
   expect(question).toBe("/api/artifact?key=notes%2Fguide&version=5&since=3");
@@ -25,7 +25,7 @@ test("whoever says yes to a page that is out of date sees what changed below it,
   expect(both).toContain("Open on Friday");
 });
 
-// Scenario: decide-today: What moved is not on the screen yet
+/// Scenario: decide-today: What moved is not on the screen yet
 test("nobody can say yes before all of it is there", () => {
   expect(isAllThere([price], {})).toBe(true);
   expect(isAllThere([guide], {})).toBe(false);
@@ -53,7 +53,7 @@ test("a yes can say that a page is still right only where the server takes it", 
   expect(staysAsItIs(page([price], { values: [{ key: "prices/milk", was: "1.20", now: null }] }))).toBe(false);
 });
 
-// Scenario: web-pages: A page is out of date
+/// Scenario: web-pages: A page is out of date
 test("one line tells what changed below a page, and says if there is more to read than it can hold", () => {
   const changed = (more: object = {}) => ({ [question]: told(3, { blocks: [], properties: [{ name: "stock", called: "Grams left", type: "number", was: "310", now: "140" }], ...more }) });
   const of = (below: One[], answers = {}, more: object = {}) => whatMoved(page(below, more), answers, { "prices/milk": "Milk" });

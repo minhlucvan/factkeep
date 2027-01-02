@@ -162,9 +162,15 @@ pub(crate) struct CanMean {
     opens: bool,
 }
 
+/// What a build of the app keeps for itself while an assistant plans a space. Hidden from lists, though a page is still
+/// saved there by key.
+pub(crate) fn is_build(key: &Key) -> bool {
+    key.as_str() == "space-builds" || key.as_str().starts_with("space-builds/")
+}
+
 /// What we keep for ourselves is no page, such as a draft that waits for a yes, or the views of a collection.
 pub(crate) fn is_listed(key: &Key) -> bool {
-    key.as_str() != "sys" && !key.as_str().starts_with("sys/") && !is_views(key)
+    key.as_str() != "sys" && !key.as_str().starts_with("sys/") && !is_views(key) && !is_build(key)
 }
 
 impl Line {

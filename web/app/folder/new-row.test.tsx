@@ -38,7 +38,7 @@ const drawn = (it: React.ReactNode, answers: Record<string, unknown> = {}) => {
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ").trim();
 const list = (value: Rows) => drawn(<Below place="varieties" title="Varieties" query={new URLSearchParams()} />, { [belowOf("varieties")]: value, [KINDS]: { kinds, sets: [], writes: true } });
 
-// Scenario: web-kinds: A new page in a table
+/// Scenario: web-kinds: A new page in a table
 test("a list of pages has New above and below, for whoever may write there", () => {
   const html = list(rows());
   expect([...html.matchAll(/<button[^>]*>([^<]*New)<\/button>/g)].map(([, words]) => words)).toEqual(["New", "+ New"]);
@@ -46,14 +46,14 @@ test("a list of pages has New above and below, for whoever may write there", () 
   expect(plain(list(rows("table", { writes: false })))).not.toMatch(/\bNew\b/);
 });
 
-// Scenario: web-kinds: A new page in a table
+/// Scenario: web-kinds: A new page in a table
 test("the new page is of the kind that its place gives", () => {
   expect(kindIn(kinds, "varieties")).toBe("types/variety");
   expect(kindIn(kinds, "notes"), "no kind there").toBe("page");
   // The page of a kind lists its pages, and a new one there is one of them.
 });
 
-// Scenario: web-kinds: A number on a card
+/// Scenario: web-kinds: A number on a card
 test("a number on a card and in a line has the name of its property, and words stand alone", () => {
   for (const layout of ["gallery", "list"] as const) {
     const answer = rows(layout);
@@ -64,7 +64,7 @@ test("a number on a card and in a line has the name of its property, and words s
   }
 });
 
-// Scenario: web-kinds: A view that everybody gets
+/// Scenario: web-kinds: A view that everybody gets
 test("who changes a view for everybody reads that, and who changes it for themself too", () => {
   const view: View = { id: "a", name: "All", layout: "table", only: { all: [{ property: "g", test: "under", value: "90" }] } };
   const nothing = () => undefined;

@@ -14,12 +14,14 @@ type Own<Id extends string> = {
   onOpen: (isOpen: boolean) => void;
   /** What has the keyboard again when it closes. */
   back?: RefObject<HTMLElement | null>;
+  /** What stands at the top instead of the name of the part, such as its own heading with a scope. `null` leaves it out. */
+  heading?: ReactNode;
   children: ReactNode;
 };
 
 /** A large window with parts, such as the settings. A small one with one thing in it is a `Dialog`. On a phone the parts
  * stand in one line above. */
-export function Window<Id extends string>({ name, groups, at, onChoose, isOpen, onOpen, back, children }: Own<Id>) {
+export function Window<Id extends string>({ name, groups, at, onChoose, isOpen, onOpen, back, heading, children }: Own<Id>) {
   const now = groups.flatMap(({ items }) => items).find(({ id }) => id === at);
   const popup = useRef<HTMLDivElement>(null);
   return (
@@ -43,7 +45,7 @@ export function Window<Id extends string>({ name, groups, at, onChoose, isOpen, 
             ))}
           </nav>
           <section key={at} aria-label={now?.name}>
-            <h2>{now?.name}</h2>
+            {heading !== undefined ? heading : <h2>{now?.name}</h2>}
             {children}
           </section>
           <Base.Close render={<SignButton sign="close" name="Close" />} />

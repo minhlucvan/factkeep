@@ -14,6 +14,7 @@ fn setup(tab: &Tab, agent: &str) -> (Value, Value) {
 
 /// Scenario: marketplace: A person looks for an agent
 /// Scenario: marketplace: A folder of one's own
+/// Scenario: marketplace: A preset comes built-in
 #[test]
 #[ignore = "it needs a browser"]
 fn an_agent_is_added_from_the_marketplace_and_from_a_folder() {
@@ -24,11 +25,24 @@ fn an_agent_is_added_from_the_marketplace_and_from_a_folder() {
     tab.until("document.querySelectorAll('.wares > li').length === 1");
     tab.run("document.querySelector('.wares a').click()");
     tab.until(&format!("{WORDS}.includes('sent to DeepSeek')"));
+    // A desktop app of this space is there to start the built-in agent; Vault has no key yet.
+    tab.get("/v1/desktop/next");
     tab.tab_to("Add researcher");
     tab.browser.press(&["Enter"]);
-    // It goes on with its setup, where the one yes is.
-    tab.until("document.querySelector('.set-up-agent .paste')?.textContent.includes('agents/researcher')");
+    // It lands on its own page, with its handbook on it and the one button that is its yes.
+    tab.until("location.pathname.endsWith('/agents/researcher') && document.querySelector('#main .one-agent .handbook')");
+    tab.until(&format!("{WORDS}.includes('Start researcher — you agree to this handbook')"));
+    tab.until(&format!("{WORDS}.includes('Needs a DeepSeek key')"));
     assert_eq!(setup(&tab, "agents/researcher"), (json!(1), json!(null)));
+    let words = tab.run(WORDS).as_str().unwrap().to_owned();
+    for wanted in ["With", "Built-in", "I find answers in this space", "Needs a DeepSeek key"] {
+        assert!(words.contains(wanted), "{wanted} is not in {words}");
+    }
+    for old in
+        ["Set up researcher", "Choose the Mac", "Let it work in a window of my own", "factkeep runner setup"]
+    {
+        assert!(!words.contains(old), "{old} is in {words}");
+    }
 
     let folder = tempfile::tempdir().unwrap();
     let place = folder.path().join("Stock Helper");

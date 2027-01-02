@@ -23,7 +23,7 @@ test("an answer stands at the parts that it is about, wherever these are now", (
   expect(foundIn(text.state)).toMatchObject([{ from: 2, to: 4 }]);
 });
 
-// Scenario: keyboard: The words changed meanwhile
+/// Scenario: keyboard: The words changed meanwhile
 test("if the words changed, or stand there twice, nothing can be replaced", () => {
   const text = begin("One.", "Two.");
   text.run(wants(text.state, [{ thread: "t", words: "Two.", hasAnswer: true }]));
@@ -36,7 +36,7 @@ test("if the words changed, or stand there twice, nothing can be replaced", () =
   expect(foundIn(twice.state)).toEqual([]);
 });
 
-// Scenario: keyboard: An answer is taken
+/// Scenario: keyboard: An answer is taken
 test("a taken answer replaces the parts in one step that can be taken back", () => {
   const text = begin("One.", "Two.", "Three.");
   text.run(wants(text.state, [{ thread: "t", words: "Two.\n\nThree.", hasAnswer: true }]));

@@ -19,7 +19,7 @@ A person SHALL choose the icon, the colour and the cover of an agent as of each 
 - **THEN** it is refused, and says that a person does this
 
 ### Requirement: One sees which program an agent runs with
-The app SHALL show a mark for the program of an agent, with its name where there is room. If nobody said which it is, the app MUST NOT guess.
+The app SHALL show a mark for the program of an agent, with its name where there is room. The page of an agent SHALL say With for every agent: Built-in for admin and for each agent that a plugin runs, Claude Code, Claude Cowork or Codex for the program that a person chose, and Another when nobody said which. If nobody said which it is, the app MUST NOT guess.
 
 #### Scenario: An agent with an icon of its own
 - **WHEN** a person chose an icon for an agent that DeepSeek Harness runs
@@ -27,27 +27,43 @@ The app SHALL show a mark for the program of an agent, with its name where there
 
 #### Scenario: Nobody said the program
 - **WHEN** an agent works in a window, and nobody said with which program
-- **THEN** it has the sign of an agent and no mark
+- **THEN** it has the sign of an agent, no mark, and its page says With Another
 
 #### Scenario: A person said the program
-- **GIVEN** a person who chose Claude Code for a new agent
-- **WHEN** somebody looks at the list of agents
-- **THEN** it has the mark of Claude Code, until a plugin runs it
+- **GIVEN** a person who chose Claude Code, Claude Cowork or Codex for a new agent
+- **WHEN** somebody looks at the list of agents and at its page
+- **THEN** it has the mark of that program, until a plugin runs it, and its page says With with that name
 
-### Requirement: A new agent begins as an empty page
-Whoever may write SHALL get a page for a new agent with a name, a choice of the program, and a place for what it takes care of. The page MUST NOT offer what does not exist here.
+#### Scenario: With is on every agent
+- **WHEN** a person opens the page of admin, of a preset, or of an agent that works in a window
+- **THEN** the page says With for each of them: Built-in for admin and each agent that a plugin runs, the program for a window agent, and Another when nobody said which
+
+### Requirement: A small form adds an agent
+Whoever may write SHALL get a small form to add an agent: a name, what it should take care of, and With. The form MUST NOT offer a Profile, MUST NOT offer admin again, and MUST NOT offer what does not exist here. The presets researcher, writer and builder SHALL be one-click adds that land on the agent's page, ready for its one click.
 
 #### Scenario: A person writes what it should do
-- **WHEN** a person writes a name and what the agent takes care of, and brings it in
-- **THEN** its handbook has these words, and it starts only after a yes
+- **WHEN** a person writes a name and what the agent takes care of, chooses With and adds it
+- **THEN** its handbook has these words, with the program of that With, and it lands on its page where it starts only after a yes
 
 #### Scenario: Only one place to run
-- **WHEN** agents can run only on the computer of the person
-- **THEN** the page has no choice for that
+- **WHEN** a person opens the add-agent form
+- **THEN** With names only Built-in, Claude Code, Claude Cowork, Codex and Another, and there is no choice of a computer or of a cloud
 
 #### Scenario: A ready one
-- **WHEN** a person chooses the researcher on that page
-- **THEN** they come to its page in the marketplace
+- **WHEN** a person presses Add researcher in the add-agent form
+- **THEN** researcher is added with its handbook as a Built-in agent, and they land on its page, ready for its Start
+
+#### Scenario: The presets add in one click
+- **WHEN** a person opens the add-agent form and presses Add writer
+- **THEN** writer is added as a Built-in agent with its handbook, and the page of writer opens
+
+#### Scenario: Admin is not offered in the form
+- **WHEN** a person opens the add-agent form in a space that has admin
+- **THEN** the form says that admin is already here, and there is no preset or field to add admin again
+
+#### Scenario: No Profile in the form
+- **WHEN** a person opens the add-agent form
+- **THEN** there is no Profile field and no choice of a model; its access is chosen on the agent's own Settings after it comes in
 
 ### Requirement: The space of an agent is seen where one is inside
 The side list SHALL show an agent below Members, with its pages and folders, while a person is at one of them. That is the same for an agent that a plugin runs. The pages MUST be ordinary pages.
@@ -65,7 +81,7 @@ The side list SHALL show an agent below Members, with its pages and folders, whi
 - **THEN** it lies below the agent, and opens in the editor like each page
 
 ### Requirement: Every agent has the same front page
-The page of an agent SHALL have the same parts, however the agent runs: how it stands, the one thing to do next, and the tabs Overview, Inbox, Outbox, Tasks, Journal and Settings. A part of the overview with nothing in it MUST NOT be shown. Inbox, Outbox and the line to write to it MUST NOT be shown for an agent that nobody can write to.
+The page of an agent SHALL have the same parts, however the agent runs: icon and name, one state line, With, Model, one primary action, and the tabs Overview, Inbox, Outbox, Tasks, Journal and Settings. A part of the overview with nothing in it MUST NOT be shown. Inbox, Outbox and the line to write to it MUST NOT be shown for an agent that nobody can write to. Admin SHALL have the same page as every agent.
 
 #### Scenario: An agent that a runner starts
 - **WHEN** a person opens the page of an agent that a plugin runs
@@ -81,12 +97,90 @@ The page of an agent SHALL have the same parts, however the agent runs: how it s
 - **THEN** it has the same page without Inbox, Outbox and the line to write to it
 
 #### Scenario: The one thing to do next
-- **WHEN** an agent was never started, was not heard for long, was let go, or is here
-- **THEN** its page offers to start it, to bring it back, to take it back, or to give it work, and only one of these
+- **WHEN** an agent was never approved, was let go, lost its window, or is here
+- **THEN** its page offers Start <name> or Open Claude Code with the yes, Take it back, Bring it back, or Give work, and only one of these is the main action
 
 #### Scenario: It asks something
 - **GIVEN** a task of the agent that waits for the answer of a person
 - **THEN** its overview shows the question first, with the way to answer it
+
+#### Scenario: Admin has the same page
+- **GIVEN** admin, which a plugin runs
+- **WHEN** a person opens its page
+- **THEN** its face, name, state, With Built-in, Model, primary action, tabs and handbook stand in the same frames as any agent's, and its description and round stand on the Overview
+
+#### Scenario: A reader sees the facts and no button
+- **WHEN** a person who may only read opens the page of a new agent
+- **THEN** its handbook and its state are there, and there is no button to start it
+
+#### Scenario: Only who may approve sees the start
+- **WHEN** a person who may write but not approve opens the page of a new agent
+- **THEN** there is no Start or Open button; a person who may approve or manage sees it
+
+### Requirement: The handbook stands on the page, and the click is the yes
+The handbook of an agent SHALL stand on its page while it has no yes or while a newer one waits. The one primary button SHALL be the person's yes to the handbook, the program that runs it and, for admin, its round. A press MUST NOT start an agent before it is approved, and the version that the person read SHALL go with the yes. A changed handbook SHALL ask for a new yes with the same button.
+
+#### Scenario: The handbook is on the page before the yes
+- **WHEN** a person opens the page of an agent whose handbook has no yes
+- **THEN** the whole handbook stands on the page, and the one button above it says Start <name> — you agree to this handbook
+
+#### Scenario: The press that starts it is the yes
+- **GIVEN** a new built-in agent whose handbook or whose kit waits for a yes, admin in a fresh space included (its first pages have a yes, but not its kit)
+- **WHEN** an approver presses Start <name>
+- **THEN** that press says yes to its handbook and its program with the version that was read, and the agent starts in the same click
+
+#### Scenario: A changed handbook asks again
+- **GIVEN** an agent whose handbook has a yes and a newer version that waits
+- **WHEN** a person opens its page
+- **THEN** the primary button is Start <name> again, and that press is the new yes
+
+### Requirement: One click starts a built-in agent
+For a built-in agent, a press of the primary button SHALL be the yes and the start in one, with no question of a computer, a command, a code, a download or a daily limit. A DeepSeek key SHALL be asked for once, only when Vault has none, and SHALL never be shown again. The page SHALL say Starting…, Works by itself, Needs a DeepSeek key or Start again, and offer Claude where no desktop app can start a built-in agent.
+
+#### Scenario: The key is asked once
+- **GIVEN** a new built-in agent and no DeepSeek key in Vault
+- **WHEN** an approver presses Start <name>
+- **THEN** one small dialog asks for a DeepSeek key only, with where to get one and Save and start, and the key is kept sealed in Vault and never shown again; pressing Not now leaves the agent as it was, with a plain Needs a DeepSeek key line and Start
+
+#### Scenario: One click with the key saved
+- **GIVEN** a built-in agent whose model has a DeepSeek key saved in Vault
+- **WHEN** an approver presses Start <name>
+- **THEN** no dialog stands between the press and the start: the page says Starting… and then Works by itself when the runner is heard
+
+#### Scenario: Starting and then works by itself
+- **WHEN** the yes is given and the desktop app is preparing the runner
+- **THEN** the page says Starting…, and when the runner is heard it says Works by itself; a failure shows its plain sentence with Start again
+
+#### Scenario: A built-in agent that cannot run here
+- **GIVEN** a built-in agent on a server with no desktop app
+- **WHEN** a person opens its page
+- **THEN** it says plainly that a built-in agent works by itself in the Factkeep app on a Mac, and offers Open Claude Code
+
+#### Scenario: A built-in agent on a Mac with no key saved
+- **WHEN** a person who may approve opens the page of a new built-in agent and Vault has no DeepSeek key for its model
+- **THEN** its state says Needs a DeepSeek key, and Start opens the one key dialog
+
+### Requirement: A Claude agent opens its program with one click
+For an agent that works in a window, the primary button SHALL be Open Claude Code, Open Cowork or Open Codex. For an agent whose handbook has no yes, the same press SHALL first be the yes and then ask the server for the prompt. The prompt SHALL join the space and take the waiting work, with no key and no Factkeep secret. In a browser a dialog SHALL show it with Copy prompt; the page SHALL say that the program works while its window is open and what it reads goes to its maker.
+
+#### Scenario: Open Claude Code or Cowork
+- **GIVEN** a window agent whose handbook has a yes and whose program is Claude Code or Claude Cowork
+- **WHEN** a person who may approve opens its page
+- **THEN** the primary button says Open Claude Code or Open Cowork, and pressing it asks the server for the prompt
+
+#### Scenario: Open with the yes first
+- **GIVEN** a new window agent whose handbook has no yes
+- **WHEN** an approver presses Open Claude Code — you agree to this handbook
+- **THEN** that press says yes to its handbook and to its window with the version that was read, and asks for the prompt
+
+#### Scenario: The prompt is copied in a browser
+- **WHEN** the prompt dialog stands in a browser
+- **THEN** it shows the prompt with Copy prompt, and says that Claude works while its window is open and that what it reads goes to Claude's maker
+
+#### Scenario: A Claude agent that cannot be opened
+- **GIVEN** a desktop app that reported that Claude Code could not be opened
+- **WHEN** a person looks at the page or the prompt dialog
+- **THEN** the plain sentence stands there, and Copy prompt is still there
 
 ### Requirement: People write to an agent in a window
 A person who may write SHALL be able to write to an approved agent that works in a window. The message SHALL be kept until a window of the agent reads it, and it is talk: it makes no task, gives no yes and changes no right. Only the words of an answer SHALL stand in the outbox. Stopping an agent in a window MUST be refused, because nobody here can end a program on the computer of a person.

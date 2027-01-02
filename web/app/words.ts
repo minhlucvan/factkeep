@@ -31,6 +31,9 @@ export function nameOf(name: string): string {
   return name.slice(PERSONS.length).split("/").map((one) => part(one).split(" ").map(large).join(" ")).join(" / ");
 }
 
+/** What the reader sees for their own name: the first person stands as “You” until they set a name in Settings. */
+export const ownName = (me: string): string => (me === `${PERSONS}you` ? "You" : nameOf(me));
+
 export const lastPart = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
 export const parents = (key: string): string[] =>
   key

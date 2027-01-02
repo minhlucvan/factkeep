@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Agents, TextFile, Tips } from "../../client/shapes.ts";
+import type { AgentSetup, Agents, TextFile, Tips } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Label } from "../../design/label.tsx";
 import { Note } from "../../design/note.tsx";
@@ -11,12 +11,15 @@ import { PAGES, placeAddress, skillAddress, skillsIn, useFolder, versionOf, type
 import { To } from "../link.tsx";
 import { useFileText } from "../page/index.tsx";
 import { LOOKS } from "../looks.ts";
+import { Plain } from "../plain.tsx";
 import { useAll } from "../parts.ts";
-import { fileOf, tipsOf } from "../questions.ts";
+import { fileOf, setupOf, tipsOf } from "../questions.ts";
 import { Reading } from "../reading/index.tsx";
 import { Grows } from "../tasks/index.tsx";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
 import { nameOf, whyOf } from "../words.ts";
+import { Beside } from "./yes.tsx";
+import { needsYesOf } from "./one-click.ts";
 import { knowledgeOf, tipFrom } from "./folder.ts";
 
 type Line = Agents["agents"][number];
@@ -25,8 +28,11 @@ type Line = Agents["agents"][number];
 export function ItsPage({ line, title, at, query }: { line: Line; title: string; at: PageId; query: URLSearchParams }) {
   const { agent } = line;
   const folder = useFolder(line);
+  const { value: setup } = useAnswer<AgentSetup>(setupOf(agent));
   const id = at === "skill" ? query.get("skill") : null;
   const skill = skillsIn(folder.value).find((one) => one.id === id);
+  const waits = needsYesOf(line, setup);
+  const waitText = waits ? setup?.handbook ?? undefined : undefined;
   const top = [{ name: "Members", to: "/people" }, { name: title, to: `/${agent}` }];
   const { look, name } = PAGES[at];
   return (
@@ -39,7 +45,8 @@ export function ItsPage({ line, title, at, query }: { line: Line; title: string;
           skill ? <File line={line} path={skill.path} title={skill.name} /> : folder.value ? <p role="alert">This agent has no such skill.</p> : <Waiting why={folder.why} />
         ) : (
           <>
-            <Handbook line={line} title={title} />
+            <Handbook line={line} title={title} text={waitText} />
+            {waits && setup && <Beside agent={agent} beside={setup.beside} version={setup.version} />}
             <Below line={line} />
           </>
         )}
@@ -64,11 +71,15 @@ function ToRead({ line, path, title }: { line: Line; path: string; title: string
   return value ? <Reading file={value} without={title} /> : <Waiting why={why} />;
 }
 
-/** What it is for. */
-export function Handbook({ line, title }: { line: Line; title: string }) {
+/** What it is for. With `text` it is the words as the server gives them, such as admin's before its yes. */
+export function Handbook({ line, title, text }: { line: Line; title: string; text?: string }) {
   return (
     <section aria-label="Handbook">
-      {versionOf(line) === undefined ? (
+      {text !== undefined ? (
+        <div className="handbook">
+          <Plain text={text} />
+        </div>
+      ) : versionOf(line) === undefined ? (
         <p className="soft">It has no handbook. An agent with a login and no folder was made by hand.</p>
       ) : (
         <div className="handbook">
@@ -117,20 +128,14 @@ function Below({ line }: { line: Line }) {
   );
 }
 
-/** A version of the folder that waits. The approved words go on to count. */
-export function Newer({ line: { agent, approved, waits, stands } }: { line: Line }) {
-  const { me } = useSpace();
-  const { href, onOpen } = useGoing().link(`/w/${agent}`);
+/** A version of the folder that waits. The approved words go on to count, and the same button above is the new yes. */
+export function Newer({ line: { approved, waits, stands } }: { line: Line }) {
   if (waits === undefined || stands === "out") return null;
   return (
-    <Note
-      action={
-        <a className="button line" href={href} onClick={onOpen}>
-          {me.role === "approve" || me.role === "manage" ? "Read it and decide" : "Read it"}
-        </a>
-      }
-    >
-      {approved === undefined ? "Nobody said yes to this agent yet. Is its handbook right?" : "A new version of its handbook or its skills waits for a yes. Until then the old one counts."}
+    <Note>
+      {approved === undefined
+        ? "Nobody has said yes to this agent yet. Its handbook is on this page; the button starts it with your yes."
+        : "A new version of its handbook or its skills waits for a yes. Until then the old one counts."}
     </Note>
   );
 }

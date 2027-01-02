@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-look="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factkeep concept: Vault, Models and Profiles</title>
+<!-- Mockup of the concept in docs/plans/secrets-models-and-profiles.md. Open with ?screen=vault, models, profiles, profile, add-service, launch or vault-cloud. -->
+<link rel="stylesheet" href="../../../../web/design/app.css">
+<link rel="stylesheet" href="../../../../web/design/more.css">
+<link rel="stylesheet" href="../../../../web/design/shared.css">
+<link rel="stylesheet" href="../../../../web/design/parts.css">
+<link rel="stylesheet" href="../../../../web/design/frame.css">
+<link rel="stylesheet" href="../../../../web/app/settings/settings.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="mock-screen on" data-screen="vault"><div class="mock-bg"></div><div class="mock-dim"></div><div class="window" role="dialog" aria-label="Settings"><nav aria-label="Parts of settings">  <div><h3>You</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"></path></svg>Look</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"></path></svg>Your account</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"></path></svg>Your computers</button></div>  <div><h3>My space</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Space</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"></path></svg>Members</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>Agents</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"></path></svg>Plugins</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg>Safety</button></div>  <div><h3>Access</h3><button type="button" class="nav on" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Vault</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Models</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profiles</button></div></nav><section aria-label="Vault">
+<div class="mock-head"><h2>Vault</h2><span class="mock-scope"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>On this Mac · Keychain</span></div>
+<p class="mock-intro soft">The keys and values your agents may use. Kept in this Mac’s Keychain; never shown in pages, logs, or again after you save them.</p>
+<div class="mock-sec"><h3>Services</h3><button type="button" class="button quiet">+ Add a service</button></div>
+<div class="mock-list">
+
+
+<div class="svc">
+  <span class="svc-ico tone-blue">D</span>
+  <span class="svc-main">
+    <span class="svc-name">DeepSeek<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 3 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-orange">A</span>
+  <span class="svc-main">
+    <span class="svc-name">Anthropic<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 2 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-teal">O</span>
+  <span class="svc-main">
+    <span class="svc-name">OpenAI<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 1 profile</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-grey">G</span>
+  <span class="svc-main">
+    <span class="svc-name">GitHub<span class="mock-pill green"><span class="dot"></span>Token saved</span></span>
+    <span class="svc-sub">Service · 2 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-green">S</span>
+  <span class="svc-main">
+    <span class="svc-name">Stripe<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Service · 1 profile</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+</div>
+<div class="mock-sec"><h3>Other secrets &amp; values</h3><span class="mock-sec-buttons"><button type="button" class="button quiet">+ Add a secret</button><button type="button" class="button quiet">+ Add a value</button></span></div>
+<div class="mock-list">
+  <div class="svc">
+    <span class="svc-ico tone-grey"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg></span>
+    <span class="svc-main"><span class="svc-name">SHOP_DB<span class="mock-pill">Secret</span></span><span class="svc-sub">Used by 2 profiles</span></span>
+    <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+  </div>
+  <div class="svc">
+    <span class="svc-ico tone-grey"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13"></path></svg></span>
+    <span class="svc-main"><span class="svc-name">SHOP_BASE_URL<span class="mock-pill">Value</span></span><span class="svc-sub">shop.example · used by 2 profiles</span></span>
+    <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+  </div>
+</div>
+<div class="mock-note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg><span>Only managers can change the vault. A value is never shown again; replacing a key here changes every profile that uses it at its next start.</span></div></section><button type="button" class="ib mock-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div>
+<div class="mock-screen" data-screen="vault-cloud"><div class="mock-bg"></div><div class="mock-dim"></div><div class="window" role="dialog" aria-label="Settings"><nav aria-label="Parts of settings">  <div><h3>You</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"></path></svg>Look</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"></path></svg>Your account</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"></path></svg>Your computers</button></div>  <div><h3>My space</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Space</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"></path></svg>Members</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>Agents</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"></path></svg>Plugins</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg>Safety</button></div>  <div><h3>Access</h3><button type="button" class="nav on" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Vault</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Models</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profiles</button></div></nav><section aria-label="Vault">
+<div class="mock-head"><h2>Vault</h2><span class="mock-scope"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Factkeep Cloud · encrypted with your account</span></div>
+<p class="mock-intro soft">The keys and values your agents may use. Kept encrypted in your account; available on every Mac and phone signed in to it.</p>
+<div class="mock-sec"><h3>Services</h3><button type="button" class="button quiet">+ Add a service</button></div>
+<div class="mock-list">
+
+<div class="svc">
+  <span class="svc-ico tone-blue">F</span>
+  <span class="svc-main">
+    <span class="svc-name">Factkeep models<span class="mock-pill green"><span class="dot"></span>Included</span></span>
+    <span class="svc-sub">Included with this account · 2 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-blue">D</span>
+  <span class="svc-main">
+    <span class="svc-name">DeepSeek<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 3 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-orange">A</span>
+  <span class="svc-main">
+    <span class="svc-name">Anthropic<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 2 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-teal">O</span>
+  <span class="svc-main">
+    <span class="svc-name">OpenAI<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 1 profile</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-grey">G</span>
+  <span class="svc-main">
+    <span class="svc-name">GitHub<span class="mock-pill green"><span class="dot"></span>Token saved</span></span>
+    <span class="svc-sub">Service · 2 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-green">S</span>
+  <span class="svc-main">
+    <span class="svc-name">Stripe<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Service · 1 profile</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+</div>
+<div class="mock-sec"><h3>Other secrets &amp; values</h3><span class="mock-sec-buttons"><button type="button" class="button quiet">+ Add a secret</button><button type="button" class="button quiet">+ Add a value</button></span></div>
+<div class="mock-list">
+  <div class="svc">
+    <span class="svc-ico tone-grey"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg></span>
+    <span class="svc-main"><span class="svc-name">SHOP_DB<span class="mock-pill">Secret</span></span><span class="svc-sub">Used by 2 profiles</span></span>
+    <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+  </div>
+  <div class="svc">
+    <span class="svc-ico tone-grey"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13"></path></svg></span>
+    <span class="svc-main"><span class="svc-name">SHOP_BASE_URL<span class="mock-pill">Value</span></span><span class="svc-sub">shop.example · used by 2 profiles</span></span>
+    <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+  </div>
+</div>
+<div class="mock-note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg><span>Only managers can change the vault. Values are encrypted at rest and never shown again; replacing a key here changes every profile that uses it at its next start.</span></div></section><button type="button" class="ib mock-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div>
+<div class="mock-screen" data-screen="models"><div class="mock-bg"></div><div class="mock-dim"></div><div class="window" role="dialog" aria-label="Settings"><nav aria-label="Parts of settings">  <div><h3>You</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"></path></svg>Look</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"></path></svg>Your account</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"></path></svg>Your computers</button></div>  <div><h3>My space</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Space</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"></path></svg>Members</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>Agents</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"></path></svg>Plugins</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg>Safety</button></div>  <div><h3>Access</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Vault</button><button type="button" class="nav on" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Models</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profiles</button></div></nav><section aria-label="Models">
+<div class="mock-head"><h2>Models</h2><span class="mock-scope"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Router on this Mac</span></div>
+<p class="mock-intro soft">One door to the models your agents use. Factkeep adds the provider key; an agent only knows its profile.</p>
+<div class="mock-sec"><h3>Routes</h3><button type="button" class="button quiet">+ New route</button></div>
+<div class="mock-list">
+
+<div class="route">
+  <div class="route-top"><b>Fast</b><span class="mock-pill blue">3 profiles</span></div>
+  <div class="route-chain"><span class="model-pill"><span class="svc-ico tone-blue">D</span>DeepSeek · deepseek-flash</span></div>
+  <div class="route-note soft">Words may go to DeepSeek.</div>
+</div>
+
+<div class="route">
+  <div class="route-top"><b>Smart</b><span class="mock-pill blue">2 profiles</span></div>
+  <div class="route-chain"><span class="model-pill"><span class="svc-ico tone-orange">A</span>Anthropic · Claude Sonnet</span><span class="arrow">→</span><span class="model-pill"><span class="svc-ico tone-blue">D</span>DeepSeek · V4 Pro</span></div>
+  <div class="route-note soft">Words may go to Anthropic, then DeepSeek if the first fails or runs out.</div>
+</div>
+
+<div class="route">
+  <div class="route-top"><b>Codex</b><span class="mock-pill ">1 profile</span></div>
+  <div class="route-chain"><span class="model-pill"><span class="svc-ico tone-teal">O</span>OpenAI · GPT-5</span></div>
+  <div class="route-note soft">Words may go to OpenAI.</div>
+</div>
+</div>
+<div class="mock-sec"><h3>Providers</h3><button type="button" class="button quiet">+ Add a provider</button></div>
+<div class="mock-list">
+
+<div class="svc">
+  <span class="svc-ico tone-blue">D</span>
+  <span class="svc-main">
+    <span class="svc-name">DeepSeek<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">2 models · deepseek-flash, deepseek-v4-pro</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-orange">A</span>
+  <span class="svc-main">
+    <span class="svc-name">Anthropic<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">1 model · Claude Sonnet</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-teal">O</span>
+  <span class="svc-main">
+    <span class="svc-name">OpenAI<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">1 model · GPT-5</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+</div>
+<p class="mock-footnote">Provider keys never reach an agent. A route falls back when a model fails or runs out. Today: 148,200 tokens · about 0.24 USD. Limits stay with the computer or account.</p></section><button type="button" class="ib mock-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div>
+<div class="mock-screen" data-screen="profiles"><div class="mock-bg"></div><div class="mock-dim"></div><div class="window" role="dialog" aria-label="Settings"><nav aria-label="Parts of settings">  <div><h3>You</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"></path></svg>Look</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"></path></svg>Your account</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"></path></svg>Your computers</button></div>  <div><h3>My space</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Space</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"></path></svg>Members</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>Agents</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"></path></svg>Plugins</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg>Safety</button></div>  <div><h3>Access</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Vault</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Models</button><button type="button" class="nav on" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profiles</button></div></nav><section aria-label="Profiles">
+<div class="mock-head"><h2>Profiles</h2><span class="mock-scope"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>What an agent gets</span></div>
+<p class="mock-intro soft">A profile is one model route, the services it may use, and the hosts it may reach. Give one to each agent once.</p>
+<div class="mock-sec"><h3>4 profiles</h3><button type="button" class="button main">New profile</button></div>
+<div class="profile-grid">
+
+<div class="profile-card">
+  <div class="pc-top"><b>Default</b><span class="mock-pill">used by researcher, writer</span></div>
+  <p class="pc-desc soft">A model only. For agents that need nothing else.</p>
+  <div class="pc-row"><span class="pc-label">Model</span><span class="mock-pill blue">Fast</span></div>
+  <div class="pc-row"><span class="pc-label">Services</span><span class="soft">None</span></div>
+</div>
+
+<div class="profile-card">
+  <div class="pc-top"><b>Admin</b><span class="mock-pill">used by admin</span></div>
+  <p class="pc-desc soft">Runs the space and looks through it.</p>
+  <div class="pc-row"><span class="pc-label">Model</span><span class="mock-pill blue">Fast</span></div>
+  <div class="pc-row"><span class="pc-label">Services</span><span class="mock-pill">GitHub</span><span class="mock-pill">SHOP_DB</span><span class="mock-pill">SHOP_BASE_URL</span></div>
+</div>
+
+<div class="profile-card">
+  <div class="pc-top"><b>Coder</b><span class="mock-pill">used by builder, Claude Code</span></div>
+  <p class="pc-desc soft">Code, files and GitHub.</p>
+  <div class="pc-row"><span class="pc-label">Model</span><span class="mock-pill blue">Smart</span></div>
+  <div class="pc-row"><span class="pc-label">Services</span><span class="mock-pill">GitHub</span></div>
+</div>
+
+<div class="profile-card">
+  <div class="pc-top"><b>Shop</b><span class="mock-pill">used by 2 agents</span></div>
+  <p class="pc-desc soft">Orders, invoices and the shop plugin.</p>
+  <div class="pc-row"><span class="pc-label">Model</span><span class="mock-pill blue">Fast</span></div>
+  <div class="pc-row"><span class="pc-label">Services</span><span class="mock-pill">Stripe</span><span class="mock-pill">SHOP_DB</span><span class="mock-pill">SHOP_BASE_URL</span></div>
+</div>
+</div>
+<p class="mock-footnote">Agents get only their profile’s route and grants. No key is ever shown to an agent.</p>
+<div class="mock-note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg><span>Give a profile in an agent’s Settings or when it is created. Changing a profile changes every agent that uses it; it never changes a handbook or widens the limits of a computer.</span></div></section><button type="button" class="ib mock-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div>
+<div class="mock-screen" data-screen="profile"><div class="mock-bg"></div><div class="mock-dim"></div><div class="window" role="dialog" aria-label="Settings"><nav aria-label="Parts of settings">  <div><h3>You</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"></path></svg>Look</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"></path></svg>Your account</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"></path></svg>Your computers</button></div>  <div><h3>My space</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Space</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"></path></svg>Members</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>Agents</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"></path></svg>Plugins</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg>Safety</button></div>  <div><h3>Access</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Vault</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Models</button><button type="button" class="nav on" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profiles</button></div></nav><section aria-label="Coder">
+<div class="mock-head"><h2>Coder</h2><span class="mock-scope"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profile · used by 2 agents</span></div>
+<p class="mock-intro soft">For code, files and GitHub. The builder and Claude Code use it.</p>
+<div class="mock-sec"><h3>Model</h3><button type="button" class="button quiet">Change in Models</button></div>
+
+<div class="route">
+  <div class="route-top"><b>Smart</b><span class="mock-pill blue">in this profile</span></div>
+  <div class="route-chain"><span class="model-pill"><span class="svc-ico tone-orange">A</span>Anthropic · Claude Sonnet</span><span class="arrow">→</span><span class="model-pill"><span class="svc-ico tone-blue">D</span>DeepSeek · V4 Pro</span></div>
+  <div class="route-note soft">Words may go to Anthropic, then DeepSeek. Provider keys are added by the router; no agent holds them.</div>
+</div>
+<div class="mock-sec"><h3>Services &amp; secrets</h3><button type="button" class="button quiet">+ Add</button></div>
+<div class="mock-list">
+
+<div class="grant">
+  <span class="grant-ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg></span>
+  <span class="grant-main"><span class="grant-name">GitHub<span class="mock-pill">Service</span><span class="mock-pill green">Through Factkeep</span></span><span class="grant-sub">The builder never sees the token. Claude Code gets it as GITHUB_TOKEN when started with this profile.</span></span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="grant">
+  <span class="grant-ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg></span>
+  <span class="grant-main"><span class="grant-name">SHOP_DB<span class="mock-pill">Secret</span><span class="mock-pill orange">Environment</span></span><span class="grant-sub">The agent can read this value.</span></span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="grant">
+  <span class="grant-ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13"></path></svg></span>
+  <span class="grant-main"><span class="grant-name">SHOP_BASE_URL<span class="mock-pill">Value</span><span class="mock-pill ">Environment</span></span><span class="grant-sub">shop.example</span></span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+</div>
+<div class="mock-sec"><h3>Hosts</h3><button type="button" class="button quiet">+ Add a host</button></div>
+<div class="hosts-row"><span class="mock-pill">github.com</span><span class="mock-pill">api.github.com</span><span class="soft">Only these and the model are reachable from its runner agents.</span></div>
+<div class="mock-sec"><h3>Agents using it</h3><button type="button" class="button quiet">Assign an agent</button></div>
+<div class="agents-row"><span class="mock-pill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>builder</span><span class="mock-pill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9"></path></svg>Claude Code</span><button type="button" class="button main">Open Claude Code</button></div></section><button type="button" class="ib mock-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div>
+<div class="mock-screen" data-screen="add-service"><div class="mock-bg"></div><div class="mock-dim"></div><div class="mock-bg"></div><div class="mock-dim"></div><div class="window" role="dialog" aria-label="Settings"><nav aria-label="Parts of settings">  <div><h3>You</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"></path></svg>Look</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"></path></svg>Your account</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"></path></svg>Your computers</button></div>  <div><h3>My space</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Space</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"></path></svg>Members</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>Agents</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"></path></svg>Plugins</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg>Safety</button></div>  <div><h3>Access</h3><button type="button" class="nav on" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Vault</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Models</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profiles</button></div></nav><section aria-label="Vault">
+<div class="mock-head"><h2>Vault</h2><span class="mock-scope"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>On this Mac · Keychain</span></div>
+<p class="mock-intro soft">The keys and values your agents may use. Kept in this Mac’s Keychain; never shown in pages, logs, or again after you save them.</p>
+<div class="mock-sec"><h3>Services</h3><button type="button" class="button quiet">+ Add a service</button></div>
+<div class="mock-list">
+
+
+<div class="svc">
+  <span class="svc-ico tone-blue">D</span>
+  <span class="svc-main">
+    <span class="svc-name">DeepSeek<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 3 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-orange">A</span>
+  <span class="svc-main">
+    <span class="svc-name">Anthropic<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 2 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-teal">O</span>
+  <span class="svc-main">
+    <span class="svc-name">OpenAI<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Model provider · 1 profile</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-grey">G</span>
+  <span class="svc-main">
+    <span class="svc-name">GitHub<span class="mock-pill green"><span class="dot"></span>Token saved</span></span>
+    <span class="svc-sub">Service · 2 profiles</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="svc">
+  <span class="svc-ico tone-green">S</span>
+  <span class="svc-main">
+    <span class="svc-name">Stripe<span class="mock-pill green"><span class="dot"></span>Key saved</span></span>
+    <span class="svc-sub">Service · 1 profile</span>
+  </span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+</div>
+<div class="mock-sec"><h3>Other secrets &amp; values</h3><span class="mock-sec-buttons"><button type="button" class="button quiet">+ Add a secret</button><button type="button" class="button quiet">+ Add a value</button></span></div>
+<div class="mock-list">
+  <div class="svc">
+    <span class="svc-ico tone-grey"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg></span>
+    <span class="svc-main"><span class="svc-name">SHOP_DB<span class="mock-pill">Secret</span></span><span class="svc-sub">Used by 2 profiles</span></span>
+    <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+  </div>
+  <div class="svc">
+    <span class="svc-ico tone-grey"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13"></path></svg></span>
+    <span class="svc-main"><span class="svc-name">SHOP_BASE_URL<span class="mock-pill">Value</span></span><span class="svc-sub">shop.example · used by 2 profiles</span></span>
+    <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+  </div>
+</div>
+<div class="mock-note"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg><span>Only managers can change the vault. A value is never shown again; replacing a key here changes every profile that uses it at its next start.</span></div></section><button type="button" class="ib mock-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><div class="mock-dim second"></div><div class="dialog mock-dialog">
+<button type="button" class="ib dialog-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<h2>Add a service</h2>
+<p class="soft">Factkeep knows these services. Pick one and it fills in where the key goes and how to get it.</p>
+<div class="pick">
+  <div class="pick-list">
+    <h4>Models</h4>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-blue">D</span>DeepSeek<small>Model provider</small></button>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-orange">A</span>Anthropic<small>Model provider</small></button>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-teal">O</span>OpenAI<small>Model provider</small></button>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-grey">R</span>OpenRouter<small>Model provider</small></button>
+    <h4>Services</h4>
+    
+<button type="button" class="pick-item on"><span class="svc-ico tone-grey">G</span>GitHub<small>Token</small></button>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-green">S</span>Stripe<small>Key</small></button>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-pink">L</span>Slack<small>Token</small></button>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-grey">N</span>Notion<small>Token</small></button>
+    
+<button type="button" class="pick-item"><span class="svc-ico tone-teal">P</span>Postgres<small>URL</small></button>
+    <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)"><button type="button" class="pick-other">+ Another service</button></div>
+  </div>
+  <div class="pick-form">
+    <div class="pick-head"><span class="svc-ico tone-grey">G</span><div><b>GitHub</b><small>A token for the repositories this profile may use.</small></div></div>
+    <label class="field"><span>Token</span><input type="password" value="invented-github-token" readonly></label>
+    <p class="soft" style="font-size:.8rem;line-height:1.5;margin:0">Make a token at <span class="mock-link">github.com/settings/tokens</span>. Factkeep stores it in this Mac’s Keychain.</p>
+    <div class="mock-kv"><span class="mock-pill green">Saved in Keychain</span><span>Added as <span class="mock-code">GITHUB_TOKEN</span></span></div>
+    <p class="soft" style="font-size:.8rem;line-height:1.5;margin:6px 0 0">Agents running with Factkeep get this token on requests to github.com and never see it. A window agent started with the profile gets it in its environment.</p>
+    <div class="acts"><button type="button" class="button main">Save token</button><button type="button" class="button line">Cancel</button></div>
+  </div>
+</div></div></div>
+<div class="mock-screen" data-screen="launch"><div class="mock-bg"></div><div class="mock-dim"></div><div class="mock-bg"></div><div class="mock-dim"></div><div class="window" role="dialog" aria-label="Settings"><nav aria-label="Parts of settings">  <div><h3>You</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"></path></svg>Look</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 4-7 8-7s8 2 8 7"></path></svg>Your account</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6"></path></svg>Your computers</button></div>  <div><h3>My space</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path></svg>Space</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"></path></svg>Members</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>Agents</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4"></path></svg>Plugins</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg>Safety</button></div>  <div><h3>Access</h3><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 10a4 4 0 10-3 4l2 2h2v2h2v2h3v-3l-6-6zM8 9h.01"></path></svg>Vault</button><button type="button" class="nav"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg>Models</button><button type="button" class="nav on" aria-current="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profiles</button></div></nav><section aria-label="Coder">
+<div class="mock-head"><h2>Coder</h2><span class="mock-scope"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg>Profile · used by 2 agents</span></div>
+<p class="mock-intro soft">For code, files and GitHub. The builder and Claude Code use it.</p>
+<div class="mock-sec"><h3>Model</h3><button type="button" class="button quiet">Change in Models</button></div>
+
+<div class="route">
+  <div class="route-top"><b>Smart</b><span class="mock-pill blue">in this profile</span></div>
+  <div class="route-chain"><span class="model-pill"><span class="svc-ico tone-orange">A</span>Anthropic · Claude Sonnet</span><span class="arrow">→</span><span class="model-pill"><span class="svc-ico tone-blue">D</span>DeepSeek · V4 Pro</span></div>
+  <div class="route-note soft">Words may go to Anthropic, then DeepSeek. Provider keys are added by the router; no agent holds them.</div>
+</div>
+<div class="mock-sec"><h3>Services &amp; secrets</h3><button type="button" class="button quiet">+ Add</button></div>
+<div class="mock-list">
+
+<div class="grant">
+  <span class="grant-ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg></span>
+  <span class="grant-main"><span class="grant-name">GitHub<span class="mock-pill">Service</span><span class="mock-pill green">Through Factkeep</span></span><span class="grant-sub">The builder never sees the token. Claude Code gets it as GITHUB_TOKEN when started with this profile.</span></span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="grant">
+  <span class="grant-ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3"></path></svg></span>
+  <span class="grant-main"><span class="grant-name">SHOP_DB<span class="mock-pill">Secret</span><span class="mock-pill orange">Environment</span></span><span class="grant-sub">The agent can read this value.</span></span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+
+<div class="grant">
+  <span class="grant-ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v13"></path></svg></span>
+  <span class="grant-main"><span class="grant-name">SHOP_BASE_URL<span class="mock-pill">Value</span><span class="mock-pill ">Environment</span></span><span class="grant-sub">shop.example</span></span>
+  <span class="svc-end"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+</div>
+</div>
+<div class="mock-sec"><h3>Hosts</h3><button type="button" class="button quiet">+ Add a host</button></div>
+<div class="hosts-row"><span class="mock-pill">github.com</span><span class="mock-pill">api.github.com</span><span class="soft">Only these and the model are reachable from its runner agents.</span></div>
+<div class="mock-sec"><h3>Agents using it</h3><button type="button" class="button quiet">Assign an agent</button></div>
+<div class="agents-row"><span class="mock-pill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v9H6zM12 9V5M12 4h.01M9.5 13h.01M14.5 13h.01M3 12v3M21 12v3"></path></svg>builder</span><span class="mock-pill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9"></path></svg>Claude Code</span><button type="button" class="button main">Open Claude Code</button></div></section><button type="button" class="ib mock-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><div class="mock-dim second"></div><div class="dialog mock-dialog narrow">
+<button type="button" class="ib dialog-close" aria-label="Close" title="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<h2>Open Claude Code with Coder</h2>
+<p class="soft">A new terminal window starts with these settings. Nothing is typed, and no provider key is shown.</p>
+<div class="mock-env">
+  <div class="env-row"><span class="env-name">ANTHROPIC_BASE_URL</span><span>Factkeep’s router on this Mac</span><span class="soft">http://127.0.0.1:4720/router/anthropic</span></div>
+  <div class="env-row"><span class="env-name">ANTHROPIC_AUTH_TOKEN</span><span>A profile key for Coder</span><span class="soft">not a provider key; it works only for this profile’s route</span></div>
+  <div class="env-row"><span class="env-name">GITHUB_TOKEN</span><span>GitHub service token</span></div>
+  <div class="env-row"><span class="env-name">SHOP_DB</span><span>Secret</span></div>
+  <div class="env-row"><span class="env-name">SHOP_BASE_URL</span><span>shop.example</span></div>
+</div>
+<div class="mock-warn"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 11.5l2.2 2.2L15 10"></path></svg><span>Claude Code runs outside Factkeep’s wall, so it can read these environment values and reach the network. The provider keys stay in Factkeep: the router adds them to its model calls.</span></div>
+<p class="soft" style="font-size:.8rem;line-height:1.5;margin:10px 0 0">The app opens a terminal and runs <span class="mock-code">factkeep launch coder -- claude</span>. No secret is in that command.</p>
+<div class="mock-actions"><button type="button" class="button main">Open Claude Code</button><button type="button" class="button line">Copy command</button><button type="button" class="button quiet">Cancel</button></div></div></div>
+<script>
+const wanted = new URLSearchParams(location.search).get('screen') || location.hash.slice(1) || 'vault';
+const all = [...document.querySelectorAll('.mock-screen')];
+const chosen = all.find((one) => one.dataset.screen === wanted) ?? all[0];
+all.forEach((one) => one.classList.toggle('on', one === chosen));
+document.title = 'Factkeep concept — ' + chosen.dataset.screen;
+</script>
+</body>
+</html>

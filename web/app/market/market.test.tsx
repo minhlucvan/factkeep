@@ -26,7 +26,7 @@ function drawn(what: React.ReactNode, role = "work"): string {
   return renderToStaticMarkup(<SpaceContext value={space}><GoingContext value={going}>{what}</GoingContext></SpaceContext>);
 }
 
-// Scenario: marketplace: A person looks for an agent
+/// Scenario: marketplace: A person looks for an agent
 test("each one says whether this space has it", () => {
   expect(all.map(({ id, stands }) => [id, stands])).toEqual([["agents/admin", "here"], ["agents/researcher", "new"], ["agents/writer", "waits"], ["plugins/dsh", "here"], ["plugins/care", "waits"]]);
   expect(found(all, "plugins", "").map(({ name }) => name)).toEqual(["DeepSeek Harness", "Morning round"]);
@@ -37,16 +37,16 @@ test("each one says whether this space has it", () => {
 });
 
 const one = (id: string) => all.find((ware) => ware.id === id)!;
-// Scenario: marketplace: Before it is added
+/// Scenario: marketplace: Before it is added
 test("a person reads what an agent reads, writes and costs, and the button comes with it", () => {
   const html = words(drawn(<One ware={one("agents/researcher")} />));
-  for (const part of ["All pages of this space.", "sent to DeepSeek", "Nothing. It answers", "A Mac of yours", "You set a limit", "I find.", "Add researcher"]) expect(html).toContain(part);
-  expect(drawn(<One ware={one("agents/writer")} />)).toContain('href="/agents/writer?setup"');
+  for (const part of ["All pages of this space.", "sent to DeepSeek", "Nothing. It answers", "Factkeep app on a Mac", "5 million tokens a day", "I find.", "Add researcher"]) expect(html).toContain(part);
+  expect(drawn(<One ware={one("agents/writer")} />)).toContain('href="/agents/writer"');
   for (const id of ["plugins/dsh", "plugins/care"]) for (const part of ["sent to DeepSeek", "Reads", "Writes", "Works on"]) expect(words(drawn(<One ware={one(id)} />)), id).toContain(part);
   expect(words(drawn(<One ware={one("plugins/care")} />))).toContain("Read it and decide");
 });
 
-// Scenario: marketplace: A person who only reads
+/// Scenario: marketplace: A person who only reads
 test("who only reads is told who can add it", () => {
   const html = words(drawn(<One ware={one("agents/researcher")} />, "read"));
   expect(html).not.toContain("Add researcher");
@@ -55,7 +55,7 @@ test("who only reads is told who can add it", () => {
 });
 
 const file = (path: string, text = "x") => Object.defineProperty(new File([text], path.split("/").at(-1)!), "webkitRelativePath", { value: path });
-// Scenario: marketplace: A folder of one's own
+/// Scenario: marketplace: A folder of one's own
 test("a folder comes in under its name, without what is hidden", async () => {
   const folder = chosen([file("Stock Helper/AGENTS.md", "# hi"), file("Stock Helper/.env"), file("Stock Helper/skills/count/SKILL.md"), file("Stock Helper/node_modules/a/b.js")]);
   if ("why" in folder) throw new Error(folder.why);
@@ -73,7 +73,7 @@ test("a folder comes in under its name, without what is hidden", async () => {
   await expect(bring(taken, folder)).rejects.toThrow("There is an agent “stock-helper” here already");
 });
 
-// Scenario: marketplace: A folder that is neither
+/// Scenario: marketplace: A folder that is neither
 test("another folder brings nothing, and says why", () => {
   expect(chosen([file("photos/a.png"), file("photos/in/AGENTS.md")])).toMatchObject({ why: expect.stringContaining("no agent and no plugin") });
   expect(chosen([file("big/AGENTS.md"), ...Array.from({ length: MOST }, (_, at) => file(`big/${at}.md`))])).toMatchObject({ why: expect.stringContaining("201 files") });

@@ -3,12 +3,12 @@
 ## ADDED Requirements
 
 ### Requirement: The page of an agent is its handbook
-The page of an agent SHALL show the whole handbook as its text. How to start the agent MUST stand before it only while nobody has started it. Below the handbook SHALL stand, in the order of the approved design, what it works on, where it works, what it made, its folder, how to give it work or start it, and its journal.
+The page of an agent SHALL show the whole handbook as its text while it has no yes or while a newer version waits, with the one primary button that is the yes above it. After the yes the handbook SHALL be its own page below the agent, with the whole handbook as its text, and what the agent did last SHALL stand on its Overview. The buttons to read the handbook and decide on another page MUST NOT stand there.
 
 #### Scenario: A new agent and one that has worked
-- **GIVEN** an agent with an approved handbook that nobody has started
-- **WHEN** a person opens its page, and again after it has finished a task
-- **THEN** at first the page says how to start it before the handbook. Later the whole handbook is the text of the page, and what the agent did last stands below it
+- **GIVEN** an agent whose handbook has no yes
+- **WHEN** a person opens its page
+- **THEN** the whole handbook stands on the page with the button Start <name> — you agree to this handbook above it, and after the yes and after it has finished a task, the handbook is at its own page and what the agent did last stands on the Overview
 
 #### Scenario: A person looks into the folder of an agent
 - **GIVEN** an agent whose handbook sets a tool to no
@@ -141,13 +141,13 @@ The name beside a result SHALL be that of whoever ended the step that made it. I
 - **WHEN** a person opens it
 - **THEN** the way at the top leads to the work and not to where drafts are kept, and the line below the title says who made it, for which work, and that it goes to "News" after the yes
 
-### Requirement: The first computer comes in where the steps are
-The first step of a new space SHALL lead to a page that takes the code that a computer shows. That page SHALL say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in.
+### Requirement: A computer comes in at the page for its code
+The page at `/start` SHALL take the code that a computer shows. It SHALL say which computer asks, and let it in or refuse it. The page MUST NOT show a code that waits, and typing a code alone MUST NOT let anyone in. The first step of a new space SHALL lead to the page of admin, where its Start is, and MUST NOT carry a second way to set admin up.
 
 #### Scenario: Admin starts on a new computer
 - **GIVEN** a new space, and a computer that asks to join it
-- **WHEN** a person types the code of that computer on the page to which the first step leads, and says yes
-- **THEN** between the two the page names the computer, and nothing is let in. After the yes it is in, and the first step gets its tick as soon as admin is heard
+- **WHEN** a person opens `/start`, types the code of that computer, and says yes
+- **THEN** between the two the page names the computer, and nothing is let in. After the yes it is in, and the first step of the space leads to the page of admin for its Start
 
 ### Requirement: One line asks for a new look
 An approved page that others changed SHALL say in one line what changed, with "Still right" beside it. If the yes also covers something that the text does not show, "Still right" MUST come only after the person opened it.
@@ -304,3 +304,21 @@ The app SHALL know a page by its id and version, and not by its address. An old 
 - **GIVEN** a person who writes in a page that somebody else moves
 - **WHEN** they save
 - **THEN** the words are saved in the same page, the address is the new one, and nothing they typed is lost
+
+### Requirement: The one-click dialogs write to Vault and copy the prompt
+A DeepSeek key SHALL be asked for only when no key is saved, in one small dialog with a password field, a link to where to get a key, Save and start, Save key and Not now. Save SHALL write the key to Vault as the DeepSeek provider key and never show it again. A prompt dialog in a browser SHALL show the prompt with Copy prompt, and a failure to copy SHALL select the text.
+
+#### Scenario: The key dialog writes to the Vault
+- **WHEN** the key dialog is shown for a new built-in agent
+- **THEN** it has a password field for the DeepSeek key, a link to where to get one, Save and start, Save key and Not now, and says that the key is kept in the Vault and never shown again
+
+#### Scenario: The prompt dialog copies the prompt
+- **WHEN** the prompt dialog is shown in a browser
+- **THEN** it shows the prompt with Copy prompt, and a failure to copy selects the text
+
+### Requirement: The first steps point at the page of admin
+The space-level steps SHALL keep what comes in, the pages and meeting the agents, and the first step SHALL lead to the page of admin for its Start. The steps MUST NOT carry a Set up admin form, a command, a code, or a way to let admin work in a window of its own.
+
+#### Scenario: The first steps point at admin's page
+- **WHEN** a person opens the page of a new space
+- **THEN** the first step has one link to the page of admin, each agent that has no yes leads from the steps to its own page for its Start, and there is no Set up admin form, command, code or window link there

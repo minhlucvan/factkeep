@@ -4,6 +4,7 @@
 //! settings of this computer name exactly its files. An agent starts under the same two conditions, and only with the
 //! program that those settings name for it.
 
+mod access;
 mod addresses;
 mod agent;
 pub mod guard;
@@ -42,6 +43,7 @@ use self::rules::Rules;
 use self::script::{Hidden, Script};
 use crate::Said;
 use crate::problem::Problem;
+use crate::settings;
 use crate::team::{Desktop, Office, RunnerCommand, Waits};
 
 /// How many minutes a question is held beyond the time of its script. If the runner dies, another one waits so long.
@@ -65,8 +67,8 @@ pub fn run(
         Some(RunnerCommand::Allow { bundle, saw }) => {
             rules::allow(&desktop.office_here()?, &desktop.author, &file, &bundle, saw)
         }
-        Some(RunnerCommand::Setup { agent, address, computer, with }) => {
-            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref(), with.as_ref())
+        Some(RunnerCommand::Setup { agent, address, computer, with, click }) => {
+            setup::run(desktop, &file, &agent, address.as_deref(), computer.as_deref(), with.as_ref(), click)
         }
         Some(RunnerCommand::Check) => check(desktop, &file),
         Some(RunnerCommand::On { agent }) => staff::turn_on(desktop, &agent),
@@ -403,14 +405,65 @@ impl Runner<'_> {
             },
         };
         let mut env = BTreeMap::new();
-        for name in &tool.env {
-            let Some(value) = allowed.env.get(name) else {
-                return Ok(Err(format!(
-                    "it needs the setting `{name}`: write it in `env` for this bundle in {}",
-                    self.file.display()
-                )));
+        if agent.is_none() && !tool.env.is_empty() {
+            // A script's settings come from the access of the agent whose tool runs it (in `first`), or for an
+            // older bundle from `env` under its entry in runner.toml.
+            let owners: Vec<Key> = match rules {
+                None => Vec::new(),
+                Some(rules) => script_owners(&bundle, &question.tool)
+                    .into_iter()
+                    .filter(|owner| {
+                        rules.agents.get(owner).is_some_and(|start| {
+                            start.model.is_none() && start.model_at.is_none() && start.key.is_none()
+                        })
+                    })
+                    .collect(),
             };
-            env.insert(name.clone(), value.clone());
+            if owners.is_empty() {
+                for name in &tool.env {
+                    let Some(value) = allowed.env.get(name) else {
+                        return Ok(Err(format!(
+                            "it needs the setting `{name}`: write it in `env` for this bundle in {}",
+                            self.file.display()
+                        )));
+                    };
+                    env.insert(name.clone(), value.clone());
+                }
+            } else {
+                let instance = settings::instance();
+                let mut missing = Vec::new();
+                let mut failed = Vec::new();
+                for name in &tool.env {
+                    let mut found = None;
+                    for owner in &owners {
+                        match access::resolve(&me.store, owner, &instance) {
+                            Ok(run) => {
+                                if let Some(value) = run.tools.get(name).or_else(|| run.environment.get(name))
+                                {
+                                    found = Some(value.clone());
+                                    break;
+                                }
+                            }
+                            Err(problem) if problem.code == "network" => return Err(problem),
+                            Err(problem) => failed.push(problem.message),
+                        }
+                    }
+                    match found {
+                        Some(value) => {
+                            env.insert(name.clone(), value);
+                        }
+                        None => missing.push(name.clone()),
+                    }
+                }
+                if !missing.is_empty() {
+                    let names = missing.iter().map(|name| format!("`{name}`")).collect::<Vec<_>>().join(", ");
+                    let who = owners.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
+                    let more = failed.first().map(|why| format!(" ({why})")).unwrap_or_default();
+                    return Ok(Err(format!(
+                        "it needs the settings {names}: grant them to {who} in Factkeep (its Settings → Model & access){more}"
+                    )));
+                }
+            }
         }
         Ok(Ok(Ready { record, tool, env, agent }))
     }
@@ -503,6 +556,33 @@ impl Runner<'_> {
         let push = handed_in(claimed, question, answer, &versions, hidden)?;
         self.office.push(&push).map(|_| ()).map_err(|refusal| refused("the answer was not taken", &refusal))
     }
+}
+
+/// The agents of a bundle whose tool needs this script, directly or through `first`.
+fn script_owners(bundle: &Bundle, script: &str) -> Vec<Key> {
+    let reaches = |tool: &Tool| -> bool {
+        let mut seen = BTreeSet::new();
+        let mut next: Vec<&str> = tool.first.iter().map(String::as_str).collect();
+        while let Some(name) = next.pop() {
+            if name == script {
+                return true;
+            }
+            if !seen.insert(name) {
+                continue;
+            }
+            if let Some(tool) = bundle.tools.get(name) {
+                next.extend(tool.first.iter().map(String::as_str));
+            }
+        }
+        false
+    };
+    let owners: BTreeSet<Key> = bundle
+        .tools
+        .values()
+        .filter_map(|tool| tool.agent.as_ref().filter(|_| reaches(tool)))
+        .cloned()
+        .collect();
+    owners.into_iter().collect()
 }
 
 /// A script with all that one run of it needs beside the request.

@@ -35,7 +35,7 @@ export type Telling = {
 };
 
 /** The parts of the settings: first those of this person, and then those of the space. */
-export type SettingsPart = "look" | "account" | "computers" | "space" | "members" | "agents" | "plugins" | "safety";
+export type SettingsPart = "look" | "account" | "computers" | "space" | "members" | "agents" | "plugins" | "safety" | "vault" | "models";
 
 /** What more than one part of the app opens. `app.tsx` says how, so that none of them has to know the others. */
 export type Opening = {

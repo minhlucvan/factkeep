@@ -245,7 +245,7 @@ test("a new and empty page has room to write, and an empty line is nothing to sa
   }
 });
 
-// Scenario: web-pages: A line under each heading
+/// Scenario: web-pages: A line under each heading
 test("the lines under the headings are no change, and what is written in one stands below its heading", async () => {
   const heading = (text: string): JSONContent => ({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] });
   const page = new Writing({ version: 1, title: "Tea", doc: { type: "doc", content: [heading("What"), heading("Why")] } }, { save: async () => { throw new Error("nothing was written"); }, read: async () => { throw new Error("no"); } });

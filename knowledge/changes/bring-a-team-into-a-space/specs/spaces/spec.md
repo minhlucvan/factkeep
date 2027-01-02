@@ -3,12 +3,12 @@
 ## ADDED Requirements
 
 ### Requirement: A space begins in the browser
-One command SHALL make a server and print a link with which one person makes the first space. The link MUST work once and for at most 10 minutes. The space SHALL hold a handbook to fill in and the agent admin.
+One command SHALL make a server and print a link with which one person opens the first space. The link MUST work once and for at most 10 minutes. The space SHALL be named “My space”, with its person “You”, and hold a handbook to fill in and the agent admin. The link SHALL sign the browser in and land on Home; the page behind it MUST NOT ask for a name, a space or a key, and MUST NOT show a key. The desktop app SHALL pass the computer's name when it makes the first space.
 
 #### Scenario: Someone begins
 - **GIVEN** a new folder for a server
-- **WHEN** a person opens the printed link and gives their name and the name of the space
-- **THEN** they are signed in as the one who looks after it, see the key once, and the page shows how to start admin
+- **WHEN** a person opens the printed link
+- **THEN** they are signed in as “You” in “My space” with the right that looks after it, and land on Home, with no form, key or ready page
 
 #### Scenario: The link is used again
 - **WHEN** the link is opened a second time, or after 10 minutes

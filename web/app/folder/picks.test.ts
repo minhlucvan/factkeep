@@ -8,7 +8,7 @@ import { butItself, isPicked, kindFor, narrowed, partsOfHeld, toggled } from "./
 const column = (more: Partial<Column> = {}): Column => ({ name: "supplier", id: "supplier", called: "Supplier", kind: "page", ...more });
 const kind = (key: string, to?: string) => ({ key, has: [{ id: "supplier", field: "supplier", name: "Supplier", type: "page", to }] }) as unknown as KindShown;
 
-// Scenario: web-kinds: A page is picked and not typed
+/// Scenario: web-kinds: A page is picked and not typed
 test("a page and a person are picked, and nothing else is", () => {
   expect([column(), column({ kind: "who" }), column({ kind: "words" }), column({ kind: "many" })].map(isPicked)).toEqual([true, true, false, false]);
 });
@@ -38,7 +38,7 @@ test("several stand there as a list, and one alone as it always did", () => {
   expect([null, "a", ["a", "b"], { as_is: "x" }].map(partsOfHeld)).toEqual([[], ["a"], ["a", "b"], []]);
 });
 
-// Scenario: web-kinds: No key on the screen
+/// Scenario: web-kinds: No key on the screen
 test("several people and pages are said by their names", () => {
   expect(said(["people/ana", "people/ruta"], "who")).toBe("Ana, Ruta");
   expect(said(["[[suppliers/mill-end-seeds]]", "[[x/y]]"], "page", { "suppliers/mill-end-seeds": "Mill End Seeds" })).toBe("Mill End Seeds, Y");

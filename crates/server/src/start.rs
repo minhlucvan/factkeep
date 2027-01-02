@@ -2,6 +2,7 @@
 //!
 //! A pasted text holds no key, no code and no name of a person. The order itself is in the program: `factkeep start`.
 
+use factkeep_contract::Key;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -108,9 +109,70 @@ fn joins(address: &str, space: &str, name: &str, run: &str) -> String {
     )
 }
 
-/// What a person pastes to start the first agent of the space at this address.
-pub(crate) fn admin(address: &str, space: &str) -> String {
-    agent(address, space, ADMIN)
+/// One piece of work that waits for an agent, as the prompt names it.
+pub(crate) struct Waiting {
+    /// What people call it.
+    pub(crate) title: String,
+    /// Its key, such as `sys/tasks/setup`.
+    pub(crate) key: Key,
+    /// What its own page says, for the task of a new space.
+    pub(crate) text: Option<String>,
+    /// The titles and file names of the pages that it works from.
+    pub(crate) inputs: Vec<String>,
+}
+
+/// What a person pastes into a window program to join a space as an agent and take the work that waits. It holds
+/// no key, no code and no name of a person.
+pub(crate) fn prompt(address: &str, space: &str, name: &str, waiting: &[Waiting]) -> String {
+    let agent = format!("agents/{name}");
+    let run = if name == ADMIN {
+        "factkeep start admin".to_owned()
+    } else {
+        format!("factkeep start agent {name}")
+    };
+    let mut text = format!(
+        "Join the space “{space}” as {agent}. The space is at {address}.\n\
+         \n\
+         Read your handbook first: it is the approved folder {agent}, at {address}/w/{agent}. A copy comes with \
+         `factkeep agent pull {agent} --into .factkeep-agent`. Follow it before you take any work.\n\
+         \n\
+         To join:\n\
+         1. Run `factkeep login {address} --as {agent}`. If it shows a code, write the code and the page it names \
+         to the person, and end your turn: the person must let this computer in first. Go on by yourself when the \
+         command ends.\n\
+         2. Run `{run}`, and do what it prints.\n"
+    );
+    if waiting.is_empty() {
+        text += "\nNo task waits for you yet. After you join, run `factkeep start next --wait` in the background, \
+                 and end your turn.\n";
+        return text;
+    }
+    let is_setup = |one: &Waiting| one.title == "Set up this space";
+    if let Some(setup) = waiting.iter().find(|one| is_setup(one)) {
+        text += &format!(
+            "\nThe task “Set up this space” ({}) waits for you. Read it in the space first, then do it first and \
+             hand it in.\n",
+            setup.key
+        );
+        if let Some(words) = &setup.text {
+            text += &format!("\nWhat its page says:\n\n{words}\n");
+        }
+        if !setup.inputs.is_empty() {
+            text += "\nIt works from:\n";
+            for input in &setup.inputs {
+                text += &format!("- {input}\n");
+            }
+        }
+    }
+    let others: Vec<_> = waiting.iter().filter(|one| !is_setup(one)).collect();
+    if !others.is_empty() {
+        text += "\nAlso waiting for you:\n";
+        for one in others {
+            text += &format!("- “{}” ({})\n", one.title, one.key);
+        }
+    }
+    text += "`factkeep inbox` lists what waits, and `factkeep start next` takes the next task.\n";
+    text
 }
 
 /// What the page asks for.

@@ -16,7 +16,7 @@ test("a first heading that says the name again is left out, and any other one is
   expect(storedFile(file({ links_unknown: true }), "scribe")).not.toHaveProperty("links");
 });
 
-// Scenario: agents-as-pages: A person changes the handbook
+/// Scenario: agents-as-pages: A person changes the handbook
 test("what a person writes goes into that one file, on top of the version that they saw", async () => {
   const act = vi.fn(async () => ({ ...file({ version: 3, newest: 3 }), written: true, joined: false }));
   const fileAsStored = vi.fn(async () => file());

@@ -100,6 +100,9 @@ const frameClient = (): Plugin => {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), letters, ...(mode === "trial" || mode === "sample" ? [] : [frameClient()])],
+  // The tour's pictures are copied flat beside the built app, outside the manifest: they load only with the tour, and
+  // their fixed names never enter the first load. Only the app carries them; the trial and sample builds have no tour.
+  publicDir: mode === "trial" || mode === "sample" ? false : "app/tour/pictures",
   // What draws a PDF is built as a program of its own.
   worker: { plugins: () => [noFileAddress] },
   // The server gives the files from a folder of its own, so a part that comes later finds its styles from its script.

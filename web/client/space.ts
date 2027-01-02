@@ -77,6 +77,12 @@ export class Space {
     }
   }
 
+  /** Asks again who this is, after the name of the person or of the space changed, and shows it everywhere. */
+  async refreshMe(): Promise<void> {
+    this.me = await this.#watched(this.#wire.me());
+    this.#watchers.tell("");
+  }
+
   /** Sends the bytes of a file, for a page that names them later. */
   async keepFile(sha256: string, bytes: Blob, stop: AbortSignal): Promise<void> {
     this.#sends(1);

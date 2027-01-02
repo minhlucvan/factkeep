@@ -19,6 +19,7 @@ import { Me } from "./me.tsx";
 import { PlaceMenu } from "./place-menu.tsx";
 import { addressOf, agentIn, Company, hereOf, isApart, Places, useRowMenu } from "./places.tsx";
 import { canPass, WaitsAtSide } from "./waiting.tsx";
+import { usePersonalSpace } from "./personal.ts";
 
 type Side = {
   isShown: boolean;
@@ -40,6 +41,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
   const { role } = useSpace().me;
   const { newPage } = useOpening();
   const { hasKeys, showKeys } = useContext(SideContext);
+  const isPersonal = usePersonalSpace();
   const list = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLDivElement>(null);
   const here = hereOf(place) ?? place.path;
@@ -63,6 +65,7 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
             <kbd aria-hidden="true">⌘K</kbd>
           </button>
           {adds}
+          <Line to="/home" name="Home" sign="home" does="home" />
           <Line to="/today" name="Today" sign="sun" does="today">
             <Count />
           </Line>
@@ -70,17 +73,21 @@ export function SideList({ onFind, adds }: { onFind: () => void; adds: ReactNode
           <PlaceMenu>
             <Kept />
             <div className="side-head">
-              <h2>Spaces</h2>
-              {role !== "read" && <SignButton sign="plus" name="New page in Spaces" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
+              <h2>Pages</h2>
+              {role !== "read" && <SignButton sign="plus" name="New page in Pages" onClick={({ altKey }) => newPage("", { isAtOnce: altKey })} />}
             </div>
             <Places place="" depth={0} isElsewhere={isAtTasks} />
             <Company />
           </PlaceMenu>
-          <h2>Team</h2>
-          <Team to="/people" does="members" name="Members" look={LOOKS.people} />
-          <OfAgent />
-          <Team to="/tasks" does="tasks" name="Tasks" look={LOOKS.tasks} isHere={isAtTasks} />
-          <Team to="/journal" does="journal" name="Journal" look={LOOKS.journal} />
+          {isPersonal !== true && (
+            <>
+              <h2>Team</h2>
+              <Team to="/people" does="members" name="Members" look={LOOKS.people} />
+              <OfAgent />
+              <Team to="/tasks" does="tasks" name="Tasks" look={LOOKS.tasks} isHere={isAtTasks} />
+              <Team to="/journal" does="journal" name="Journal" look={LOOKS.journal} />
+            </>
+          )}
         </div>
       </div>
       <div className="ft">

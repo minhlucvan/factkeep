@@ -50,7 +50,7 @@ const drawn = (answers: Record<string, unknown>, role: Role = "approve") => {
 };
 const known = { [pageOf(KEY)]: page, [reviewOf(KEY, 1)]: review };
 
-// Scenario: page-runs: A finished work says who signed it
+/// Scenario: page-runs: A finished work says who signed it
 test("a finished work beside its list shows its steps and who signed it, and is no draft", () => {
   const says = drawn({ ...known, [stepsOf(KEY)]: steps, [runOf(RUN)]: story() });
   expect(says).toContain("Writes the report");

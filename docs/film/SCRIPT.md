@@ -2,7 +2,7 @@
 
 One film for each job in the README. Each has the job as its title, the sentence that a person says, the work on the screen, and the result. No drama, and no list of features. All happen in the notes of Fernhill, so a visitor knows the company after the first one.
 
-`main` lasts 25 to 30 seconds, light and dark. `keys` lasts about a minute, and the program refuses each use of the mouse in it. The others last about 15 seconds, light only.
+`main` lasts 25 to 30 seconds, light and dark. `keys` lasts about a minute, and the program refuses each use of the mouse in it. `first-day` lasts about 35 seconds and `access` about 40. The others last about 15 seconds, light only.
 
 | Film | What a person says | What is seen | State |
 | --- | --- | --- | --- |
@@ -15,6 +15,8 @@ One film for each job in the README. Each has the job as its title, the sentence
 | ask | "What did we promise this customer?" | A comment on the page of the customer, the answer with its pages | Recorded |
 | views | "Show me who we buy from." | A view of the four suppliers waits for a yes. Ana approves it, sees the count and the table, and keeps a copy only for herself | Recorded |
 | trusted-html | "Run it only when I say so." | A view in HTML shows without scripts. Ana reads the question, runs it for everybody, and the view draws the suppliers in cards. Stop ends it, and Take it back takes trust away | Recorded |
+| first-day | "One name. Then a page of your own." | A person makes a new space from the space menu and lands on its Home: Welcome to Factkeep, Write a page, Your pages with Start here, the Company pages and Get started. They open Start here, then About the company and add a line, write a page of their own, and Home lists their pages while Company stays at the side | Recorded |
+| access | "One profile gives an agent its route and its services." | Settings → Access: a model provider and a service go into the Vault, a route names the model, a profile gets the route and the GitHub grant, and the agent's page opens Claude Code with it | Recorded |
 | keys | "G T is Today. Y is yes." | A day without a mouse: a report is read and approved, work goes to the team, one change is done again on three pages, an agent makes a text shorter, the work comes back, and the graph | Played on the screens for 0.4 over an older program. Record it with the program of 0.4 |
 | deepagent-work | "Only the battery, please." | An agent compares the suppliers. Its steps, Stop, one sentence from the person, the answer | Written, not played. It waits for the word of the owner |
 

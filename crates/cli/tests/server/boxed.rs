@@ -181,6 +181,18 @@ impl World {
         fs::write(self.shop.settings(), settings + &entry).unwrap();
     }
 
+    /// Writes the entry of an agent whose runner.toml gives no model, model_at or key: its access gives all of it.
+    pub fn access_settings(&self, more: &str) {
+        let settings = fs::read_to_string(self.shop.settings()).unwrap();
+        let settings = settings.split("\n[agents.").next().unwrap().to_owned();
+        let entry = format!(
+            "\n[agents.\"{}\"]\nharness = \"{HARNESS}\"\nprograms = {:?}\ntokens_per_day = 100_000\n{more}\n",
+            self.agent,
+            [self.at.path().to_str().unwrap(), &python().0],
+        );
+        fs::write(self.shop.settings(), settings + &entry).unwrap();
+    }
+
     /// The folder with everything that the runner keeps of the agent.
     pub fn seat(&self) -> PathBuf {
         let boxes = self.shop.settings().with_file_name("boxes");
@@ -266,6 +278,7 @@ pub fn model_that(status: &'static str) -> (String, Receiver<String>) {
 /// Scenario: agent-sessions: A task from the beginning to the end
 /// Scenario: agent-sessions: The program asks for permission
 /// Scenario: agent-wall: The agent looks for keys
+/// Scenario: agent-profiles: An old runner.toml still runs directly
 #[test]
 fn an_agent_in_a_box_does_a_task() {
     let world = World::ready("note(model_said=model(), pushed=push('410 in May'))");
@@ -301,6 +314,83 @@ fn an_agent_in_a_box_does_a_task() {
     assert_eq!(fs::read_dir(world.seat().join("walls")).unwrap().count(), 0, "a wall is left");
 }
 
+/// Scenario: agent-profiles: The runner resolves an agent at start
+/// Scenario: agent-profiles: A removed grant applies at the next start
+#[test]
+fn an_agent_in_a_box_runs_with_its_access() {
+    let world = World::new("agents/analyst", "\"me\"", "note(model_said=model(), pushed=push('410 in May'))");
+    world.judge("approve");
+    world.allow();
+    world.access_settings("");
+
+    // The vault, route and the agent's access are made by a person who may manage the space.
+    let manager = world.shop.folder.key("acme", "people/manager", "manage").1;
+    let post = |action: &str, body: Value| {
+        let answer = world.shop.server.post(&manager, &format!("/v1/do/{action}"), &body);
+        assert_eq!(answer.status, 200, "POST /v1/do/{action}: {}", answer.text());
+        answer.json()
+    };
+    let provider = post(
+        "vault.add",
+        json!({
+            "kind": "model", "recipe": "custom", "name": "Stand-in", "protocol": "anthropic",
+            "base_url": format!("{}/anthropic", world.model_at), "value": MODEL_KEY,
+        }),
+    )["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let shop_db =
+        post("vault.add", json!({"kind": "secret", "name": "SHOP_DB", "value": "invented-shop-db"}))["key"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+    let route = post(
+        "route.add",
+        json!({"name": "Fast", "door": "anthropic", "models": [{"provider": provider, "model": "test-model"}]}),
+    )["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let change = |grants: Value| {
+        let answer = world.shop.server.post(
+            &manager,
+            "/v1/do/agent.access.set",
+            &json!({
+                "agent": world.agent, "model": route,
+                "grants": grants, "hosts": [],
+            }),
+        );
+        assert_eq!(answer.status, 200, "POST /v1/do/agent.access.set: {}", answer.text());
+    };
+    change(json!([{"entry": shop_db, "how": "environment"}]));
+
+    // The first start: its model call goes to the router with an agent token, which adds the provider key.
+    world.ask();
+    let (ran, said) = world.run();
+    assert_eq!((&ran["answered"], &ran["failed"]), (&json!(1), &json!(0)), "{ran} {said}");
+    let seen = world.lines("seen");
+    let env = seen.iter().find_map(|line| line["env"].as_object()).unwrap();
+    assert_eq!(env.get("SHOP_DB").and_then(Value::as_str), Some("invented-shop-db"));
+    let all = fs::read_to_string(world.seat().join("work/seen")).unwrap();
+    assert!(!all.contains(MODEL_KEY) && !all.contains("fka_"), "a key reached the agent: {all}");
+    assert_eq!(world.seen("model_said")[0], 200);
+    let head = world.model.try_recv().unwrap().to_lowercase();
+    assert!(head.contains(&format!("x-api-key: {MODEL_KEY}")), "the provider got no provider key: {head}");
+    assert!(head.starts_with("post /anthropic/v1/messages"), "the provider got no model call: {head}");
+    assert!(!head.contains("fka_"), "the agent token went to the provider: {head}");
+    // The route chooses the model at the router, so the harness was not told one.
+    assert!(!seen.iter().any(|line| line.get("model").is_some()), "a model was set at the harness: {seen:?}");
+
+    // The second start, after the grant is removed: it is not in the agent's environment any more.
+    change(json!([]));
+    world.ask();
+    let (ran, said) = world.run();
+    assert_eq!((&ran["answered"], &ran["failed"]), (&json!(1), &json!(0)), "{ran} {said}");
+    let seen = world.lines("seen");
+    let last = seen.iter().rev().find_map(|line| line["env"].as_object()).unwrap();
+    assert_eq!(last.get("SHOP_DB"), None, "the removed grant was still given: {last:?}");
+}
 /// Scenario: agent-wall: Another agent with the same harness
 #[test]
 fn a_harness_asks_for_more_only_in_the_seat_of_admin() {

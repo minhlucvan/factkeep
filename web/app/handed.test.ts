@@ -20,7 +20,7 @@ const boxes: BoxShown[] = [
 ];
 const done = { is: "waits", state: "done", decide: [{ key: "a", version: 1 }] } as const;
 
-// Scenario: work-pages: Handed over
+/// Scenario: work-pages: Handed over
 test("there is a line only while something is to be done", () => {
   expect(wants(work(writing), ME)).toBe("give");
   expect(wants(work(writing), ME, true), "without a word there is nothing to hand over").toBeUndefined();
@@ -30,20 +30,20 @@ test("there is a line only while something is to be done", () => {
   expect(wants(work({ order }, { is: "done", state: "done" }), ME)).toBeUndefined();
 });
 
-// Scenario: work-pages: Somebody else writes an order into it
+/// Scenario: work-pages: Somebody else writes an order into it
 test("one more press is asked for only if somebody else wrote since, and the work is not over", () => {
   expect(wants(work({ order, changed, may_give: true }), ME)).toBe("again");
   expect(wants(work({ order, changed, may_give: true }, { is: "done", state: "done" }), ME)).toBeUndefined();
 });
 
-// Scenario: work-pages: Ana does it herself
+/// Scenario: work-pages: Ana does it herself
 test("work that is mine is not handed over, and ends with one press", () => {
   expect(wants(work(writing, { for: ME.name }), ME)).toBe("mine");
   expect(wants(work(writing, { is: "in_work", for: ME.name }), ME)).toBe("mine");
   expect(wants(work(writing, { for: "people/tom" }), ME)).toBe("give");
 });
 
-// Scenario: work-pages: The agent went through them
+/// Scenario: work-pages: The agent went through them
 test("what an agent saw stands beside its box, and nothing stands there before it handed in", () => {
   const notes = seenIn(work({ boxes }));
   expect(noteOn("Between 120  and 170 words ", notes)).toEqual({ words: "152 words, penna", isBad: false });
@@ -54,7 +54,7 @@ test("what an agent saw stands beside its box, and nothing stands there before i
   expect(seenIn(work({ boxes: boxes.slice(0, 1) }, { ...done, decide: [...done.decide] })).size, "a result came without a word about it").toBe(1);
 });
 
-// Scenario: work-pages: One is not true
+/// Scenario: work-pages: One is not true
 test("the box that is not true comes before the one that nobody spoke of, and one that a person ticked is over", () => {
   expect(untrue(work({ boxes })).map(({ box }) => box)).toEqual(["No price in it", "It has a date"]);
   expect(untrue(work({ boxes: boxes.map((one) => ({ ...one, ticked: true })) }))).toEqual([]);
@@ -63,13 +63,14 @@ test("the box that is not true comes before the one that nobody spoke of, and on
   expect(noteOn("No price in it", seenIn(work({ boxes, order }, { is: "done", state: "done" })))?.isBad).toBe(true);
 });
 
-// Scenario: work-pages: Four questions
+/// Scenario: work-pages: Four questions
 test("one text of an agent is a question like those of a list", () => {
   expect(asked({ task: line(), questions: [{ text: "Who reads it?", answers: ["Customers", "Shops"] }, { text: "Until when?" }] })).toEqual([{ text: "Who reads it?", choices: ["Customers", "Shops"] }, { text: "Until when?" }]);
   expect(asked({ task: line({ state: { waiting: "Which peas?" }, is: "waits" }) })).toEqual([{ text: "Which peas?" }]);
   expect(asked({ task: line() })).toEqual([]);
 });
 
+/// Scenario: create-a-space: Hand over asks the assistant for a plan first
 test("a plan first is asked for in the same press, and only if the person wants one", () => {
   expect(give("sys/tasks/letter", 4)).toEqual({ path: "/v1/do/task.give", body: { task: "sys/tasks/letter", saw: 4 } });
   expect(give("sys/tasks/letter", 4, true).body).toEqual({ task: "sys/tasks/letter", saw: 4, plan: true });

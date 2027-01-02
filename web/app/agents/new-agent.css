@@ -11,6 +11,34 @@
   outline: 0;
   resize: none;
 }
+.new-agent h2 {
+  margin: 22px 0 8px;
+  font-size: 1rem;
+}
+.new-agent .presets {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.new-agent .presets li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.new-agent .presets li:last-child {
+  border-bottom: 0;
+}
+.new-agent .presets li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.new-agent section > .box {
+  margin-block: 12px 4px;
+}
 .new-agent .takes-care::placeholder {
   color: var(--soft);
   opacity: 0.75;

@@ -14,13 +14,13 @@ const brief = (more: Partial<BriefShown> = {}): BriefShown => ({ brief: "sys/tas
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
 const show = (one: BriefShown, changes: Changes = NONE) => renderToStaticMarkup(<Suggested brief={one} changes={changes} onChange={() => undefined} onWrite={() => undefined} onAgain={() => undefined} onDrop={() => undefined} why="" />);
 
-// Scenario: web-pages: Nobody said where the pages go
+/// Scenario: web-pages: Nobody said where the pages go
 test("pages that go into no other are asked for without a place, and the server finds one", () => {
   expect(questionOf("An open day", "agents/reporter", "")).toEqual({ text: "An open day", for: "agents/reporter" });
   expect(questionOf("An open day", "agents/reporter", "shop")).toEqual({ text: "An open day", for: "agents/reporter", place: "shop" });
 });
 
-// Scenario: web-pages: The words of a brief are changed
+/// Scenario: web-pages: The words of a brief are changed
 test("a brief whose place has no page yet stands on its own", () => {
   const places = [{ key: "shop" }];
   expect(homeOf("open-day", places)).toBe("");
@@ -30,7 +30,7 @@ test("a brief whose place has no page yet stands on its own", () => {
   expect(homeOf("", places)).toBe("");
 });
 
-// Scenario: web-pages: An agent suggests pages
+/// Scenario: web-pages: An agent suggests pages
 test("the window shows what the agent would write, and that nothing counts yet", () => {
   const html = show(brief());
   expect(plain(html)).toContain("An open day in June: who comes, what it costs");
@@ -41,7 +41,7 @@ test("the window shows what the agent would write, and that nothing counts yet",
   expect(plain(show(brief({ pages: [page("open-day", "Open day")] })))).toContain("|Write this page|");
 });
 
-// Scenario: web-pages: The list is changed
+/// Scenario: web-pages: The list is changed
 test("only the pages that the person wants are written, with their titles", () => {
   const changes: Changes = { off: ["open-day/costs"], titles: { "open-day/guests": " Who comes ", "open-day": "  " }, added: ["What it costs", "Guests"] };
   expect(pagesOf(brief(), changes)).toEqual([
@@ -62,7 +62,7 @@ test("the page above the others stays, and the others stand below it", () => {
   expect(rowsOf(flat, { ...NONE, off: ["shop/a"] }).map(({ mayGo }) => mayGo)).toEqual([true, false]);
 });
 
-// Scenario: web-pages: The window is closed meanwhile
+/// Scenario: web-pages: The window is closed meanwhile
 test("what someone changed in the list is kept as words, and anything else there is no change", () => {
   const changes: Changes = { off: ["a"], titles: { b: "B" }, added: ["C"] };
   expect(changesIn(JSON.stringify(changes))).toEqual(changes);
@@ -72,7 +72,7 @@ test("what someone changed in the list is kept as words, and anything else there
   expect(isStill(brief({ is: "written" }))).toBe(false);
 });
 
-// Scenario: web-pages: The computer of the agent is off
+/// Scenario: web-pages: The computer of the agent is off
 test("an agent that is off begins later, and the window says so", () => {
   const says = (more: Partial<BriefShown>) => plain(renderToStaticMarkup(<Thinking brief={brief({ is: "asked", pages: [], ...more })} onAgain={() => undefined} onDrop={() => undefined} why="" />));
   expect(says({ quiet: true })).toContain("The computer of reporter is off, so it begins later.");
@@ -95,7 +95,7 @@ const inSpace = (what: React.ReactNode) => {
   );
 };
 
-// Scenario: task-plans: No agent is named
+/// Scenario: task-plans: No agent is named
 test("the box is words and Send, and asks for no agent", () => {
   const html = inSpace(<NewJob below="" />);
   expect(html).toContain('aria-label="What do you need?"');
@@ -105,7 +105,7 @@ test("the box is words and Send, and asks for no agent", () => {
   expect(html).not.toContain("Add files");
 });
 
-// Scenario: task-plans: Ana names one
+/// Scenario: task-plans: Ana names one
 test("the same box asks for pages, and there too a name is only for whoever wants a certain agent", () => {
   const html = inSpace(<Need below="" onAsked={() => undefined} />);
   expect(html).toContain('aria-label="What do you need?"');

@@ -55,6 +55,31 @@ pub fn sign_in(port: u16, code: &str) -> Done<(String, String)> {
     }
 }
 
+/// Makes the first space of a new server, as the link does. The name and the title come from the app, so that
+/// nobody has to write them on a page. The link and its code stay on this computer.
+pub fn make_first_space(port: u16, link: &str, name: &str, space: &str) -> Done<()> {
+    let code = link.split_once("/begin#").ok_or("the link to begin is not here")?.1;
+    let code = code.split(|c: char| c.is_whitespace() || c == '&').next().unwrap_or_default();
+    if code.is_empty() {
+        return Err("the link to begin has no code".into());
+    }
+    let body = format!("code={}&name={}&space={}", encode(code), encode(name), encode(space));
+    let said = ask(port, "POST /begin", None, "application/x-www-form-urlencoded", &body, 30)?;
+    // The server signs this window in and sends it to Home.
+    if said.status != 303 {
+        return Err(format!("the first space could not be made: the server said {}.", said.status).into());
+    }
+    Ok(())
+}
+
+/// A part of a form, with every byte that is not plain escaped.
+fn encode(text: &str) -> String {
+    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte);
+    text.bytes()
+        .map(|byte| if is_plain(byte) { char::from(byte).to_string() } else { format!("%{byte:02X}") })
+        .collect()
+}
+
 /// Keeps a login of its own, so that nothing is asked of the window.
 #[derive(Default)]
 pub struct Line(Mutex<Option<(u16, String)>>);

@@ -6,6 +6,7 @@ import { coming } from "./on-need.ts";
 import { useNewPage } from "./new-page.tsx";
 import { copyPage } from "./page/index.tsx";
 import { folderAddress } from "./questions.ts";
+import { settingsShowOf } from "./settings-show.ts";
 import { OpeningContext, useGoing, useSpace, useTelling, type Opening, type SettingsPart } from "./using.tsx";
 import { whyOf } from "./words.ts";
 
@@ -28,13 +29,13 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
     tell("The settings did not come. Load the page again.");
   }, [why, tell]);
   useCommands({ settings: () => setPart((now) => (now ? undefined : "look")) });
-  // An address of before leads to the plugins in this window.
-  const isAsked = place.query.get("show") === "plugins";
+  // An address such as `?show=vault` or an address of before leads to a part of this window.
+  const shownPart = settingsShowOf(place.query.get("show"))?.part;
   useEffect(() => {
-    if (!isAsked) return;
-    setPart("plugins");
+    if (!shownPart) return;
+    setPart(shownPart);
     go(place.path, "instead");
-  }, [isAsked, go, place.path]);
+  }, [shownPart, go, place.path]);
   const opening = useMemo<Opening>(() => {
     const failed = (error: unknown) => tell(whyOf(error));
     return {
@@ -60,7 +61,9 @@ export function Openings({ onTab, children }: { onTab: NonNullable<Opening["tab"
     <OpeningContext value={opening}>
       {children}
       {isInviting && settings && <settings.Invite onClose={() => setInviting(false)} />}
-      {part && settings && <settings.Settings at={part} onChoose={setPart} onClose={() => setPart(undefined)} />}
+      {part && settings && (
+        <settings.Settings at={part} onChoose={setPart} onClose={() => setPart(undefined)} />
+      )}
     </OpeningContext>
   );
 }

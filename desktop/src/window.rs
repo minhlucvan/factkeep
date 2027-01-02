@@ -82,19 +82,12 @@ pub fn open(app: &AppHandle) -> Done<()> {
     Ok(())
 }
 
-/// Signs the window in and shows its first page, or the page that makes the first space, with the name of the folder.
-pub fn enter(app: &AppHandle, first: Option<&str>, called: Option<&str>) -> Done<()> {
+/// Signs the window in and shows the page it was on, or Home.
+pub fn enter(app: &AppHandle) -> Done<()> {
     let shell = app.state::<Shell>();
     let window = app.get_webview_window(MAIN).ok_or("there is no window")?;
     let port = shell.port().ok_or("there is no server")?;
     let home = Url::parse(&format!("http://127.0.0.1:{port}/"))?;
-    if let Some(link) = first {
-        let mut link = Url::parse(link)?;
-        if let (Some(code), Some(called)) = (link.fragment().map(str::to_owned), called) {
-            link.set_fragment(Some(&format!("{code}&space={}", encoded(called))));
-        }
-        return Ok(window.navigate(link)?);
-    }
     let (cookie, to) = line::sign_in(port, &shell.code()?)?;
     // Without a domain, the engine would not know whose it is.
     window.set_cookie(Cookie::parse(format!("{cookie}; Domain=127.0.0.1"))?.into_owned())?;
@@ -112,17 +105,10 @@ pub fn enter(app: &AppHandle, first: Option<&str>, called: Option<&str>) -> Done
 fn again(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
-        if let Err(error) = enter(&app, None, None) {
+        if let Err(error) = enter(&app) {
             eprintln!("the window could not sign in again: {error}");
         }
     });
-}
-
-fn encoded(text: &str) -> String {
-    let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte);
-    text.bytes()
-        .map(|byte| if is_plain(byte) { char::from(byte).to_string() } else { format!("%{byte:02X}") })
-        .collect()
 }
 
 /// Brings the window back, as it was.
@@ -210,7 +196,7 @@ fn outside(to: &Url) {
 mod tests {
     use tauri::Url;
 
-    use super::{encoded, is_own, is_seen, read};
+    use super::{is_own, is_seen, read};
 
     #[test]
     fn only_the_own_server_is_shown() {
@@ -237,10 +223,5 @@ mod tests {
         for wrong in ["", "1 2 3", "0 0 1 1", "a b c d", "NaN 0 900 900"] {
             assert_eq!(read(wrong), None, "{wrong}");
         }
-    }
-
-    #[test]
-    fn the_name_of_a_folder_stays_one_word_of_the_link() {
-        assert_eq!(encoded("Fern & hill#1"), "Fern%20%26%20hill%231");
     }
 }

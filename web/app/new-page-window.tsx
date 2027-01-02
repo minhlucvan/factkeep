@@ -26,7 +26,7 @@ const nameOf = ({ key, page, written }: Listed): string => page?.title || placeN
 export function choicesOf(places: readonly Listed[], below: string, one = places.find(({ key }) => key === below)): MenuItem[] {
   const itemOf = (it: Listed): MenuItem => ({ id: it.key, name: nameOf(it), look: lookOf(it.key, it.page), isChosen: it.key === below });
   const others = places.filter(({ key }) => key !== below && !isApart(key));
-  return [...(one ? [itemOf(one)] : []), { id: "", name: "Spaces, on its own", sign: "home", isChosen: below === "" }, ...others.map(itemOf), ...places.filter(({ key }) => key === HANDBOOK && key !== below).map(itemOf)];
+  return [...(one ? [itemOf(one)] : []), { id: "", name: "Pages, on its own", sign: "home", isChosen: below === "" }, ...others.map(itemOf), ...places.filter(({ key }) => key === HANDBOOK && key !== below).map(itemOf)];
 }
 
 /** What a place is called. One that comes to be with its first page has no name yet. */
@@ -70,7 +70,7 @@ export function Window({ below, first, onPlace, onBegin, onClose }: { below: str
   const { value } = useAnswer<Places>(placesIn(""));
   const kinds = useAnswer<KindList>(KINDS);
   const { one } = usePlace(below || null);
-  const name = below ? (one ? nameOf(one) : placeName(below)) : "Spaces";
+  const name = below ? (one ? nameOf(one) : placeName(below)) : "Pages";
   const begin = (kind: KindOfPage) => {
     setWhy("");
     onBegin(kind).catch((error: unknown) => setWhy(whyOf(error)));

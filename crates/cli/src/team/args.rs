@@ -312,12 +312,14 @@ Examples:
         #[arg(long, value_name = "VERSION", value_parser = version)]
         saw: Option<Version>,
     },
-    /// Set up this Mac for an agent that works by itself. It asks you four things here. Only for a person
+    /// Set up this Mac for an agent that works by itself. It asks you three or four things here. Only for a person
     #[command(after_help = "\
 Example:
   factkeep runner setup agents/admin https://facts.example.com
-It asks whether the pages may go to the model, whether it may download the harness, for your key, and for the limit of a
-day. The key stays on this computer. Nothing works before you say yes to the agent in the app.")]
+When the agent's model has a route and its key is saved in the vault, it asks whether the pages may go to the
+models of that route, whether it may download the harness, and for the limit of a day: three questions, and no key is
+written in runner.toml. Without such a route it also asks for your key, which stays on this computer, and writes the
+older runner.toml. Nothing works before you say yes to the agent in the app.")]
     Setup {
         #[arg(value_parser = Key::parse)]
         agent: Key,
@@ -329,6 +331,9 @@ day. The key stays on this computer. Nothing works before you say yes to the age
         /// The bundle that shall run it, such as `plugins/dsh`. Without it, the one that its settings name
         #[arg(long, value_name = "BUNDLE", value_parser = Key::parse)]
         with: Option<Key>,
+        /// Prepared by the Factkeep app for the one click: no questions, the default limit, the key from Vault
+        #[arg(long, hide = true)]
+        click: bool,
     },
     /// Try the wall around each agent with a harness, without starting it
     Check,

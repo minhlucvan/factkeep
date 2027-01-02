@@ -1,38 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { Agents, Face, Offered } from "../../client/shapes.ts";
+import type { Agents, Offered } from "../../client/shapes.ts";
+import { Box } from "../../design/box.tsx";
 import { Button } from "../../design/button.tsx";
 import { Menu } from "../../design/menu.tsx";
 import { Paste } from "../../design/paste.tsx";
 import { Properties } from "../../design/properties.tsx";
 import { Sign } from "../../design/signs.tsx";
-import { Tile } from "../../design/tile.tsx";
-import { Title } from "../../design/title.tsx";
-import { agentLine } from "../coming-in.ts";
 import { Page } from "../frame/index.tsx";
+import { agentLine } from "../coming-in.ts";
 import { LetIn, type Stage } from "../let-in.tsx";
 import { To } from "../link.tsx";
-import { lookOfAgent, LOOKS, PROGRAMS } from "../looks.ts";
+import { LOOKS } from "../looks.ts";
 import { bring } from "../bring.ts";
-import { ADMIN, useEveryone } from "../people/index.tsx";
-import { AGENTS, AT_WORK, OFFERED, TODAY } from "../questions.ts";
+import { AGENTS, AT_WORK, OFFERED, PLUGINS, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace, useTelling, useWords } from "../using.tsx";
-import { nameOf, OWN_AGENT, setupAddress, whyOf } from "../words.ts";
-import { sent, useFaceOf } from "./face.tsx";
-import { filesOf, keyOf, type ProgramId } from "./new.ts";
+import { OWN_AGENT, whyOf } from "../words.ts";
+import { filesOf, keyOf, PRESETS, programOfWith, WITH_CHOICES, type Draft } from "./new.ts";
+import { WITH, type WithId } from "./one-click.ts";
 import "./new-agent.css";
 
-const HINT = "New agent";
+const HINT = "Add an agent";
 const WAY = [{ name: "Members", to: "/people" }];
-const IN_WINDOW = "Works while its window is open";
-const CHOICES = [
-  { id: "claude-code", says: IN_WINDOW },
-  { id: "codex", says: IN_WINDOW },
-  { id: "plugins/dsh", says: "Works by itself on your Mac" },
-] as const satisfies readonly { id: ProgramId; says: string }[];
-const OTHER = "other";
 
-/** Someone new who is no person: an empty page, or the line for one that is there already. */
+/** Someone new who is no person: the small form, or the line for one that is there already. */
 export function NewAgent({ has }: { has: boolean }) {
   const { me } = useSpace();
   if (me.role === "read") {
@@ -45,27 +36,25 @@ export function NewAgent({ has }: { has: boolean }) {
   return has ? <Have /> : <Empty />;
 }
 
+/** A small form: a name, what it takes care of, and With. Presets are one click. Admin is already here. */
 function Empty() {
   const space = useSpace();
   const { go } = useGoing();
-  const { say, tell } = useTelling();
+  const { tell } = useTelling();
   const [name, setName] = useWords("new-agent", "name");
   const [about, setAbout] = useWords("new-agent", "about");
-  const [program, setProgram] = useState<ProgramId | undefined>("claude-code");
-  const [look, setLook] = useState<Face>({});
+  const [withId, setWith] = useState<WithId>("built-in");
   const [isSending, setSending] = useState(false);
   const [why, setWhy] = useState("");
   const text = useRef<HTMLTextAreaElement>(null);
-  const { all, hasAdmin } = useEveryone();
   const { value: agents } = useAnswer<Agents>(AGENTS);
   const { value: offered } = useAnswer<Offered>(OFFERED);
-  const draft = { name, about, program };
-  const agent = keyOf(draft);
-  const shown = program && PROGRAMS[program];
-  const face = useFaceOf(look, lookOfAgent({ agent, look, seat: {}, ...(program && { program }) }), shown, async (now) => {
-    setLook(sent(now));
-    return true;
-  });
+  const taken = new Set((agents?.agents ?? []).map((one) => one.agent));
+  const offers = new Set((offered?.offers ?? []).map((one) => one.name));
+  const presets = PRESETS.filter((preset) => offers.has(preset.id) && !taken.has(`agents/${preset.id}`));
+  const chosen = WITH_CHOICES.find((one) => one.id === withId)!;
+  const draft: Draft = { name: name.trim(), about: about.trim(), with: withId };
+  const canAdd = draft.name !== "" && draft.about !== "" && !isSending;
   useEffect(() => document.querySelector<HTMLElement>("#title")?.focus(), []);
   // A title in one line grows with its words, and so does this in browsers that cannot do it themselves.
   useEffect(() => {
@@ -81,101 +70,92 @@ function Empty() {
     setWhy("");
     try {
       await what();
-      setName("");
-      setAbout("");
     } catch (error) {
       setWhy(whyOf(error));
       setSending(false);
     }
   };
-  const bringIn = () =>
+  // A preset is one click: it comes with its handbook and its With as Built-in, and lands on its page.
+  const addPreset = (id: string) =>
     once(async () => {
-      await bring(space, { key: agent, files: filesOf(draft) }, "Choose another name.");
-      // It is there from now on, also if one of these does not come through. Both can be chosen on its page.
+      await space.act("/v1/do/offer.take", { offer: id }, [AT_WORK, AGENTS, OFFERED, PLUGINS, TODAY]);
+      go(`/agents/${id}`, "instead");
+    });
+  const add = () =>
+    once(async () => {
+      const key = keyOf(draft);
+      await bring(space, { key, files: filesOf(draft) }, "Choose another name.");
+      const program = programOfWith(withId);
       try {
-        if (program && program !== "plugins/dsh") await space.act("/v1/do/collection.change", { in: agent, what: { page: { program } } }, [AGENTS]);
-        if (Object.keys(look).length) await space.act("/v1/do/page.look", { key: agent, was: {}, now: look }, [AGENTS]);
+        if (program) await space.act("/v1/do/collection.change", { in: key, what: { page: { program } } }, [AGENTS]);
       } catch (error) {
         tell(whyOf(error));
       }
-      go(program === "plugins/dsh" ? setupAddress(agent) : `/${agent}`, "instead");
-    });
-  const askAdmin = () =>
-    once(async () => {
-      const called = name.trim() ? `\n\nCall it ${agent}.` : "";
-      const goal = `Prepare an agent that takes care of this:\n\n${about.trim()}${called}\n\nWrite its handbook. A person reads it and decides whether it comes in.`;
-      await space.act("/v1/do/task.assign", { tasks: [{ name: "prepare-an-agent", title: `Prepare an agent: ${about.trim().replace(/\s+/g, " ").slice(0, 100)}`, goal, for: ADMIN }] }, [AT_WORK, TODAY]);
-      go("/people", "instead");
-      say({ says: hasAdmin ? "admin prepares it. Its handbook then waits for your yes." : "It waits for admin, which does not work now. Start admin on its page." });
+      setName("");
+      setAbout("");
+      go(`/${key}`, "instead");
     });
 
-  const admin = all?.find((one) => one.name === ADMIN)?.line;
-  const decides = space.me.role === "approve" || space.me.role === "manage";
-  // Behind its wall admin can hand in texts and no folder, and a handbook is a folder.
-  const canPrepare = decides && admin?.approved !== undefined && admin.stands !== "out" && !admin.seat.runs;
-  const isEmpty = !about.trim();
-  const ready = agents && offered ? offered.offers.filter((offer) => !agents.agents.some((one) => one.agent === `agents/${offer.name}`)) : [];
   return (
-    <Page
-      {...face}
-      title={name.trim() || HINT}
-      way={WAY}
-      heading={<Title hint={HINT} name="Name of the agent" title={name || HINT} writes={!isSending} onTitle={setName} onEnter={() => text.current?.focus()} />}
-    >
+    <Page look={LOOKS.agent} title={HINT} way={WAY}>
       <div className="new-agent">
-        <Properties
-          all={[
-            {
-              id: "with",
-              name: "With",
-              sign: "chip",
-              value: (
-                <Menu
-                  trigger={
-                    <Button kind="quiet" aria-label={`With: ${shown?.name ?? "Another program"}`}>
-                      <Sign name={shown?.sign ?? "window"} />
-                      {shown?.name ?? "Another program"}
-                      <Sign name="down" />
-                    </Button>
-                  }
-                  groups={[{ items: [...CHOICES.map(({ id, says }) => ({ id: id as string, says, name: PROGRAMS[id].name, sign: PROGRAMS[id].sign, isChosen: id === program })), { id: OTHER, name: "Another program", says: "Anything that can run a command or use MCP", sign: "window" as const, isChosen: program === undefined }] }]}
-                  onChoose={(id) => setProgram(id === OTHER ? undefined : (id as ProgramId))}
-                />
-              ),
-            },
-          ]}
-        />
-        <textarea ref={text} className="takes-care" rows={2} aria-label="What it takes care of" placeholder="What should it take care of?" readOnly={isSending} value={about} onChange={(event) => setAbout(event.target.value)} />
-        {isEmpty ? (
-          <ul className="or" aria-label="Or begin with one of these">
-            {ready.map((offer) => (
-              <li key={offer.name}>
-                <To to={`/marketplace?${new URLSearchParams({ see: `agents/${offer.name}` })}`}>
-                  <Tile look={LOOKS.agent} />
-                  {nameOf(`agents/${offer.name}`)}
-                </To>
+        <p className="soft">An agent takes care of part of this space. It joins your team, and starts with one click when you say yes.</p>
+        <p className="soft">admin is already in every space — it is not added a second time.</p>
+        <section aria-label="Start from a preset">
+          <h2>Start from a preset — one click adds it</h2>
+          <ul className="presets">
+            {presets.map((preset) => (
+              <li key={preset.id}>
+                <div>
+                  <b>{preset.name}</b> <small className="soft">Adds as Built-in</small>
+                  <span className="soft">{preset.about}</span>
+                </div>
+                <Button kind="main" disabled={isSending} onClick={() => void addPreset(preset.id)}>
+                  {`Add ${preset.id}`}
+                </Button>
               </li>
             ))}
-            <li>
-              <To to={OWN_AGENT}>
-                <Tile look={{ sign: "window", tone: "grey" }} />
-                One that I already have
-              </To>
-            </li>
+            {!presets.length && <li className="soft">All three presets are here already.</li>}
           </ul>
-        ) : (
+        </section>
+        <section aria-label="Or add your own">
+          <h2>or add your own</h2>
+          <Box name="Name of the agent" autoComplete="off" maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+          <textarea ref={text} className="takes-care" rows={2} aria-label="What should it take care of?" placeholder="What should it take care of?" readOnly={isSending} value={about} onChange={(event) => setAbout(event.target.value)} />
+          <Properties
+            all={[
+              {
+                id: "with",
+                name: "With",
+                sign: "chip",
+                value: (
+                  <Menu
+                    trigger={
+                      <Button kind="quiet" aria-label={`With: ${chosen.name}`}>
+                        <Sign name={WITH[withId].sign} />
+                        {chosen.name}
+                        <Sign name="down" />
+                      </Button>
+                    }
+                    groups={[{ items: WITH_CHOICES.map(({ id, name, says }) => ({ id, name, says, isChosen: id === withId })) }]}
+                    onChoose={(id) => setWith(id as WithId)}
+                  />
+                ),
+              },
+            ]}
+          />
+          <p className="soft small">Model: DeepSeek · deepseek-flash</p>
+          {why && <p role="alert">{why}</p>}
           <div className="acts">
-            <Button kind="main" disabled={isSending} onClick={() => void bringIn()}>
-              Bring it in
+            <Button kind="main" disabled={!canAdd} onClick={() => void add()}>
+              Add agent
             </Button>
-            {canPrepare && (
-              <Button disabled={isSending} onClick={() => void askAdmin()}>
-                Let admin write its handbook
-              </Button>
-            )}
+            <To to="/people">Cancel</To>
           </div>
-        )}
-        {why && <p role="alert">{why}</p>}
+        </section>
+        <p>
+          <To to={OWN_AGENT}>One that I already have</To>
+        </p>
       </div>
     </Page>
   );

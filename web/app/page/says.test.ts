@@ -108,7 +108,7 @@ test("nobody says that a page is still right for what came while they looked at 
   expect(hasSeen(page({ version: 4, moved: milk(2), history: [one(4, "people/ana"), one(3)] }), seenOf(now), "people/ana")).toBe(true);
 });
 
-// Scenario: page-editing: Nothing waits
+/// Scenario: page-editing: Nothing waits
 test("a yes that nobody asks for is one press away, and so is taking one back", () => {
   const page = (more: object) => ({ key: "teas/zhu", version: 2, newest: 2, trashed: false, history: [], ...more }) as unknown as Page;
   const review = { version: 2 } as Reviewed;

@@ -69,3 +69,12 @@
 | 2.3, 2.4, 2.5 | Anyone on `walk.js`, `web.rs`, `routes` or `built/`: one after the other, and the one who merges builds again |
 | 2.6, 2.7, 2.8 | 2.1 with anything |
 | All of 1 with `keep-identity`, `describe-one-interface` and `save-the-index` | 2.10 with work on the actions of the server |
+
+## Stage 2 — one agent page, one-click setup (C4, C6)
+
+The web half of C4 and C6, in the pages this change owns.
+
+- [x] 4.1 The page of an agent is its handbook, in the new flow: the whole handbook stands on the page without a yes (admin's from `setup.handbook`), the one button is the yes, the "Read it and decide" link leaves; after the yes the handbook is its own page below the agent and what it did last stands on the Overview. Files: `web/app/agents/{front.tsx,own-pages.tsx,yes.tsx}`, `web/app/agents/one-click.ts`. `pnpm --dir web test app/agents`
+- [x] 4.2 The first steps point at admin's page for its Start; no Set up admin form, command, code or window link; `/start` stays for `factkeep login` and the advanced path; agents without a yes lead from the steps to their own page. Files: `web/app/space/{first-steps.tsx,first-steps.test.tsx}`, `web/app/agents/{agent.tsx,front.tsx}`, `web/app/market/{index.tsx,market.test.tsx}`. `pnpm --dir web test app/space app/market`
+- [x] 4.3 The one-click dialogs of this change: the DeepSeek key dialog writes to Vault (password field, where to get one, Save and start / Save key / Not now, never shown again); the prompt dialog shows the prompt with Copy prompt, says Claude works while its window is open and what it reads goes to Claude's maker, and selects the text if copying is refused. Files: `web/app/agents/{key-dialog.tsx,key-dialog.test.tsx,prompt-dialog.tsx,prompt-dialog.test.tsx}`. `pnpm --dir web test app/agents`
+- [ ] 4.4 Walks and pictures: `walk/frame.rs::admin_starts_where_the_steps_are` still walks from the first step to `/start` and expects its tick; update to the page of admin for the one-click Start with `/start` on its own, and refresh the screenshots of the agent page, key dialog and prompt dialog. Owned by lead / WS-D; not run here.

@@ -3,6 +3,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import fernhill from './companies/fernhill.mjs';
 import { teams } from './teams.mjs';
 
@@ -26,9 +27,12 @@ export class World {
     /** The person whose screen the film shows. */
     this.me = this.team.person.toLowerCase();
     Object.assign(this, { dir, program, port, keys: {}, people: [this.me], at: `http://127.0.0.1:${port}`, company: dir + '/' + team });
+    /** The master key of this film's invented vault. A Mac would ask its login Keychain for a new item in every fresh
+     * folder before it fell back to a key file; this keeps a film to 127.0.0.1 and out of the owner's Keychain. */
+    this.vaultKey = randomBytes(32).toString('hex');
   }
 
-  env(more = {}) { return { PATH: '/usr/bin:/bin', HOME: this.dir + '/home', TMPDIR: this.dir + '/tmp', LANG: 'en_US.UTF-8', ...more }; }
+  env(more = {}) { return { PATH: '/usr/bin:/bin', HOME: this.dir + '/home', TMPDIR: this.dir + '/tmp', LANG: 'en_US.UTF-8', FACTKEEP_VAULT_KEY: this.vaultKey, ...more }; }
   start(...args) {
     this.server = spawn(this.program, ['server', ...args, '--listen', `127.0.0.1:${this.port}`], { env: this.env() });
     this.said = ''; for (const out of [this.server.stdout, this.server.stderr]) out.on('data', d => this.said += d);

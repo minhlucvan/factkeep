@@ -13,11 +13,11 @@ Point it at a folder of notes or an Obsidian vault, and paste one line into Clau
 
 *Fernhill, the company in these films, is invented. The program is real, and a script plays the agents.*
 
-**Status: early.** This is version 0.4. You can build it yourself or download the programs and the Mac app from the releases. We have used it only on macOS, and its web app only in Chrome. The desktop app is for a Mac. You bring your own agents, such as Claude Code, and pay for them as you do today.
+**Status: early.** This is version 0.5. You can build it yourself or download the programs and the Mac app from the releases. We have used it only on macOS, and its web app only in Chrome. The desktop app is for a Mac. You bring your own agents, such as Claude Code, and pay for them as you do today.
 
 ## Start
 
-Download the file for your computer from the releases, or build it. To build it you need [Rust](https://rustup.rs) and a C compiler. In a copy of this repository:
+Download the file for your computer from the releases, or build it. On a Mac, open the **desktop app**: it makes your first space and opens **Home**, with no terminal, folder or key ([The desktop app](docs/desktop.md)). To build it you need [Rust](https://rustup.rs) and a C compiler. In a copy of this repository:
 
 ```sh
 cargo install --path crates/cli --locked
@@ -29,18 +29,46 @@ All that you can do has a page in [the guide](docs/README.md). Only want facts i
 
 To try it on an invented company, run the [demo space](crates/example/README.md#the-demo-space). It puts kinds, pages, a project, a trusted HTML view and a personal view into a new server; its README has the two commands.
 
-## What is new in 0.4
+## What is new in 0.5
 
-- **Views.** A view shows numbers, rows and charts of your pages, always as you may read them. Make one with an agent or from a folder, try it on a draft, put it on a page or on top of a kind, and switch it off everywhere with one switch. [Views](docs/views.md).
-- **A view only for you.** Whoever may write can keep a change of a view on their own desk, with **Only for me** where the view or its draft stands. It needs no yes, shows with **Yours** wherever the view stands, and nobody else sees it. A personal copy holds only `view.toml` and `README.md`; an HTML look still uses the view for all at the copy's version number. When the view for all changes, choose **Take it** or **Keep mine**. [Views](docs/views.md#a-view-only-for-you).
-- **HTML and JavaScript that you trust.** A page or view in HTML can run its scripts after a person runs that exact version, with **Run it for me** or, where they may approve, **Run it for everybody**. A trusted script stays apart from the app, reads only the rows its view names, and may call or load only the addresses named in the view. It can still make its own frame go to another address, with what it reads in the address; browsers do not stop that, and the question says so. **Stop** ends it on your screen; **Take it back** takes trust back. No agent or mandate can trust it. [Trusted HTML](docs/trusted-html.md).
-- **How a space is built, as one folder.** Kinds, rules, views and mandates stand in files. Change them, try them on a copy, and hand them in: a person reads in plain words what is new, what changes and what goes, and says yes once. [Spaces as code](docs/space-code.md).
-- **Agents that run by themselves.** A runner starts an agent on a Mac behind a wall, with its own folder, no key, and limits that no page can widen. Write to it on its page, see what it does now, and press Stop. The marketplace has agents and plugins that come with the program, and takes a folder of your own. [Agents that run](docs/agents-that-run.md) and [DeepAgent](docs/deepagent.md).
-- **One page for each agent.** What it does now, what it asks you, its tasks, its journal and its settings. Its handbook and skills are pages too, and a change there waits for your yes. Write to an agent in a window and bring one back when its window is gone. [People and agents](docs/people.md#the-page-of-an-agent).
-- **Use the app without a mouse.** `?` shows the keys that work where you are. Select whole parts of a page, ask an agent for other words, and make a macro do several changes. [The keys](docs/keys.md).
-- **Factkeep as a program on your Mac.** Open it like any other: the server is inside, and you need no terminal, no address and no key. A download for Apple silicon and Intel Macs comes with each release. [The desktop app](docs/desktop.md).
+- **Open Factkeep and write.** The desktop app is free and needs no account, sign-in or key. On a Mac it makes your first space and opens **Home**: no folder, name, key, terminal, agent, assistant, account or checklist stands in the way. Home offers **Write a page**, lists your pages, and shows what waits for you only when something does. The side list of a personal space is Home, Today, Graph, your pages and **Company** (Handbook, Policies and Mandates), with Team hidden. [The desktop app](docs/desktop.md).
+- **A new space opens with a Company, starter pages and a page of your own.** Every new space comes with a **Handbook** of three starter pages — **About the company**, **Products and services** and **How we work here** — that ask what to fill in and invent nothing, and with **Start here**, one page of your own that asks what you want to write down first. Home lists Start here under **Your pages** and the handbook under **Company** before **Get started** until you write another page; change or remove any of them like any other page. A space that had no page of its own before, or was made with `factkeep server workspace add`, gets the same starter pages once, the first time you open it in the app; a space that already has a page of its own is left as it is. [Start](docs/start.md).
+- **A simpler first day in the browser.** The one-time link that `factkeep server new` prints signs this browser in as **You** in **My space** and opens **Home**: no Make your space form, no ready page, no key to save, no admin, no code and no folder. A browser that is not signed in gets a page with nothing to fill in that asks for the sign-in link the owner sent; there are no accounts yet. **Invite a person** shows a sign-in link to send privately, and the space menu no longer offers a key; a key that an agent uses stays a key. A **three-minute tour** on Home shows the real features — writing, search, history, bringing in notes, working with a helper and making a space — with a screen picture and a **Try it** on each of its six steps. **Bring in notes** brings a copy of a folder after you choose the files. Both names (**You** and **My space**) can be changed in **Settings**. [Start](docs/start.md), [Tasks](docs/tasks.md), [Views](docs/views.md).
+- **One agent page and one-click setup.** Admin and every agent share one page: what it is, **With** (Built-in, Claude Code, Claude Cowork, Codex, Another), its model, one main button and its handbook — pressing the button is the yes, and a changed handbook asks again. A built-in agent starts at once; you are asked for a DeepSeek key only if none is saved yet. Claude Code or Cowork opens with the prompt on the desktop app, or the browser offers **Copy prompt**. **New agent** is a small form with one-click presets (researcher, writer, builder); the three-step setup page, the Mac chooser and the pasted code leave the normal way. [People](docs/people.md), [Your agent](docs/your-agent.md).
+- **Create a space in one form.** **Create a space** opens one dialog over Home: a name, a prompt already filled with a sensible default, folders and files of any kind, then how it is made — a plain space with starter pages and the files copied in, or **With AI**: Built-in starts on the task at once, Claude gets the prompt and the task waits in To do. The space is made before the task, and the task keeps the prompt and files. [Start](docs/start.md).
+- **One vault for your keys, and models behind a router.** Settings → **Access** → **Vault** keeps provider keys, service tokens, secrets and plain values sealed at rest and never shown again; **Models** has one Default model (DeepSeek `deepseek-flash` unless you choose a route) and optional routes that try one model and fall back to another, and counts today's tokens and calls by route and agent. There are no named profiles: what an agent may use — its model, the keys and values it gets (in its environment or only to its tools), and its hosts — lives on the agent's page under **Settings → Model & access**. A provider key never reaches an agent: the router adds it. [Agents that run](docs/agents-that-run.md#the-words).
+- **Open Claude Code or Codex with an agent's access.** `factkeep launch <agent> -- claude` (or `-- codex`) starts the program with the router, an agent token instead of a provider key, and the agent's environment; a window agent's page has **Open Claude Code**. [Agents that run](docs/agents-that-run.md).
+- **Agents that run by themselves, with their own access.** A runner asks the server for its agent's model, grants and hosts at each start when its `runner.toml` names no model, key or model address; `factkeep runner setup` asks a few questions and writes no key on the Mac. In the desktop app, **Start** on an agent's page prepares the runner with sensible defaults (5 million tokens a day) and asks nothing else; the terminal command stays the advanced way. [Agents that run](docs/agents-that-run.md).
+- **The desktop app updates itself.** A newer release is offered shortly after the window opens, once a day, and under **Check for Updates…**; **Update** verifies the signed manifest, size, SHA-256, code signature and version, then replaces the bundle; **Restart Now** asks first if an agent is at work, and **Later** keeps the old version until the next start. The app is still not notarized by Apple. [The desktop app](docs/desktop.md#updates).
+- **A personal page is yours, not a draft.** In a space with one person and no assistant, a page you write no longer says “Draft, only you wrote here” or asks you to approve it. Approvals stay where an agent or a team asks for them.
 
-**See the new views in motion:** [See it at a glance](#see-it-at-a-glance) and [Run HTML you trust](#run-html-you-trust).
+**See 0.5 in motion:** [A first day](#a-first-day) and [Your agents' keys and models](#your-agents-keys-and-models). The 0.4 films are below: [See it at a glance](#see-it-at-a-glance) and [Run HTML you trust](#run-html-you-trust).
+
+## See 0.5 in motion
+
+### A first day
+
+**You open Factkeep for the first time, or make a new space.** Home is there: **Write a page**, **Your pages** with **Start here** — a page of your own to begin with — a **Company** handbook of three starter pages to fill in, and **Get started** with the tour, **Bring in notes** and **Create a space**. You open Start here and the Company page About the company, and add a line to About the company; then you write another page. Home lists your pages, and the Company stays at the side.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/first-day.png">
+  <img src="docs/pictures/first-day.gif" loading="lazy" alt="A person makes a new space named Larkmoor Seeds and lands on its Home: Welcome to Factkeep, Write a page, Your pages with Start here, a Company section with About the company, How we work here and Products and services, and Get started. They open Start here, then About the company and add a line; then they write a page called Spring seed list, and Home lists their pages while the Company stays at the side.">
+</picture>
+
+More: [The desktop app](docs/desktop.md), and [Start](docs/start.md).
+
+### Your agents' keys and models
+
+**One vault for the keys, one route for the models, and each agent's own access.** A provider key and a service token go into **Settings → Access → Vault**; a route names the model; an agent's **Settings → Model & access** gives it the route and the GitHub grant, with its host; its page opens Claude Code with `factkeep launch <agent> -- claude` — and the provider key never leaves Factkeep.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/access.png">
+  <img src="docs/pictures/access.gif" loading="lazy" alt="Settings → Access. A DeepSeek key and a GitHub token are saved in Vault. A route, Smart, names deepseek-flash. A profile, Coder, gets the route and the GitHub grant with api.github.com. On the agent's page, Open Claude Code shows ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN and GITHUB_TOKEN, and the command factkeep launch coder -- claude.">
+</picture>
+
+More: [Agents that run](docs/agents-that-run.md#a-profile-instead-of-a-key-on-the-computer), and [Settings](docs/settings.md#access).
+
+*Larkmoor Seeds, the new space in these films, is invented. The program is real, and a script plays the agents.*
 
 ## What people use it for
 
@@ -210,6 +238,7 @@ The server lost no work in 24,279 tasks while programs were killed on purpose. I
 ## What it does not do
 
 - **Everyone in a space can read all of it,** also each agent with a key. Use another space for what is private.
+- **A known service is not added by Factkeep itself.** GitHub, Stripe, Slack and Notion reach an agent as an environment variable or only to its tools; a model provider's key is added by the router. [Limits](docs/limits.md).
 - **A page's or view's HTML scripts run only after a person trusts that exact version.** A script is at its author's risk, reads only the rows its view names, cannot act on a space yet, cannot get the login, and may call or load only an address that `may_reach` names. It can still make its own frame go to another address, with what it reads in the address; browsers do not stop that, and the question says so.
 - **A view only for you does not keep its HTML.** Its copy holds only `view.toml` and `README.md`, and its HTML look uses the view for all at the copy's version number. [Views](docs/views.md#a-view-only-for-you).
 - **A space folder runs no code on the server, and holds no work.** It carries kinds, rules, views and mandates; pages and tasks stay in the space.

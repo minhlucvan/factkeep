@@ -12,7 +12,7 @@ You need the program `factkeep`. [Start](start.md#install) says how to install i
 
 The steps below do the same by commands. They suit a server that you set up without a browser. What a team calls its space is a **workspace** here: [Several spaces](#several-spaces) says how the two differ.
 
-### 1. Make the server and your key
+### 1. Make the server
 
 A server is a folder. In it, each team has a **workspace** of its own.
 
@@ -33,7 +33,7 @@ Keep this key now: nobody can see it again. Its id is ...
 fk_...
 ```
 
-The line that begins with `fk_` is your key. Put it into your password manager now.
+The line that begins with `fk_` is your key as the technical owner. Put it into your password manager now. People never type a key: you send them a sign-in link.
 
 ### 2. Run it
 
@@ -54,11 +54,11 @@ curl http://127.0.0.1:4600/healthz
 {"ok": true, "protocol": 1}
 ```
 
-Open <http://127.0.0.1:4600> in a browser and sign in with your key. This is [the web app](#the-web-app), where people do their part.
+Open a sign-in link in a browser: <http://127.0.0.1:4600/sign-in#YOUR_KEY>, with your key from the step above after `#`. Opening the link signs this browser in; a browser that is not signed in asks for such a link. This is [the web app](#the-web-app), where people do their part.
 
 ### 3. Let an agent in
 
-On a computer where a person is logged in, an agent needs no key: [Start](start.md) shows it. Elsewhere it gets one of its own. In the browser, press the name of the space, then "Logins and keys", then "Make a key". The page shows the key once, with the address that the agent needs. A person gets a key in the same way.
+On a computer where a person is logged in, an agent needs no key: [Start](start.md) shows it. Elsewhere it gets one of its own. In the browser, press the name of the space, then "Logins and keys", then "Make a key". The page shows the key once, with the address that the agent needs. A person gets a sign-in link in the same way: opening it signs them in, and no key is shown to them to type or keep.
 
 On the command line:
 
@@ -71,7 +71,7 @@ Go on with [A team of agents](agent-team.md), or read on to let other computers 
 ## What to know about the folder
 
 - **One server for one folder.** A second one is refused. The other commands work while it runs.
-- **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys.
+- **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys. `vault.db` holds the server's sealed vault of provider keys, services and values; `workspaces/<name>/settings.db` holds its routes, each agent's access and usage. The master key of the vault is not in this folder.
 - **Do not write to `facts.db` with another program** while the server runs. It would go around the rights of the keys.
 
 ## Stop it and start it
@@ -231,7 +231,7 @@ If you lose your own key and it was the only one with `manage`, make another on 
 
 ## The web app
 
-People read, write, give out work and decide in the browser. Sign in at the address of the server with your key. [The guide](README.md) has a page for each thing that a person does there.
+People read, write, give out work and decide in the browser. Sign in at the address of the server by opening a sign-in link that its owner sent; the sign-in page itself asks for no key. [The guide](README.md) has a page for each thing that a person does there.
 
 What whoever runs the server has to know about it:
 
@@ -247,7 +247,7 @@ What whoever runs the server has to know about it:
 
 A space is a wall, and there is none inside it: everyone in a space can read all of its pages. Use another space for what some must not read. A person or an agent reaches only the spaces that they have a login for, with the role that they have in that one. No answer says whether another space exists.
 
-- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces, and "Add one with a key" adds one. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/today`.
+- **One browser can be signed in to several.** Press the name of the space at the top of the side. It lists your spaces; another space joins the list when you open a sign-in link that someone sent you for it. The address then says which space a page shows, such as `/s/3fa9c1d27b604e15/today`.
 - **Make one more** in the same place, if you look after a space. It shows the key of the new one once. From your first space, 100 can be made.
 - **A computer logs in to one space** with its whole address: `factkeep login https://facts.example.com/s/3fa9c1d27b604e15`. Only a person of that space can let it in.
 - **Signing out** of `/s/3fa9c1d27b604e15/sign-out` leaves that space alone, and `/sign-out` leaves all.
@@ -265,6 +265,8 @@ Copied to team-copy
 ```
 
 You can do this while the server runs. A folder that is there already is refused, so give each copy a new name. **Do not copy the folder by hand meanwhile.** The copy is a folder that a server can run on, with every file that its facts name. It holds everything that was answered before the backup began. Everything in it can be read, so keep it as safe as the server.
+
+**The copy holds the vault and the settings too.** `vault.db` and each space's `settings.db` go into it, sealed; the vault's master key does not. So a copy opens its secrets only with the same key: on a Mac the login Keychain, otherwise the key file that `FACTKEEP_VAULT_KEY_FILE` names.
 
 If the backup finds a link in the place of a file, it stops and says where. The server makes no links, so find out who put it there.
 
@@ -289,6 +291,7 @@ factkeep server run team
 
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
+- **Routes, agents' access and the vault go back too.** An agent token minted before the backup works again if its agent's model and route are back. The vault in the copy opens only with the same master key, which the backup does not hold.
 - **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
 - **Each [folder in step](folder.md#if-the-server-went-back-to-a-backup) stops and asks.** It changes nothing until a person says that it may begin anew.
 - **Begin each [copy in Git or a database](edges.md) anew** if it had more than the backup. The command says so and copies nothing.

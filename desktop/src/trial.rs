@@ -30,14 +30,27 @@ pub fn noted(to: &Url) -> bool {
     file.and_then(|mut file| writeln!(file, "{to}")).is_ok()
 }
 
-/// Leaves the keyboard to the person at the computer.
+/// Leaves the keyboard to the person at the computer. A test that wants to look at the window with the system's own tools
+/// sets `FACTKEEP_TRIAL_VISIBLE` to keep it in the list of apps.
 pub fn behind(app: &mut App) {
-    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    if env::var_os("FACTKEEP_TRIAL_VISIBLE").is_none() {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
 }
 
 /// Whether a test drives the app, so that no question of the system may stand in its way.
 pub fn is_on() -> bool {
     env::var_os("FACTKEEP_TRIAL_TOLD").is_some()
+}
+
+/// The feed address that a test gives in place of the release feed.
+pub fn update_feed() -> Option<String> {
+    env::var_os("FACTKEEP_TRIAL_UPDATE_FEED").map(|feed| feed.to_string_lossy().into_owned())
+}
+
+/// The public update key that a test trusts in place of the committed one.
+pub fn update_key() -> Option<String> {
+    env::var("FACTKEEP_TRIAL_UPDATE_KEY").ok().filter(|key| !key.trim().is_empty())
 }
 
 /// What a test answers to a question in place of a person, and writes the question down. The answers stand in a file, one
@@ -50,6 +63,20 @@ pub fn answer(asked: &str) -> Option<String> {
     let answers = env::var("FACTKEEP_TRIAL_ANSWERS").unwrap_or_default();
     let found = answers.lines().filter_map(|line| line.split_once('=')).find(|(of, _)| asked.contains(of));
     Some(found.map(|(_, answer)| answer.to_owned()).unwrap_or_default())
+}
+
+/// Writes down what the app would do on this computer, in place of opening a program, bringing an app forward or
+/// copying a prompt. A test that sets `FACTKEEP_TRIAL_OPEN` reads it.
+pub fn opened(kind: &str, what: &str) -> bool {
+    let Some(path) = env::var_os("FACTKEEP_TRIAL_OPEN") else { return false };
+    let file = fs::OpenOptions::new().append(true).create(true).open(path);
+    let _ = file.and_then(|mut file| writeln!(file, "{kind}: {what}"));
+    true
+}
+
+/// The program that a test gives in place of the bundled `factkeep` for the one click.
+pub fn runner_program() -> Option<std::path::PathBuf> {
+    env::var_os("FACTKEEP_TRIAL_RUNNER").map(std::path::PathBuf::from)
 }
 
 /// Writes a notice down in place of showing it.

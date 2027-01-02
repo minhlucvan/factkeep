@@ -57,3 +57,15 @@ The page of an agent SHALL show the last answer to each question that an approve
 #### Scenario: When admin starts
 - **WHEN** a person opens "When it starts" of admin
 - **THEN** the round of each morning stands there with its time, and why it stopped if it did
+
+### Requirement: A preset is one add away
+The presets researcher, writer and builder SHALL each be addable in one step and land on the agent's page ready for its one click: its folder SHALL name the built-in DeepSeek Harness, it MUST wait for a yes, and its setup read MUST say Built-in and that it works by itself. Admin is already in every space and MUST NOT be added a second time: taking its template again MUST be refused and MUST write nothing.
+
+#### Scenario: A preset comes built-in
+- **WHEN** a person adds researcher, writer or builder
+- **THEN** it is there under its name with a folder that says `runs = "plugins/dsh"`, nothing is approved yet, and its setup read says Built-in and working by itself
+
+#### Scenario: Admin is not added again
+- **GIVEN** a space with its admin
+- **WHEN** a person takes the admin template again
+- **THEN** it is refused with `exists`, and the folder of admin stays as it is

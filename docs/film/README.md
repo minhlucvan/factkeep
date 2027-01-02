@@ -34,6 +34,16 @@ node docs/film/guide.mjs --program target/debug/factkeep --work target/guide --t
 
 No runner starts for a picture. The page of the agent `buyer` shows a computer that is off, because its login was used once and nobody runs it.
 
+## The tour's pictures
+
+The six pictures of `/tour` are real captures of the screens the tour teaches, taken from the built program in a fresh Fernhill space. Run them after the app is built, and again after any screen they show changes:
+
+```text
+node docs/film/tour.mjs --program target/debug/factkeep --work target/tour --to web/app/tour/pictures
+```
+
+`--to` defaults to `web/app/tour/pictures`; `--work` keeps the invented space's keys and the temporary notes folder (`Seed notes`) out of Git. `--only 4,5` takes only those steps; step 2 needs the page that step 1 writes. The script needs Node 24 and Google Chrome (Chrome writes the WebP itself, so no `ffmpeg` is needed for these). It writes the page “Spring seed list” through the real editor, saves versions of Start here, opens Bring in notes on a folder with one risky name left unticked, asks a helper for a suggestion that waits in Today, and opens the one Create a space form. It saves each screen at 1200×750 as a WebP of at most 80 KB (quality 80, lowered only if one would be over) and stops with an error if a picture is missing, the wrong size, or the six are over 400 KB together. The source files stay flat beside the tour and are copied to the app outside the Vite manifest, so they load only with `/tour`, never on the first load.
+
 ## The invented company
 
 `companies/fernhill.mjs` holds a folder of 34 notes, as a small company would have it: an inbox, customers, suppliers, prices, meetings, processes and decisions, with links between them. Fernhill makes sensors that tell the owner of a boat when water comes in. All films happen there. `teams.mjs` names its agents.

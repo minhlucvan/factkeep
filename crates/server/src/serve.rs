@@ -78,6 +78,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
     lock.tell(address).map_err(failed)?;
     let code = if options.begin { Some(random()?) } else { None };
     let link = code.as_deref().map(|code| Link::new(code, (folder.clock())())).transpose()?;
+    let vault = crate::access::open_vault(folder.path(), folder.clock().clone());
     let server = Arc::new(Server {
         folder,
         open: Mutex::default(),
@@ -86,6 +87,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         lines: Lines::default(),
         run: random()?[..12].to_owned(),
         works: crate::work::Works::default(),
+        desks: crate::desktop::Desks::default(),
         sessions: Sessions::new(options.behind_tls_proxy, address.port()),
         joins: Joins::new(),
         returns: crate::returning::Returns::default(),
@@ -100,6 +102,7 @@ pub fn run(folder: Folder, options: Options) -> Result<(), Error> {
         addresses: Arc::new(crate::bytes::Addresses::new(options.most_file)),
         mcp: Default::default(),
         stop: watch::Sender::new(false),
+        vault,
     });
     let done = runtime.block_on(listen(server, listener, address, code.as_deref()));
     // A write that nobody waits for any more is still finished.

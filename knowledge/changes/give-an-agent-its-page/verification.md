@@ -125,3 +125,22 @@ Not run for this step: `cargo xtask verify` as a whole, the walks in a browser, 
 | A helper that names itself for each command | Is held to the list of the window, not to its own |
 | A "no" that was approved after the start | Not known before the next start: that is task 3.3 |
 | Claude Code runs in `bypassPermissions`, or without a person | Nobody tried what "ask" does there |
+
+## Stage 2 — one click (C4 + C6), the read of the one page
+
+Through [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md). WS-A added `builtin`, `desktop` and `start` to `GET /v1/agent/setup` and kept every existing field.
+
+### Red
+
+First run of `cargo test -p factkeep --test server one_click::`: `admin_is_builtin_before_its_yes_and_the_click_is_the_yes` read `builtin: null` (left `(false, null)`, right `(false, false)`), and `a_window_agent_is_not_builtin` the same. `desktop` and `start` were absent. After the fields were added, the admin read first said not Built-in because the seed folder is approved at version 1; the rule was corrected to "admin's `agent.toml` is still the seed's", and the test learned that the seed is approved at 1 and the first click writes version 2.
+
+### Green
+
+- `one_click::admin_is_builtin_before_its_yes_and_the_click_is_the_yes`: fresh admin reads `runs:false, builtin:true, approved:1, version:1`, handbook is the one the click covers, `beside:[]`, `desktop:false`, `start:null`; after `agent.begin` it reads version 2, approved 2, `runs:true, builtin:true`, and the round is approved and begun.
+- `one_click::a_window_agent_is_not_builtin`: admin after `agent.window` and a new window agent read `builtin:false`.
+- `crates/server/src/desktop.rs`: presence for ten seconds, per space; `one_click::...`: queued, preparing, failed with the plain sentence, none.
+- 13 of 13 in `one_click::` pass; 3 of 3 in `desktop::` pass. `pnpm exec openspec validate give-an-agent-its-page --strict` is valid.
+
+### Not run
+
+- `cargo xtask verify` as a whole (the lead runs it at the end), and the browser walks.

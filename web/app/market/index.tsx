@@ -11,7 +11,7 @@ import { LOOKS } from "../looks.ts";
 import { Plain } from "../plain.tsx";
 import { AGENTS, AT_WORK, OFFERED, PLUGINS, TODAY } from "../questions.ts";
 import { useAnswer, useGoing, useSpace } from "../using.tsx";
-import { many, setupAddress, whyOf } from "../words.ts";
+import { many, whyOf } from "../words.ts";
 import { bring } from "../bring.ts";
 import { chosen, found, SAYS, waresOf, type Shelf, type Ware } from "./words.ts";
 import "./market.css";
@@ -137,9 +137,9 @@ export function One({ ware }: { ware: Ware }) {
       ? [
           ["Reads", <>All pages of this space. <b>What it reads is sent to DeepSeek and worked on there.</b></>],
           ["Writes", writes ? "It suggests pages and changes. They wait for your yes" : "Nothing. It answers, and names the pages behind its answer"],
-          ["Starts", isAdmin ? "Each morning, when you write to it, and for a task" : writes ? "When you write to it, and for a task" : "When you write to it"],
-          ["Works on", "A Mac of yours that stays on, or in a window of your own"],
-          ["Costs", "What DeepSeek takes for your key. You set a limit for each day on that Mac"],
+          ["Starts", isAdmin ? "At once, then each morning at 06:00 UTC" : writes ? "When you write to it, and for a task" : "When you write to it"],
+          ["Works on", "By itself in the Factkeep app on a Mac, behind its wall"],
+          ["Costs", "What DeepSeek takes for your key. 5 million tokens a day by default, changed in Settings"],
         ]
       : [
           ["Brings", files?.join(", ")],
@@ -174,14 +174,14 @@ function Adding({ ware: { id, kind, name, stands } }: { ware: Ware }) {
   const { go, link } = useGoing();
   const [isSending, setSending] = useState(false);
   const [why, setWhy] = useState("");
-  // An agent that waits goes on with its setup, where its one yes is.
-  const place = kind === "plugin" ? `/w/${id}` : stands === "here" ? `/${id}` : setupAddress(id);
+  // An agent that is here, or waits for its yes, opens on its own page where its one click is.
+  const place = kind === "plugin" ? `/w/${id}` : `/${id}`;
   if (stands !== "new") {
     const { href, onOpen } = link(place);
     return (
       <div className="acts">
         <a className="button line" href={href} onClick={onOpen}>
-          {stands === "here" ? `Open ${name}` : kind === "agent" ? `Set up ${name}` : "Read it and decide"}
+          {stands === "here" ? `Open ${name}` : kind === "agent" ? `Start ${name}` : "Read it and decide"}
         </a>
         <span className="soft">{SAYS[stands]}</span>
       </div>
@@ -204,7 +204,7 @@ function Adding({ ware: { id, kind, name, stands } }: { ware: Ware }) {
         <Button kind="main" disabled={isSending} onClick={() => void add()}>
           Add {name}
         </Button>
-        <span className="soft">{kind === "agent" ? "Then you choose its Mac. It starts only after your yes." : "It waits for your yes, and does nothing before."}</span>
+        <span className="soft">{kind === "agent" ? "It lands on its page, ready for its one click to start." : "It waits for your yes, and does nothing before."}</span>
       </div>
       {why && <p role="alert">{why}</p>}
     </>

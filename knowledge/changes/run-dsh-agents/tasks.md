@@ -52,3 +52,12 @@ The owner accepted the plan and the two changed rules on 28 December 2026. On th
 
 - Done on 28 December 2026: `D-the-wall-is-ours` is active, and the Vision and `D-paste-first-manager-if-wanted` have the words from `proposal.md`.
 - If the trial ends the change, all three are taken back in the same step.
+
+## 7. Stage 2 — one click (C4 + C6), sessions and the wall
+
+Stage 2 of [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md), the part about a start request and the prompt.
+
+- [x] 7.1 `agent-sessions`: a start request is not a run — a start request claims no task, makes no login and no session reports work until the runner itself asks. File: `crates/cli/tests/server/one_click.rs`. `cargo test -p factkeep --test server one_click::`
+- [x] 7.2 `agent-wall`: the prompt holds no key — with a DeepSeek key saved in Vault, the prompt, the fixed requests and the server log hold no FactKeep key, no provider key and no secret-looking token. Same test file
+- [x] 7.3 Scenarios in `specs/agent-sessions/spec.md` and `specs/agent-wall/spec.md`, and `pnpm exec openspec validate run-dsh-agents --strict`
+- [ ] 7.4 The gate: `cargo xtask verify` in a slot

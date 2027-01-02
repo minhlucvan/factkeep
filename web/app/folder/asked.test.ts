@@ -152,7 +152,7 @@ test("a page with nothing below it shows no views, and an emptied one keeps thos
   expect(isBare(rows({ unreadable: [{ key: "a/b", problem: "x" }] }))).toBe(false);
 });
 
-// Scenario: web-pages: A text with pages below it
+/// Scenario: web-pages: A text with pages below it
 test("pages below a text make no collection of it, and a view or a property does", () => {
   const listed = (own: object) => ({ all: 0, collection: { format: 1 }, ...own }) as unknown as Rows;
   expect(isCollection(listed({ all: 3 }))).toBe(false);

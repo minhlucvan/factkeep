@@ -1,7 +1,7 @@
 use std::io;
 use std::path::Path;
 
-use crate::{Finding, boundaries, desktop, links, notes, routes, scenarios, web};
+use crate::{Finding, boundaries, desktop, links, notes, routes, scenarios, update, web};
 
 /// A rule the repository enforces on itself.
 pub struct Check {
@@ -19,6 +19,12 @@ pub const ALL: &[Check] = &[
         why: "one setting is enough to let a page of a server act on the computer",
         blind_spot: "what the shell does by itself. The walks of the packed app try a call from a page",
         run: desktop::run,
+    },
+    Check {
+        name: "update key",
+        why: "an update signed by another key could replace the app, and a private key in the repository would let anyone sign one",
+        blind_spot: "that the private key is kept outside the repository in a form this check does not read, or that an update signed with the right key is safe",
+        run: update::key_check,
     },
     Check {
         name: "boundaries",

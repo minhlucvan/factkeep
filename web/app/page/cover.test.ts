@@ -13,7 +13,7 @@ test("another cover leaves the sign and the colour alone", () => {
   expect(withCover({}, "shelf")).toEqual({ cover: "shelf" });
 });
 
-// Scenario: own-covers: A person chooses their picture
+/// Scenario: own-covers: A person chooses their picture
 test("an own picture and a cover take each other's place", () => {
   const own = withPicture({ icon: "cup", cover: "sea" }, "pictures/field");
   expect(own).toEqual({ icon: "cup", picture: "pictures/field" });

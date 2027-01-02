@@ -25,3 +25,11 @@ The order follows the numbers. 1.1 and 1.2 each stand alone and can land first.
 - [ ] 4.1 Breaks on purpose, each noticed by a test: the check at the door, in open requests and in the news, each taken out alone; a skill at its newest version; "Used by" from a folder that waits; a change by someone who does not look after the agent; a yes over something else that waits; an agent that gives itself away; a login of before that goes on; an old login that comes back to life; a "no" by its last name only; a tool that runs first; a hook that is silent with damaged settings
 - [ ] 4.2 Guides and words: `docs/for-agents.md`, `docs/commands.md`, `docs/limits.md`, `crates/cli/src/plugin/README.md`, and "Skill" and "Out" in `knowledge/Glossary.md`
 - [ ] 4.3 `cargo xtask verify`, in a slot
+
+## 5. Stage 2 — one click (C4 + C6), the read of the one page
+
+Stage 2 of [one-agent-page-one-click-setup](../archive/2027-01-02-one-agent-page-one-click-setup/proposal.md). This part is the server read that the one page of every agent uses.
+
+- [x] 5.1 `AgentSetup` gains `builtin`, `desktop` and `start`; the existing fields stay. Admin reads as Built-in while its `agent.toml` is the seed's; a window agent reads as not Built-in; `desktop` is a desktop app of this space seen within ten seconds; `start` is queued, preparing, failed with the plain sentence, or none. Files: `crates/server/src/{offered.rs,desktop.rs,api/table.rs}`. `cargo test -p factkeep --test server one_click::`; `cargo test -p factkeep-server desktop::`
+- [x] 5.2 Scenarios "A read says how an agent begins" in `specs/agent-page/spec.md`, and `pnpm exec openspec validate give-an-agent-its-page --strict`
+- [ ] 5.3 The gate: `cargo xtask openapi`, `cargo xtask check`, `cargo xtask verify` in a slot

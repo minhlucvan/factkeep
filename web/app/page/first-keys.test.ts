@@ -17,7 +17,7 @@ function desk() {
   return { keys, press, write: (words: string) => [...words].map((one) => press(one === "\n" ? "Enter" : one)), touch: () => heard.get("pointerdown")?.({} as Event), heard };
 }
 
-// Scenario: web-pages: Typing at once in a new page
+/// Scenario: web-pages: Typing at once in a new page
 test("what is typed while a page is made is kept for it, and presses no button", () => {
   const { keys, write, heard } = desk();
   expect(write("a")).toEqual([true]);

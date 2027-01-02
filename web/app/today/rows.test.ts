@@ -142,7 +142,7 @@ test("a step that waits for someone stands with what needs a yes, also for whoev
   expect(waitsForMe({ upto: 4, complete: true }, true)).toBe(0);
 });
 
-// Scenario: web-pages: A page with a new text and new steps
+/// Scenario: web-pages: A page with a new text and new steps
 test("a page whose text changed and whose steps wait stands there once", () => {
   const steps: NeedsYes = { kind: "steps", key: "sys/steps/f1-a", version: 2, title: "How we release", by: "agents/writer", at };
   const text: NeedsYes = { kind: "page", key: "handbook/release", version: 3, title: "How we release", by: "agents/writer", at };
@@ -156,7 +156,7 @@ test("a page whose text changed and whose steps wait stands there once", () => {
   expect(oncePerPage(few, () => undefined)).toEqual(few);
 });
 
-// Scenario: task-plans: An agent plans a job
+/// Scenario: task-plans: An agent plans a job
 test("a plan that waits is one line, with what is in it, and leads to its page", () => {
   const one: NeedsYes = { kind: "plan", key: "spring-fair/plan", version: 1, title: "Plan: ready for the spring fair", by: "agents/events", at, task: "sys/tasks/fair", steps: 4, questions: 1 };
   expect(yesRow(one, ME)).toMatchObject({ name: "Plan: ready for the spring fair", says: ["events wrote it, 4 steps and one question"], to: "/pages/spring-fair/plan" });

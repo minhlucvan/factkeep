@@ -48,7 +48,7 @@ test("a page that came from a file says that the file goes too", () => {
 /// Scenario: web-frame: A page moves to another place
 test("a page can go to every first place but its own, and not into itself", () => {
   const first = [{ key: "varieties", name: "Varieties" }, { key: "trials", name: "Trials" }, { key: "agents", name: "Agents" }];
-  expect(targetsFor("varieties/black-krim", first).map(({ name }) => name)).toEqual(["Spaces, on its own", "Trials"]);
+  expect(targetsFor("varieties/black-krim", first).map(({ name }) => name)).toEqual(["Pages, on its own", "Trials"]);
   expect(targetsFor("varieties", first).map(({ name }) => name)).toEqual(["Trials"]);
   expect(addressIn("trials", "varieties/black-krim", 1)).toBe("trials/black-krim");
   expect(addressIn("", "varieties/black-krim", 3)).toBe("black-krim-3");

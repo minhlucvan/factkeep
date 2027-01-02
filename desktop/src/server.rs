@@ -41,7 +41,7 @@ pub struct Trouble {
 }
 
 impl Trouble {
-    fn new(says: impl Into<String>) -> Self {
+    pub fn new(says: impl Into<String>) -> Self {
         Self { title: "Factkeep could not start".into(), says: says.into() }
     }
 

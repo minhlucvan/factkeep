@@ -18,7 +18,7 @@ const drawn = (role: string, typed: Record<string, string> = {}, isWork = true) 
 };
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
 
-// Scenario: work-pages: Four questions
+/// Scenario: work-pages: Four questions
 test("the questions stand together, each with its answers and a line for another one, and one press sends them", () => {
   const html = drawn("approve");
   expect(plain(html)).toBe("|2 questions for you|Who reads it?|Customers|Shops|What is a good one?|Send answers|Begin without answers|");
@@ -26,7 +26,7 @@ test("the questions stand together, each with its answers and a line for another
   expect(html.match(/role="combobox"/g)).toHaveLength(2);
 });
 
-// Scenario: work-pages: Ana answers
+/// Scenario: work-pages: Ana answers
 test("what was chosen and what was typed stay until they are sent", () => {
   const html = drawn("approve", { "answer to Who reads it?": "Shops", "answer to What is a good one?": "Like the one of May" });
   expect(html).toMatch(/<input[^>]*type="radio"[^>]*checked=""[^>]*value="Shops"|<input[^>]*value="Shops"[^>]*checked=""/);
@@ -34,7 +34,7 @@ test("what was chosen and what was typed stay until they are sent", () => {
   expect(html.match(/value="Shops"/g), "a chosen answer is not typed as well").toHaveLength(1);
 });
 
-// Scenario: work-pages: Ana answers
+/// Scenario: work-pages: Ana answers
 test("one left open is no answer, and words that name a person are a comment for that one", () => {
   const typed = new Map([["Who reads it?", "Shops"], ["What is a good one?", "  "], ["Until when?", "@Tom do you know?"]]);
   const { answers, talk } = sortedOut([...all, { text: "Until when?" }], (text) => typed.get(text) ?? "", ["people/tom"]);
@@ -42,7 +42,7 @@ test("one left open is no answer, and words that name a person are a comment for
   expect(talk).toEqual([{ question: "Until when?", words: "@Tom do you know?", mentions: ["people/tom"] }]);
 });
 
-// Scenario: work-pages: An agent answers
+/// Scenario: work-pages: An agent answers
 test("who may not approve can ask somebody, and has no answers to press", () => {
   const html = drawn("work");
   expect(html).not.toContain('type="radio"');
@@ -50,7 +50,7 @@ test("who may not approve can ask somebody, and has no answers to press", () => 
   expect(drawn("read")).not.toContain("<input");
 });
 
-// Scenario: task-plans: A question is still open
+/// Scenario: task-plans: A question is still open
 test("a plan has the same part, and there nobody has to begin without", () => {
   expect(plain(drawn("approve", {}, false))).toContain("|Send answers|");
   expect(plain(drawn("approve", {}, false))).not.toContain("Begin without");

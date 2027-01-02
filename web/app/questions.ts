@@ -15,6 +15,14 @@ export const setupOf = (agent: string): string => `/v1/agent/setup?${new URLSear
 export const FOLDER_RULES = '/v1/store/scan {"scope":"sys/folders","page":{"limit":100}}';
 export const BEGINNING = "/v1/team/beginning {}";
 export const PLUGINS = "/v1/plugins";
+/** The keys and values that agents may use. */
+export const VAULT = "/v1/vault";
+/** The model routes, providers and today's use. */
+export const MODELS = "/v1/models";
+/** One agent's model, grants and hosts: what its Settings → Model & access shows. */
+export const accessOf = (agent: string): string => `/v1/agent/access?${new URLSearchParams({ agent })}`;
+/** What a new window with an agent would get, and the command to run there. No value is in it. */
+export const launchOf = (agent: string, program: "claude" | "codex"): string => `/v1/launch?${new URLSearchParams({ agent, program })}`;
 /** How far a question to a plugin is, and its answer. */
 export const answerOf = (task: string): string => `/v1/tool-answer?${new URLSearchParams({ task })}`;
 /** The texts that begin the work of an agent. */
@@ -158,6 +166,9 @@ export function newAddress(path: string, query: URLSearchParams, hash: string): 
     case "/trash":
     case "/plugins":
       return `/today?show=${path.slice(1)}`;
+    case "/create-space":
+      // The form is a dialog over Home now; the old address still leads to it.
+      return "/home?create-space";
     case "/artifacts":
       return query.get("q") ? `${PAGES}?${new URLSearchParams({ find: query.get("q") ?? "" })}` : PAGES;
   }

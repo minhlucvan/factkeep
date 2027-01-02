@@ -18,7 +18,7 @@ const drawn = (more: Partial<Own> = {}) =>
   );
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ").replaceAll(" ,", ",").trim();
 
-// Scenario: web-pages: One line says how a page stands
+/// Scenario: web-pages: One line says how a page stands
 test("one line below the title says how the page stands", () => {
   expect(plain(drawn({ stands: "approved", page: page({ approved: yes() }) }))).toMatch(/^Approved by Ana, /);
   expect(plain(drawn({ stands: "approved", page: page({ approved: yes({ by: null }) }) }))).toMatch(/^Approved by a person, /);
@@ -60,6 +60,20 @@ test("whoever decides can approve in the line, and only where nobody has said an
   expect(drawn()).not.toContain("Approve<");
 });
 
+/// Scenario: first-day: A page in a personal space carries no draft or approval line
+test("a page in a personal space carries no draft or approval line", () => {
+  const may = { decides: true, onApprove: () => undefined, personal: true };
+  expect(plain(drawn({ ...may, me: "people/ben" }))).toBe("");
+  expect(drawn({ ...may, me: "people/ben" })).not.toContain("Approve");
+  // A page that came from a folder still says where it is kept, and nothing of a draft.
+  const kept = drawn({ ...may, me: "people/ben", page: page({ from_file: { folder: "fernhill", path: "notes.md" } }) });
+  expect(kept).not.toContain("Draft");
+  expect(kept).not.toContain("Approve");
+  // A team space and an assistant's page keep the line and the button.
+  expect(plain(drawn({ ...may, personal: false, me: "people/ben" }))).toContain("Draft, only you wrote here");
+  expect(drawn({ ...may, personal: false, me: "people/ben" })).toContain(">Approve</button>");
+});
+
 test("the line says which agent wrote it and from which work it came", () => {
   const html = drawn({ page: page({ by: { agent: "agents/writer" } }), work: { key: "website/14", title: "Release 14" } });
   expect(plain(html)).toBe("Nobody has approved it yet Written by writer From Release 14");
@@ -67,8 +81,8 @@ test("the line says which agent wrote it and from which work it came", () => {
   expect(html).toContain('href="/pages/website/14"');
 });
 
-// Scenario: web-pages: One line says where a page is saved
-// Scenario: web-pages: A folder that nobody looked at for some hours
+/// Scenario: web-pages: One line says where a page is saved
+/// Scenario: web-pages: A folder that nobody looked at for some hours
 test("a page from a folder says only its folder, and more where something is wrong", () => {
   const file = { folder: "sys/folders/larkmoor", path: "teas/Zhu.md" };
   const now = new Date().toISOString();
@@ -95,7 +109,7 @@ test("a list without words of its own does not say that nobody wrote", () => {
   expect(drawn({ page: page({ version: 0, newest: 0, at: "", history: [] }), isList: true })).toBe("");
 });
 
-// Scenario: work-pages: An agent throws the page away
+/// Scenario: work-pages: An agent throws the page away
 test("who asks for the trash did not write the words, and whoever did is named", () => {
   const line = (version: number, by: object, more: object = {}) => ({ version, from: version, by, at: AT, ...more });
   const asked = (history: object[], more: object = {}) => plain(drawn({ isSaid: true, stands: "waits", page: page({ version: history.length, newest: history.length, asks: "trash", by: { agent: "agents/keeper" }, approved: yes({ version: 1 }), history, ...more }) }));

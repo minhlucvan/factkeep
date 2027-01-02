@@ -163,7 +163,8 @@ fn tries<S: Store>(world: &World<S>, act: OnlyPeople) -> Option<Result<(), Error
         | OnlyPeople::ReplaceWindow
         | OnlyPeople::LetComputerIn
         | OnlyPeople::GiveKeys
-        | OnlyPeople::MakeSpace => {
+        | OnlyPeople::MakeSpace
+        | OnlyPeople::RenameSpace => {
             return None;
         }
     })

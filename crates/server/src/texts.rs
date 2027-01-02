@@ -110,9 +110,18 @@ pub(crate) fn text(server: &Server, caller: &Caller, path: &str, query: &str) ->
         "/people" => {
             Err(Refused::not_found("this page is for people: a program asks `POST /v1/members` who is here"))
         }
-        "/today" => Err(Refused::not_found(
+        "/home" | "/today" => Err(Refused::not_found(
             "this page is for people: an agent asks for its work with `factkeep inbox`",
         )),
+        "/bring-in" => Err(Refused::not_found(
+            "this page is for people: the folder picker is in the app and has no text",
+        )),
+        "/create-space" => {
+            Err(Refused::not_found("this page is for people: creating a space is in the app and has no text"))
+        }
+        "/tour" => {
+            Err(Refused::not_found("this page is for people: the tour is drawn by the app and has no text"))
+        }
         "/trust" => Err(Refused::not_found(
             "this page is for people: an agent asks `map` which rules hold, and a program asks `GET /v1/trust`",
         )),

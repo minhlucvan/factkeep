@@ -16,6 +16,8 @@ pub fn built(name: &str, takes_packed: bool) -> Option<Answer> {
         "js" => Answer::script(*bytes).kept(),
         "css" => Answer::style(*bytes).kept(),
         "svg" => Answer::sign(*bytes).kept(),
+        // A picture of the tour, such as a capture of a screen. Its name is fixed, so a browser asks again after a new one.
+        "webp" => Answer::picture(*bytes),
         // What the reader of PDFs needs for some files. No page runs or shows it.
         "bcmap" | "pfb" | "wasm" => Answer::part_of_reader(*bytes).kept(),
         // Its name is always the same.
@@ -91,6 +93,7 @@ mod tests {
                 "css" => "text/css",
                 "txt" => "text/plain",
                 "bcmap" | "pfb" | "wasm" => "application/octet-stream",
+                "webp" => "image/webp",
                 _ => "image/svg+xml",
             };
             assert!(kind.starts_with(wanted), "{name}: {kind}");
@@ -105,7 +108,8 @@ mod tests {
             assert_eq!(answer.body.as_slice(), sent, "{name}");
             assert_eq!(header(&answer, "Content-Encoding").as_deref(), is_packed, "{name}");
             // A file that is worth a request of its own is worth packing. The maps of letters are packed in their own way.
-            let is_dense = name.ends_with(".bcmap");
+            // A picture is already packed, and packing it again would only make it larger.
+            let is_dense = name.ends_with(".bcmap") || name.ends_with(".webp");
             assert!(is_packed.is_some() || is_dense || bytes.len() < 200, "{name}");
         }
         for name in ["", "list.rs", "../built/list.rs", "main.js", "app/main.tsx"] {
@@ -113,12 +117,24 @@ mod tests {
         }
     }
 
+    /// A picture of the app is a WebP under the app's own rules, and is asked for again after a new capture.
+    #[test]
+    fn a_picture_is_a_webp_of_its_own() {
+        let answer = Answer::picture(vec![0x52, 0x49, 0x46, 0x46]);
+        assert_eq!(header(&answer, "Content-Type").as_deref(), Some("image/webp"));
+        assert_eq!(header(&answer, "Cache-Control").as_deref(), Some("no-store"));
+        assert!(header(&answer, "Content-Security-Policy").unwrap().contains("img-src 'self' blob:"));
+        assert_eq!(header(&answer, "X-Content-Type-Options").as_deref(), Some("nosniff"));
+    }
+
     /// A name with a mark never gets another content. Everything else is asked for each time.
     #[test]
     fn only_a_file_with_a_mark_in_its_name_is_kept() {
         for (name, ..) in FILES {
             let kept = header(&built(name, true).unwrap(), "Cache-Control").unwrap();
-            assert_eq!(kept.contains("immutable"), *name != "licences.txt", "{name}: {kept}");
+            // The licences and the tour's pictures keep their names when their content is made again, so they are asked for each time.
+            let is_fixed = *name == "licences.txt" || name.ends_with(".webp");
+            assert_eq!(kept.contains("immutable"), !is_fixed, "{name}: {kept}");
             assert_eq!(kept == "no-store", !has_mark(name), "{name}: {kept}");
         }
         assert_eq!(header(&built_page("Tea", "/built/", &[]), "Cache-Control").as_deref(), Some("no-store"));
@@ -128,6 +144,10 @@ mod tests {
 
     /// A dash and eight signs, of which any can be a dash too.
     fn has_mark(name: &str) -> bool {
+        // A picture keeps its fixed name when it is taken again, so it never has the mark of a hashed file.
+        if name.ends_with(".webp") {
+            return false;
+        }
         let own = name.rsplit_once('.').unwrap().0;
         own.len() > 9 && own.as_bytes()[own.len() - 9] == b'-'
     }
@@ -151,6 +171,28 @@ mod tests {
     fn no_file_says_on_which_computer_or_when_it_was_built() {
         let own = env!("CARGO_MANIFEST_DIR");
         for (name, bytes, _) in FILES {
+            // A picture is binary, and a screenshot may show a date of what it shows. It still must not carry a path of
+            // the computer that built it. Text files keep the whole check below, the date included.
+            if name.ends_with(".webp") {
+                assert!(
+                    bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"),
+                    "{name} is not a WebP picture"
+                );
+                for folder in ["Users", "home", "private"] {
+                    let told = format!("/{folder}/");
+                    assert!(
+                        !bytes.windows(told.len()).any(|at| at == told.as_bytes()),
+                        "{name} holds {told}"
+                    );
+                }
+                for told in ["C:\\", "file://", "node_modules", "sourceMappingURL", own] {
+                    assert!(
+                        !bytes.windows(told.len()).any(|at| at == told.as_bytes()),
+                        "{name} holds {told}"
+                    );
+                }
+                continue;
+            }
             let text = String::from_utf8_lossy(bytes);
             for folder in ["Users", "home", "private"] {
                 assert!(!text.contains(&format!("/{folder}/")), "{name} holds a path of a computer");

@@ -5,21 +5,27 @@ import type { Reviewed, Standing as Stands } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
 import { Choice, Setting, Switch } from "../../design/controls.tsx";
 import { Window } from "../../design/window.tsx";
-import { NewSpace, SignOut, useSignOut } from "../frame/index.tsx";
+import { SignOut, useSignOut } from "../frame/index.tsx";
 import { coloursNow, setColours, type Colours } from "../look.ts";
 import { New, pageOf, Right, Standing, useEveryone } from "../people/index.tsx";
 import { All, Yours } from "../logins/index.tsx";
 import { FOLDER_RULES, reviewOf } from "../questions.ts";
 import { useAnswer, useSpace, useTelling, type SettingsPart } from "../using.tsx";
-import { isAgent, lastPart, MAY, nameOf } from "../words.ts";
+import { isAgent, lastPart, MAY, nameOf, ownName } from "../words.ts";
 import { loginLine } from "../coming-in.ts";
+import { Models, Vault } from "../access/index.ts";
 import { Plugins } from "./plugins.tsx";
+import { NameSetting } from "./rename.tsx";
 import { Way, type Goes } from "./way.tsx";
 import "./settings.css";
 
 export { Invite } from "./invite.tsx";
 
-type Own = { at: SettingsPart; onChoose: (part: SettingsPart) => void; onClose: () => void };
+type Own = {
+  at: SettingsPart;
+  onChoose: (part: SettingsPart) => void;
+  onClose: () => void;
+};
 
 /** All that can be set, in one window: a part for this person, and one for the space. */
 export function Settings({ at, onChoose, onClose }: Own) {
@@ -43,7 +49,15 @@ export function Settings({ at, onChoose, onClose }: Own) {
         { id: "safety", name: "Safety", sign: "lock" },
       ],
     },
+    {
+      name: "Access",
+      items: [
+        { id: "vault", name: "Vault", sign: "key" },
+        { id: "models", name: "Models", sign: "bolt" },
+      ],
+    },
   ] as const;
+  const choosePart = (next: SettingsPart) => onChoose(next);
   const parts: Partial<Record<SettingsPart, ReactNode>> = {
     look: <Look />,
     account: <YourAccount />,
@@ -53,9 +67,12 @@ export function Settings({ at, onChoose, onClose }: Own) {
     agents: <Everyone isAgents onGo={onClose} />,
     plugins: <Plugins onGo={onClose} />,
     safety: <Safety onGo={onClose} />,
+    vault: <Vault />,
+    models: <Models />,
   };
+  const hasOwnHeading = at === "vault" || at === "models";
   return (
-    <Window name="Settings" groups={groups} at={at} onChoose={onChoose} isOpen onOpen={(isOpen) => !isOpen && onClose()}>
+    <Window name="Settings" groups={groups} at={at} onChoose={choosePart} heading={hasOwnHeading ? null : undefined} isOpen onOpen={(isOpen) => !isOpen && onClose()}>
       {parts[at]}
     </Window>
   );
@@ -104,9 +121,7 @@ function YourAccount() {
   const signOut = useSignOut(() => setAsking(true));
   return (
     <>
-      <Setting name="Name" says="How others see you">
-        <span>{nameOf(me.name)}</span>
-      </Setting>
+      <NameSetting kind="you" label="Name" says="How others see you" value={ownName(me.name)} />
       <Setting name="What you may do" says="Who looks after the space can change it">
         <span>{MAY[me.role]}</span>
       </Setting>
@@ -149,13 +164,9 @@ function Computers() {
 function ThisSpace({ onGo }: Goes) {
   const { me } = useSpace();
   const { value: rules } = useAnswer<{ keys: string[] }>(FOLDER_RULES);
-  const button = useRef<HTMLButtonElement>(null);
-  const [isNew, setNew] = useState(false);
   return (
     <>
-      <Setting name="Name" says="At the head of the side list">
-        <span>{me.title}</span>
-      </Setting>
+      <NameSetting kind="space" label="Name" says="At the head of the side list" value={me.title} />
       <Setting name="Handbook" says="What everybody reads first, people and agents">
         <Way to="/pages/handbook" onGo={onGo}>
           Open
@@ -166,15 +177,19 @@ function ThisSpace({ onGo }: Goes) {
           Open
         </Way>
       </Setting>
+      <Setting name="Bring in notes" says="A copy of Markdown notes from a folder">
+        <Way to="/bring-in" onGo={onGo}>
+          Open
+        </Way>
+      </Setting>
       {rules?.keys.map((key) => <FolderLine key={key} rule={key} onGo={onGo} />)}
       {me.role === "manage" && (
-        <Setting name="New space" says="Its own pages, people and rights">
-          <button ref={button} type="button" className="button line" onClick={() => setNew(true)}>
-            Make one
-          </button>
+        <Setting name="Create a space" says="A new space, on your own, or with AI and its plan">
+          <Way to="/home?create-space" onGo={onGo}>
+            Open
+          </Way>
         </Setting>
       )}
-      <NewSpace isOpen={isNew} onClose={() => setNew(false)} back={button} />
     </>
   );
 }
@@ -200,7 +215,7 @@ function Everyone({ isAgents, onGo }: Goes & { isAgents: boolean }) {
   return (
     <>
       {shown.map((one) => (
-        <Setting key={one.name} name={<bdi>{nameOf(one.name)}</bdi>} says={isAgents ? one.line?.job : one.name === me.name && "you"}>
+        <Setting key={one.name} name={<bdi>{one.name === me.name ? ownName(one.name) : nameOf(one.name)}</bdi>} says={isAgents ? one.line?.job : one.name === me.name && "you"}>
           {isAgents ? <Standing one={one} hasAdmin={hasAdmin} /> : me.role === "manage" && one.role ? <Right name={one.name} role={one.role} isMe={one.name === me.name} /> : <span className="soft">{one.role ? MAY[one.role] : ""}</span>}
           {isAgents && (
             <Way to={pageOf(one.name)} onGo={onGo}>

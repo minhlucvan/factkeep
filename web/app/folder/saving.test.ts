@@ -14,14 +14,14 @@ function box(takes: (words: string) => boolean) {
   return { line, send, save: (words: string, how: "asked" | "left") => one.save(words, how, () => send(words)), leaves: one.leaves };
 }
 
-// Scenario: web-pages: A value does not fit
+/// Scenario: web-pages: A value does not fit
 test("a refusal says what fits and what to do, without an address of the page", async () => {
   const { line, save } = box(() => false);
   expect(await save("960", "asked")).toBe("refused");
   expect(line.now).toBe(LINE);
 });
 
-// Scenario: web-pages: The right value comes after a wrong one
+/// Scenario: web-pages: The right value comes after a wrong one
 test("the refusal goes with the right value, and with Escape", async () => {
   const right = box((words) => words === "96");
   await right.save("960", "asked");
@@ -42,7 +42,7 @@ test("the refusal goes with the right value, and with Escape", async () => {
   expect(line.now).toBe("The server does not answer.");
 });
 
-// Scenario: web-pages: A refusal is closed
+/// Scenario: web-pages: A refusal is closed
 test("a press elsewhere does not send the same refused value again", async () => {
   const { line, send, save } = box((words) => words === "96");
   await save("960", "asked");

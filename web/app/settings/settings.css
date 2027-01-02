@@ -1,6 +1,43 @@
 .settings-new {
   margin: 14px 0;
 }
+/* A name in Settings: it stands as it is, and Edit shows a small field with Save and Cancel. */
+.settings-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-name-edit {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+.settings-name-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.settings-name-fields input {
+  width: 13rem;
+  max-width: 60vw;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+}
+.settings-name-fields input[aria-invalid] {
+  border-color: var(--ink);
+}
+.settings-name-why {
+  margin: 0;
+  max-width: 22rem;
+  font-size: 0.84375rem;
+  text-align: end;
+}
 /* The window says it already. */
 .settings-own .rest-part > h2 {
   display: none;

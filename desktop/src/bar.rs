@@ -22,6 +22,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 true,
                 &[
                     &Own::about(app, None, None)?,
+                    &MenuItem::with_id(app, "check-updates", "Check for Updates…", true, None::<&str>)?,
                     &line()?,
                     &Own::hide(app, None)?,
                     &Own::hide_others(app, None)?,
@@ -75,6 +76,9 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 pub fn chosen(app: &AppHandle, id: &str) {
     if id == "quit" {
         return crate::quit(app);
+    }
+    if id == "check-updates" {
+        return crate::update::check_now(app);
     }
     let Some(window) = app.get_webview_window(window::MAIN) else { return };
     let done = match id {

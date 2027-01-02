@@ -46,7 +46,7 @@ import type { TabsNow, Writing } from "./editor/index.tsx";
 import { firstKeys, writeKept } from "./first-keys.ts";
 import { copyPage, makePage, wasBegun } from "./making.ts";
 import { putAt, putsBelow } from "./put-in.ts";
-import { PagePanel, PanelButton, usePanel } from "./panel.tsx";
+import { PagePanel, PanelButton, panelIn, usePanel, type PanelTab } from "./panel.tsx";
 import { AllViews, NewOfKind, PartOfPage, type PartActs, ViewOnTop } from "./part.tsx";
 import { storedAddress, To, When } from "./parts.tsx";
 import { Strip, useOfWork, type OfWork } from "./of-work.tsx";
@@ -67,11 +67,13 @@ const seen = (query: URLSearchParams): number | undefined => {
 /** A page: its title, its properties, whether one can trust it, its text to write in, and what lies in it. Where nobody
  * has written yet, all of that is empty, and the first words make the page. */
 export function OnePage({ place, query: asked }: { place: string; query: URLSearchParams }) {
-  const { beside, tab, query } = useMemo(() => {
+  const { beside, panel, tab, query } = useMemo(() => {
     const { beside, rest } = besideIn(asked);
-    const { tab, rest: query } = tabIn(rest);
+    const { tab, rest: withoutTab } = tabIn(rest);
+    // `?panel=history` opens the panel beside the page; it is not one of the page's own view parameters.
+    const { panel, rest: query } = panelIn(withoutTab);
     if (begunAt(place)) for (const name of ["new", "in"]) query.delete(name);
-    return { beside, tab, query };
+    return { beside, panel, tab, query };
   }, [asked, place]);
   const { me } = useSpace();
   const begun = begunAt(place);
@@ -121,8 +123,8 @@ export function OnePage({ place, query: asked }: { place: string; query: URLSear
     if (isDrawn && wasHere.current && document.activeElement === document.body) toPage();
     wasHere.current = false;
   }, [isDrawn]);
-  if (page) return <Written page={page} isNew={page.version === 0} title={title} look={look} way={way} query={query} tab={tab} beside={beside} {...(ofWork && { ofWork })} {...(waits && { waits, onShow: show })} />;
-  if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} tab={tab} beside={beside} isNew />;
+  if (page) return <Written page={page} isNew={page.version === 0} title={title} look={look} way={way} query={query} tab={tab} beside={beside} panel={panel} {...(ofWork && { ofWork })} {...(waits && { waits, onShow: show })} />;
+  if (isNew) return <Written page={noPage(place, title)} title={title} look={look} way={way} query={query} tab={tab} beside={beside} panel={panel} isNew />;
   return (
     <Page look={look} title={title} way={way} isWide tools={<Star key={place} place={place} />} side={beside && <PageBeside key={beside} place={beside} />}>
       <Leaving onLeave={(isHere) => (wasHere.current = isHere)} />
@@ -155,9 +157,9 @@ const isOurs = (place: string): boolean => place === "sys" || place.startsWith("
 
 const isMissing = (why: unknown): boolean => why instanceof Refusal && why.status === 404;
 
-type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; tab: number; beside?: string | undefined; isNew?: boolean; ofWork?: OfWork; waits?: string; onShow?: () => void };
+type Own = { page: PageShown; title: string; look: ReturnType<typeof lookOf>; way: { name: string; to: string }[]; query: URLSearchParams; tab: number; beside?: string | undefined; panel?: PanelTab | undefined; isNew?: boolean; ofWork?: OfWork; waits?: string; onShow?: () => void };
 
-function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew = false, ofWork, waits, onShow }: Own) {
+function Written({ page, title, look: lookOfPage, way, query, tab, beside, panel: panelAt, isNew = false, ofWork, waits, onShow }: Own) {
   const space = useSpace();
   const { go, place } = useGoing();
   const newPage = useNewPage();
@@ -292,7 +294,7 @@ function Written({ page, title, look: lookOfPage, way, query, tab, beside, isNew
   };
   const face = writes && !isShut ? { look: ownLook, onLook } : undefined;
   const { cover: change, add: addCover, open: openCovers } = useCover(face);
-  const panel = usePanel(key, beside !== undefined);
+  const panel = usePanel(key, beside !== undefined, panelAt);
   const tools = isNew ? undefined : (
     <>
       <Star key={key} place={key} />

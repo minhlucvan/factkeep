@@ -34,7 +34,7 @@ const rows = (one: WorkPage, role?: string) => drawn(<WorkRows page={page} work=
 const of = (more: object, own: Partial<WorkPage> = {}, task: Partial<TaskLine> = {}, role?: string) => rows(work({ follows: { page: { key: "how/returns", version: 3 }, title: "When something comes back", approved: true, ...more }, ...own }, task), role);
 const order = { version: 3, by: ME, at };
 
-// Scenario: work-pages: Handed over
+/// Scenario: work-pages: Handed over
 test("while it is written the line is one press, and asks for no name", () => {
   expect(plain(line(work({ may_give: true }, writing)))).toBe("|Hand over|");
   expect(line(work({ order }))).toBe("");
@@ -55,7 +55,7 @@ test("work whose plan waits leads to the plan", () => {
   expect(plain(html)).toContain("|Its plan| waits for your yes.|");
 });
 
-// Scenario: work-pages: Who had it last
+/// Scenario: work-pages: Who had it last
 test("who took it stays there while it asks and after it finished, and goes when nobody has it", () => {
   const who = (one: WorkPage) => /Who\|([^|]*)\|/.exec(plain(drawn(<WorkRows page={page} work={one} touched={[]} />, "approve")))?.[1];
   const held_by = "agents/penna";
@@ -65,21 +65,21 @@ test("who took it stays there while it asks and after it finished, and goes when
   expect(who(work({ order }, { held_by }))).toBe("Until");
 });
 
-// Scenario: work-pages: The page changed meanwhile
+/// Scenario: work-pages: The page changed meanwhile
 test("what somebody else wrote meanwhile is read before it is handed over", () => {
   const html = line(work({ may_give: true }, writing), { hasRead: false });
   expect(html).toContain("Someone else changed this page while you had it open.");
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Hand over/);
 });
 
-// Scenario: work-pages: Somebody else writes an order into it
+/// Scenario: work-pages: Somebody else writes an order into it
 test("if somebody else wrote since, it says who and what, and one press makes it the order", () => {
   const changed = { version: 4, by: "agents/penna", at };
   expect(plain(line(work({ order, changed, may_give: true }, { is: "in_work" })))).toBe("|Changed since you handed it over, by penna.|Hand over again|See what changed|");
   expect(plain(line(work({ order: { ...order, by: "people/tom" }, changed, may_give: true })))).toContain("|Changed since Tom handed it over, by penna.|");
 });
 
-// Scenario: work-pages: The page changed meanwhile
+/// Scenario: work-pages: The page changed meanwhile
 test("what somebody else wrote is said once, and compared once", () => {
   const changed = { version: 4, by: "agents/penna", at };
   const news = { version: 4, since: 3, blocks: [{ shape: "paragraph", text: "Bring 200 plants.", marks: [], change: "new" }], also: [{ name: "known by", was: "asserted", now: "derived" }, { name: "status", was: "supported", now: "proposed" }] };
@@ -89,7 +89,7 @@ test("what somebody else wrote is said once, and compared once", () => {
   for (const other of ["Changed since", "See what changed", "known by", "asserted", "status"]) expect(words, other).not.toContain(other);
 });
 
-// Scenario: work-pages: One is not true
+/// Scenario: work-pages: One is not true
 test("a result says first which box is not true, and then where to read it", () => {
   const boxes = [{ box: "No price in it", ticked: false, seen: { box: "No price in it", is: false, saw: "It names 4 euros", by: "agents/penna", at } }];
   const html = plain(line(work({ order, boxes }, { is: "waits", state: "done", decide: [{ key: "letters/may", version: 1 }] })));
@@ -98,13 +98,13 @@ test("a result says first which box is not true, and then where to read it", () 
   expect(html).toContain("Not true: It names 4 euros");
 });
 
-// Scenario: work-pages: Nothing is chosen
+/// Scenario: work-pages: Nothing is chosen
 test("who, until, state, what it follows and its page are always there, and quiet when empty", () => {
   expect(plain(rows(work({ may_give: true }, writing)))).toBe("|Who|Until|State|Not handed over|Follows|Page|");
 });
 
-// Scenario: work-pages: Ana chooses it
-// Scenario: work-pages: It has boxes already
+/// Scenario: work-pages: Ana chooses it
+/// Scenario: work-pages: It has boxes already
 test("what it follows leads there, and its other boxes come with one press as long as it is written", () => {
   expect(of({})).toContain('href="/pages/how/returns"');
   expect(plain(of({}))).toContain("|When something comes back|");
@@ -112,13 +112,13 @@ test("what it follows leads there, and its other boxes come with one press as lo
   expect(plain(of({}, { boxes_to_add: 2 }))).not.toContain("Add its");
 });
 
-// Scenario: work-pages: No yes yet
+/// Scenario: work-pages: No yes yet
 test("what is missing at the page that it follows is said beside it", () => {
   expect(plain(of({ approved: false }))).toContain("It has no yes yet");
   expect(plain(of({ page: undefined, missing: "gone" }))).toContain("It is in the trash");
 });
 
-// Scenario: work-pages: The handbook changes while an agent works
+/// Scenario: work-pages: The handbook changes while an agent works
 test("work goes on by the version that it began with, and says which", () => {
   const html = of({ works_by: 2 }, {}, { is: "in_work" });
   expect(html).toContain('href="/pages/how/returns?v=2"');
@@ -126,7 +126,7 @@ test("work goes on by the version that it began with, and says which", () => {
   expect(plain(of({ works_by: 3 }))).not.toContain("Version");
 });
 
-// Scenario: work-pages: Begin without the answers
+/// Scenario: work-pages: Begin without the answers
 test("an agent that asks before it begins can go on without, and one that asks in the middle of it cannot", () => {
   const asks = (one: WorkPage) => plain(drawn(<WorkQuestions page={page} work={one} touched={[]} />));
   expect(asks(work({ questions: [{ text: "Who reads it?", answers: ["Shops"] }] }))).toContain("|Begin without answers|");

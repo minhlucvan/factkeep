@@ -28,7 +28,7 @@ const run = (state: EditorState, act: (state: EditorState, dispatch: (tr: Editor
 };
 const seen = ({ doc }: EditorState) => doc.content.content.map((one) => (one.type.name === "part" ? `[${one.attrs["title"]}]` : one.attrs["tab"] ? `# ${one.textContent}` : one.textContent));
 
-// Scenario: web-pages: A person puts tasks into a page
+/// Scenario: web-pages: A person puts tasks into a page
 describe("a part is put", () => {
   test("in the place of an empty line, with a line below to write on, and one undo takes it away", () => {
     const before = at(stateOf([p("Above."), p("/ta"), h("Next")]), 1, 3);
@@ -57,20 +57,20 @@ test("nobody can put a part into a box or a list", () => {
   expect(() => stateOf([part("Tasks")]).doc.check()).not.toThrow();
 });
 
-// Scenario: web-pages: A part shows what belongs to another page
+/// Scenario: web-pages: A part shows what belongs to another page
 test("a part gets another place, and all else of it stays", () => {
   const state = run(stateOf([p("a"), part("Tasks")]), changePart(3, { to: "/trials" }));
   expect(state.doc.child(1).attrs).toEqual({ ...TASKS, set: null, to: "/trials" });
 });
 
-// Scenario: views: Two pages, two limits
+/// Scenario: views: Two pages, two limits
 test("what a page sets on a view is there after another change of the text", () => {
   const view = { type: "part", attrs: { show: "view", to: "/views/low", title: "What is low", kind: null, view: null, whole: false, set: { below: "600" } } };
   const state = run(stateOf([p("a"), view]), movePart(3, -1));
   expect(state.doc.toJSON().content[0]).toEqual(view);
 });
 
-// Scenario: web-pages: A part is taken off
+/// Scenario: web-pages: A part is taken off
 test("a part goes up, down and away, and the texts beside it stay", () => {
   const state = stateOf([p("a"), part("Tasks"), p("b")]);
   expect(seen(run(state, movePart(3, -1)))).toEqual(["[Tasks]", "a", "b"]);
@@ -87,7 +87,7 @@ const tabbed = (now: number) => {
   return state.apply(turnTo(state, now));
 };
 
-// Scenario: web-pages: A page with two tabs
+/// Scenario: web-pages: A page with two tabs
 test("the tabs are the headings with the mark, and the first one is what stands before them", () => {
   const { doc } = stateOf(TABS);
   expect(tabsIn(doc).map(({ name }) => name)).toEqual(["Lots", "Tests"]);
@@ -97,7 +97,7 @@ test("the tabs are the headings with the mark, and the first one is what stands 
   expect(sectionAt(stateOf([p("a")]).doc, 0)).toEqual({ from: 0, to: 1 });
 });
 
-// Scenario: web-pages: The text of another tab stays
+/// Scenario: web-pages: The text of another tab stays
 describe("what a person does in one tab", () => {
   test("cannot delete what stands in another", () => {
     const state = tabbed(1);
@@ -123,7 +123,7 @@ describe("what a person does in one tab", () => {
   });
 });
 
-// Scenario: web-pages: A new tab
+/// Scenario: web-pages: A new tab
 test("a new tab stands behind the others, with a line to write on", () => {
   const state = run(tabbed(0), addTab("Selling"));
   expect(tabsIn(state.doc).map(({ name }) => name)).toEqual(["Lots", "Tests", "Selling"]);
@@ -140,7 +140,7 @@ test("a tab gets another name and another place with all its text", () => {
   expect(nowIn(moved)).toBe(1);
 });
 
-// Scenario: web-pages: A tab is taken away
+/// Scenario: web-pages: A tab is taken away
 test("a tab that is taken away leaves its text below a heading", () => {
   const state = run(tabbed(2), takeTabAway(2));
   expect(tabsIn(state.doc).map(({ name }) => name)).toEqual(["Lots"]);
@@ -149,7 +149,7 @@ test("a tab that is taken away leaves its text below a heading", () => {
   expect(tabsIn(run(state, undo).doc)).toHaveLength(2);
 });
 
-// Scenario: web-pages: The text of another tab stays
+/// Scenario: web-pages: The text of another tab stays
 describe("a tab with nothing in it", () => {
   const cleared = () => {
     const state = tabbed(2);

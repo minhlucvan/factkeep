@@ -25,7 +25,7 @@ test("what is unusual and what holds up others stands first, then the rest by it
   expect(allThatWaits(day, true)[1]?.tag).toBeUndefined();
 });
 
-// Scenario: task-plans: Nobody takes it
+/// Scenario: task-plans: Nobody takes it
 test("what nobody took is no question, and asks for no answer", () => {
   const [asks] = day.questions!.list;
   const left = { ...asks!, state: { waiting: "Nobody took it for an hour" }, nobody_took: true };
@@ -168,7 +168,7 @@ test("a row says in short what a yes changes", () => {
   expect(changeInShort({ before: 1, changes: [{ property: "Notes", before: "a".repeat(80), after: "b" }], more: 0 })).toBe("Notes is another");
 });
 
-// Scenario: web-frame: A page that nobody approved was changed
+/// Scenario: web-frame: A page that nobody approved was changed
 test("only what was not there before is a new page", () => {
   const key = "teas/zhu";
   expect(allIsNew({ key, version: 1 })).toBe("All of it is new.");
@@ -177,7 +177,7 @@ test("only what was not there before is a new page", () => {
   for (const draft of [{ key: "sys/drafts/a/1", place: "reports/may" }, { key: "sys/drafts/a/1" }]) expect(allIsNew({ ...draft, version: 3 })).toBe("All of it is new.");
 });
 
-// Scenario: work-pages: An agent throws the page away
+/// Scenario: work-pages: An agent throws the page away
 test("a question about the trash says why the page needs a yes for that", () => {
   expect(trashAsked({ asks: "trash", before: 2 })).toBe("A person approved this page. With a yes it goes to the trash, and with a no it stays.");
   expect(trashAsked({ asks: "trash" })).toBe("A person handed this page over as work. With a yes it goes to the trash, and with a no it stays.");
@@ -192,7 +192,7 @@ const rowOf = (own: Partial<NeedsYes>, more?: Partial<WaitingOne>) => {
 };
 const CHANGED = { before: 1, changes: [{ property: "Stock", before: "340", after: "310" }] };
 
-// Scenario: web-frame: A row keeps its reason
+/// Scenario: web-frame: A row keeps its reason
 test.each<[string, Partial<NeedsYes>, string]>([
   ["a draft", DRAFT, "writer finished it. It goes to Trials / 2026 / Week 48"],
   ["a draft that stays with its work", { ...DRAFT, version: 2, place: null }, "writer finished it"],
@@ -269,7 +269,7 @@ test("what the short changes do not say is shown", () => {
   expect([also("known by"), also("due")].map((it) => hidesMore({ changes: [one], more: 0 }, it))).toEqual([false, true]);
 });
 
-// Scenario: decide-today: Only a tip lies there
+/// Scenario: decide-today: Only a tip lies there
 test("Today is calm only when it is known that nothing lies there", () => {
   const nothing = { all: 0, doubts: 0, tips: 0, isKnown: true };
   expect(topOf(nothing)).toBe("calm");

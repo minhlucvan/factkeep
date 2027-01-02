@@ -16,6 +16,7 @@ use factkeep_team::shapes::TellWork;
 use factkeep_team::{approved_version, bundle_from, fingerprint, folder_of};
 use serde_json::json;
 
+use super::access;
 use super::agent::counted_as;
 use super::harness::{Harnessed, box_of, uses};
 use super::rules::{self, Rules, SetUp, key_here};
@@ -45,6 +46,9 @@ fn failed(what: impl Into<String>) -> Problem {
     Problem::new("setup", what)
 }
 
+/// Sets up a Mac for an agent. `click` is the app's one click: the click is the yes to the handbook, the privacy
+/// sentence and the download, the key comes from the agent's model in Vault, the limit is the default, and no question
+/// is asked. Without it the terminal asks its questions, as it always has.
 pub fn run(
     desktop: &Desktop,
     file: &Path,
@@ -52,6 +56,7 @@ pub fn run(
     address: Option<&str>,
     computer: Option<&str>,
     with: Option<&Key>,
+    click: bool,
 ) -> Result<Said, Problem> {
     let author = &desktop.author;
     if author.agent.is_some() || author.session.is_some() || locate::named_agent()?.is_some() {
@@ -71,7 +76,7 @@ pub fn run(
     if let Some(why) = wall::problem() {
         return Err(failed(why));
     }
-    if !std::io::stdin().is_terminal() {
+    if !click && !std::io::stdin().is_terminal() {
         return Err(Problem::new("usage", "this asks you a few questions: run it in your own terminal"));
     }
     let programs = Programs::find()?;
@@ -80,9 +85,14 @@ pub fn run(
         Some(address) => address.trim_end_matches('/').to_owned(),
         None => locate::locate(desktop.typed.as_deref(), &desktop.here)?.address.to_string(),
     };
-    login::person(&address, computer, author, &|_, code| {
-        format!("\nThis Mac asks to come in. Type this code in the app:\n\n    {code}\n\n")
-    })?;
+    if click {
+        // The app gives this computer a login of its own, or this computer has one already: no code is shown.
+        login::computer(&address, author)?;
+    } else {
+        login::person(&address, computer, author, &|_, code| {
+            format!("\nThis Mac asks to come in. Type this code in the app:\n\n    {code}\n\n")
+        })?;
+    }
     let desktop = &Desktop {
         here: desktop.here.clone(),
         typed: Some(address.clone()),
@@ -97,75 +107,132 @@ pub fn run(
     let bundles = bundles(&office, agent, brought)?;
     say(&format!("{} is in.\n", computer.map_or_else(|| "This Mac".into(), visible)));
 
-    let window = format!("{name} can work in a window of your own: the app shows how.\n");
-    say(&format!(
-        "\nThe pages that {name} reads are sent to DeepSeek and worked on there.\nIs that all right for this space? "
-    ));
-    if !is_yes()? {
-        return Ok(ended("refused", format!("\nNothing was downloaded or set up on this Mac.\n{window}")));
-    }
-
-    let harness = home()?.join("Library/Application Support/Factkeep");
-    let harness =
-        harness.join(format!("dsh-{}", &Hash::of(text_of(DSH.1, LOCK).as_bytes()).to_string()[..12]));
-    if !is_here(&harness) {
-        say(&format!(
-            "\n{name} runs with the DeepSeek Harness. It is not on this Mac yet:\n{SIZE} from {FROM}, in exactly the \
-             versions that Factkeep names.\nDownload it? "
+    // An agent with a model route asks no key. Without one, and on a server that has no such route, the older path stays.
+    let resolved = access::resolve(&me.store, agent, &settings::new_instance("setup"));
+    let agent_run = match resolved {
+        Ok(run) if run.model.door.eq_ignore_ascii_case("anthropic") => Some(run),
+        Ok(run) if click => {
+            return Err(failed(format!(
+                "the model `{}` of this agent does not speak the way the runner does (its door is `{}`), so it \
+                 cannot work by itself here: choose a DeepSeek model for it in its Settings > Model & access. None \
+                 of the runner was set up on this Mac",
+                run.model.model, run.model.door
+            )));
+        }
+        Ok(_) => None,
+        Err(problem) if click => {
+            // The app asked for a key before the click; without one in Vault there is nothing to run with.
+            return Err(Problem::new(
+                &problem.code,
+                format!(
+                    "{}. None of the runner was set up on this Mac",
+                    problem.message.trim_end_matches('.')
+                ),
+            ));
+        }
+        Err(_) => None,
+    };
+    if click && agent_run.is_none() {
+        return Err(failed(
+            "this agent has no model that the runner can use, so it cannot work by itself here: choose a model for it \
+             in its Settings > Model & access. None of the runner was set up on this Mac",
         ));
+    }
+    let window = format!("{name} can work in a window of your own: the app shows how.\n");
+    let privacy = match &agent_run {
+        Some(run) => format!(
+            "The pages that {name} reads are sent to the models of the route `{}` (first `{}`) and worked on there.",
+            run.route, run.model.model
+        ),
+        None => format!("The pages that {name} reads are sent to DeepSeek and worked on there."),
+    };
+    if click {
+        // The click in the app is the yes to this sentence and to the download below. It is said, and asked nothing.
+        say(&format!("\n{privacy}\n"));
+    } else {
+        say(&format!("\n{privacy}\nIs that all right for this space? "));
         if !is_yes()? {
             return Ok(ended(
                 "refused",
                 format!("\nNothing was downloaded or set up on this Mac.\n{window}"),
             ));
         }
-        say("Downloading. This can take some minutes.\n");
-        programs.install(&harness)?;
+    }
+
+    let harness = home()?.join("Library/Application Support/Factkeep");
+    let harness =
+        harness.join(format!("dsh-{}", &Hash::of(text_of(DSH.1, LOCK).as_bytes()).to_string()[..12]));
+    if !is_here(&harness) {
+        if click {
+            say(&format!(
+                "\n{name} runs with the DeepSeek Harness. Downloading {SIZE} from {FROM}, in exactly the versions that \
+                 Factkeep names. This can take some minutes.\n"
+            ));
+            programs.install(&harness)?;
+        } else {
+            say(&format!(
+                "\n{name} runs with the DeepSeek Harness. It is not on this Mac yet:\n{SIZE} from {FROM}, in exactly \
+                 the versions that Factkeep names.\nDownload it? "
+            ));
+            if !is_yes()? {
+                return Ok(ended(
+                    "refused",
+                    format!("\nNothing was downloaded or set up on this Mac.\n{window}"),
+                ));
+            }
+            say("Downloading. This can take some minutes.\n");
+            programs.install(&harness)?;
+        }
     }
     say("The harness is here.\n");
 
-    let key = match key_here(old.as_ref(), &bundles[0].0, KEY) {
-        Some(key) => {
-            say("\nYour key of DeepSeek is here already.\n");
-            key
-        }
-        None => {
-            say("\nYour key of DeepSeek. It stays on this Mac, and nobody sees it here: ");
-            let key = hidden()?;
-            if key.is_empty() {
-                say("nothing typed\n");
-                return Ok(ended(
-                    "no_key",
-                    format!(
-                        "\nWithout a key {name} cannot work by itself. Nothing was sent to DeepSeek.\nWhen you have one, \
-                         run this again. It goes on from here.\nUntil then {window}"
-                    ),
-                ));
+    let key = match &agent_run {
+        Some(_) => None,
+        None => Some(match key_here(old.as_ref(), &bundles[0].0, KEY) {
+            Some(key) => {
+                say("\nYour key of DeepSeek is here already.\n");
+                key
             }
-            if key.chars().any(|letter| letter.is_whitespace() || letter.is_control()) {
-                return Err(failed(
-                    "that is no key, because it has a space in it: copy it again, and run this again",
-                ));
+            None => {
+                say("\nYour key of DeepSeek. It stays on this Mac, and nobody sees it here: ");
+                let key = hidden()?;
+                if key.is_empty() {
+                    say("nothing typed\n");
+                    return Ok(ended(
+                        "no_key",
+                        format!(
+                            "\nWithout a key {name} cannot work by itself. Nothing was sent to DeepSeek.\nWhen you have one, \
+                             run this again. It goes on from here.\nUntil then {window}"
+                        ),
+                    ));
+                }
+                if key.chars().any(|letter| letter.is_whitespace() || letter.is_control()) {
+                    return Err(failed(
+                        "that is no key, because it has a space in it: copy it again, and run this again",
+                    ));
+                }
+                say("it is there\n");
+                key
             }
-            say("it is there\n");
-            key
-        }
+        }),
     };
-    let limit = limit(name)?;
+    // The one click never asks the limit: it is the default, and the runner's Mac changes it later.
+    let limit = if click { A_DAY } else { limit(name, agent_run.is_none())? };
 
     // An agent gets its login only after a person said yes to its handbook. The server sees to that.
     login::agent(agent, None, Some(&address), None, &desktop.here, author, false)?;
     let folders = [harness, programs.node.clone()];
+    let key = key.as_deref();
     let rules = rules::set_up(
         file,
         &me,
         &SetUp {
             agent,
             bundles: &bundles,
-            key: (KEY, &key),
+            key: key.map(|key| (KEY, key)),
             programs: &folders,
-            model: MODEL,
-            model_at: MODEL_AT,
+            model: key.map(|_| MODEL),
+            model_at: key.map(|_| MODEL_AT),
             tokens_per_day: limit,
         },
     )?;
@@ -174,10 +241,24 @@ pub fn run(
     say("All walls hold.\n");
     let runner = runs_as(rules.agents.keys(), agent);
     let started = start(&programs.launchctl, &address, &runner, file)?;
-    let text = format!(
-        "\nThis Mac is ready. Say yes to {name} in the app.\nIt works as long as this Mac is on.\n\n{started}\n"
-    );
-    Ok(Said::new(text, json!({"agent": agent, "ready": true, "tokens_per_day": limit})))
+    let used = match &agent_run {
+        Some(run) => {
+            format!("\n{name} works with the agent `{}` and the route `{}`.\n", run.agent, run.route)
+        }
+        None => String::new(),
+    };
+    let ready = if click {
+        format!("This Mac is ready. {name} starts by itself.")
+    } else {
+        format!("This Mac is ready. Say yes to {name} in the app.")
+    };
+    let text = format!("\n{ready}\nIt works as long as this Mac is on.\n{used}\n{started}\n");
+    let mut answer = json!({"agent": agent, "ready": true, "tokens_per_day": limit});
+    if let Some(run) = &agent_run {
+        answer["agent"] = json!(run.agent);
+        answer["route"] = json!(run.route);
+    }
+    Ok(Said::new(text, answer))
 }
 
 fn ended(why: &str, text: String) -> Said {
@@ -251,14 +332,23 @@ fn hidden() -> Result<String, Problem> {
     Err(failed("a key is asked for only on a Mac"))
 }
 
-fn limit(name: &str) -> Result<u64, Problem> {
-    say(&format!(
-        "\nHow many tokens may {name} use in a day?\n{} cost at most {} at the prices of {PRICES_OF}. In our trial, one \
-         round\nthrough 226 pages used 1 million, for about 2 cents.\nPress Enter for {}, or type another number: ",
-        in_words(A_DAY),
-        cost(A_DAY),
-        in_words(A_DAY)
-    ));
+fn limit(name: &str, with_cost: bool) -> Result<u64, Problem> {
+    if with_cost {
+        say(&format!(
+            "\nHow many tokens may {name} use in a day?\n{} cost at most {} at the prices of {PRICES_OF}. In our trial, \
+             one round\nthrough 226 pages used 1 million, for about 2 cents.\nPress Enter for {}, or type another number: ",
+            in_words(A_DAY),
+            cost(A_DAY),
+            in_words(A_DAY)
+        ));
+    } else {
+        // Prices belong to the pricing table, which this pass has not built, and a route may have several providers.
+        say(&format!(
+            "\nHow many tokens may {name} use in a day?\nIn our trial, one round\nthrough 226 pages used 1 million tokens.\n\
+             Press Enter for {}, or type another number: ",
+            in_words(A_DAY)
+        ));
+    }
     loop {
         let typed = line()?.unwrap_or_default();
         if typed.is_empty() {
@@ -266,7 +356,11 @@ fn limit(name: &str) -> Result<u64, Problem> {
             return Ok(A_DAY);
         }
         if let Some(limit) = number(&typed) {
-            say(&format!("{} cost at most {}.\n", in_words(limit), cost(limit)));
+            if with_cost {
+                say(&format!("{} cost at most {}.\n", in_words(limit), cost(limit)));
+            } else {
+                say(&format!("{}\n", in_words(limit)));
+            }
             return Ok(limit);
         }
         say("Type a number, such as 2 million or 800000: ");

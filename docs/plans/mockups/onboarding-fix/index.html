@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding fix — mockups for comments C1–C8</title>
+<style>
+  :root { --bg:#0f0f13; --panel:#17171d; --line:#2b2b36; --ink:#ececf1; --soft:#9a9aa8; --blue:#5b9bf8; --green:#66c08a; --amber:#d7b45c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:48px 24px 80px; }
+  .kicker { color:var(--soft); font-size:12px; letter-spacing:.12em; text-transform:uppercase; }
+  h1 { font-size:34px; letter-spacing:-.02em; margin:8px 0 10px; }
+  .lead { color:#d6d6e0; font-size:16px; max-width:74ch; }
+  .cards { display:grid; gap:14px; margin:28px 0 30px; }
+  a.card { display:block; text-decoration:none; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+  a.card:hover { border-color:#4a4a5e; }
+  a.card h2 { margin:0 0 4px; font-size:19px; }
+  a.card .tags { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+  .tag { font-size:11px; font-weight:600; padding:2px 9px; border-radius:999px; background:#262632; color:#cfd6ff; }
+  a.card p { margin:6px 0 0; color:#c8c8d4; }
+  .links { display:flex; gap:10px; flex-wrap:wrap; margin:26px 0 8px; }
+  .links a { color:var(--ink); text-decoration:none; border:1px solid var(--line); background:#1b1b22; border-radius:9px; padding:8px 13px; font-size:13.5px; }
+  .links a:hover { border-color:#4a4a5e; }
+  h2.sec { font-size:20px; margin:36px 0 8px; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:10px; }
+  th, td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--soft); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.06em; }
+  td:first-child { white-space:nowrap; color:var(--blue); font-weight:600; }
+  .soft { color:var(--soft); }
+  .note { background:#1b1a14; border-left:3px solid var(--amber); border-radius:0 8px 8px 0; padding:10px 14px; color:#f0e4c8; font-size:13.5px; margin:18px 0; }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Factkeep 0.5 · onboarding fix · for the owner · 2 January 2027</p>
+  <h1>Onboarding, simpler — mockups</h1>
+  <p class="lead">Three sets of screens for the owner's comments <b>C1–C8</b> on the 0.5 onboarding walk: open, write, and get an AI helper in one click. These are <b>mockups</b> (static HTML, nothing built) beside the plan.</p>
+  <div class="note"><b>No keys, no account screen (C7, C8):</b> a person never sees, types or copies a key to get in. There is no cloud yet and the desktop needs no login: the link enters Home, and a browser not signed in is told to open or ask for a link the owner sends; email/passkey sign-in waits for accounts. Invitations are links. The only key anyone types is the model provider’s key (DeepSeek) for built-in AI, with a link to where to get one.</div>
+  <div class="note"><b>Read the plan first or beside the screens:</b> each mockup has an <i>Annotations</i> area that says what is proposed and what is still open. The choices to settle are <b>D1–D13</b> in the plan.</div>
+  <div class="cards">
+    <a class="card" href="01-entry-and-tour.html">
+      <h2>01 · The first screen and the tour</h2>
+      <div class="tags"><span class="tag">C1</span><span class="tag">C2</span><span class="tag">C7</span><span class="tag">C8</span></div>
+      <p>No Make your space form, no “is ready” page: the link enters Home of “My space”; no cloud yet and the desktop needs no login: the link enters Home, and a browser not signed in gets a link-only page (open or ask for the owner’s link) — <b>no key, no account screen</b>. Later, with accounts, the desktop has an optional login — a person may log in or not; a login screen exists for those who do (a normal account, never a key); the local desktop stays account-free. The tour becomes a guide to real features: a picture, a short text and a <b>Try it</b> action on every step.</p>
+    </a>
+    <a class="card" href="02-create-space-and-agent-ui.html">
+      <h2>02 · Create a space, and one agent page</h2>
+      <div class="tags"><span class="tag">C3</span><span class="tag">C4</span></div>
+      <p>One Create a space form: name, a prompt already filled with a default prompt, files below, then how to make it — a script/process that exists or AI (Built-in or Claude). AI makes the task and hands it over. And one agent page for admin and every agent: the same With, Model, tabs and one-click button.</p>
+    </a>
+    <a class="card" href="03-access-and-one-click-setup.html">
+      <h2>03 · Access without profiles, and one-click agents</h2>
+      <div class="tags"><span class="tag">C5</span><span class="tag">C6</span></div>
+      <p>Profiles go: Access keeps Vault and Models; model, services and hosts move onto the agent’s own Settings. Setup is one click: Built-in starts at once and asks a DeepSeek key only if none is saved; Claude opens Claude Code or Cowork with the prompt. No Mac chooser, no terminal, no code, no questions.</p>
+    </a>
+  </div>
+  <div class="links">
+    <a href="../../onboarding-fix-plan.md">The plan (Markdown)</a>
+    <a href="../../onboarding-ux-comments.md">The owner's comments C1–C8</a>
+    <a href="../../onboarding-ux.html">The 0.5 onboarding review</a>
+    <a href="README.md">README of these mockups</a>
+  </div>
+  <h2 class="sec">The target in one picture</h2>
+  <p class="lead" style="font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace; background:#0c0c11; border:1px solid var(--line); border-radius:12px; padding:16px 18px; white-space:pre; overflow-x:auto; max-width:100%;">First open  ──►  Home (a space named “My space”; no form)  ──►  write a page
+                    ├─ Get started: take the tour · bring in notes · create a space
+                    └─ an agent  ──►  its page: read the handbook, click once
+                                        ├─ Built-in  → starts; asks a DeepSeek key only if none is saved
+                                        └─ Claude    → opens Claude Code or Cowork with the prompt
+
+Create a space  ──►  one form: name · prompt (a default in it) · files · how to make it
+                      how: from a script/process that exists  or  with AI
+                      AI: Built-in (key if missing) or Claude (opens/copies the prompt)
+                      → the task is made and handed to the AI
+
+Access  ──►  Vault (keys) + Models (the model). No profiles.
+             What an agent may use (model, services, hosts) lives on the agent.</p>
+  <h2 class="sec">Choices for the owner (proposed defaults, D1–D13)</h2>
+  <table>
+    <thead><tr><th>#</th><th>Question</th><th>Proposed default</th></tr></thead>
+    <tbody>
+      <tr><td>D1</td><td>First space name, no name form</td><td>“My space” and “You”; rename in Settings; <code>/begin#code</code> enters Home</td></tr>
+      <tr><td>D2</td><td>Not signed in</td><td>No account screen yet: the link enters Home; not signed in → a link-only page (open or ask for the owner’s link); no key, no email, no passkey</td></tr>
+      <tr><td>D3</td><td>Tour</td><td>Six steps, picture + text + Try it; ~3 min; links, not a forced walk</td></tr>
+      <tr><td>D4</td><td>Create a space shape</td><td>Modal over Home with the current card look; same fields (or a page)</td></tr>
+      <tr><td>D5</td><td>Default prompt</td><td>“Set up this space: a home page, the pages that matter here, and a plan first. Ask me before inventing names, prices or facts.”</td></tr>
+      <tr><td>D6</td><td>Script or process</td><td>Plain space as the one built-in way; scripts/recipes later</td></tr>
+      <tr><td>D7</td><td>Local AI</td><td>Claude Code and Claude Cowork; Codex/Another under With</td></tr>
+      <tr><td>D8</td><td>Profiles</td><td>Gone; Access = Vault + Models; model/services/hosts on the agent’s Settings</td></tr>
+      <tr><td>D9</td><td>One-click built-in</td><td>Click starts it; DeepSeek key only if none saved; Factkeep prepares the runner; no Mac/terminal/code/limit questions</td></tr>
+      <tr><td>D10</td><td>The click and the handbook yes</td><td>The click is the yes (handbook on the page); a changed handbook asks again</td></tr>
+      <tr><td>D11</td><td>Daily limit default</td><td>5 million tokens a day (~0.40 USD at trial prices), editable in Settings</td></tr>
+      <tr><td>D12</td><td>Claude prompt</td><td>Desktop opens the program with the prompt; browser shows Copy prompt; prompt joins the space and takes the task</td></tr>
+      <tr><td>D13</td><td>Order</td><td>0) C1 · 1) C5 · 2) C4 + C6 · 3) C3 · 4) C2</td></tr>
+    </tbody>
+  </table>
+  <p class="soft" style="margin-top:18px; font-size:12.5px;">Mockups only: no app code was changed. Names (Mai Tran, Juniper Studio, Larkmoor Seeds) are invented.</p>
+</main>
+</body>
+</html>

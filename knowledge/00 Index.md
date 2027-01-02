@@ -17,23 +17,31 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 
 ## Decisions
 
+- [[D-a-model-call-carries-a-profile-token]]: A model call goes through Factkeep's router with a profile token, and no agent holds a provider key (superseded)
 - [[D-a-page-keeps-its-identity]]: The key is an address, and the id is the page (active)
 - [[D-a-pdf-stands-in-a-closed-frame]]: A PDF is read by PDF.js, in a frame that has no login and no network (active)
+- [[D-a-profile-grants-env-or-tools]]: A profile grants a service as an environment variable or only to tools, and never a host of a model provider (superseded)
 - [[D-a-runner-does-the-work]]: A runner starts the tools of a bundle, and the server never runs code (active)
 - [[D-a-space-is-a-workspace]]: A space in the app is a workspace on the server (superseded)
 - [[D-a-space-is-code-underneath]]: A space is a set of files that agents can program, and people see an app (proposed)
+- [[D-a-space-is-created-first-with-an-onboarding-task]]: A space is made first, and its onboarding task is handed to the assistant (proposed)
+- [[D-a-tour-guides-the-first-day]]: A five-step tour at /tour guides the first day before any seeded demo space (proposed)
 - [[D-a-wall-inside-a-workspace]]: A space is a page with members, and who is no member gets nothing of it (active)
+- [[D-access-belongs-to-the-agent]]: Access belongs to the agent; there are no named profiles (proposed)
 - [[D-accounts-stay-separate]]: Accounts stay separate (active)
 - [[D-agent-teams-on-one-server]]: Agent teams share one server, and an agent needs only a key (active)
 - [[D-agents-learn-in-two-minds]]: Each agent learns its craft in its own vault, and the shared mind holds what only a team can know (active)
 - [[D-agents-share-the-ledger]]: Agents work together through facts, not through a chat (active)
 - [[D-approve-ahead-of-time]]: A person may accept a kind of change ahead of time, and it is never called an approval (active)
 - [[D-beside-the-teams-tools]]: Factkeep stands beside the tools of a team and replaces none (active)
+- [[D-bring-in-a-copy-first]]: Bring notes in as a reviewed copy before the app keeps a folder in step (proposed)
 - [[D-commits-add-versions]]: A commit adds versions and never overwrites (active)
+- [[D-desktop-is-free-and-no-key-stands-first]]: The desktop is free and account-free; cloud accounts replace keys (proposed)
 - [[D-every-store-is-equal]]: Every store is equal (superseded)
 - [[D-everything-is-a-fact]]: A few concepts, and everything stored is a fact (active)
 - [[D-files-are-a-surface]]: Plain files are something we make, not something we compete with (active)
 - [[D-first-release-is-factkeep]]: The first release is called Factkeep (active)
+- [[D-keys-live-in-a-sealed-vault]]: Keys and values live once in a sealed vault of the server, and a saved secret is never shown again (active)
 - [[D-licence]]: The licence is MIT or Apache-2.0 (active)
 - [[D-links-are-the-pipeline]]: The links between facts are the pipeline (active)
 - [[D-markdown-in-the-core]]: The core reads Markdown (active)
@@ -41,6 +49,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-names-of-our-own]]: One rule says which names belong to Factkeep (active)
 - [[D-office-files-stay-whole]]: The real Office file is the truth, and our own small reader changes it (active)
 - [[D-official-mcp-sdk]]: The MCP server uses the official Rust SDK, in a crate of its own (proposed)
+- [[D-one-page-one-click]]: One page for every agent, and one click to set it up (proposed)
 - [[D-one-store-contract]]: Every store is equal and implements five calls (active)
 - [[D-openspec-inside-the-vault]]: OpenSpec runs inside the vault (active)
 - [[D-paste-first-manager-if-wanted]]: One pasted text is enough to start, and a manager is a choice (active)
@@ -61,6 +70,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[D-the-app-stands-on-a-client]]: The app stands on a client, and is built with React (proposed)
 - [[D-the-core-is-a-ledger]]: The core is a ledger, and everything else is an adapter around it (active)
 - [[D-the-design-is-the-style]]: The style of the design is the style of the app (proposed)
+- [[D-the-desktop-updates-itself]]: The desktop shell updates its own bundle from a signed release manifest, and only the owner holds the signing key (active)
 - [[D-the-index-is-only-a-copy]]: The index is a copy that can be lost at any time (proposed)
 - [[D-the-name-is-knowstrata]]: The name is Knowstrata (superseded)
 - [[D-the-wall-is-ours]]: An agent that runs by itself stands behind a wall of ours, and people write to it on its page (active)
@@ -86,6 +96,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Specs
 
 - [[specs/agent-pages/spec|agent-pages]]: 11 scenarios
+- [[specs/agent-profiles/spec|agent-profiles]]: 23 scenarios
 - [[specs/agent-tasks/spec|agent-tasks]]: 85 scenarios
 - [[specs/agent-workspace/spec|agent-workspace]]: 17 scenarios
 - [[specs/artifact-reviews/spec|artifact-reviews]]: 6 scenarios
@@ -93,20 +104,26 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/asking/spec|asking]]: 24 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
 - [[specs/command-line/spec|command-line]]: 24 scenarios
+- [[specs/create-a-space/spec|create-a-space]]: 22 scenarios
+- [[specs/desktop-update/spec|desktop-update]]: 24 scenarios
 - [[specs/edge-stores/spec|edge-stores]]: 16 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
+- [[specs/first-day/spec|first-day]]: 13 scenarios
 - [[specs/mcp-over-http/spec|mcp-over-http]]: 14 scenarios
 - [[specs/mcp-server/spec|mcp-server]]: 51 scenarios
+- [[specs/model-router/spec|model-router]]: 17 scenarios
 - [[specs/past-views/spec|past-views]]: 11 scenarios
 - [[specs/remote-store/spec|remote-store]]: 7 scenarios
 - [[specs/review/spec|review]]: 12 scenarios
 - [[specs/review-app/spec|review-app]]: 60 scenarios
-- [[specs/server/spec|server]]: 51 scenarios
+- [[specs/server/spec|server]]: 60 scenarios
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 41 scenarios
-- [[specs/team-app/spec|team-app]]: 47 scenarios
+- [[specs/team-app/spec|team-app]]: 54 scenarios
 - [[specs/team-commands/spec|team-commands]]: 33 scenarios
+- [[specs/tour/spec|tour]]: 13 scenarios
+- [[specs/vault/spec|vault]]: 14 scenarios
 - [[specs/vault-store/spec|vault-store]]: 47 scenarios
 
 ## Open changes
@@ -118,6 +135,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/add-team-kits/proposal|add-team-kits]]
 - [[changes/bring-a-team-into-a-space/proposal|bring-a-team-into-a-space]]
 - [[changes/bring-an-agent-back/proposal|bring-an-agent-back]]
+- [[changes/bring-notes-in-without-an-agent/proposal|bring-notes-in-without-an-agent]]
 - [[changes/build-apps-in-a-space/proposal|build-apps-in-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
 - [[changes/decide-in-today/proposal|decide-in-today]]
@@ -160,6 +178,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/share-plugins/proposal|share-plugins]]
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/show-the-graph/proposal|show-the-graph]]
+- [[changes/start-a-space-with-a-company/proposal|start-a-space-with-a-company]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 - [[changes/take-own-covers/proposal|take-own-covers]]
 - [[changes/talk-in-one-thread/proposal|talk-in-one-thread]]

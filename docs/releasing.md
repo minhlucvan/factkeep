@@ -33,6 +33,20 @@ Two things nobody has tried so far. Both have to happen before the first release
 3. Add a ruleset for `main` that requires the `verify`, `windows` and `dependencies` jobs, and one for tags `v*` that lets only you create, move or delete them.
 4. Turn on [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository). SECURITY.md depends on it.
 
+### The update key
+
+The desktop app installs an update only when its manifest is signed with the Factkeep update key. Make the keypair once:
+
+```bash
+cargo xtask update-key
+```
+
+The command writes the public key to [desktop/update-key.txt](../desktop/update-key.txt), which is committed. It writes the private key outside the repository, by default to `~/.config/factkeep/update-key.secret`, and prints that path; `--key-file` chooses another place outside the repository. It refuses to run when `desktop/update-key.txt` already exists, so a second run cannot quietly replace the key. `--replace` overrides that for a key that was never released: an app that has the old public key refuses updates signed with a new one.
+
+Copy the contents of the private key file into a GitHub secret named `FACTKEEP_UPDATE_KEY` in the `release` environment, which has a required reviewer. Both the public key file and the secret are one line of base64: the public key is 32 bytes, and the secret is the 32-byte private key. They must belong together: `cargo xtask release-manifest` refuses to sign when the secret's public key is not the one committed in `desktop/update-key.txt`. The key is made on your computer, not in CI, so a repository compromise alone cannot sign updates. Keep the private key out of the repository and never paste it into an issue, a log or a chat.
+
+If the private key is lost, there is no signed update for the next version: people install that version by hand from the release, whose zips and `SHA256SUMS` still work. Changing the key needs a release signed with the old key whose app accepts both keys; this change uses one key, so a new key alone would be refused by an installed app. Keep a safe copy of the private key file.
+
 ### crates.io
 
 Sign in and confirm your email address.
@@ -65,12 +79,45 @@ Sign in and confirm your email address.
    git push origin v0.1.0
    ```
 
-6. The [release workflow](../.github/workflows/release.yml) checks the tag, runs CI again, builds and starts the program on five systems, and builds the Mac app for Apple silicon and Intel. Then it waits for your approval and creates the draft.
+6. The [release workflow](../.github/workflows/release.yml) checks the tag, runs CI again, builds and starts the program on five systems, and builds the Mac app for Apple silicon and Intel. Then it waits for your approval. The `draft` job writes `SHA256SUMS`, runs `cargo xtask release-manifest` with `FACTKEEP_UPDATE_KEY` and the version from the tag, and attaches `latest.json` and `latest.json.sig` beside the two desktop zips and `SHA256SUMS`. When the `FACTKEEP_UPDATE_KEY` secret is missing, the job fails before making a draft and names the secret.
 7. Download the program, and on a Mac the app, for your computer from the draft and try them.
 8. Publish the crates, as below. This cannot be undone, so it comes after the draft has been tried.
 9. Publish the draft.
 
 **If the workflow fails** before the draft, fix the cause on `main`, delete the tag and tag again. Once a crate is published, never move the tag: release a new patch version. Delete a leftover draft before you run the workflow again.
+
+## The update feed
+
+The desktop app reads its update feed from the public repository:
+
+- `https://github.com/minhlucvan/factkeep/releases/latest/download/latest.json`
+- `https://github.com/minhlucvan/factkeep/releases/latest/download/latest.json.sig`
+
+`latest.json` has this shape:
+
+```json
+{
+  "version": "0.5.1",
+  "published_at": "2027-01-15T00:00:00Z",
+  "notes": "…the changelog text of this version…",
+  "downloads": {
+    "aarch64-apple-darwin": { "url": "https://github.com/minhlucvan/factkeep/releases/download/v0.5.1/factkeep-desktop-0.5.1-aarch64-apple-darwin.zip", "size": 35366789, "sha256": "…" },
+    "x86_64-apple-darwin": { "url": "https://github.com/minhlucvan/factkeep/releases/download/v0.5.1/factkeep-desktop-0.5.1-x86_64-apple-darwin.zip", "size": 38325279, "sha256": "…" }
+  }
+}
+```
+
+`version` is the tag without its `v`; `published_at` is the UTC time the draft job signs the manifest; `notes` is the changelog section for the version; each download's `url` points at the release zip, with its size in bytes and its lowercase hex SHA-256. `latest.json.sig` is base64 of the 64-byte Ed25519 signature over the exact bytes of `latest.json`. The app checks the signature with the public key in [desktop/update-key.txt](../desktop/update-key.txt) before it reads the manifest, then checks that the version is newer, that the URL starts with `https://github.com/minhlucvan/factkeep/releases/download/`, and that the zip's size and SHA-256 match the manifest. The zips and `SHA256SUMS` are the same files as before; the manifest is added beside them.
+
+To make and sign the manifest by hand for a dry run, without the draft job:
+
+```bash
+VERSION=0.5.1 FACTKEEP_UPDATE_KEY="$(cat ~/.config/factkeep/update-key.secret)" cargo xtask release-manifest
+```
+
+It reads `dist/factkeep-desktop-<version>-<target>.zip` for both Mac processors and `notes.md`, verifies the signature before writing, and writes `dist/latest.json` and `dist/latest.json.sig`. It refuses missing notes, missing zips, a missing secret, or a secret that does not match the committed public key.
+
+The app is still signed ad-hoc and not notarized. An update is checked with Factkeep's update key and the app's own code signature, and the shell downloads it without a browser's quarantine mark, so updating does not need the first-install allow step. A first install from a browser still needs it, and Apple may treat a replaced, non-notarized app more strictly on some macOS versions. Developer ID signing and notarization remain the release owner's work: the same manifest, hash and `codesign` checks accept a properly signed app, and the workflow can sign and notarize the bundle before `pack.sh` zips it without changing the update manifest.
 
 ## Publish the crates
 

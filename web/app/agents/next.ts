@@ -1,25 +1,15 @@
-import type { Agents, Role, TaskLine } from "../../client/shapes.ts";
+import type { Agents, TaskLine } from "../../client/shapes.ts";
 import { TABS, type TabId } from "../harness/index.ts";
 import { stageOf } from "../tasks/index.tsx";
 import { askedIn } from "../words.ts";
 
 type Line = Agents["agents"][number];
-export type Next = "start" | "back" | "in" | "work" | "nothing";
-
-/** The one thing to do next with an agent. One that a plugin runs is started and stopped by its own buttons. */
-export function nextFor(line: Line, role: Role, isRun: boolean): Next {
-  const decides = role === "approve" || role === "manage";
-  if (line.stands === "out") return decides && line.approved !== undefined ? "in" : "nothing";
-  if (line.approved === undefined) return "nothing";
-  if (!isRun && line.seat.window && role !== "read") {
-    if (line.heard_at === undefined) return "start";
-    if (line.quiet) return "back";
-  }
-  return decides && line.seat.place === "writes" ? "work" : "nothing";
-}
 
 /** Whether it reads its messages in a window of its own. */
 export const readsHere = ({ approved, seat }: Line): boolean => approved !== undefined && seat.window && !seat.runs;
+
+/** Whether people may write to it and it reads its messages: every agent except one that admin starts beside itself. */
+export const hasTalkOf = ({ seat }: Pick<Line, "seat">): boolean => seat.window || seat.runs !== undefined;
 
 /** One that nobody reads messages to has no tabs for them. */
 export const tabsOf = (hasTalk: boolean): (typeof TABS)[number][] => TABS.filter(({ id }) => hasTalk || (id !== "inbox" && id !== "outbox"));

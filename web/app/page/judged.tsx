@@ -8,6 +8,7 @@ import { toRead, useBelow } from "../below.tsx";
 import { PenBox, useDeciding } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
 import { partsOf } from "../folder/index.tsx";
+import { usePersonalSpace } from "../frame/index.tsx";
 import { sameWords } from "../comparing/index.tsx";
 import { seenIn, taskOfDraft, wants, type SeenNotes } from "../handed.ts";
 import { useCommands } from "../keys.ts";
@@ -70,6 +71,7 @@ export type Judged = {
 export function useJudged({ page, policy, isBehind, writing, isPlain, isList = false, run, of, touched, does }: Own): Judged {
   const space = useSpace();
   const { go } = useGoing();
+  const personal = usePersonalSpace();
   const asks = of?.asks;
   const { key, version, approved } = page;
   const me = space.me.name;
@@ -194,7 +196,7 @@ export function useJudged({ page, policy, isBehind, writing, isPlain, isList = f
   const hasBox = page.asks !== undefined || stands === "refused" || (stands === "look again" && approved?.version !== version) || ((stands === "waits" || stands === "own") && !!review && !review.unreadable);
   // The line of a plan says how it stands. Work is handed over, and a second press beside that one would only be in the way: the
   // yes to its words is in the menu. Whether a page may go to the trash is asked on every page.
-  const state = !page.asks && (plan || (work && stands === "nothing")) ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={runs && signedBy(runs)} onApprove={run === undefined && !page.asks && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} />;
+  const state = !page.asks && (plan || (work && stands === "nothing")) ? null : <State isSaid={hasBox} isList={isList} page={page} stands={stands} me={me} decides={decides} isWork={isWork} signed={runs && signedBy(runs)} onApprove={run === undefined && !page.asks && decides && review && !review.unreadable && wanted !== version ? approveNow : undefined} work={made?.work} called={called?.names} personal={personal === true} />;
   const above = (
     <>
       {own && <Marked review={own} />}

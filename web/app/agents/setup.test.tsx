@@ -1,77 +1,91 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
-import type { AgentSetup } from "../../client/shapes.ts";
-import { GoingContext, SpaceContext, type Going } from "../using.tsx";
-import { InOrder } from "./set-up.tsx";
+import type { AgentAccessView, Agents, AgentSetup } from "../../client/shapes.ts";
 import { partsOf } from "../plain.tsx";
-import { commandOf, costOf, stageOf, tokensInWords } from "./setup.ts";
-import { setupAddress } from "../words.ts";
+import { GoingContext, type Going } from "../using.tsx";
+import { Beside } from "./yes.tsx";
+import { oneClickOf } from "./one-click.ts";
 
-const uses = { tokens: 0, tokens_per_day: 5_000_000, minutes: 240, starts_per_day: 50, memory_mb: 2048, disk_mb: 10_240 };
-const setup = (more: Partial<AgentSetup> = {}): AgentSetup => ({ agent: "agents/admin", version: 1, approved: 1, runs: false, handbook: null, beside: [], computer: null, uses: null, ...more });
+type Line = Agents["agents"][number];
 
-beforeAll(() => void vi.stubGlobal("location", { origin: "http://127.0.0.1:4600" }));
+const setup = (more: Partial<AgentSetup> = {}): AgentSetup => ({
+  agent: "agents/admin",
+  version: 1,
+  approved: 1,
+  runs: true,
+  builtin: true,
+  handbook: "# admin",
+  beside: [],
+  computer: null,
+  uses: null,
+  desktop: true,
+  start: null,
+  ...more,
+});
+const adminLine = (more: Partial<Line> = {}): Line => ({
+  agent: "agents/admin",
+  approved: 1,
+  seat: { place: "writes", window: false, runs: "plugins/dsh", tools: {} },
+  stands: "team",
+  quiet: false,
+  ...more,
+});
+const freshAdmin = (): Line => {
+  const { approved: _, ...rest } = adminLine({ waits: 1, seat: { place: "writes", window: true, tools: {} } });
+  return rest as Line;
+};
+const access = (more: Partial<AgentAccessView> = {}): AgentAccessView => ({ agent: "agents/admin", name: "admin", may_manage: true, model: "default", key_ready: true, routes: [], grants: [], hosts: [], ...more });
+const view = (more: Partial<Parameters<typeof oneClickOf>[0]> = {}) => oneClickOf({ line: freshAdmin(), setup: setup({ approved: null, builtin: true, runs: false }), access: access(), role: "approve", ...more });
 
+const going = { link: (to: string) => ({ href: `/s/tea${to}`, onOpen: () => undefined }) } as unknown as Going;
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
-function drawn(one: AgentSetup, isIn = false): string {
-  const going = { place: { before: "/s/tea", path: "/agents/admin", query: new URLSearchParams("setup") }, link: (to: string) => ({ href: `/s/tea${to}`, onOpen: () => undefined }), go: () => undefined } as unknown as Going;
-  const space = { me: { name: "people/ana", role: "manage" }, words: { at: () => "", watch: () => () => undefined, type: () => undefined } } as never;
+function beside(agent: string, files: readonly string[], version: number | null): string {
   return renderToStaticMarkup(
-    <SpaceContext value={space}>
-      <GoingContext value={going}>
-        <InOrder agent={one.agent} setup={one} stage={stageOf(one, isIn)} onLetIn={() => undefined} />
-      </GoingContext>
-    </SpaceContext>,
+    <GoingContext value={going}>
+      <Beside agent={agent} beside={files} version={version} />
+    </GoingContext>,
   );
 }
 
-// Scenario: built-in-agents: The first setup
-test("before the yes a person reads where the pages go, and the limit in tokens and money", () => {
-  const html = words(drawn(setup({ uses, computer: "Office Mac" })));
-  for (const part of ["Office Mac is in.", "The pages that it reads are sent to DeepSeek", "5 million tokens, at most 6 USD", "On that Mac only", "Yes, start admin", "Read its handbook", "Let it work in a window of my own"]) expect(html).toContain(part);
+/// Scenario: built-in-agents: The first setup
+test("the first click starts the first built-in agent, asks only for a missing key, and says where the pages go", () => {
+  const one = view();
+  expect(one.action).toEqual({ kind: "start", label: "Start admin — you agree to this handbook", isMain: true });
+  expect(one.note).toContain("Starting admin lets it read all pages of this space.");
+  expect(one.note).toContain("What it reads is sent to DeepSeek and worked on there.");
+  // No Mac, no terminal, no code, no download or daily-limit question, no profile.
+  const all = `${one.state} ${one.note} ${one.action?.label ?? ""}`;
+  for (const old of ["Mac", "Terminal", "factkeep", "Choose", "code that it shows", "tokens", "USD", "Profile", "download"]) expect(all).not.toContain(old);
+  // Only a missing key adds a step: the same click with a saved key asks nothing.
+  expect(view({ access: access({ key_ready: false }) }).needsKey).toBe(true);
+  expect(view().needsKey).toBe(false);
+  // A fresh space has admin's first pages approved already (approved = version = 1), but not its kit (runs false): the
+  // first click is still Start admin, and after that yes runs is true and no second yes is asked.
+  const seeded = adminLine({ approved: 1, waits: undefined, heard_at: undefined, seat: { place: "writes", window: true, tools: {} } });
+  const first = view({ line: seeded, setup: setup({ version: 1, approved: 1, runs: false, builtin: true }) });
+  expect(first.action).toEqual({ kind: "start", label: "Start admin — you agree to this handbook", isMain: true });
+  const after = view({ line: adminLine({ approved: 2, waits: undefined, heard_at: undefined }), setup: setup({ version: 2, approved: 2, runs: true, builtin: true }) });
+  expect(after.action).toEqual({ kind: "start-it", label: "Start it", isMain: true });
+  // After the yes the start request is one fixed request: Starting… then Works by itself.
+  expect(view({ line: adminLine(), setup: setup({ start: { state: "queued" } }) }).state).toBe("Starting…");
+  expect(view({ line: adminLine({ heard_at: "2026-02-06T09:00:00Z" }), setup: setup() }).state).toBe("Works by itself");
 });
 
-// Scenario: built-in-agents: A yes to more than the handbook
+/// Scenario: built-in-agents: A yes to more than the handbook
 test("what did not come with Factkeep is named before the yes, with a way to read it", () => {
-  const plain = words(drawn(setup({ uses })));
-  expect(plain).toContain("All else in its folder came with Factkeep or has a yes already.");
-  const html = drawn(setup({ uses, version: 4, beside: ["agent.toml", "skills/send/SKILL.md"] }));
+  // The page hands the files that the yes covers to the note before it.
+  expect(view({ setup: setup({ approved: null, builtin: true, runs: false, beside: ["agent.toml", "skills/send/SKILL.md"] }) }).beside).toEqual(["agent.toml", "skills/send/SKILL.md"]);
+  expect(view({ setup: setup({ approved: null, builtin: true, runs: false }) }).beside).toEqual([]);
+  expect(words(beside("agents/admin", [], 1))).toContain("All else in its folder came with Factkeep or has a yes already.");
+  const html = beside("agents/admin", ["agent.toml", "skills/send/SKILL.md"], 4);
   expect(words(html)).toContain("This yes also covers 2 files that did not come with Factkeep: agent.toml , skills/send/SKILL.md . Read them");
   expect(html).toContain('href="/s/tea/w/agents/admin?v=4"');
   expect(words(html)).not.toContain("All else in its folder");
   // Many of them stay one line. All of them are where the link leads.
-  const many = words(drawn(setup({ uses, beside: Array.from({ length: 9 }, (_, at) => `skills/${at}/SKILL.md`) })));
+  const many = words(beside("agents/admin", Array.from({ length: 9 }, (_, at) => `skills/${at}/SKILL.md`), 4));
   expect(many).toContain("covers 9 files");
   expect(many).toContain("skills/4/SKILL.md and 4 more");
-});
-
-test("each step has its own words, and only the last one has the yes", () => {
-  const first = words(drawn(setup()));
-  expect(first).toContain("factkeep runner setup agents/admin http://127.0.0.1:4600/s/tea");
-  expect(first).toContain("this page never sees it");
-  const second = words(drawn(setup(), true));
-  expect(second).toContain("Go on in Terminal. Four short questions");
-  for (const html of [first, second]) expect(html).not.toContain("Yes, start admin");
-});
-
-test("what the computer told counts, also after a reload", () => {
-  expect(stageOf(setup(), false)).toBe("mac");
-  expect(stageOf(setup(), true)).toBe("answers");
-  expect(stageOf(setup({ uses }), false)).toBe("yes");
-  expect(stageOf(setup({ uses, runs: true }), false)).toBe("works");
-  // A person can say yes under Today before any Mac is there. Then the Mac is what is missing.
-  expect(stageOf(setup({ runs: true }), false)).toBe("mac");
-  // A newer handbook that waits needs its yes again, and one that nobody approved never had one.
-  expect(stageOf(setup({ uses, runs: true, version: 2 }), false)).toBe("yes");
-  expect(stageOf(setup({ uses, runs: true, approved: null }), false)).toBe("yes");
-});
-
-test("the cost is rounded up, and the addresses are those that the pages have", () => {
-  expect([5_000_000, 2_000_000, 800_000, 1].map(costOf)).toEqual(["6 USD", "2.40 USD", "0.96 USD", "0.01 USD"]);
-  expect([5_000_000, 800_000].map(tokensInWords)).toEqual(["5 million", "800,000"]);
-  expect([setupAddress("agents/admin"), setupAddress("agents/admin", "window")]).toEqual(["/agents/admin?setup", "/agents/admin?setup=window"]);
-  expect(commandOf("agents/admin", "https://facts.example.com")).toBe("factkeep runner setup agents/admin https://facts.example.com");
 });
 
 test("a handbook that is no page yet can be read", () => {

@@ -221,3 +221,96 @@ folder chooser (2.5; the trial answers it), and 3.3 two hours of use.
 ### Disk
 
 The shared `join/target` grew from 7.7 GB to 9.1 GB (about 1.4 GB, mostly Tauri dependencies; no `desktop/target`). Free space on the volume fell from 8.7 GiB to 375 MiB while other worktrees also built in the same period; build work stopped when free space became tight. The one crate downloaded was `objc2-core-video v0.3.2`.
+
+## Stage 2 — one click
+
+Owner comments C4 + C6, 2 January 2027, in this worktree (branch `release/0.5`). Evidence from targeted runs while the
+other stage-2 workstreams were landing; no commit was made. `cargo xtask verify` is the lead's gate.
+
+### Red
+
+The three new one-click CLI tests in `crates/cli/tests/server/set_up.rs` were written first and run before the click
+existed (a fourth, `a_click_with_a_person_key_keeps_no_person_key`, was added later as a guard) (`cargo test -p factkeep --test server set_up::one_click`):
+
+```text
+test set_up::one_click_without_a_login_asks_nothing_and_ends ... FAILED
+  assertion left == right failed: {"code":"usage","message":"unexpected argument '--click' found ..."}
+test set_up::one_click_without_a_model_key_says_what_is_missing ... FAILED
+  no `no saved key`: unexpected argument '--click' found
+test set_up::one_click_setup_asks_nothing_and_starts_the_runner ... FAILED
+  {"code":"usage","message":"unexpected argument '--click' found ..."}
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 1206 filtered out
+```
+
+The desktop `errand` module and its tests are new with this change; the app before it had no watcher and opened no
+program for a page. To show the rules are checked and not merely present, the two core rules were removed again
+(`opening` accepted any program; `start_runner` did not mint a login) and the module tests were run:
+
+```text
+test errand::tests::only_the_three_fixed_programs_are_opened ... FAILED
+test errand::tests::a_runner_starts_with_the_bundled_program_and_a_login_of_this_computer ... FAILED
+test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 27 filtered out
+```
+
+The rules were restored (diff against the saved copy was empty) and the green run below is after that restore.
+
+### Green
+
+Before the desktop/spec work: `cargo test -p factkeep --test server set_up::one_click` — 3 passed, 0 failed, in 9.00s.
+After all changes: `cargo test -p factkeep --test server set_up::` — 12 tests, 11 passed and 1 failed for disk space, not
+for code: the pre-existing `after_the_yes_its_first_round_starts_without_a_window` starts a runner whose wall requires
+`free_mb = 5120`, and the volume was down to 3547 MB free (build caches of the parallel workstreams). The same test
+passed in the earlier run of the module when free space was above the wall's limit (11 passed, 0 failed, in 25.82s);
+the four click tests and every other test of the module passed in the last run. The four click tests are the default
+model with a DeepSeek key saved in Vault, the no-login `needs_login`, the no-key-in-Vault plain sentence, and the person
+key swapped for a login of this computer.
+The click test proves: no question asked (no "sent to DeepSeek and worked on there", "Download it?", "Your key of
+DeepSeek", "How many tokens may admin use in a day?", "yes or no", "/start"); the default limit `tokens_per_day = 5000000`;
+no provider key and no person's key in the Mac's files, the server folder or the stand-in tools; the harness, the walls
+(`All walls hold`), `launchctl bootstrap`, and the LaunchAgent; a second click uses the stored login without a new npm
+run; and the page's setup read shows `uses.tokens_per_day = 5000000`.
+
+The desktop-side flow against the real server, in `crates/cli/tests/server/one_click_desktop.rs`
+(`cargo test -p factkeep --test server one_click_desktop::`, 3 passed, 0 failed, 10.61s):
+
+- `one_click_start_from_the_window_session`: the page saved the DeepSeek key in Vault with `vault.add` (recipe
+  `deepseek`) and no route or access was set: the model is the space's default (`deepseek-flash`, route `default`), and
+  no key goes into `runner.toml`. The window's browser session takes the watch (`GET /s/<space>/v1/desktop/next`
+  marks the desktop present), makes the yes (`agent.begin`) and the click (`agent.start`); the desktop takes the one
+  `runner-start` request once, gets a computer login with `POST /s/<space>/v1/do/login.computer` with its cookie (the
+  secret is a login of its own, not `space.key`), runs the bundled CLI with `--click` and that login only in
+  `FACTKEEP_KEY`, reports `desktop.done {ok:true}`, and the page then reads `start: null`, `desktop: true`, `runs: true`
+  and `uses.tokens_per_day = 5000000`. The server's folder, the Mac's files and the stand-ins hold neither the provider
+  key nor the person's key. A second `done` for the same id is refused 404 and ignored.
+- `a_click_with_no_key_in_vault_reports_the_plain_sentence`: with no key in Vault the CLI asks nothing, downloads
+  nothing and prints one JSON sentence naming DeepSeek and `Settings > Access > Vault`; the app reports it and the page
+  reads `start: {state:"failed", says}`.
+- `a_click_with_a_person_key_keeps_no_person_key` (in `set_up.rs`): even if the app hands a person's own key in
+  `FACTKEEP_KEY`, the click swaps it for a login of this computer and keeps no person key in `logins.json` or any file.
+- `a_space_on_another_server_is_not_prepared_by_this_mac`: the other server has no desktop present (`desktop: false`,
+  `agent.start` refused `no_desktop`, no requests), and this Mac's stand-ins were never called and no runner was set up.
+
+Desktop unit tests: `cargo test --manifest-path desktop/Cargo.toml` — 35 passed, 0 failed, 21 ignored (the packed tests),
+in 1.36s; the 8 `errand::tests` are the new ones (fixed programs only; Claude Code deep link with the prompt percent
+encoded, Cowork and Codex on the clipboard and their apps; a missing program's plain sentence; an over-long prompt
+falling back to the clipboard and a bare deep link; only the app's own loopback server addressed; a runner start with
+no login then one minted and given in the environment, never in the words; one plain sentence on failure). The
+`--features trial` build compiles (`cargo check --manifest-path desktop/Cargo.toml --features trial`, ok), which holds
+the trial seams used by the packed tests (`FACTKEEP_TRIAL_OPEN`, `FACTKEEP_TRIAL_RUNNER`).
+
+### Not run
+
+- **`after_the_yes_its_first_round_starts_without_a_window` (pre-existing) failed in the last run only because the disk
+  had 3547 MB free and its wall asks for 5120 MB.** Free the build caches and run `set_up::` again; nothing in this
+  change touches that test or the wall.
+- **The two new packed-app tests** (`a_packed_app_starts_a_runner_with_one_click`,
+  `a_packed_app_opens_claude_code_and_cowork_with_the_prompt`) are in `desktop/tests/packed.rs` and ignored. They need
+  the trial app packed again from this tree (`cargo build --release --locked -p factkeep`;
+  `desktop/pack.sh target/release/factkeep --trial`) and the rebuilt embedded web. They use a stand-in runner script and
+  record the would-be opens instead of opening Claude Code or Cowork.
+- **`cargo xtask verify`** was not run by this workstream (the lead runs it after all stage-2 work lands).
+- **A real npm download of the DeepSeek Harness, a real LaunchAgent bootstrap, and real Claude Code / Cowork windows**
+  were not exercised: the CLI tests use stand-ins for npm, node and launchctl; the desktop tests use a stand-in desk.
+- **The page and the contract checks** belong to WS-A and WS-C (`crates/cli/tests/server/one_click.rs`,
+  `offered.rs`, `starting.rs`, `web/`); the desktop-side test above reads the fields they publish.
+

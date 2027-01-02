@@ -24,7 +24,7 @@ const variety: KindShown = { key: "types/variety", saw: 5, name: "Variety", icon
 const kinds: KindList = { kinds: [variety], sets: [], writes: true };
 const page = (list: OneProperty[], more: object = {}) => ({ key: "teas/zhu", title: "Zhu", version: 3, newest: 3, trashed: false, writes: true, look: {}, links: {}, from_file: null, fields: [], properties: { list, beside: [] }, kind: { key: "types/variety", name: "Variety", icon: "leaf", own: false }, ...more }) as unknown as Page;
 
-// Scenario: web-pages: The line below the title names the kind
+/// Scenario: web-pages: The line below the title names the kind
 test("a page names its kind with its sign, and leads to it", () => {
   const html = shown(<OfKind kind={{ key: "types/variety", name: "Variety", icon: "leaf", own: false }} />);
   expect(plain(html)).toBe("Variety");
@@ -33,7 +33,7 @@ test("a page names its kind with its sign, and leads to it", () => {
   expect(html).toContain("<svg");
 });
 
-// Scenario: web-pages: A page lacks something of its kind
+/// Scenario: web-pages: A page lacks something of its kind
 test("what the kind has and the page lacks is an empty row that knows what it holds", () => {
   const list: OneProperty[] = [{ name: "stock", called: "Stock", held: "310", has: STOCK }, { name: "supplier", called: "Supplier", held: null, has: FARM, missing: true }];
   const { rows } = rowsIn(page(list), []);
@@ -43,7 +43,7 @@ test("what the kind has and the page lacks is an empty row that knows what it ho
   expect(rowsIn(page(list), around).rows).toHaveLength(2);
 });
 
-// Scenario: web-pages: A property for all pages of a kind
+/// Scenario: web-pages: A property for all pages of a kind
 test("a property of a page with a kind is for all pages of the kind, if this person may change it", () => {
   expect(itsKind(page([]), kinds)).toMatchObject({ key: "types/variety", all: "varieties", saw: 5, writes: true });
   const adds = (writes: boolean) => shown(<Properties page={page([])} columns={[]} older={{}} me="people/ana" kind={itsKind(page([]), { ...kinds, writes })} adding="number" onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
@@ -53,7 +53,7 @@ test("a property of a page with a kind is for all pages of the kind, if this per
   expect(itsKind(page([], { kind: undefined }), kinds)).toBeUndefined();
 });
 
-// Scenario: web-pages: The name of a property of a kind
+/// Scenario: web-pages: The name of a property of a kind
 test("the window of a name says for whom a change holds, and leads to the kind", () => {
   const own = { name: "Stock", known: [], forPrograms: "stock", ways: [], place: "Teas", onFrom: undefined, onCopy: vi.fn(), onTell: vi.fn(), ofKind: { name: "Variety", all: "varieties", sign: "leaf" as const, href: "/w/types/variety", onOpen: vi.fn() } };
   const mine = shown(<OfName {...own} onRename={vi.fn()} onOff={vi.fn()} />);
@@ -64,7 +64,7 @@ test("the window of a name says for whom a change holds, and leads to the kind",
   expect(theirs).not.toMatch(/Take off|Name of the property|holds for all/);
 });
 
-// Scenario: web-pages: A value does not fit
+/// Scenario: web-pages: A value does not fit
 test("a value that does not fit says what fits, on the page and when it is refused", () => {
   const list: OneProperty[] = [{ name: "germination", called: "Germination", held: "140", has: { ...STOCK, id: "p-2", name: "Germination", field: "germination" }, fits: "Germination goes from 0 to 100" }];
   const html = shown(<Properties page={page(list)} columns={[]} older={{}} me="people/ana" adding={undefined} onAdding={() => {}} onAdd={async () => true} onTell={() => {}} onPut={async () => {}} onTake={async () => {}} onSeen={() => {}} />);
@@ -73,7 +73,7 @@ test("a value that does not fit says what fits, on the page and when it is refus
   expect(whyOf(new Refusal(422, { code: "does_not_fit", message: "Germination goes from 0 to 100 (`teas/zhu`). Nothing was written: change this, and try again", values }))).toBe("Germination goes from 0 to 100.");
 });
 
-// Scenario: web-pages: Pages that lead to this one by their kind
+/// Scenario: web-pages: Pages that lead to this one by their kind
 test("the pages that lead here stand below what people call them, and it says if there are more", () => {
   const html = shown(<PagesThatLead all={[{ kind: "types/variety", name: "Varieties", property: "Supplier", pages: [{ key: "teas/zhu", title: "Zhu", icon: "leaf" }], total: 3 }]} />);
   expect(plain(html)).toBe("Varieties Zhu And 2 more pages.");
@@ -81,7 +81,7 @@ test("the pages that lead here stand below what people call them, and it says if
   expect(shown(<PagesThatLead all={[]} />)).toBe("");
 });
 
-// Scenario: web-pages: A property leads to several pages
+/// Scenario: web-pages: A property leads to several pages
 test("each of several links stands in one piece, with the comma behind it", () => {
   const words = ["[[a]]", "[[b]]"];
   const links = { "[[a]]": { to: "suppliers/ardent", title: "Ardent Cells" }, "[[b]]": { to: "suppliers/lowfield", title: "Lowfield Sensors" } };
@@ -93,7 +93,7 @@ test("each of several links stands in one piece, with the comma behind it", () =
   }
 });
 
-// Scenario: computed-values: Shown where it stands
+/// Scenario: computed-values: Shown where it stands
 test("a worked-out value stands there with where it comes from, and nobody can type it", () => {
   const says = "the sum of Weight of each Batch that leads here in Variety";
   const has: KindProperty = { id: "p-9", name: "Kept", field: "kept", type: "number", unit: "g", says };

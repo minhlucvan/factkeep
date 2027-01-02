@@ -91,7 +91,7 @@ test("a policy whose approved version stands there says nothing of another one",
 const never = (more: object = {}) => page({ version: 1, newest: 1, approved: undefined, by: { agent: "agents/writer" }, ...more });
 const first = { ...NOTHING, version: 1, since: null, standing: "waiting", blocks: [] } as unknown as Reviewed;
 
-// Scenario: page-editing: A page waits for its first yes
+/// Scenario: page-editing: A page waits for its first yes
 test("a page that waits has its yes and its no in its box", () => {
   const html = drawn({ page: never(), review: first });
   expect(plain(html)).toContain("writer wrote it, and it waits for your yes.");
@@ -118,7 +118,7 @@ test("what others wrote while the page was open has to be read before the yes", 
   expect(html, "there is nothing to read yet").not.toContain("I read it");
 });
 
-// Scenario: page-editing: Nothing waits
+/// Scenario: page-editing: Nothing waits
 test("where nobody asks for a yes, nothing stands above the text, until this person wants to say one", () => {
   const nothing = never({ waits: false });
   expect(drawn({ page: nothing, review: first })).toBe("");
@@ -133,7 +133,7 @@ test("something that is wrong below a page is said also where nobody asks for a 
   expect(plain(drawn({ page: never({ waits: false }), review: weak }))).toContain("It rests on something that is wrong or in dispute");
 });
 
-// Scenario: web-pages: Something new waits for a person
+/// Scenario: web-pages: Something new waits for a person
 test("one line has what counts now beside what is new, and calls a property as the page does", () => {
   const approved = { version: 2, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [{ name: "stock_g", was: "40", now: "12" }], look: true, own: false, agents_get: 2 };
   const own = plain(drawn({ page: page({ approved }) }));
@@ -190,7 +190,7 @@ test("an agent that wrote what waits is a link to it, and a person is a name", (
   expect(drawn()).not.toContain('href="/people');
 });
 
-// Scenario: web-pages: What a page rests on has its title
+/// Scenario: web-pages: What a page rests on has its title
 test("what moved under a page is called by its title", () => {
   const yes = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };
   const moved = page({ approved: yes, moved: [{ key: "varieties/black-krim", version: 4 }] });
@@ -199,7 +199,7 @@ test("what moved under a page is called by its title", () => {
   expect(plain(drawn({ page: moved }))).toBe("Out of date: Black krim changed.");
 });
 
-// Scenario: decide-today: A corrected page that is out of date gets its yes
+/// Scenario: decide-today: A corrected page that is out of date gets its yes
 test("a page that is out of date gets its yes beside what changed below it", () => {
   const below = [{ key: "prices/milk", used: 1, version: 2, was: 1.2, now: 1.5, by: { person: "people/ben" }, at: null }];
   const moved = [{ key: "prices/milk", version: 2 }];
@@ -219,8 +219,8 @@ test("a page that is out of date gets its yes beside what changed below it", () 
   expect(plain(drawn({ page: never(), review: old, isReady: false }))).toContain("It can be approved when what it rests on is up to date.");
 });
 
-// Scenario: web-pages: A page is out of date
-// Scenario: web-pages: More changed than a line can hold
+/// Scenario: web-pages: A page is out of date
+/// Scenario: web-pages: More changed than a line can hold
 test("what a line does not say has to be opened before the page is still right", () => {
   const below = [{ key: "varieties/red-kuri", title: "Red Kuri", used: 1, version: 2, by: { person: "people/ines" }, at: null }];
   const yes = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };
@@ -237,7 +237,7 @@ test("what a line does not say has to be opened before the page is still right",
   expect(more).not.toContain("Sold out soon.");
 });
 
-// Scenario: decide-today: Something below is closed to the person
+/// Scenario: decide-today: Something below is closed to the person
 test("what a person may not read is told, and no yes covers it", () => {
   const below = [{ key: "prices/milk", used: 1, version: 2, was: 1.2, now: 1.5, by: { person: "people/ben" }, at: null }];
   const yes = { version: 3, by: "people/ana", at: "2026-12-01T10:00:00Z", words: false, fields: [], look: true, own: false, agents_get: 3 };

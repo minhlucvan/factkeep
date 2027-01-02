@@ -8,7 +8,7 @@ const p = (text: string): Doc => ({ type: "paragraph", content: words(text) });
 const h = (text: string, tab = false): Doc => ({ type: "heading", attrs: { level: 2, ...(tab && { tab: true }) }, content: words(text) });
 const PARTS = [p("About it."), h("Sowing"), h("Lots", true), p("One."), h("Sowing"), h("Tests", true), p("Two.")];
 
-// Scenario: web-pages: A page with two tabs
+/// Scenario: web-pages: A page with two tabs
 test("whoever only reads sees the text of one tab, without its heading", () => {
   expect(tabsOf(PARTS)).toEqual(["Lots", "Tests"]);
   expect(textOf(PARTS, 0)).toEqual(PARTS.slice(0, 2));

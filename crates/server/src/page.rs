@@ -18,7 +18,7 @@ use crate::body;
 use crate::caller::check_origin;
 use crate::keys::{KeyLine, hash, random};
 use crate::refused::Refused;
-use crate::space::{Named, place, split};
+use crate::space::{Named, place, split, with_script};
 use crate::web::{escaped, wanted};
 
 /// How long a person stays signed in.
@@ -35,13 +35,13 @@ const SIGN_IN: &str = include_str!("sign-in.html");
 /// The look of the pages before the app. It stands in each of them, so nothing else has to be asked for.
 const LOOK: &str = include_str!("door.css");
 /// What is wrong stands below the field.
-const WRONG: &str = "<p id=\"why\" role=\"alert\">This key is not good. Look for a missing letter, or ask for a new \
-     key.</p>";
+const WRONG: &str = "<p id=\"why\" role=\"alert\">This link is not good. It may have been used already, or it \
+     has run out. Ask for a new link.</p>";
 
 /// It fits the key of an agent and the login of a computer, because the page takes neither.
-const NO_PERSON: &str = "<p id=\"why\" role=\"alert\">This key belongs to an agent or to a computer. Sign in with \
-     your own key, or ask for one. An agent logs in with <code>factkeep login --as agents/NAME</code>, on a computer \
-     where a person is logged in.</p>";
+const NO_PERSON: &str = "<p id=\"why\" role=\"alert\">This link belongs to an agent or to a computer, not to a \
+     person. Ask the person who looks after this space for a sign-in link. An agent logs in with \
+     <code>factkeep login --as agents/NAME</code>, on a computer where a person is logged in.</p>";
 
 /// How many browsers sign in at once, and how long each may take to send its form.
 const STARTING: usize = 64;
@@ -289,7 +289,7 @@ pub(crate) fn ask_for_key(why: Asking, wanted: Option<&str>) -> Response {
         // Whoever hears the page and stands in the field hears the reason too.
         page = page.replacen("id=\"key\"", "id=\"key\" aria-describedby=\"why\"", 1);
     }
-    bare(status, page.replace("<!--to-->", &to.unwrap_or_default()))
+    with_script(bare(status, page.replace("<!--to-->", &to.unwrap_or_default())))
 }
 
 /// The page that asks for a key, also for someone who is signed in and wants to add a space.
@@ -333,12 +333,12 @@ pub(crate) async fn sign_in(
     }
     let (cookie, many) = server.sessions.sign_in(&headers, &line, server.clock())?;
     let (asked, rest) = to.map_or((None, "/"), split);
-    // Whoever asked for no page in particular begins with their day. The board stays where it is.
-    let rest = if rest == "/" { "/today" } else { rest };
+    // Whoever asked for no page in particular begins with Home. Today and the board stay where they are.
+    let rest = if rest == "/" { "/home" } else { rest };
     let place = place(&line.workspace);
     // The key may open another space than the link that was followed. Then its own space is the only good answer.
     let to = match asked {
-        Some(asked) if asked != line.workspace => format!("{place}/today"),
+        Some(asked) if asked != line.workspace => format!("{place}/home"),
         None if many == 1 => rest.to_owned(),
         _ => format!("{place}{rest}"),
     };
@@ -358,8 +358,7 @@ async fn sign_window_in(
         server.blocking(move |server| Ok(server.folder.window_opens(&code)?)).await?
     };
     let Some(first) = lines.first() else { return Ok(ask_for_key(Asking::First, None)) };
-    let to =
-        if lines.len() == 1 { "/today".to_owned() } else { format!("{}/today", place(&first.workspace)) };
+    let to = if lines.len() == 1 { "/home".to_owned() } else { format!("{}/home", place(&first.workspace)) };
     let (mut headers, mut cookie) = (headers.clone(), None);
     // The first one comes last, because `/` leads to the space of the last one.
     for line in lines.iter().rev() {
@@ -392,7 +391,7 @@ pub(crate) async fn sign_out(
     lead("/", if is_left { None } else { Some(server.sessions.header("", 0)?) })
 }
 
-fn lead(to: &str, cookie: Option<HeaderValue>) -> Result<Response, Refused> {
+pub(crate) fn lead(to: &str, cookie: Option<HeaderValue>) -> Result<Response, Refused> {
     let to = HeaderValue::from_str(to).map_err(|_| Refused::broken("an address could not be written"))?;
     let mut response = (StatusCode::SEE_OTHER, [(LOCATION, to)]).into_response();
     if let Some(cookie) = cookie {

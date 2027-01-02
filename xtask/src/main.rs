@@ -8,6 +8,7 @@ mod links;
 mod notes;
 mod routes;
 mod scenarios;
+mod update;
 mod web;
 
 use std::env;
@@ -52,9 +53,11 @@ fn main() -> ExitCode {
                 "api::openapi::tests::write",
             ],
         ),
-        "archive" => archive(&root, env::args().nth(2)),
+        "archive" => archive(&root, env::args().skip(2).collect()),
+        "update-key" => update::update_key_command(&root, env::args().skip(2).collect()),
+        "release-manifest" => update::release_manifest_command(&root, env::args().skip(2).collect()),
         _ => {
-            Err("usage: cargo xtask verify | check | app [--check] | index | openapi | archive <change>"
+            Err("usage: cargo xtask verify | check | app [--check] | index | openapi | archive <change> [--fast] | update-key [--replace] [--key-file <path>] | release-manifest [--version <version>] [--dist <folder>] [--notes <file>] [--published-at <RFC 3339>]"
                 .into())
         }
     };
@@ -114,8 +117,15 @@ fn verify(root: &Path) -> Result<(), String> {
 }
 
 /// Archives a change, but only once everything passes and its test runs are recorded.
-fn archive(root: &Path, change: Option<String>) -> Result<(), String> {
-    let change = change.ok_or("usage: cargo xtask archive <change>")?;
+///
+/// `--fast` skips the two full `verify` runs and runs the repository checks instead: for work whose full gate already
+/// passed in the same tree, where waiting another twenty minutes buys nothing. Run `cargo xtask verify` before release.
+fn archive(root: &Path, args: Vec<String>) -> Result<(), String> {
+    let fast = args.iter().any(|one| one == "--fast");
+    let change = args
+        .into_iter()
+        .find(|one| !one.starts_with("--"))
+        .ok_or("usage: cargo xtask archive <change> [--fast]")?;
     let folder = root.join("knowledge/changes").join(&change);
     let record = folder.join("verification.md");
     let missing = notes::missing_runs(&std::fs::read_to_string(&record).unwrap_or_default());
@@ -129,11 +139,21 @@ fn archive(root: &Path, change: Option<String>) -> Result<(), String> {
             unnamed.join(", ")
         ));
     }
-    verify(root)?;
+    let gate = |root: &Path| -> Result<(), String> {
+        if fast {
+            println!(
+                "== checks (fast archive: the full verify is not run here; run `cargo xtask verify` before release)"
+            );
+            run_checks(root)
+        } else {
+            verify(root)
+        }
+    };
+    gate(root)?;
     let openspec = root.join("node_modules/.bin/openspec");
     step(root, "archive", &openspec.to_string_lossy(), &["archive", &change, "--yes"])?;
     notes::write_index(root).map_err(|error| error.to_string())?;
-    verify(root)
+    gate(root)
 }
 
 fn step(root: &Path, name: &str, program: &str, args: &[&str]) -> Result<(), String> {

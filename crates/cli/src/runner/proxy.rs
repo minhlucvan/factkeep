@@ -88,6 +88,10 @@ pub struct Plan {
     pub model_name: String,
     /// The person named an address on this computer or its network for the model.
     pub is_near: bool,
+    /// The model is Factkeep's router, which may stand on loopback or a private address.
+    #[serde(default)]
+    pub via_router: bool,
+    /// The provider key in an older setup, or an agent token that opens the router's route.
     pub model_key: String,
     pub facts: String,
     pub login: String,
@@ -130,7 +134,9 @@ fn open(plan: Plan) -> Result<(TcpListener, Door), String> {
     let log = std::fs::File::options().create(true).append(true).open(&calls);
     let log = log.map_err(|error| format!("{} cannot be written: {error}", calls.display()))?;
     let bearer = format!("Bearer {}", plan.login);
-    let may: May = if plan.is_near { |_| true } else { is_public };
+    // The router is the server the person logged in to, on loopback or on its own network. An older setup names its
+    // provider directly, and only a public address or a local one the person named counts.
+    let may: May = if plan.is_near || plan.via_router { |_| true } else { is_public };
     let door = Door {
         secret: plan.secret,
         hosts: plan.hosts,

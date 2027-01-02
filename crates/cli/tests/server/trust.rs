@@ -220,6 +220,7 @@ fn the_rules_that_the_server_holds_are_in_the_list() {
             "taking back what a mandate accepted",
         ),
         ("/v1/spaces", json!({"name": "Mine"}), "making another space"),
+        ("/v1/do/space.rename", json!({"name": "Mine"}), "renaming the space"),
         ("/v1/do/login.computer", json!({"computer": "laptop"}), "letting a computer in"),
     ] {
         assert!(rules.contains(words), "{words} is not in the list: {rules}");

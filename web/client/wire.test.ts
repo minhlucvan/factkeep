@@ -123,7 +123,7 @@ test("a line is read however it is cut, and says how long to wait at its end", a
   expect(heard).toEqual([{ event: "changed", pages: [{ key: "teas/đường: a" }] }]);
 });
 
-// Scenario: web-pages: A value does not fit
+/// Scenario: web-pages: A value does not fit
 test("a value that does not fit says only what fits, whatever sent it", async () => {
   const said = { code: "does_not_fit", message: "Germination goes from 0 to 100 (`varieties/black-krim`). Nothing was written: change this, and try again", values: [{ key: "varieties/black-krim", name: "germination", fits: "Germination goes from 0 to 100" }] };
   const wire = new Wire("", () => Promise.resolve(Response.json(said, { status: 400 })));

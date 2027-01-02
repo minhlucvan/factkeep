@@ -226,6 +226,8 @@ fn no_action_is_taken_for_a_foreign_page() {
     let lead = folder.key("acme", "people/cy", "manage").1;
     let server = folder.serve();
     let cookie = sign_in(&server, &lead);
+    // A person who opens a blank workspace in the app puts the starter pages there once, and nothing else.
+    server.ask("GET", "/v1/me", &[("Cookie", cookie.as_str())], b"").is(200);
     let kept = || {
         let keys = look(&server, &lead, "keys").is(200).json()["keys"].as_array().unwrap().len();
         let spaces = look(&server, &lead, "spaces").is(200).text();

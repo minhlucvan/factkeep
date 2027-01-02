@@ -38,9 +38,16 @@ use factkeep_team::shapes::{
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
+use crate::access::{
+    AgentAccessAsk, AgentAccessQuery, AgentAccessView, DefaultModelAsk, KeyOnly, LaunchAsk, LaunchPostAsk,
+    LaunchPreview, ModelsView, ResolvedLaunch, ResolvedRun, RouteAddAsk, RouteChangeAsk, RouteRemoveAsk,
+    RunnerAsk, VaultAddAsk, VaultRemoveAsk, VaultReplaceAsk, VaultView,
+};
+use crate::api::actions::access as action_access;
 use crate::api::actions::suggestions::{DecideSuggestion, DecidedSuggestion};
 use crate::api::actions::{self, Did, collections, following, work};
 use crate::api::lists::Part;
+use crate::api::reads::access as read_access;
 use crate::api::reads::hand_ins::{self, HandInAsk, HandInRead, HandInsAsk};
 use crate::api::reads::messages;
 use crate::api::reads::news::{self, NewsAsk, NewsTold};
@@ -57,6 +64,7 @@ use crate::app::{
 };
 use crate::caller::{Caller, WHO_IT_IS};
 use crate::collection::{AskRows, Rows, RowsAsk};
+use crate::desktop::{DesktopDone, Pending};
 use crate::editor::Versions;
 use crate::favourites::Favourites;
 use crate::graph::{Graph, GraphAsk};
@@ -67,7 +75,8 @@ use crate::login::{AgentAsk, ComputerAsk, EndLogin, EndedLogins, Logins, NewLogi
 use crate::map::{Map, MapAsk};
 use crate::news::line;
 use crate::offered::{
-    AgentSetup, BeginAgent, OfferList, OpenAgent, SetupAsk, TakeOffer, ThisAgent, TookOffer,
+    AgentPrompt, AgentSetup, AgentStart, BeginAgent, OfferList, OpenAgent, PromptAgent, SetupAsk, StartAgent,
+    TakeOffer, ThisAgent, TookOffer,
 };
 use crate::refused::Refused;
 use crate::returning::{BringBack, CameBack, ComeBack, CopiesAsk, CopyList, WayBack};
@@ -1130,6 +1139,16 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        gives: json::<Pending>(),
+        refuses: &[(403, "forbidden")],
+        ..Route::read(
+            "/v1/desktop/next",
+            "desktop_next",
+            "Gives the fixed requests that wait for the desktop app of this space, and says that it is here.",
+            || get(actions::desktop::next),
+        )
+    },
+    Route {
         asks: Some(SchemaGenerator::subschema_for::<CopiesAsk>),
         gives: json::<CopyList>(),
         refuses: &[(404, "not_found")],
@@ -1595,6 +1614,31 @@ pub(crate) const ROUTES: &[Route] = &[
         )
     },
     Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::RenameSpace),
+        takes: json::<actions::rename::NewName>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/space.rename",
+            "space_rename",
+            "Changes what people call the space. Only a key that may manage does.",
+            || post(actions::rename::space),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<actions::rename::NewName>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: ACTION,
+        ..Route::action(
+            "/v1/do/person.rename",
+            "person_rename",
+            "Changes what others see as your name, with your own key only. An agent or the login of a computer is refused.",
+            || post(actions::rename::person),
+        )
+    },
+    Route {
         needs: Needs::Role(Role::Work),
         takes: json::<AskPage>(),
         gives: json::<Did<AskedPage>>(),
@@ -1687,6 +1731,44 @@ pub(crate) const ROUTES: &[Route] = &[
             "agent_window",
             "Says yes to an agent that works in a window, and no longer by itself.",
             || post(actions::offers::window),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<StartAgent>(),
+        gives: json::<Did<AgentStart>>(),
+        refuses: &[(409, "needs_yes"), (409, "not_built_in"), (409, "no_desktop")],
+        ..Route::action(
+            "/v1/do/agent.start",
+            "agent_start",
+            "Asks the desktop app of this server to start an approved built-in agent.",
+            || post(actions::offers::start),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::LetAgentIn),
+        takes: json::<PromptAgent>(),
+        gives: json::<Did<AgentPrompt>>(),
+        refuses: &[(409, "needs_yes"), (409, "not_window")],
+        ..Route::action(
+            "/v1/do/agent.prompt",
+            "agent_prompt",
+            "Gives the prompt that joins a window agent, and asks the desktop app of this server to open its program.",
+            || post(actions::offers::prompt),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Read),
+        takes: json::<DesktopDone>(),
+        gives: json::<Did<actions::It>>(),
+        refuses: &[(403, "forbidden"), (404, "not_found")],
+        ..Route::action(
+            "/v1/do/desktop.done",
+            "desktop_done",
+            "Says what became of a fixed request that the desktop app of this space took.",
+            || post(actions::desktop::done),
         )
     },
     Route {
@@ -2453,12 +2535,218 @@ pub(crate) const ROUTES: &[Route] = &[
         })
     },
     page("GET", "/begin.js", "begin_script", || get(space::script)),
-    page("GET", "/begun.js", "begun_script", || get(space::copying)),
     page("GET", "/begin", "begin", || get(space::open)),
     page("POST", "/begin", "begin_make", || post(space::make)),
     page("GET", "/sign-in", "sign_in_page", || get(page::asked)),
     page("POST", "/sign-in", "sign_in", || post(page::sign_in)),
     page("POST", "/sign-out", "sign_out", || post(page::sign_out)),
+    Route {
+        gives: json::<VaultView>(),
+        refuses: &[(503, "vault_key")],
+        ..Route::read(
+            "/v1/vault",
+            "vault",
+            "Lists the entries of the vault, and the values of plain values for whoever may manage.",
+            || get(read_access::vault),
+        )
+    },
+    Route {
+        gives: json::<ModelsView>(),
+        ..Route::read(
+            "/v1/models",
+            "models",
+            "Lists the model routes, the providers and today's use.",
+            || get(read_access::models),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<AgentAccessQuery>),
+        gives: json::<AgentAccessView>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/agent/access",
+            "agent_access",
+            "Says what an agent's model may use: its model, grants and hosts, with no value.",
+            || get(read_access::agent_access),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<LaunchAsk>),
+        gives: json::<LaunchPreview>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/launch",
+            "launch",
+            "Says what launching an agent would give a window agent, by names only and with no value.",
+            || get(read_access::launch),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<VaultAddAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(409, "conflict"), (503, "not_ready"), (503, "vault_key")],
+        ..Route::action(
+            "/v1/do/vault.add",
+            "vault_add",
+            "Adds an entry to the vault, or replaces the secret of a known provider or service.",
+            || post(action_access::vault_add),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<VaultReplaceAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (503, "vault_key")],
+        ..Route::action(
+            "/v1/do/vault.replace",
+            "vault_replace",
+            "Replaces the value or secret of one vault entry. It is shown only here.",
+            || post(action_access::vault_replace),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<VaultRemoveAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "conflict"), (503, "vault_key")],
+        ..Route::action(
+            "/v1/do/vault.remove",
+            "vault_remove",
+            "Removes an entry that no route and no grant uses.",
+            || post(action_access::vault_remove),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<RouteAddAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(409, "name_taken"), (503, "not_ready")],
+        ..Route::action(
+            "/v1/do/route.add",
+            "route_add",
+            "Adds a route: one door and the models in the order in which they are tried.",
+            || post(action_access::route_add),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<RouteChangeAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "name_taken"), (409, "needs_yes"), (503, "not_ready")],
+        ..Route::action(
+            "/v1/do/route.change",
+            "route_change",
+            "Changes a route. A new provider for a route that agents use needs a person's yes.",
+            || post(action_access::route_change),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<RouteRemoveAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (409, "conflict")],
+        ..Route::action(
+            "/v1/do/route.remove",
+            "route_remove",
+            "Removes a route that no agent and no default model uses.",
+            || post(action_access::route_remove),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<AgentAccessAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found"), (503, "not_ready")],
+        ..Route::action(
+            "/v1/do/agent.access.set",
+            "agent_access_set",
+            "Replaces one agent's model, grants and hosts. Only a manager may.",
+            || post(action_access::agent_access_set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Manage),
+        rule: Some(OnlyPeople::GiveKeys),
+        takes: json::<DefaultModelAsk>(),
+        gives: json::<Did<KeyOnly>>(),
+        refuses: &[(404, "not_found")],
+        ..Route::action(
+            "/v1/do/model.default.set",
+            "default_model_set",
+            "Sets the default model every agent uses unless it picks another. Absent is the built-in DeepSeek model.",
+            || post(action_access::default_model_set),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<RunnerAsk>(),
+        gives: json::<ResolvedRun>(),
+        refuses: &[(404, "not_found"), (503, "not_ready"), (503, "vault_key")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/runner",
+            "ask_runner",
+            "Says what a runner starts an agent with: its model's route through the router, its grants and its hosts.",
+            || post(action_access::runner),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<LaunchPostAsk>(),
+        gives: json::<ResolvedLaunch>(),
+        refuses: &[(404, "not_found"), (409, "conflict"), (503, "not_ready"), (503, "vault_key")],
+        ..Route::new(
+            "POST",
+            "/v1/ask/launch",
+            "ask_launch",
+            "Says the environment that starts a window agent with its access, for a person or a computer login.",
+            || post(action_access::launch),
+        )
+    },
+    // The router has its own door: an agent token, not a key of the server, and errors in the shape of the protocol.
+    Route {
+        needs: Needs::Nothing,
+        takes: Holds::Other,
+        gives: Holds::Other,
+        ..Route::new(
+            "POST",
+            "/router/anthropic/v1/messages",
+            "router_anthropic_messages",
+            "The model router's Anthropic Messages door: a call goes to the agent's model, with the provider's key added.",
+            || post(crate::router::anthropic_messages),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        takes: Holds::Other,
+        gives: Holds::Other,
+        ..Route::new(
+            "POST",
+            "/router/openai/v1/chat/completions",
+            "router_openai_chat",
+            "The model router's OpenAI Chat Completions door: a call goes to the agent's model, with the provider's key added.",
+            || post(crate::router::openai_chat),
+        )
+    },
+    Route {
+        needs: Needs::Nothing,
+        gives: Holds::Other,
+        ..Route::new(
+            "GET",
+            "/router/openai/v1/models",
+            "router_openai_models",
+            "The model router's OpenAI models: answered from the agent's model, without calling a provider.",
+            || get(crate::router::openai_models),
+        )
+    },
 ];
 
 /// The talk with an agent.

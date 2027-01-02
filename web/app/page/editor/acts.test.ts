@@ -139,7 +139,7 @@ test("the menu puts each block where the sign was typed", () => {
   }
 });
 
-// Scenario: web-pages: A link from the menu
+/// Scenario: web-pages: A link from the menu
 test("the menu offers a link to a page first for that word, and it goes on with the pages", () => {
   const offers = found("link", offersFor({}));
   expect(offers[0]).toMatchObject({ id: "link", name: "A link to a page" });

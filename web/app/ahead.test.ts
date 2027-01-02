@@ -5,7 +5,7 @@ import { belowOf, pageOf, placesIn } from "./questions.ts";
 
 const AT = "https://facts.example.com";
 
-// Scenario: desktop-app: A page is asked for before the click
+/// Scenario: desktop-app: A page is asked for before the click
 test("a link to a page asks for what that page needs first", () => {
   const all = [placesIn("teas"), pageOf("teas/green"), belowOf("teas/green")];
   expect(questionsAhead(`${AT}/pages/teas/green`, AT, "")).toEqual(all);

@@ -1,6 +1,7 @@
 //! `factkeep server`, started as a program and spoken to over plain sockets, so that nothing hides what is sent.
 #![allow(clippy::unwrap_used, reason = "a failure should stop the test")]
 
+mod access;
 mod actions;
 mod after_a_move;
 mod agent_tools;
@@ -20,8 +21,10 @@ mod changed;
 mod client;
 mod collections;
 mod commands;
+mod company;
 mod computed;
 mod computers;
+mod create_space;
 mod databases;
 mod day;
 mod described;
@@ -43,6 +46,8 @@ mod kept;
 mod keys;
 mod kinds;
 #[cfg(unix)]
+mod launch;
+#[cfg(unix)]
 mod left_over;
 mod links;
 mod lists;
@@ -60,6 +65,9 @@ mod moved;
 mod names;
 mod news;
 mod offered;
+mod one_click;
+#[cfg(target_os = "macos")]
+mod one_click_desktop;
 mod out;
 mod page_actions;
 mod pages;
@@ -78,8 +86,10 @@ mod protocol;
 mod questions;
 mod reads;
 mod recipes;
+mod rename;
 mod results;
 mod returning;
+mod router;
 mod running;
 mod scopes;
 mod search;

@@ -1,0 +1,1980 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup 03 — Access without profiles &amp; one-click agent setup — Factkeep 0.5</title>
+<style>
+:root{
+  --bg:#121216; --panel:#1a1a20; --panel2:#202028; --ink:#ececf1; --soft:#a5a5b2; --line:#2c2c37;
+  --accent:#7db0ff; --green:#7ee2a8; --amber:#ffd479; --pink:#ff9bd0; --rose:#ff9b9b;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --app-bg:#131317; --app-panel:#18181d; --app-line:#2a2a34; --app-soft:#9a9aa8;
+  --blue-bg:rgba(125,176,255,.10); --blue-line:#33476b;
+  --green-bg:rgba(126,226,168,.10); --green-line:#2e5540;
+  --amber-bg:rgba(255,212,121,.09); --amber-line:#5a4a22;
+  --red-bg:rgba(255,155,155,.08); --red-line:#5c3232;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{margin:0;background:radial-gradient(1100px 480px at 15% -130px,#1a2030 0%,transparent 65%),radial-gradient(900px 420px at 95% -90px,#1c1a26 0%,transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:14.5px/1.55 var(--sans);-webkit-font-smoothing:antialiased;}
+::selection{background:#315a9c;color:#fff;}
+a{color:var(--accent);text-decoration:none;}
+a:hover{text-decoration:underline;}
+b,strong{font-weight:650;color:#fff;}
+code{font:0.9em/1.45 var(--mono);background:#0e0e12;border:1px solid #2a2a34;color:#d9e2f2;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere;}
+button{font-family:inherit;}
+:focus-visible{outline:2px solid #5b9bf8;outline-offset:2px;border-radius:6px;}
+[hidden]{display:none !important;}
+.wrap{max-width:1100px;margin:0 auto;padding:0 22px;}
+
+/* ---------- header ---------- */
+.hero{padding:30px 0 14px;}
+.hero-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.brandline{display:inline-flex;align-items:center;gap:9px;}
+.brandmark{width:24px;height:24px;border-radius:7px;background:linear-gradient(140deg,#8bb8ff,#3d6db8);color:#0e1522;display:inline-flex;align-items:center;justify-content:center;font:800 13px/1 var(--sans);}
+.kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);font-weight:600;}
+.chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:650;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:#c8c8d6;background:#18181e;white-space:nowrap;}
+.chip-c5{color:#b7d1ff;border-color:#33476b;background:rgba(125,176,255,.08);}
+.chip-c6{color:#ffc0e3;border-color:#5c3a52;background:rgba(255,155,208,.08);}
+h1{font-size:clamp(30px,4.2vw,44px);line-height:1.08;letter-spacing:-.025em;margin:0 0 14px;font-weight:750;color:#fff;}
+h1 .grad{background:linear-gradient(92deg,#a9c9ff 0%,#7ee2a8 58%,#ffd479 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.hero .lead{font-size:15.5px;line-height:1.6;color:#c6c6d3;max-width:82ch;margin:0;}
+.hero .lead b{color:#fff;}
+.legend-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:16px;padding-top:13px;border-top:1px solid var(--line);font-size:11.5px;color:var(--soft);}
+.lg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.lg.note-lg{margin-left:auto;color:#7e7e8d;}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;}
+.dot.prop{background:#5b9bf8;}
+.dot.open{background:#ffd479;}
+.dot.old{background:#8a8a99;}
+.dot.drop{background:#d06a6a;}
+
+/* ---------- tabs ---------- */
+.tabbar{position:sticky;top:0;z-index:60;background:rgba(15,15,19,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.tabs-wrap{display:flex;align-items:center;gap:5px;overflow-x:auto;padding-top:8px;padding-bottom:8px;scrollbar-width:thin;}
+.tgroup{font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#6f6f7d;padding:0 8px 0 4px;white-space:nowrap;flex:none;}
+.tgroup + .tgroup{border-left:1px solid var(--line);margin-left:4px;padding-left:14px;}
+.tab{flex:none;display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:transparent;color:#b9b9c7;font:600 12.5px/1 var(--sans);padding:7px 11px 7px 8px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s;}
+.tab .tn{font:700 9px/1 var(--mono);color:#6f6f7d;background:#1b1b22;border:1px solid #2b2b36;border-radius:5px;padding:3px 4px;letter-spacing:0;}
+.tab:hover{background:#1c1c24;color:#fff;}
+.tabsep{width:1px;height:22px;background:var(--line);flex:none;margin:0 4px;}
+.tab[aria-selected="true"]{background:#20232d;color:#fff;border-color:#33476b;}
+.tab[aria-selected="true"] .tn{color:#b7d1ff;border-color:#33476b;background:rgba(125,176,255,.1);}
+
+/* ---------- screens ---------- */
+.screens{padding:26px 0 10px;}
+.screen{display:none;padding:6px 0 66px;}
+.screen.active{display:block;animation:fade .28s ease;}
+@keyframes fade{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
+@media (prefers-reduced-motion:reduce){.screen.active{animation:none;} html{scroll-behavior:auto;}}
+.screen-head{max-width:900px;margin-bottom:20px;}
+.eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-bottom:9px;}
+.eyebrow .snum{font:700 10px/1 var(--mono);color:#0e1522;background:#8bb8ff;border-radius:5px;padding:3px 5px;letter-spacing:0;}
+.eyebrow .etags{display:inline-flex;gap:5px;flex-wrap:wrap;margin-left:2px;}
+.screen h2{font-size:clamp(23px,2.9vw,30px);line-height:1.16;letter-spacing:-.02em;margin:0 0 10px;color:#fff;}
+.screen-head .lead{font-size:14.5px;line-height:1.62;color:#c4c4d1;max-width:84ch;margin:0;}
+.screen-head .lead b{color:#fff;}
+.quote{margin:14px 0 0;padding:10px 14px;border-left:3px solid #4a4a5c;background:#17171d;border-radius:0 10px 10px 0;font-size:12.5px;color:#cfcfda;max-width:84ch;}
+.quote p{margin:0;}
+.quote cite{display:block;margin-top:4px;font-style:normal;font-size:11px;color:#7f7f8d;letter-spacing:.02em;}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:24px;align-items:start;margin-top:20px;}
+.work.wide{grid-template-columns:minmax(0,1fr);}
+.stage{min-width:0;display:flex;flex-direction:column;gap:12px;}
+.notes{display:flex;flex-direction:column;gap:9px;min-width:0;}
+.notes-title{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:1px 0 2px;}
+.notes-title::after{content:"";flex:1;height:1px;background:var(--line);}
+
+/* ---------- tags & pins ---------- */
+.tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;letter-spacing:.01em;line-height:1.45;}
+.tag.prop{color:#a9c9ff;background:var(--blue-bg);border-color:var(--blue-line);}
+.tag.open{color:#ffd479;background:var(--amber-bg);border-color:var(--amber-line);}
+.tag.keep{color:#7ee2a8;background:var(--green-bg);border-color:var(--green-line);}
+.tag.old{color:#c8c8d6;background:#24242d;border-color:#3a3a48;}
+.tag.drop{color:#ffb3b3;background:var(--red-bg);border-color:var(--red-line);}
+.tag.c5{color:#a9c9ff;background:rgba(125,176,255,.07);border-color:#2e4163;}
+.tag.c6{color:#ffc0e3;background:rgba(255,155,208,.07);border-color:#54354a;}
+.tag.c4{color:#d6c8ff;background:rgba(180,160,255,.07);border-color:#463d6e;}
+.pin{display:inline-flex;align-items:center;justify-content:center;flex:none;width:17px;height:17px;border-radius:50%;background:#3567b8;color:#fff;font:700 9.5px/1 var(--sans);box-shadow:0 0 0 2px #131317;vertical-align:middle;margin-left:4px;user-select:none;}
+.pin.bad{background:#a44f4f;}
+.pin.amber{background:#8a6a20;}
+.nbadge{display:inline-flex;align-items:center;justify-content:center;flex:none;width:19px;height:19px;border-radius:50%;background:#3567b8;color:#fff;font:700 10px/1 var(--sans);margin-top:1px;}
+.note.bad .nbadge{background:#a44f4f;}
+.note.open-note .nbadge{background:#8a6a20;}
+
+/* ---------- notes ---------- */
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 11px;display:flex;gap:9px;align-items:flex-start;}
+.note .nt{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 3px;font-size:12.5px;font-weight:650;color:#fff;line-height:1.35;}
+.note .nt .tags{margin-left:auto;display:inline-flex;gap:4px;flex-wrap:wrap;}
+.note p{margin:0;font-size:11.8px;line-height:1.52;color:#b6b6c4;}
+.note p b{color:#e9e9f0;}
+.note.open-note{border-color:#4a3d1e;background:linear-gradient(180deg,rgba(255,212,121,.055),rgba(255,212,121,.015)),var(--panel);}
+.note.open-note .nt{color:#ffe4a8;}
+.note.prop-note{border-color:#2c3b55;}
+.note.bad-note{border-color:#3d2f33;}
+.note.plain{display:block;}
+.note.plain p + p{margin-top:5px;}
+.notes .openbox{background:var(--amber-bg);border:1px dashed var(--amber-line);border-radius:12px;padding:9px 11px;font-size:11.6px;line-height:1.5;color:#f0e4c8;}
+.notes .openbox b{color:var(--amber);}
+.notes .openbox ul{margin:4px 0 0;padding-left:16px;}
+.notes .openbox li{margin:2px 0;}
+
+/* ---------- generic mock buttons/fields ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 11px;border-radius:8px;border:1px solid #353541;background:#24242d;color:#e9e9f0;font:600 11px/1.2 var(--sans);cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;}
+.btn:hover{background:#2c2c37;text-decoration:none;}
+.btn.primary{background:#8bb8ff;border-color:transparent;color:#0f1622;font-weight:700;}
+.btn.primary:hover{background:#a4c7ff;}
+.btn.ghost{background:transparent;border-color:transparent;color:#b9c8e6;}
+.btn.ghost:hover{background:#23232c;color:#fff;}
+.btn.small{padding:4px 8px;font-size:10px;border-radius:7px;}
+.btn.big{padding:8px 14px;font-size:12px;border-radius:9px;}
+.btn.done{background:#234232;border-color:#2e5540;color:#9de8bb;}
+.btn .ic{width:12px;height:12px;}
+.btn[disabled]{opacity:.7;cursor:default;}
+.linklike{color:#a9c9ff;cursor:pointer;font-weight:600;}
+.linklike:hover{text-decoration:underline;}
+.lnk{color:#a9c9ff;cursor:pointer;font-weight:600;}
+.lnk:hover{text-decoration:underline;}
+.muted{color:#8f8f9d;font-weight:500;}
+.ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-2px;}
+
+/* ---------- app shell mock ---------- */
+.app{position:relative;background:var(--app-bg);border:1px solid #2d2d38;border-radius:14px;overflow:hidden;box-shadow:0 26px 70px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.015) inset;font-size:12px;color:var(--ink);}
+.app-top{display:flex;align-items:center;justify-content:space-between;gap:10px;height:33px;padding:0 12px;border-bottom:1px solid #23232b;background:#151519;color:#8a8a97;font-size:10px;}
+.crumb{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;}
+.crumb b{color:#d7d7e2;font-weight:600;}
+.crumb i{font-style:normal;color:#55555f;}
+.crumb .sp-mark{width:15px;height:15px;border-radius:5px;background:linear-gradient(135deg,#3d7a5c,#245a42);display:inline-flex;align-items:center;justify-content:center;font:700 8px/1 var(--sans);color:#d9f5e6;flex:none;}
+.app-top-r{display:flex;align-items:center;gap:8px;font-size:9.5px;flex:none;}
+.app-top-r .saved{color:#8f8f9d;}
+.app-body{display:grid;grid-template-columns:128px minmax(0,1fr);min-height:var(--h,400px);}
+.app.tall{--h:560px;}
+.app.mid{--h:490px;}
+.app.short{--h:380px;}
+.app-side{background:#111114;border-right:1px solid #22222a;padding:9px 7px 8px;display:flex;flex-direction:column;gap:1px;font-size:10px;color:#b3b3c1;min-width:0;}
+.side-space{display:flex;align-items:center;gap:6px;font-weight:650;color:#e6e6ee;padding:3px 6px 8px;font-size:10.5px;}
+.side-logo{width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,#3d7a5c,#245a42);display:inline-flex;align-items:center;justify-content:center;font:700 8px/1 var(--sans);color:#d9f5e6;flex:none;}
+.snav{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:6px;color:#b3b3c1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.snav .ic{width:11px;height:11px;opacity:.78;}
+.snav.on{background:#22222b;color:#fff;}
+.snav .skbd{margin-left:auto;font-size:8px;color:#6c6c78;}
+.snav .scount{margin-left:auto;background:#2f5fc4;color:#fff;border-radius:99px;font-size:8px;padding:0 4px;line-height:1.5;}
+.slabel{font-size:8px;text-transform:uppercase;letter-spacing:.09em;color:#6c6c78;margin:7px 6px 2px;font-weight:600;}
+.side-user{margin-top:auto;padding:10px 6px 2px;display:flex;gap:6px;align-items:center;color:#c9c9d6;font-size:10px;}
+.avatar{width:18px;height:18px;border-radius:50%;background:#3b3b48;display:inline-flex;align-items:center;justify-content:center;font-size:8.5px;color:#e8e8f0;flex:none;font-weight:600;}
+.app-main{background:var(--app-bg);min-width:0;padding:13px 18px 18px;position:relative;}
+
+/* modal over app */
+.overlay{position:absolute;inset:0;z-index:5;background:rgba(7,7,11,.68);display:flex;align-items:center;justify-content:center;padding:16px;}
+.modal{background:#1b1b21;border:1px solid #363642;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);position:relative;max-height:100%;overflow:auto;}
+.modal.settings{width:100%;max-width:680px;display:grid;grid-template-columns:132px minmax(0,1fr);}
+.modal-x{position:absolute;top:9px;right:10px;color:#8a8a97;z-index:2;}
+.modal-x .ic{width:12px;height:12px;}
+.m-nav{padding:14px 8px 14px 10px;border-right:1px solid #292932;background:#19191f;border-radius:14px 0 0 14px;}
+.m-nav-k{font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6c6c78;margin:10px 8px 3px;}
+.m-nav-k:first-child{margin-top:0;}
+.m-nav-i{display:flex;align-items:center;gap:6px;font-size:10px;color:#b9b9c7;padding:4px 8px;border-radius:7px;white-space:nowrap;}
+.m-nav-i.on{background:#262a33;color:#fff;font-weight:600;}
+.m-nav-i .ic{width:10px;height:10px;opacity:.8;}
+.m-content{padding:14px 16px 16px;min-width:0;}
+.dim-page{opacity:.35;filter:blur(.4px);pointer-events:none;padding:6px 4px;}
+.dim-ico{width:34px;height:34px;border-radius:9px;background:#243c3a;display:flex;align-items:center;justify-content:center;color:#b7e6de;margin-bottom:8px;}
+.dim-title{font-size:20px;font-weight:700;color:#fff;margin-bottom:6px;}
+.dim-line{height:8px;width:60%;background:#26262f;border-radius:4px;margin:6px 0;}
+
+/* dialogs in overlay */
+.dialog{width:100%;max-width:470px;background:#1c1c22;border:1px solid #373743;border-radius:14px;padding:17px 18px 15px;box-shadow:0 24px 60px rgba(0,0,0,.6);position:relative;}
+.dialog.wide{max-width:540px;}
+.dialog h3{margin:0 0 6px;font-size:16px;letter-spacing:-.01em;color:#fff;padding-right:22px;}
+.dialog .dlg-x{position:absolute;top:12px;right:13px;color:#8a8a97;}
+.dialog .dlg-x .ic{width:12px;height:12px;}
+.dialog p{margin:0 0 10px;font-size:11.5px;line-height:1.55;color:#c2c2cf;}
+.dialog .fine{margin:8px 0 0;font-size:10px;line-height:1.5;color:#8f8f9d;}
+.dlg-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px;}
+.dlg-actions .spacer{flex:1;}
+.field-label{display:block;font-size:10px;font-weight:650;color:#d7d7e2;margin:0 0 4px;}
+.keyfield{display:flex;align-items:center;gap:8px;background:#111116;border:1px solid #34343f;border-radius:9px;padding:8px 10px;font-size:11px;color:#8f8f9d;}
+.keyfield .kdots{letter-spacing:.12em;color:#c9c9d6;}
+.keyfield .kshow{margin-left:auto;font-size:9.5px;color:#a9c9ff;font-weight:600;}
+.hintline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10px;color:#8f8f9d;margin:5px 0 0;}
+.hintline a{color:#a9c9ff;}
+.dlg-note{display:flex;gap:7px;align-items:flex-start;margin:10px 0 0;padding:8px 10px;border-radius:9px;background:rgba(125,176,255,.06);border:1px solid #263651;font-size:10px;line-height:1.5;color:#c3d2ea;}
+.dlg-note .ic{width:12px;height:12px;margin-top:1px;color:#8bb8ff;}
+.dlg-note.amber{background:var(--amber-bg);border-color:#4a3d1e;color:#f0e4c8;}
+.dlg-note.amber .ic{color:var(--amber);}
+
+/* ---------- agent page bits ---------- */
+.pg-head{position:relative;}
+.pg-ico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:7px;}
+.pg-ico.teal{background:#233c39;color:#9fe3d8;}
+.pg-ico.amber{background:#3a2f1d;color:#ffd479;}
+.pg-ico .ic{width:15px;height:15px;}
+.pg-titlerow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.pg-name{font-size:20px;font-weight:700;letter-spacing:-.015em;color:#fff;line-height:1.1;margin-bottom:5px;}
+.pg-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.props{display:flex;flex-wrap:wrap;gap:3px 22px;margin:9px 0 10px;padding:0 0 9px;border-bottom:1px solid #26262f;}
+.prop{display:flex;gap:8px;align-items:baseline;font-size:10px;color:#9a9aa8;min-width:0;}
+.prop .pk{display:inline-flex;align-items:center;gap:4px;color:#8f8f9d;flex:none;}
+.prop .pk .ic{width:10px;height:10px;}
+.prop .pv{color:#dcdce6;}
+.prop .pv b{color:#fff;font-weight:600;}
+.tabs-row{display:flex;gap:13px;align-items:center;border-bottom:1px solid #26262f;margin:0 0 11px;padding-bottom:0;font-size:10px;color:#8f8f9d;overflow-x:auto;scrollbar-width:none;}
+.tabs-row::-webkit-scrollbar{display:none;}
+.tabs-row span{padding:4px 0 6px;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px;}
+.tabs-row span.on{color:#fff;font-weight:650;border-bottom-color:#e9e9f2;}
+.lede{font-size:11.5px;line-height:1.55;color:#d2d2dd;margin:0 0 10px;}
+.hb{border:1px solid #2a2a34;border-radius:10px;background:#16161b;padding:10px 11px;margin-bottom:10px;}
+.hb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.5px;margin-bottom:7px;}
+.hb-head b{display:inline-flex;align-items:center;gap:5px;color:#fff;}
+.hb-head .ic{width:11px;height:11px;}
+.hb-head .lnk{margin-left:auto;font-size:9.5px;font-weight:600;color:#a9c9ff;}
+.hb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.hk{display:block;font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a97;margin-bottom:2px;}
+.hb-grid p{margin:0;font-size:10.5px;line-height:1.5;color:#c2c2cf;}
+.startline{display:flex;gap:7px;align-items:flex-start;background:#17211b;border:1px solid #2b4737;border-radius:9px;padding:8px 10px;font-size:10.5px;line-height:1.5;color:#cfe8da;margin-bottom:7px;}
+.startline .ic{width:12px;height:12px;color:#7ee2a8;margin-top:1px;}
+.startline.claude{background:#1a1c26;border-color:#2f3b57;color:#cfd9ee;}
+.startline.claude .ic{color:#a9c9ff;}
+.writebox{display:flex;align-items:center;gap:8px;background:#16161b;border:1px solid #2a2a34;border-radius:10px;padding:8px 10px;font-size:10px;color:#8f8f9d;margin-top:10px;}
+.writebox .send{margin-left:auto;}
+.mh{font-size:9.5px;line-height:1.5;color:#8f8f9d;}
+.mh.pad{padding:2px 2px 0;}
+.mt8{margin-top:8px;}
+.mb8{margin-bottom:8px;}
+.ov-body{padding-top:2px;}
+/* settings (Model & access) */
+.set-title{font-size:13px;font-weight:650;color:#fff;display:flex;align-items:center;gap:5px;margin:0 0 3px;}
+.set-intro{font-size:10px;line-height:1.5;color:#8f8f9d;margin:0 0 8px;max-width:64ch;}
+.mrow{display:grid;grid-template-columns:118px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid #24242d;align-items:start;}
+.mrow:first-of-type{border-top:0;}
+.mk{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:#d2d2dd;padding-top:1px;flex-wrap:wrap;}
+.mk .ic{width:11px;height:11px;color:#8f8f9d;}
+.mv{min-width:0;display:flex;flex-direction:column;gap:5px;}
+.select{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#101015;border:1px solid #34343f;border-radius:8px;padding:6px 9px;font-size:10.5px;color:#e9e9f0;max-width:330px;}
+.select .ic{width:10px;height:10px;color:#8f8f9d;transform:rotate(90deg);}
+.grant{display:flex;align-items:center;gap:7px;flex-wrap:wrap;background:#101015;border:1px solid #34343f;border-radius:8px;padding:5px 8px;max-width:400px;}
+.glyph{width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font:700 9px/1 var(--sans);flex:none;}
+.glyph.g-blue{background:#1f3a66;color:#b7d1ff;}
+.glyph.g-green{background:#1f3a2c;color:#9de8bb;}
+.glyph.g-grey{background:#2c2c36;color:#d6d6e2;}
+.glyph.g-amber{background:#3a2f1d;color:#ffd479;}
+.grant-main{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.grant-main b{font-size:10px;color:#fff;line-height:1.2;}
+.grant-main code{font-size:8.5px;padding:0 3px;background:#191920;border-color:#2c2c36;color:#b9c6da;}
+.segpills{display:inline-flex;background:#16161c;border:1px solid #2e2e38;border-radius:6px;padding:1px;font-size:8.5px;font-weight:600;}
+.segpills span{padding:2px 5px;border-radius:5px;color:#8f8f9d;white-space:nowrap;}
+.segpills span.on{background:#2a2a36;color:#fff;}
+.rm{color:#8f8f9d;font-size:12px;line-height:1;margin-left:auto;padding:0 2px;}
+.hostchip{display:inline-flex;align-items:center;gap:5px;background:#101015;border:1px solid #34343f;border-radius:7px;padding:4px 8px;font:10px var(--mono);color:#d9e2f2;}
+.hostchip em{font:500 8.5px var(--sans);color:#8f8f9d;font-style:normal;}
+.chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.s-note{display:flex;gap:7px;align-items:flex-start;margin-top:9px;padding-top:8px;border-top:1px solid #26262f;font-size:9.5px;line-height:1.5;color:#8f8f9d;}
+.s-note .ic{width:11px;height:11px;margin-top:1px;color:#8f8f9d;}
+.s-note.big{background:#15151a;border:1px solid #2a2a34;border-radius:9px;padding:8px 10px;margin-top:10px;border-top:1px solid #2a2a34;}
+.s-note.big .ic{color:#a9c9ff;}
+.prompt-box{background:#101015;border:1px solid #34343f;border-radius:9px;padding:9px 10px;font:10px/1.6 var(--mono);color:#dce5f2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;}
+.prompt-box .ph{color:#8f8f9d;}
+
+/* ---------- surfaces (small window cards) ---------- */
+.surface{background:#17171c;border:1px solid #2c2c37;border-radius:12px;overflow:hidden;min-width:0;}
+.surface-bar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #26262f;background:#141419;font-size:9.5px;color:#8f8f9d;}
+.s-dots{display:inline-flex;gap:3px;flex:none;}
+.s-dots i{width:5px;height:5px;border-radius:50%;background:#3a3a46;}
+.s-name{font-weight:650;color:#c9c9d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.surface-bar .pin{margin-left:auto;box-shadow:none;}
+.surface-body{padding:11px 12px 12px;font-size:10.5px;}
+.s-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;}
+.s-head h4{margin:0;font-size:14px;letter-spacing:-.01em;color:#fff;}
+.m-badge{display:inline-flex;align-items:center;gap:4px;margin-left:auto;border:1px solid #2e2e38;border-radius:999px;padding:1px 7px;font-size:8.5px;color:#9a9aa8;white-space:nowrap;}
+.m-badge .ic{width:9px;height:9px;}
+.s-intro{margin:0 0 8px;font-size:10px;line-height:1.5;color:#a5a5b2;max-width:68ch;}
+.s-k{display:flex;align-items:center;gap:8px;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8f8f9d;margin:9px 0 5px;}
+.s-k .s-link,.s-k .s-links{margin-left:auto;display:inline-flex;gap:8px;align-items:center;font-size:9px;font-weight:600;letter-spacing:0;text-transform:none;color:#a9c9ff;white-space:nowrap;}
+.vrow{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #2c2c37;border-radius:9px;background:#131317;margin-bottom:5px;}
+.vm{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;}
+.vm b{font-size:10px;color:#fff;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.vm > span{font-size:9px;color:#8f8f9d;}
+.vrow .chev{width:10px;height:10px;color:#6c6c78;}
+.m-tag{display:inline-flex;align-items:center;font-size:8.5px;font-weight:650;padding:1px 5px;border-radius:5px;line-height:1.5;white-space:nowrap;}
+.m-tag.ok{background:#1c3a2b;color:#8fe6b1;}
+.m-tag.soft{background:#26262f;color:#b9b9c7;font-weight:600;}
+.m-tag.warn{background:#3a2f1d;color:#ffd479;}
+.m-tag.info{background:#1f3358;color:#b7d1ff;}
+.s-empty{font-size:10px;color:#8f8f9d;margin:0 0 6px;}
+.dlg-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;font-weight:650;color:#fff;margin-bottom:4px;}
+.dlg-lead{font-size:10px;line-height:1.5;color:#b6b6c4;margin:0 0 8px;}
+.env{display:flex;flex-direction:column;gap:4px;margin:0 0 8px;}
+.env-row{display:flex;gap:8px;align-items:baseline;font-size:9.5px;line-height:1.5;}
+.env-row code{font-size:9px;padding:0 4px;background:#101015;border-color:#2c2c36;color:#d9e2f2;flex:none;}
+.env-row span{color:#a5a5b2;}
+.warn{display:flex;gap:7px;align-items:flex-start;background:var(--amber-bg);border:1px solid #4a3d1e;border-radius:8px;padding:7px 9px;font-size:9.5px;line-height:1.5;color:#f0e4c8;margin:0 0 8px;}
+.warn .ic{width:11px;height:11px;color:var(--amber);margin-top:1px;flex:none;}
+.cmdrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:5px 0 6px;}
+.cmdrow code{font-size:9.5px;padding:4px 7px;background:#101015;border-color:#2c2c36;color:#dce5f2;}
+.fine{font-size:9px;line-height:1.5;color:#8f8f9d;margin:6px 0 0;}
+.dlg-actions.small{margin-top:9px;}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;}
+.duo .span2{grid-column:1 / -1;}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start;}
+.stage-foot{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;}
+
+/* ---------- chain / gone bars ---------- */
+.chain{border:1px solid var(--line);background:#16161b;border-radius:12px;padding:10px 11px;}
+.chain-label{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-bottom:7px;display:flex;align-items:center;gap:7px;}
+.chain-label .tag{letter-spacing:0;text-transform:none;}
+.csteps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
+.cstep{display:flex;gap:6px;align-items:flex-start;background:#121216;border:1px solid #2a2a34;border-radius:8px;padding:6px 7px;min-width:0;}
+.cstep .cn{width:16px;height:16px;border-radius:50%;background:#2a2a34;color:#c8c8d6;font:700 8.5px/1 var(--sans);display:inline-flex;align-items:center;justify-content:center;flex:none;margin-top:1px;}
+.cstep b{display:block;font-size:9.5px;color:#fff;line-height:1.25;}
+.cstep span{display:block;font-size:8.5px;line-height:1.35;color:#9a9aa8;margin-top:1px;}
+.chain .after{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:9.5px;color:#9a9aa8;}
+.gonebar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;border:1px dashed #4a3030;background:rgba(255,155,155,.04);border-radius:10px;padding:7px 10px;font-size:10px;color:#e6b9b9;}
+.gonebar b{color:#ffb3b3;font-size:9px;letter-spacing:.08em;text-transform:uppercase;flex:none;}
+.gonebar s{color:#c9a0a0;text-decoration-color:#a75b5b;}
+
+/* ---------- toggle seg ---------- */
+.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.seg{display:inline-flex;gap:3px;background:#17171c;border:1px solid var(--line);border-radius:10px;padding:3px;}
+.seg button{border:0;background:transparent;color:#a5a5b2;font:600 11px/1.2 var(--sans);padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;}
+.seg button:hover{color:#fff;}
+.seg button.on{background:#2a2d38;color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.04) inset;}
+.toolbar .thint{font-size:10.5px;color:#7f7f8d;}
+
+/* ---------- "where things live" ---------- */
+.homemap{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+.hpill{flex:1 1 200px;display:flex;align-items:center;gap:8px;background:#16161b;border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:11px;min-width:0;}
+.hpill .ha{color:#5c5c6a;}
+.hpill .hk{color:#9a9aa8;font-size:10px;}
+.hpill .hv{color:#fff;font-weight:650;font-size:11.5px;margin-left:auto;white-space:nowrap;}
+.hpill .hv small{font-weight:500;color:#9a9aa8;font-size:9.5px;}
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+.qcard{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.qcard-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.qcard-top .ic{width:14px;height:14px;color:#a9c9ff;}
+.qcard-top .qk{font-size:11px;color:#9a9aa8;font-weight:600;}
+.qcard-top .qtag{margin-left:auto;display:inline-flex;gap:4px;}
+.qwhere{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:#fff;letter-spacing:-.01em;flex-wrap:wrap;}
+.qwhere .path{font:500 10px var(--mono);color:#a9c9ff;background:rgba(125,176,255,.07);border:1px solid #2e4163;border-radius:6px;padding:1px 5px;}
+.qcard p{margin:0;font-size:11.5px;line-height:1.55;color:#b6b6c4;}
+.qcard p b{color:#e9e9f0;}
+.oldnew{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:10px;}
+.oldnew th{text-align:left;font-size:9px;letter-spacing:.09em;text-transform:uppercase;color:#8f8f9d;font-weight:700;padding:6px 9px;border-bottom:1px solid var(--line);}
+.oldnew td{padding:7px 9px;border-bottom:1px solid #23232c;vertical-align:top;color:#c4c4d1;line-height:1.5;}
+.oldnew td:first-child{color:#a5a5b2;width:34%;}
+.oldnew td:last-child{color:#e4e4ec;}
+.oldnew tr:last-child td{border-bottom:0;}
+.oldnew td s{color:#a78686;text-decoration-color:#8a5252;}
+.oldnew code{font-size:9px;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px;}
+.card h3{margin:0 0 7px;font-size:13px;letter-spacing:-.005em;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.card h3 .ic{width:13px;height:13px;color:#a9c9ff;}
+.card .sub{font-size:11px;color:#8f8f9d;margin:0 0 8px;line-height:1.5;}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin:0;padding:0;list-style:none;}
+.rules li{display:flex;gap:7px;align-items:flex-start;font-size:11.2px;line-height:1.5;color:#c4c4d1;}
+.rules li .ic{width:11px;height:11px;color:#7ee2a8;margin-top:3px;}
+.rules li b{color:#fff;}
+.mig{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.mig .mcard{background:#16161b;border:1px solid #2a2a34;border-radius:10px;padding:9px 10px;}
+.mig .mq{font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8f8f9d;margin-bottom:3px;}
+.mig p{margin:0;font-size:10.5px;line-height:1.5;color:#c2c2cf;}
+.where-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px;}
+.where-grid .span2{grid-column:1 / -1;}
+.sec-label{display:flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--soft);margin:22px 0 9px;}
+.sec-label::after{content:"";flex:1;height:1px;background:var(--line);}
+.sec-label .tag{letter-spacing:0;text-transform:none;}
+
+/* ---------- screenshots / figures ---------- */
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin-top:2px;}
+.shots figure{margin:0;background:#0e0e12;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+.shots img{display:block;width:100%;height:auto;aspect-ratio:1834/921;object-fit:cover;cursor:zoom-in;transition:opacity .15s;}
+.shots img:hover{opacity:.86;}
+.shots figcaption{font-size:9.5px;line-height:1.4;color:#8f8f9d;padding:5px 8px;}
+.shots figcaption b{color:#c9c9d6;font-weight:600;}
+.lightbox{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:26px;cursor:zoom-out;}
+.lightbox.open{display:flex;}
+.lightbox img{max-width:94vw;max-height:88vh;border-radius:10px;border:1px solid #353541;box-shadow:0 20px 80px #000;}
+.lightbox .lbc{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:11px;color:#b9b9c7;}
+
+/* ---------- flow ---------- */
+.flow{display:flex;flex-direction:column;align-items:stretch;}
+.ftop{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;}
+.fnode{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:11px 13px;min-width:0;position:relative;}
+.fnode.start{border-color:#33333f;background:#191920;}
+.fnode .fk{font-size:8.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8f8f9d;margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+.fnode h4{margin:0 0 4px;font-size:13px;letter-spacing:-.01em;color:#fff;line-height:1.25;}
+.fnode p{margin:0;font-size:11px;line-height:1.52;color:#b6b6c4;}
+.fnode p b{color:#e9e9f0;}
+.fnode .fmeta{margin-top:7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.fnode .fmeta .m-tag{font-size:8.5px;padding:2px 6px;}
+.for{display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7f7f8d;padding:0 2px;}
+.fdown{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:5px 0;color:#6f6f7d;font-size:14px;line-height:1;}
+.fdown span{font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:700;margin-top:3px;}
+.fhub{border-color:#2f4162;background:linear-gradient(180deg,rgba(125,176,255,.07),rgba(125,176,255,.02)),var(--panel);}
+.fhub .hub-tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;}
+.fhub .hub-tags span{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#c4c4d1;background:#131317;border:1px solid #2c2c37;border-radius:7px;padding:4px 8px;}
+.fhub .hub-tags b{color:#fff;}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;}
+.lane{border:1px solid var(--line);border-radius:14px;padding:10px 11px 12px;background:#15151a;display:flex;flex-direction:column;}
+.lane.builtin{border-top:2px solid #8bb8ff;}
+.lane.claude{border-top:2px solid #ff9bd0;}
+.lane-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;}
+.lane-head .lk{font-size:8.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;border-radius:5px;padding:2px 5px;}
+.lane.builtin .lk{background:#1f3358;color:#b7d1ff;}
+.lane.claude .lk{background:#3a2533;color:#ffc0e3;}
+.lane-head b{font-size:11px;color:#fff;font-weight:650;}
+.lane-head .tag{margin-left:auto;}
+.lane .fnode{padding:9px 11px;display:flex;gap:8px;align-items:flex-start;border-radius:10px;background:#1a1a20;}
+.lane .fnode .fstep{width:18px;height:18px;border-radius:50%;background:#262a34;color:#c8d4ea;font:700 8.5px/1 var(--sans);display:inline-flex;align-items:center;justify-content:center;flex:none;margin-top:1px;}
+.lane .fnode > div{min-width:0;}
+.lane .fnode b.ft{display:block;font-size:11px;color:#fff;margin-bottom:2px;line-height:1.35;}
+.lane .fnode p{font-size:10px;line-height:1.5;color:#b0b0be;}
+.lane .fnode.end{background:#16211b;border-color:#2b4737;}
+.lane.claude .fnode.end{background:#191c26;border-color:#2f3b57;}
+.fsplit{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;}
+.fsplit span{display:inline-flex;align-items:center;gap:4px;font-size:9px;line-height:1.4;padding:2px 6px;border-radius:6px;border:1px solid #2c2c37;background:#131317;color:#b6b6c4;}
+.fsplit .fy{color:#9de8bb;border-color:#2e5540;}
+.fsplit .fn{color:#ffd479;border-color:#4a3d1e;}
+.jump{margin-top:6px;display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;padding:0;color:#a9c9ff;font:600 9.5px var(--sans);cursor:pointer;}
+.jump:hover{text-decoration:underline;}
+.flow-legend{display:flex;align-items:center;gap:13px;flex-wrap:wrap;font-size:10.5px;color:#8f8f9d;margin-top:10px;}
+
+/* removed / under lists */
+.listcard{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 14px;min-width:0;}
+.listcard h3{margin:0 0 3px;font-size:12.5px;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.listcard h3 .ic{width:13px;height:13px;}
+.listcard .sub{font-size:10.5px;color:#8f8f9d;margin:0 0 8px;line-height:1.5;}
+.listcard ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;}
+.listcard li{display:flex;gap:7px;align-items:flex-start;font-size:11px;line-height:1.48;color:#c4c4d1;}
+.listcard li .ic{width:11px;height:11px;margin-top:3px;flex:none;}
+.listcard.removed{border-color:#3b2d31;}
+.listcard.removed li .ic{color:#e08a8a;}
+.listcard.removed s{color:#b9a0a0;text-decoration-color:#a75b5b;}
+.listcard.removed li em{font-style:normal;color:#8f8f9d;font-size:10px;}
+.listcard.under{border-color:#2c3b55;}
+.listcard.under li .ic{color:#7ee2a8;}
+.listcard.under li b{color:#fff;}
+.tworow{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;}
+
+/* decisions */
+.decisions{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-top:4px;}
+.dec-card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 14px;}
+.dec-card h3{margin:0 0 2px;font-size:12.5px;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.dec-card .sub{font-size:10px;color:#8f8f9d;margin:0 0 8px;}
+.dec-card ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;}
+.dec-card li{display:flex;gap:7px;font-size:11px;line-height:1.5;color:#c4c4d1;align-items:flex-start;}
+.dec-card li .dot{margin-top:5px;flex:none;}
+.dec-card li b{color:#fff;}
+.opencard{margin-top:12px;background:linear-gradient(180deg,rgba(255,212,121,.05),rgba(255,212,121,.015)),var(--panel);border:1px solid #4a3d1e;border-radius:13px;padding:12px 14px;}
+.opencard h3{margin:0 0 3px;font-size:12.5px;color:#ffe4a8;display:flex;align-items:center;gap:6px;}
+.opencard .sub{font-size:10.5px;color:#b8ad91;margin:0 0 8px;line-height:1.5;}
+.openlist{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin:0;padding:0;list-style:none;}
+.openlist li{display:flex;gap:7px;align-items:flex-start;font-size:11px;line-height:1.5;color:#e7dcc0;}
+.openlist .oid{flex:none;font:700 8.5px/1.5 var(--mono);background:#3a2f1d;border:1px solid #5a4a22;color:#ffd479;border-radius:5px;padding:1px 4px;margin-top:1px;letter-spacing:.02em;}
+.openlist b{color:#fff;}
+
+/* ---------- footer ---------- */
+.foot{border-top:1px solid var(--line);padding:22px 0 34px;margin-top:8px;font-size:11px;color:#8f8f9d;line-height:1.6;}
+.foot .wrap{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;}
+.foot .flinks{display:flex;gap:8px;flex-wrap:wrap;}
+.foot .flinks a{color:#b9c8e6;border:1px solid var(--line);background:#17171d;border-radius:8px;padding:4px 9px;font-size:10.5px;}
+.foot .flinks a:hover{border-color:#4a4a5e;text-decoration:none;}
+
+/* ---------- states / edge ---------- */
+.edgegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start;}
+.edge{background:#17171c;border:1px solid #2c2c37;border-radius:12px;padding:10px 11px;min-width:0;}
+.edge .ek{font-size:8.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#8f8f9d;margin-bottom:5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.edge .ek .m-tag{margin-left:auto;}
+.edge h4{margin:0 0 4px;font-size:11.5px;color:#fff;line-height:1.35;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.edge p{margin:0 0 8px;font-size:10.5px;line-height:1.5;color:#b6b6c4;}
+.edge p b{color:#e9e9f0;}
+.edge .edge-actions{display:flex;gap:5px;flex-wrap:wrap;}
+.edge.err{border-color:#3b2d31;background:linear-gradient(180deg,rgba(255,155,155,.035),transparent 70%),#17171c;}
+.edge .eno{width:18px;height:18px;border-radius:50%;background:#3a2f1d;color:#ffd479;display:inline-flex;align-items:center;justify-content:center;font:700 8.5px/1 var(--sans);flex:none;}
+.edge.mini .eh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;font-size:11px;color:#fff;font-weight:650;}
+.edge.mini .eh .m-ico{width:20px;height:20px;border-radius:6px;background:#233c39;color:#9fe3d8;display:inline-flex;align-items:center;justify-content:center;}
+.edge.mini .eh .m-ico .ic{width:11px;height:11px;}
+.underhood{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.uh{background:#16161b;border:1px solid #2a2a34;border-radius:10px;padding:8px 9px;}
+.uh .uk{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8f8f9d;margin-bottom:3px;}
+.uh .uk .ic{width:10px;height:10px;color:#a9c9ff;}
+.uh p{margin:0;font-size:9.5px;line-height:1.48;color:#b6b6c4;}
+.uh p b{color:#e4e4ec;}
+.stage-sub{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin:4px 0 -2px;display:flex;align-items:center;gap:7px;}
+.stage-sub::after{content:"";flex:1;height:1px;background:var(--line);}
+.demo-note{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:10.5px;color:#8f8f9d;}
+.statebar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.progress{height:4px;border-radius:99px;background:#24242d;overflow:hidden;margin:7px 0 5px;max-width:280px;}
+.progress i{display:block;height:100%;width:58%;border-radius:99px;background:linear-gradient(90deg,#5b9bf8,#7ee2a8);animation:slide 1.6s ease-in-out infinite alternate;}
+@keyframes slide{from{width:24%;}to{width:82%;}}
+@media (prefers-reduced-motion:reduce){.progress i{animation:none;width:60%;}}
+.spinner{width:12px;height:12px;border-radius:50%;border:2px solid #33476b;border-top-color:#8bb8ff;display:inline-block;animation:spin .8s linear infinite;flex:none;}
+@keyframes spin{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none;}}
+
+/* start demo state switching */
+#startDemo [data-for]:not(.sf-on){display:none !important;}
+
+/* ---------- supplementary mock pieces ---------- */
+.pcard{background:#131317;border:1px solid #2c2c37;border-radius:10px;padding:8px 10px;margin-bottom:7px;}
+.pcard.dimmer{opacity:.82;}
+.pcard-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;margin-bottom:4px;}
+.pcard-top b{font-size:10px;color:#fff;}
+.pcard-top .pin{margin-left:0;}
+.prow{display:flex;gap:8px;align-items:flex-start;padding:2px 0;font-size:9.5px;line-height:1.45;}
+.pk2{flex:none;width:92px;color:#8f8f9d;font-weight:600;}
+.pv2{flex:1;min-width:0;color:#d2d2dd;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.pv2 code{font-size:8px;padding:0 3px;background:#191920;border-color:#2c2c36;}
+.pv2 .hostchip{font-size:8.5px;padding:2px 5px;}
+.agentchip{display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:600;color:#e9e9f0;background:#1f1f27;border:1px solid #34343f;border-radius:999px;padding:2px 7px;white-space:nowrap;}
+.agentchip .ic{width:9px;height:9px;}
+.mcard{background:#131317;border:1px solid #2c2c37;border-radius:10px;padding:8px 10px;margin-bottom:6px;}
+.mcard-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;color:#fff;margin-bottom:3px;}
+.mcard-top b{font-size:10px;}
+.mcard-name{font-size:12px;font-weight:650;color:#fff;letter-spacing:-.005em;}
+.mcard-sub{font-size:9.5px;color:#9a9aa8;margin-top:2px;}
+.mcard-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:9px;font-weight:600;color:#a9c9ff;}
+.mcard-links span{cursor:pointer;}
+.formrow{margin-bottom:7px;}
+.flabel{display:block;font-size:9px;font-weight:650;color:#c9c9d6;margin-bottom:3px;}
+.fake-field{background:#101015;border:1px solid #34343f;border-radius:8px;padding:6px 9px;font-size:10.5px;color:#e9e9f0;min-height:29px;}
+.fake-field.tall{min-height:44px;line-height:1.45;color:#d2d2dd;}
+.fake-select{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#101015;border:1px solid #34343f;border-radius:8px;padding:6px 9px;font-size:10.5px;color:#e9e9f0;}
+.fake-select .ic{width:10px;height:10px;color:#8f8f9d;transform:rotate(90deg);}
+.withopts{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;}
+.withopts span{font-size:8.5px;color:#9a9aa8;border:1px solid #2c2c37;background:#121216;border-radius:6px;padding:2px 5px;white-space:nowrap;}
+.withopts span.on{color:#fff;border-color:#33476b;background:rgba(125,176,255,.08);}
+.withopts .tag{font-size:7.5px;padding:0 3px;margin-left:2px;}
+.preset{font-size:9px;color:#d2d2dd;border:1px solid #34343f;background:#131317;border-radius:999px;padding:2px 8px;white-space:nowrap;}
+.formactions{display:flex;justify-content:flex-end;gap:6px;margin-top:9px;}
+.openbox{background:var(--amber-bg);border:1px dashed var(--amber-line);border-radius:12px;padding:9px 11px;font-size:11.6px;line-height:1.55;color:#f0e4c8;}
+.openbox b{color:var(--amber);}
+.openbox ul{margin:4px 0 0;padding-left:16px;}
+.openbox li{margin:2px 0;}
+.rules.one{grid-template-columns:1fr;gap:5px;}
+.keyfield .kplaceholder{color:#7f7f8d;}
+.noticestrip{display:flex;flex-direction:column;gap:4px;background:#111116;border:1px solid #2c2c37;border-radius:9px;padding:7px 9px;margin:0 0 9px;}
+.noticestrip span{display:flex;align-items:flex-start;gap:6px;font-size:9.5px;line-height:1.45;color:#c2c2cf;}
+.noticestrip .ic{width:11px;height:11px;margin-top:1px;color:#a9c9ff;flex:none;}
+.taskstrip{display:flex;gap:7px;align-items:flex-start;background:#17211b;border:1px solid #2b4737;border-radius:9px;padding:7px 9px;margin:8px 0 0;font-size:9.5px;line-height:1.5;color:#cfe8da;}
+.taskstrip .ic{width:11px;height:11px;margin-top:1px;color:#7ee2a8;flex:none;}
+.taskstrip b{color:#fff;}
+.facts{display:flex;flex-direction:column;gap:0;border:1px solid #2a2a34;border-radius:10px;background:#16161b;padding:2px 10px;margin-bottom:2px;}
+.fact{display:flex;gap:10px;padding:5px 0;border-top:1px solid #24242d;font-size:10px;line-height:1.5;color:#c9c9d6;align-items:baseline;}
+.fact:first-child{border-top:0;}
+.fk2{flex:none;width:70px;font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#8f8f9d;}
+.pbox{background:#16161b;border:1px solid #2a2a34;border-radius:10px;padding:10px 11px;margin:2px 0 8px;}
+.pbox-head{display:flex;align-items:center;gap:7px;font-size:11.5px;color:#fff;margin-bottom:3px;}
+.pbox-head .pin{margin-left:2px;}
+.pbox-sub{font-size:9.5px;line-height:1.5;color:#9a9aa8;}
+.m-tag.state{background:#3a2f1d;color:#ffd479;}
+
+/* ---------- responsive ---------- */
+@media (max-width:1000px){
+  .work{grid-template-columns:1fr;}
+  .notes{display:grid;grid-template-columns:1fr 1fr;align-items:start;}
+  .notes .notes-title{grid-column:1 / -1;}
+  .notes .openbox{grid-column:1 / -1;}
+}
+@media (max-width:860px){
+  .duo,.stage-foot,.tworow,.where-grid,.decisions{grid-template-columns:1fr;}
+  .trio,.edgegrid{grid-template-columns:1fr;}
+  .underhood{grid-template-columns:1fr 1fr;}
+  .lanes{grid-template-columns:1fr;}
+  .ftop{grid-template-columns:1fr;}
+  .for{padding:2px 0;}
+  .csteps{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .rules{grid-template-columns:1fr;}
+  .openlist{grid-template-columns:1fr;}
+  .qgrid{grid-template-columns:1fr;}
+  .mig{grid-template-columns:1fr;}
+  .lg.note-lg{margin-left:0;}
+}
+@media (max-width:680px){
+  .wrap{padding:0 14px;}
+  .notes{grid-template-columns:1fr;}
+  .app-body{grid-template-columns:1fr;}
+  .app-side{display:none;}
+  .modal.settings{grid-template-columns:1fr;}
+  .m-nav{display:none;}
+  .hb-grid{grid-template-columns:1fr;}
+  .mrow{grid-template-columns:1fr;gap:4px;}
+  .csteps{grid-template-columns:1fr 1fr;}
+  .underhood{grid-template-columns:1fr;}
+  .ftop{grid-template-columns:1fr;}
+  .props{gap:3px 12px;}
+}
+</style>
+</head>
+
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/></symbol>
+  <symbol id="i-day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="8" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="m7.8 7.2 8.4.7M7.2 7.9l3.8 8.2M16.7 9.8l-3.5 6.4"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5c3-1 5.5-1 8 0 2.5-1 5-1 8 0v14c-3-1-5.5-1-8 0-2.5-1-5-1-8 0z"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5M18 15c2 .5 3 2 3 5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8 2 2-2 2 2 2-3 3-2-2-3 3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 5 3 7.5 7 9 4-1.5 7-4 7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 9v5M12 17v.2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></symbol>
+</svg>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <div class="brandline"><span class="brandmark">F</span><span class="kicker">Factkeep 0.5 · onboarding fix · mockup 03</span></div>
+      <div class="chips">
+        <span class="chip chip-c5">C5 · Access</span>
+        <span class="chip chip-c6">C6 · One-click setup</span>
+        <span class="chip">Planning round · no app code</span>
+      </div>
+    </div>
+    <h1>Access without profiles.<br><span class="grad">One click for every agent.</span></h1>
+    <p class="lead">A planning mockup for the owner’s comments <b>C5</b> and <b>C6</b>, read with <b>C4</b>. The profile layer is gone: what an agent may use lives on the agent. Setting up any agent is one click, with a DeepSeek key asked only if none is saved. Everything here is a proposal to settle, not a build.</p>
+    <div class="legend-row">
+      <span class="lg"><i class="dot prop"></i> Proposed in this mockup</span>
+      <span class="lg"><i class="dot open"></i> Open for the owner</span>
+      <span class="lg"><i class="dot old"></i> Current 0.5 (before only)</span>
+      <span class="lg"><i class="dot drop"></i> Removed</span>
+      <span class="lg note-lg">Clicks wired where useful: tabs · Start · Save and start · Open Claude Code · Copy.</span>
+    </div>
+  </div>
+</header>
+
+<div class="tabbar">
+  <div class="wrap tabs-wrap" role="tablist" aria-label="Mockup screens">
+    <button class="tab" role="tab" id="tab-access-before" aria-controls="access-before" aria-selected="true" tabindex="0" data-screen="access-before">Access before</button>
+    <button class="tab" role="tab" id="tab-access-after" aria-controls="access-after" aria-selected="false" tabindex="-1" data-screen="access-after">Access after</button>
+    <button class="tab" role="tab" id="tab-where" aria-controls="where" aria-selected="false" tabindex="-1" data-screen="where">Where things live</button>
+    <span class="tabsep" aria-hidden="true"></span>
+    <button class="tab" role="tab" id="tab-agent-page" aria-controls="agent-page" aria-selected="false" tabindex="-1" data-screen="agent-page">Agent page · one click</button>
+    <button class="tab" role="tab" id="tab-key-dialog" aria-controls="key-dialog" aria-selected="false" tabindex="-1" data-screen="key-dialog">Key dialog</button>
+    <button class="tab" role="tab" id="tab-starting" aria-controls="starting" aria-selected="false" tabindex="-1" data-screen="starting">Starting</button>
+    <button class="tab" role="tab" id="tab-claude" aria-controls="claude" aria-selected="false" tabindex="-1" data-screen="claude">Claude prompt</button>
+    <button class="tab" role="tab" id="tab-flow" aria-controls="flow" aria-selected="false" tabindex="-1" data-screen="flow">Flow diagram</button>
+  </div>
+</div>
+
+<main class="wrap screens">
+
+<!-- ============================== 01 · ACCESS BEFORE ============================== -->
+<section class="screen" id="access-before" role="tabpanel" aria-labelledby="tab-access-before" data-screen="access-before">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">01</span><span>Access · before</span><span class="etags"><span class="tag old">Current 0.5</span><span class="tag c5">C5</span></span></div>
+    <h2>A key, a route, a profile, an assignment, a dialog</h2>
+    <p class="lead">In 0.5, giving one agent a key and a model takes <b>five places</b>. A profile is a named layer between a route and an agent — to create, describe, grant, assign and remember. The walk went through all five: <b>Vault → Models → Profiles → Assign → Open Claude Code with Researcher</b>.</p>
+    <blockquote class="quote"><p>“Access: Vault, Models, Profiles, an agent’s profile and ‘In a window’ are designed too complicated. Maybe the profile concept isn’t needed any more.”</p><cite>Owner, 2 January 2027, 01:13 — comment C5</cite></blockquote>
+  </div>
+
+  <div class="work">
+    <div class="stage">
+      <div class="chain">
+        <div class="chain-label">Five places for one agent <span class="tag old">the walk on 2 January</span></div>
+        <div class="csteps">
+          <div class="cstep"><span class="cn">1</span><div><b>Vault</b><span>DeepSeek key saved</span></div></div>
+          <div class="cstep"><span class="cn">2</span><div><b>Models</b><span>New route “Smart” · deepseek-flash</span></div></div>
+          <div class="cstep"><span class="cn">3</span><div><b>Profiles</b><span>New profile “Researcher” · route Smart</span></div></div>
+          <div class="cstep"><span class="cn">4</span><div><b>Assign</b><span>researcher uses Researcher</span></div></div>
+          <div class="cstep"><span class="cn">5</span><div><b>Open Claude Code</b><span>…with Researcher</span></div></div>
+        </div>
+      </div>
+
+      <div class="app mid" aria-label="Mockup: the 0.5 Settings, Access, Profiles page">
+        <div class="app-top">
+          <div class="crumb"><span class="sp-mark">J</span> <b>Juniper Studio</b> <i>/</i> Members <i>/</i> researcher</div>
+          <div class="app-top-r"><span class="saved">Saved</span><span>···</span></div>
+        </div>
+        <div class="app-body">
+          <aside class="app-side" aria-hidden="true">
+            <div class="side-space"><span class="side-logo">J</span> Juniper Studio</div>
+            <div class="snav"><svg class="ic"><use href="#i-search"/></svg> Search <span class="skbd">⌘K</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-plus"/></svg> New page</div>
+            <div class="snav"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+            <div class="snav"><svg class="ic"><use href="#i-day"/></svg> Today <span class="scount">1</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-graph"/></svg> Graph</div>
+            <div class="slabel">Company</div>
+            <div class="snav"><svg class="ic"><use href="#i-book"/></svg> Handbook</div>
+            <div class="slabel">Team</div>
+            <div class="snav"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+            <div class="snav"><svg class="ic"><use href="#i-spark"/></svg> admin</div>
+            <div class="snav on"><svg class="ic"><use href="#i-spark"/></svg> researcher</div>
+            <div class="snav"><svg class="ic"><use href="#i-clock"/></svg> Tasks</div>
+            <div class="side-user"><span class="avatar">M</span> Mai Tran</div>
+          </aside>
+          <div class="app-main">
+            <div class="dim-page" aria-hidden="true">
+              <div class="dim-ico"><svg class="ic"><use href="#i-spark"/></svg></div>
+              <div class="dim-title">researcher</div>
+              <div class="dim-line"></div>
+              <div class="dim-line" style="width:38%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="overlay">
+          <div class="modal settings" role="group" aria-label="Settings, Profiles page (0.5)">
+            <div class="modal-x"><svg class="ic"><use href="#i-x"/></svg></div>
+            <nav class="m-nav" aria-hidden="true">
+              <div class="m-nav-k">You</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-day"/></svg> Look</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-user"/></svg> Your account</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-window"/></svg> Your computers</div>
+              <div class="m-nav-k">Juniper Studio</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-home"/></svg> Space</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-spark"/></svg> Agents</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-bolt"/></svg> Plugins</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-shield"/></svg> Safety</div>
+              <div class="m-nav-k">Access</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-key"/></svg> Vault</div>
+              <div class="m-nav-i"><svg class="ic"><use href="#i-bolt"/></svg> Models</div>
+              <div class="m-nav-i on"><svg class="ic"><use href="#i-shield"/></svg> Profiles <span class="pin bad">1</span></div>
+            </nav>
+            <div class="m-content">
+              <div class="s-head"><h4>Profiles</h4><span class="m-badge"><svg class="ic"><use href="#i-shield"/></svg> What an agent gets</span></div>
+              <p class="s-intro">A profile is one model route, the services it may use, and the hosts it may reach. Give one to each agent once.</p>
+              <div class="s-k">2 profiles <span class="s-link">+ New profile</span></div>
+              <div class="pcard">
+                <div class="pcard-top"><b>Researcher</b><span class="m-tag info">used by 1 agent</span><span class="pin bad">3</span></div>
+                <div class="prow"><span class="pk2">Model</span><span class="pv2"><b>Smart</b> · DeepSeek · deepseek-flash</span></div>
+                <div class="prow"><span class="pk2">Services &amp; secrets</span><span class="pv2"><span class="glyph g-grey">G</span> GitHub <code>GITHUB_TOKEN</code> <span class="m-tag soft">Environment</span></span></div>
+                <div class="prow"><span class="pk2">Hosts</span><span class="pv2"><span class="hostchip">api.github.com <em>from GitHub</em></span></span></div>
+                <div class="prow"><span class="pk2">Agents using it</span><span class="pv2"><span class="agentchip"><svg class="ic"><use href="#i-spark"/></svg> researcher</span> <button class="btn small">Assign an agent <span class="pin bad">4</span></button></span></div>
+              </div>
+              <div class="pcard dimmer">
+                <div class="pcard-top"><b>Default</b><span class="m-tag soft">used by 1 agent · admin</span><span class="pin bad">2</span></div>
+                <div class="prow"><span class="pk2">Model</span><span class="pv2">None</span></div>
+                <div class="prow"><span class="pk2">Services</span><span class="pv2">None</span></div>
+                <div class="prow"><span class="pk2">For</span><span class="pv2">every agent without its own profile</span></div>
+              </div>
+              <div class="s-note"><svg class="ic"><use href="#i-shield"/></svg><span>Agents get only their profile’s route and grants. No key is ever shown to an agent. Changing a profile changes every agent that uses it.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="surface">
+        <div class="surface-bar"><span class="s-dots"><i></i><i></i><i></i></span><span class="s-name">researcher → In a window → Open Claude Code</span><span class="pin bad">5</span></div>
+        <div class="surface-body">
+          <div class="dlg-title">Open Claude Code with Researcher <span class="tag old">Current 0.5</span></div>
+          <p class="dlg-lead">A new terminal window starts with these settings. Nothing is typed, and no provider key is shown.</p>
+          <div class="env">
+            <div class="env-row"><code>ANTHROPIC_BASE_URL</code><span>The Factkeep router for this profile</span></div>
+            <div class="env-row"><code>ANTHROPIC_AUTH_TOKEN</code><span>A profile key for this profile, not a provider key</span></div>
+            <div class="env-row"><code>GITHUB_TOKEN</code><span>A token for the repositories this profile may use</span></div>
+          </div>
+          <div class="warn"><svg class="ic"><use href="#i-warn"/></svg><span>Claude Code runs outside Factkeep’s wall, so it can read these environment values and reach the network. The provider keys stay in Factkeep: the router adds them to its model calls.</span></div>
+          <p class="fine" style="margin-bottom:4px">The command carries no secret:</p>
+          <div class="cmdrow"><code id="cmdBefore">factkeep launch researcher -- claude</code><button class="btn small js-copy" data-copy="#cmdBefore"><svg class="ic"><use href="#i-copy"/></svg> Copy command</button><button class="btn small ghost">Cancel</button></div>
+          <p class="fine">The command is to be run on this Mac: factkeep launch opens the program there. A window agent runs outside Factkeep’s wall and can read everything in its environment. Provider keys stay in Factkeep; only this profile’s grants and a profile key go to the program.</p>
+        </div>
+      </div>
+
+      <div class="shots">
+        <figure><img class="shot" src="../../onboarding-ux/42-profiles-empty.webp" alt="0.5 walk: the Profiles page with the Default profile" loading="lazy"><figcaption><b>0.5 walk · Profiles</b> — Default and “New profile”</figcaption></figure>
+        <figure><img class="shot" src="../../onboarding-ux/80-open-claude-researcher.webp" alt="0.5 walk: the dialog Open Claude Code with Researcher" loading="lazy"><figcaption><b>0.5 walk · the dialog</b> — “Open Claude Code with Researcher”</figcaption></figure>
+      </div>
+    </div>
+
+    <aside class="notes">
+      <div class="notes-title">Annotations · pinned to the mock</div>
+      <div class="note bad-note"><span class="nbadge">1</span><div><div class="nt">Three pages under Access <span class="tags"><span class="tag c5">C5</span></span></div><p>Vault, Models, <b>Profiles</b>. A newcomer has to learn what a route, a profile, <b>Default</b> and an assignment are before an agent can answer.</p></div></div>
+      <div class="note bad-note"><span class="nbadge">2</span><div><div class="nt">Default is a profile too <span class="tags"><span class="tag c5">C5</span></span></div><p>Every agent starts on <b>Default</b> unless someone names another. The word sounds like a setting but behaves like a shareable thing.</p></div></div>
+      <div class="note bad-note"><span class="nbadge">3</span><div><div class="nt">A named bundle to maintain <span class="tags"><span class="tag c5">C5</span></span></div><p><b>Researcher</b> repeats the route and the GitHub grant that belong to one agent. Editing the profile changes every agent that uses it.</p></div></div>
+      <div class="note bad-note"><span class="nbadge">4</span><div><div class="nt">Assign, then launch <span class="tags"><span class="tag c5">C5</span></span></div><p>An extra step: <b>Assign an agent</b> → “researcher uses Researcher now”. Then the launch is “Open Claude Code <b>with Researcher</b>”.</p></div></div>
+      <div class="note bad-note"><span class="nbadge">5</span><div><div class="nt">The profile name travels into the dialog <span class="tags"><span class="tag c5">C5</span></span></div><p>Title “with Researcher”; the env says “for this profile”; the command is <code>factkeep launch researcher -- claude</code> — where <b>researcher</b> is the profile, not the agent. Same command, two meanings.</p></div></div>
+      <div class="note"><span class="nbadge">6</span><div><div class="nt">The key has two homes <span class="tags"><span class="tag old">N19</span></span></div><p>The provider key can be in Vault or typed on the Mac, and no line joins them. The fix: Vault is the one home; the key dialog writes there.</p></div></div>
+      <div class="openbox"><b>Open in this area (D8).</b> Keep a lighter profile? Drop Models too? One model for all? The next screens propose the owner’s direction: profiles gone, Access = Vault + Models, what an agent may use on its own Settings.</div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================== 02 · ACCESS AFTER ============================== -->
+<section class="screen" id="access-after" role="tabpanel" aria-labelledby="tab-access-after" data-screen="access-after">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">02</span><span>Access · after</span><span class="etags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div>
+    <h2>Two pages in Access, and the rest on the agent</h2>
+    <p class="lead">Drop the profile layer. <b>Vault</b> keeps keys and values. <b>Models</b> keeps a light default model. The agent’s own <b>Settings → Model &amp; access</b> says which model it uses, which services and secrets it may use, and which hosts it may reach. Opening a window is a button on the agent, not a dialog about a profile.</p>
+    <blockquote class="quote"><p>“Maybe the profile concept isn’t needed any more.”</p><cite>Owner, 2 January 2027, 01:13 — comment C5; proposal follows the plan’s D8</cite></blockquote>
+  </div>
+
+  <div class="work">
+    <div class="stage">
+      <div class="gonebar"><b>Gone</b> <s>Profiles</s> <s>Profile Researcher</s> <s>Assign an agent</s> <s>Default profile</s> <s>“Open Claude Code with Researcher”</s></div>
+
+      <div class="app mid" aria-label="Mockup: researcher → Settings → Model and access">
+        <div class="app-top">
+          <div class="crumb"><span class="sp-mark">J</span> <b>Juniper Studio</b> <i>/</i> Members <i>/</i> researcher</div>
+          <div class="app-top-r"><span class="saved">Saved</span><span>···</span></div>
+        </div>
+        <div class="app-body">
+          <aside class="app-side" aria-hidden="true">
+            <div class="side-space"><span class="side-logo">J</span> Juniper Studio</div>
+            <div class="snav"><svg class="ic"><use href="#i-search"/></svg> Search <span class="skbd">⌘K</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-plus"/></svg> New page</div>
+            <div class="snav"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+            <div class="snav"><svg class="ic"><use href="#i-day"/></svg> Today <span class="scount">1</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-graph"/></svg> Graph</div>
+            <div class="slabel">Company</div>
+            <div class="snav"><svg class="ic"><use href="#i-book"/></svg> Handbook</div>
+            <div class="slabel">Team</div>
+            <div class="snav"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+            <div class="snav"><svg class="ic"><use href="#i-spark"/></svg> admin</div>
+            <div class="snav on"><svg class="ic"><use href="#i-spark"/></svg> researcher</div>
+            <div class="snav"><svg class="ic"><use href="#i-clock"/></svg> Tasks</div>
+            <div class="side-user"><span class="avatar">M</span> Mai Tran</div>
+          </aside>
+          <div class="app-main">
+            <div class="pg-head">
+              <div class="pg-ico teal"><svg class="ic"><use href="#i-spark"/></svg></div>
+              <div class="pg-titlerow">
+                <div>
+                  <div class="pg-name">researcher</div>
+                  <div class="pg-tags"><span class="m-tag ok">Works by itself</span></div>
+                </div>
+                <button class="btn primary">Write to researcher</button>
+              </div>
+              <div class="props">
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-gear"/></svg> With</span><span class="pv"><b>Built in</b> · works by itself</span></div>
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-bolt"/></svg> Model</span><span class="pv"><b>DeepSeek · deepseek-flash</b> <span class="muted">Default model</span></span></div>
+              </div>
+            </div>
+            <div class="tabs-row" aria-hidden="true"><span>Overview</span><span>Inbox</span><span>Outbox</span><span>Tasks</span><span>Journal</span><span class="on">Settings</span></div>
+            <div class="ov-body">
+              <div class="set-title">Model &amp; access <span class="pin">1</span></div>
+              <p class="set-intro">What researcher may use. It never sees a provider key — Factkeep adds it on the way out. Changes apply the next time researcher starts.</p>
+              <div class="mrow">
+                <div class="mk"><svg class="ic"><use href="#i-bolt"/></svg> Model</div>
+                <div class="mv">
+                  <div class="select"><span>Default model — DeepSeek · deepseek-flash</span><svg class="ic"><use href="#i-chev"/></svg></div>
+                  <div class="mh">Every agent uses the default model unless it picks another. <span class="lnk">Change the default in Models</span></div>
+                </div>
+              </div>
+              <div class="mrow">
+                <div class="mk"><svg class="ic"><use href="#i-key"/></svg> Services &amp; secrets <span class="pin">2</span></div>
+                <div class="mv">
+                  <div class="grant"><span class="glyph g-grey">G</span><div class="grant-main"><b>GitHub</b><code>GITHUB_TOKEN</code></div><span class="segpills"><span class="on">Environment</span><span>Tools only</span></span><span class="rm">×</span></div>
+                  <div class="mh">Environment: the agent can read it. Tools only: the agent never sees it. <span class="lnk">+ Add a service or secret</span></div>
+                </div>
+              </div>
+              <div class="mrow">
+                <div class="mk"><svg class="ic"><use href="#i-shield"/></svg> Hosts <span class="pin">3</span></div>
+                <div class="mv">
+                  <div class="chips"><span class="hostchip">api.github.com <em>from GitHub</em></span><span class="lnk">+ Add a host</span></div>
+                  <div class="mh">A host of a model provider can’t be added here.</div>
+                </div>
+              </div>
+              <div class="s-note big"><svg class="ic"><use href="#i-lock"/></svg><span><b>The provider key stays in the Vault; the router adds it to model calls.</b> A Tools only secret never reaches researcher. Changing access applies at researcher’s next start. <span class="pin">4</span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="duo">
+        <div class="surface">
+          <div class="surface-bar"><span class="s-dots"><i></i><i></i><i></i></span><span class="s-name">Settings → Access → Vault</span><span class="pin">5</span></div>
+          <div class="surface-body">
+            <div class="s-head"><h4>Vault</h4><span class="m-badge"><svg class="ic"><use href="#i-lock"/></svg> On this server</span></div>
+            <p class="s-intro">The keys and values your agents may use. Kept sealed on this server; never shown in pages, logs, or again after you save them.</p>
+            <div class="s-k">Services <span class="s-link">+ Add a service</span></div>
+            <div class="vrow"><span class="glyph g-blue">D</span><div class="vm"><b>DeepSeek <span class="m-tag ok">Key saved</span></b><span>Model provider</span></div><svg class="ic chev"><use href="#i-chev"/></svg></div>
+            <div class="vrow"><span class="glyph g-grey">G</span><div class="vm"><b>GitHub <span class="m-tag ok">Saved</span></b><span>Service · GITHUB_TOKEN · api.github.com</span></div><svg class="ic chev"><use href="#i-chev"/></svg></div>
+            <p class="s-empty">Also available: Anthropic, OpenAI, OpenRouter, another provider; Stripe, Slack, Notion, Postgres, another service.</p>
+            <div class="s-k">Other secrets &amp; values <span class="s-links"><span>+ Add a secret</span><span>+ Add a value</span></span></div>
+            <p class="s-empty">No secret or value is saved yet.</p>
+            <div class="s-note"><svg class="ic"><use href="#i-lock"/></svg><span>Only managers can change the vault. Replacing a key takes effect at each agent’s next start. The Vault is never readable by an agent.</span></div>
+          </div>
+        </div>
+
+        <div class="surface">
+          <div class="surface-bar"><span class="s-dots"><i></i><i></i><i></i></span><span class="s-name">Settings → Access → Models</span><span class="pin">6</span></div>
+          <div class="surface-body">
+            <div class="s-head"><h4>Models</h4><span class="m-badge"><svg class="ic"><use href="#i-bolt"/></svg> Router on this Mac</span></div>
+            <p class="s-intro">One door to the models your agents use. Factkeep adds the provider key; an agent only knows the model it was given.</p>
+            <div class="s-k">Model <span class="s-link">+ Another model <span class="tag open">Open</span></span></div>
+            <div class="mcard">
+              <div class="mcard-top"><b>Default model</b><span class="m-tag soft">every agent uses this</span></div>
+              <div class="mcard-name">DeepSeek · deepseek-flash</div>
+              <div class="mcard-sub">Words may go to DeepSeek.</div>
+              <div class="mcard-links"><span>Change</span><span>+ Add a fallback (optional)</span></div>
+            </div>
+            <div class="s-k">Providers</div>
+            <div class="vrow"><span class="glyph g-blue">D</span><div class="vm"><b>DeepSeek <span class="m-tag ok">Key saved</span></b><span>2 models · deepseek-flash, deepseek-v4-pro</span></div><svg class="ic chev"><use href="#i-chev"/></svg></div>
+            <div class="s-note"><svg class="ic"><use href="#i-shield"/></svg><span>Provider keys never reach an agent. A route falls back when a model fails or runs out. Limits stay with the computer or account.</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="surface">
+        <div class="surface-bar"><span class="s-dots"><i></i><i></i><i></i></span><span class="s-name">researcher → Open Claude Code (the window launch)</span><span class="pin">7</span></div>
+        <div class="surface-body">
+          <div class="dlg-title">Open Claude Code <span class="tag prop">Proposed</span> <span class="tag old">was “with Researcher”</span></div>
+          <p class="dlg-lead">A new terminal window starts with these settings. Nothing is typed, and no provider key is shown.</p>
+          <div class="env">
+            <div class="env-row"><code>ANTHROPIC_BASE_URL</code><span>The Factkeep router for researcher</span></div>
+            <div class="env-row"><code>ANTHROPIC_AUTH_TOKEN</code><span>A key for researcher, not a provider key</span></div>
+            <div class="env-row"><code>GITHUB_TOKEN</code><span>A token for the repositories researcher may use</span></div>
+          </div>
+          <div class="warn"><svg class="ic"><use href="#i-warn"/></svg><span>Claude Code runs outside Factkeep’s wall, so it can read these environment values and reach the network. The provider keys stay in Factkeep: the router adds them to its model calls.</span></div>
+          <div class="cmdrow"><code id="cmdAfter">factkeep launch researcher -- claude</code><button class="btn small js-copy" data-copy="#cmdAfter"><svg class="ic"><use href="#i-copy"/></svg> Copy command</button><button class="btn small ghost">Cancel</button></div>
+          <p class="fine">No profile name anywhere: the dialog speaks about <b>researcher</b>, the command names <b>researcher</b> the agent, and the token is a key for researcher, not a provider key. A window agent runs outside Factkeep’s wall and can read everything in its environment; only researcher’s grants and a key for researcher go to the program.</p>
+        </div>
+      </div>
+    </div>
+
+    <aside class="notes">
+      <div class="notes-title">Annotations · pinned to the mock</div>
+      <div class="note prop-note"><span class="nbadge">1–4</span><div><div class="nt">What a profile held is on the agent <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div><p><b>researcher → Settings → Model &amp; access</b> replaces Profile Researcher: Model (default model or another), Services &amp; secrets (Environment or Tools only), Hosts. One page per agent, the same for admin and every agent (C4). No named bundle to create and assign.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">5</span><div><div class="nt">Vault stays — the one home for a key <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div><p>Same page and same job as today. The C6 key dialog writes here, so the two homes of N19 become one: Vault. Vault is never readable by an agent.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">6</span><div><div class="nt">Models stays light <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div><p>One <b>Default model</b> — DeepSeek · deepseek-flash — with an optional fallback or <b>Another model</b>. No profile counts. The word “route” and the multiple-route page stay behind “Another model”.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">7</span><div><div class="nt">Open Claude Code — no “with Researcher” <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div><p>The dialog says “for researcher”, the token is “a key for researcher”, and the command names the agent. The env list and the outside-the-wall warning are unchanged. On a built-in agent, Start stays the primary; this window launch is its quiet alternative. On a Claude agent, Open Claude Code is the primary.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">✓</span><div><div class="nt">The safety rules keep their home <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div><p><b>Provider key never reaches the agent</b> (the router adds it) · <b>Tools only secret never reaches the agent</b> · <b>reserved env names are refused</b> · <b>a host of a model provider is not granted</b> · <b>changing access applies at the agent’s next start</b> · <b>only managers change access</b>. They live in Vault, Models and Model &amp; access, not in a profile.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">→</span><div><div class="nt">Existing spaces migrate <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div><p>Each agent gets its old profile’s route, grants and hosts copied into its own Settings (the members of Default get Default’s). No named profiles remain; no agent loses access it had; no handbook or daily limit changes.</p></div></div>
+      <div class="openbox"><b>Open for the owner (D8, plan §5).</b>
+        <ul>
+          <li>Does Models stay a page of routes, or become one model picker? <b>Proposed:</b> one default model; fallbacks optional behind “Another model”.</li>
+          <li>Can an agent pick its own model? <b>Proposed:</b> yes, from the same list; the default is for all.</li>
+          <li>Where are services and secrets granted? <b>Proposed:</b> on the agent’s Settings, not in a profile.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================== 03 · WHERE THINGS LIVE ============================== -->
+<section class="screen" id="where" role="tabpanel" aria-labelledby="tab-where" data-screen="where">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">03</span><span>Where things live</span><span class="etags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div>
+    <h2>Where things live now</h2>
+    <p class="lead">One line per question a person asks. Nothing named “profile”, “Default” or “Assign” is left to learn. A key stays in Vault; a model is one default in Models; what an agent may use — model, services, hosts — is on that agent’s Settings; opening a window is a button on the agent.</p>
+  </div>
+
+  <div class="homemap" aria-label="Compact map: key to Vault, model to Models default, what an agent may use to its Settings, window launch to the agent">
+    <div class="hpill"><span class="hk">A key</span><span class="ha">→</span><span class="hv">Vault</span></div>
+    <div class="hpill"><span class="hk">A model</span><span class="ha">→</span><span class="hv">Models <small>/ default</small></span></div>
+    <div class="hpill"><span class="hk">What an agent may use</span><span class="ha">→</span><span class="hv">its Settings</span></div>
+    <div class="hpill"><span class="hk">Window launch</span><span class="ha">→</span><span class="hv">the agent</span></div>
+  </div>
+
+  <div class="qgrid">
+    <div class="qcard">
+      <div class="qcard-top"><svg class="ic"><use href="#i-key"/></svg><span class="qk">I have a key</span><span class="qtag"><span class="tag keep">Stays</span></span></div>
+      <div class="qwhere">Vault <span class="path">Settings → Access → Vault</span></div>
+      <p>DeepSeek, Anthropic, OpenAI, OpenRouter, another provider; GitHub, Stripe, Slack, Notion, Postgres, another service; other secrets and values. <b>Saved once, sealed on this server, never shown again.</b> The C6 key dialog writes here.</p>
+    </div>
+    <div class="qcard">
+      <div class="qcard-top"><svg class="ic"><use href="#i-bolt"/></svg><span class="qk">I want to choose a model</span><span class="qtag"><span class="tag prop">Lighter</span></span></div>
+      <div class="qwhere">Models <span class="path">Settings → Access → Models</span></div>
+      <p>One <b>Default model</b>: DeepSeek · deepseek-flash. A fallback or <b>Another model</b> is optional, behind one quiet line. No routes to name, no profile counts; the router stays under the hood.</p>
+    </div>
+    <div class="qcard">
+      <div class="qcard-top"><svg class="ic"><use href="#i-spark"/></svg><span class="qk">I want this agent on a different model</span><span class="qtag"><span class="tag prop">New home</span></span></div>
+      <div class="qwhere">researcher <span class="path">Settings → Model &amp; access → Model</span></div>
+      <p>Leave it on the <b>Default model</b>, or pick another from the same list. The choice belongs to this agent; no named bundle to create, assign or remember.</p>
+    </div>
+    <div class="qcard">
+      <div class="qcard-top"><svg class="ic"><use href="#i-shield"/></svg><span class="qk">I want this agent to use GitHub or a secret</span><span class="qtag"><span class="tag prop">New home</span></span></div>
+      <div class="qwhere">researcher <span class="path">Settings → Model &amp; access → Services &amp; secrets</span></div>
+      <p>e.g. GitHub <code>GITHUB_TOKEN</code>. <b>Environment</b>: the agent can read it. <b>Tools only</b>: only its tool scripts get it, and the agent never sees it. Reserved environment names are refused.</p>
+    </div>
+    <div class="qcard">
+      <div class="qcard-top"><svg class="ic"><use href="#i-lock"/></svg><span class="qk">I want to say which hosts it may reach</span><span class="qtag"><span class="tag prop">New home</span></span></div>
+      <div class="qwhere">researcher <span class="path">Settings → Model &amp; access → Hosts</span></div>
+      <p><code>api.github.com</code> comes with GitHub; more hosts can be added. <b>A host of a model provider is never granted</b> here — the router, not the agent, reaches the model.</p>
+    </div>
+    <div class="qcard">
+      <div class="qcard-top"><svg class="ic"><use href="#i-window"/></svg><span class="qk">I want to open Claude Code for an agent</span><span class="qtag"><span class="tag prop">On the agent</span></span></div>
+      <div class="qwhere">researcher <span class="path">Open Claude Code → factkeep launch researcher -- claude</span></div>
+      <p>The button is the agent’s one primary action. The dialog shows <code>ANTHROPIC_BASE_URL</code>, <code>ANTHROPIC_AUTH_TOKEN</code> (a key for researcher, not a provider key) and its grants. <b>No “with Researcher”.</b></p>
+    </div>
+  </div>
+
+  <div class="sec-label">Old home → new home <span class="tag prop">Proposed</span></div>
+  <div class="card" style="padding-top:6px">
+    <table class="oldnew">
+      <thead><tr><th>In 0.5</th><th>After the fix</th></tr></thead>
+      <tbody>
+        <tr><td>Vault</td><td>Vault — same page, same job; the one home for a key.</td></tr>
+        <tr><td>Route “Smart” in Models</td><td>Models — <b>Default model: DeepSeek · deepseek-flash</b>; a fallback or another model sits behind “Another model”.</td></tr>
+        <tr><td>Profile “Researcher”</td><td>researcher → <b>Settings → Model &amp; access</b>: Model, Services &amp; secrets, Hosts.</td></tr>
+        <tr><td>Default profile</td><td><s>Default profile</s> → the <b>Default model</b> in Models: every agent uses it unless it picks another.</td></tr>
+        <tr><td>Assign an agent</td><td><s>Assign an agent</s> → the agent’s own Settings is the assignment.</td></tr>
+        <tr><td>“A profile key for this profile”</td><td>“A key for researcher” — still not a provider key; the router adds the provider’s.</td></tr>
+        <tr><td>“Open Claude Code with Researcher”</td><td>researcher → <b>Open Claude Code</b>; command <code>factkeep launch researcher -- claude</code> names the agent.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="where-grid">
+    <div class="card">
+      <h3><svg class="ic"><use href="#i-shield"/></svg> The rules that must not get lost <span class="tag prop">Proposed</span></h3>
+      <p class="sub">Wherever access lives, these stay true. Each is shown where it applies: Vault, Models, and the agent’s Model &amp; access.</p>
+      <ul class="rules">
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>A provider key never reaches the agent.</b> The router adds it to model calls.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>A Tools only secret never reaches the agent.</b> Only its tool scripts get it.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>Reserved environment names are refused.</b></span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>A host of a model provider is not granted.</b></span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>Changing access applies at the agent’s next start.</b></span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>Only managers change access</b>, and the Vault is never readable by an agent.</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><svg class="ic"><use href="#i-arrow"/></svg> Existing spaces migrate <span class="tag prop">Proposed</span></h3>
+      <p class="sub">No one re-enters a key or re-grants a service after the upgrade. Each agent inherits its old profile; no named profiles remain.</p>
+      <ul class="rules one">
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>Every agent inherits its old profile:</b> route, services &amp; secrets and hosts are copied into its own Settings. The members of Default get Default’s.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>No named profiles remain.</b> Profiles, Assign an agent, Default and “used by N agents” disappear from Access.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>Beyond that, nothing changes:</b> handbooks, runs, daily limits and the wall stay as they were. A later change applies at the next start.</span></li>
+      </ul>
+      <div class="mig" style="margin-top:10px">
+        <div class="mcard"><div class="mq">Two agents shared Default</div><p>Both keep what Default gave them; each gets its own copy. Nothing named Default remains.</p></div>
+        <div class="mcard"><div class="mq">A profile served three agents</div><p>Each of the three gets the route, services and hosts copied onto itself. The profile page disappears.</p></div>
+        <div class="mcard"><div class="mq">A saved launch command</div><p><code>factkeep launch researcher -- claude</code> keeps its shape; the name now means the agent. Scripts that named a profile key move to the agent’s name.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="openbox" style="margin-top:12px">
+    <b>Open for the owner (D8, plan §5).</b>
+    <ul>
+      <li>Does <b>Models</b> stay a page of routes, or become one model picker? <b>Proposed:</b> one default model; fallbacks optional behind “Another model”.</li>
+      <li>Can an agent pick its own model? <b>Proposed:</b> yes, from the same list; the default is for all. If that is too much for 0.5, ship the one default first — the map above still holds.</li>
+      <li>Is “route” shown at all in the simple case? <b>Proposed:</b> not on the first screen; only <b>Another model</b> opens it.</li>
+      <li>Where are services and secrets granted? <b>Proposed:</b> on the agent’s Settings, not in a profile. What about old saved launch commands — map each old profile key to the agents that used it?</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================== 04 · AGENT PAGE ONE-CLICK ============================== -->
+<section class="screen" id="agent-page" role="tabpanel" aria-labelledby="tab-agent-page" data-screen="agent-page">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">04</span><span>Agent page · one click</span><span class="etags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span><span class="tag c4">C4</span></span></div>
+    <h2>Every agent page has one primary action</h2>
+    <p class="lead">Built-in or Claude: the page shows the handbook, says plainly what the agent is and what it reads, and asks for <b>one click</b>. No Profile row, no “In a window” row, no separate Set up page. The click is also the yes. <b>admin</b> gets this same page and button (C4).</p>
+    <blockquote class="quote"><p>“Setting up any agent should be extremely simple: no key, no steps, one click is done. If it is Claude, open Claude Code or Cowork and paste the prompt. If it is the built-in one, set up the DeepSeek key only if it isn’t there yet. Redesign the full agent setup flow.”</p><cite>Owner, 2 January 2027, 01:14 — comment C6</cite></blockquote>
+  </div>
+
+  <div class="work">
+    <div class="stage">
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="Choose the agent variant">
+          <button type="button" class="on" data-agent-pick="builtin">researcher · built in</button>
+          <button type="button" data-agent-pick="claude">writer · Claude Code</button>
+        </div>
+        <span class="thint">Same page template, same one primary action (C4).</span>
+      </div>
+
+      <div data-agent-panel="builtin">
+        <div class="app" aria-label="Mockup: researcher's page, one click to start">
+          <div class="app-top">
+            <div class="crumb"><span class="sp-mark">J</span> <b>Juniper Studio</b> <i>/</i> Members <i>/</i> researcher</div>
+            <div class="app-top-r"><span class="saved">Saved</span><span>···</span></div>
+          </div>
+          <div class="app-body">
+            <aside class="app-side" aria-hidden="true">
+              <div class="side-space"><span class="side-logo">J</span> Juniper Studio</div>
+              <div class="snav"><svg class="ic"><use href="#i-search"/></svg> Search <span class="skbd">⌘K</span></div>
+              <div class="snav"><svg class="ic"><use href="#i-plus"/></svg> New page</div>
+              <div class="snav"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+              <div class="snav"><svg class="ic"><use href="#i-day"/></svg> Today <span class="scount">1</span></div>
+              <div class="snav"><svg class="ic"><use href="#i-graph"/></svg> Graph</div>
+              <div class="slabel">Company</div>
+              <div class="snav"><svg class="ic"><use href="#i-book"/></svg> Handbook</div>
+              <div class="slabel">Team</div>
+              <div class="snav"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+              <div class="snav"><svg class="ic"><use href="#i-spark"/></svg> admin</div>
+              <div class="snav on"><svg class="ic"><use href="#i-spark"/></svg> researcher</div>
+              <div class="snav"><svg class="ic"><use href="#i-clock"/></svg> Tasks</div>
+              <div class="snav"><svg class="ic"><use href="#i-book"/></svg> Journal</div>
+              <div class="side-user"><span class="avatar">M</span> Mai Tran</div>
+            </aside>
+            <div class="app-main">
+              <div class="pg-head">
+                <div class="pg-ico teal"><svg class="ic"><use href="#i-spark"/></svg></div>
+                <div class="pg-titlerow">
+                  <div>
+                    <div class="pg-name">researcher</div>
+                    <div class="pg-tags"><span class="m-tag state">Ready to start</span></div>
+                  </div>
+                  <button class="btn primary big" data-goto="starting" data-play>Start researcher <span class="pin">1</span></button>
+                </div>
+                <div class="props">
+                  <div class="prop"><span class="pk"><svg class="ic"><use href="#i-gear"/></svg> With</span><span class="pv"><b>Built in</b> · works by itself <span class="pin">4</span></span></div>
+                  <div class="prop"><span class="pk"><svg class="ic"><use href="#i-bolt"/></svg> Model</span><span class="pv"><b>DeepSeek · deepseek-flash</b> <span class="muted">Default model</span></span></div>
+                </div>
+              </div>
+              <div class="tabs-row" aria-hidden="true"><span class="on">Overview</span><span>Inbox</span><span>Outbox</span><span>Tasks</span><span>Journal</span><span>Settings</span></div>
+              <div class="ov-body">
+                <p class="lede">Finds answers in the space, and names the pages that they rest on. It changes nothing.</p>
+                <div class="hb">
+                  <div class="hb-head"><b><svg class="ic"><use href="#i-book"/></svg> Its handbook</b><span class="m-tag soft">Version 1</span><span class="lnk">Read the full handbook</span></div>
+                  <div class="hb-grid">
+                    <div><span class="hk">Role</span><p>Finds answers in the space, and names the pages they rest on.</p></div>
+                    <div><span class="hk">What it may do <span class="pin">2</span></span><p>It reads all pages of this space and answers. It writes nothing. The server holds it to this.</p></div>
+                  </div>
+                </div>
+                <div class="startline"><svg class="ic"><use href="#i-check"/></svg><span><b>Starting researcher is your yes.</b> It reads all pages of this space. What it reads is sent to DeepSeek and worked on there.</span></div>
+                <div class="mh pad"><span class="pin">3</span> Only a missing DeepSeek key adds a step — one small dialog, once. No Mac to choose, no code to type, nothing to download.</div>
+                <div class="writebox"><span>Write to researcher</span><button class="btn ghost small send">Send</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div data-agent-panel="claude" hidden>
+        <div class="app" aria-label="Mockup: writer's page, a Claude Code agent">
+          <div class="app-top">
+            <div class="crumb"><span class="sp-mark">J</span> <b>Juniper Studio</b> <i>/</i> Members <i>/</i> writer</div>
+            <div class="app-top-r"><span class="saved">Saved</span><span>···</span></div>
+          </div>
+          <div class="app-body">
+            <aside class="app-side" aria-hidden="true">
+              <div class="side-space"><span class="side-logo">J</span> Juniper Studio</div>
+              <div class="snav"><svg class="ic"><use href="#i-search"/></svg> Search <span class="skbd">⌘K</span></div>
+              <div class="snav"><svg class="ic"><use href="#i-plus"/></svg> New page</div>
+              <div class="snav"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+              <div class="snav"><svg class="ic"><use href="#i-day"/></svg> Today <span class="scount">1</span></div>
+              <div class="snav"><svg class="ic"><use href="#i-graph"/></svg> Graph</div>
+              <div class="slabel">Company</div>
+              <div class="snav"><svg class="ic"><use href="#i-book"/></svg> Handbook</div>
+              <div class="slabel">Team</div>
+              <div class="snav"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+              <div class="snav"><svg class="ic"><use href="#i-spark"/></svg> admin</div>
+              <div class="snav on"><svg class="ic"><use href="#i-page"/></svg> writer</div>
+              <div class="snav"><svg class="ic"><use href="#i-clock"/></svg> Tasks</div>
+              <div class="snav"><svg class="ic"><use href="#i-book"/></svg> Journal</div>
+              <div class="side-user"><span class="avatar">M</span> Mai Tran</div>
+            </aside>
+            <div class="app-main">
+              <div class="pg-head">
+                <div class="pg-ico amber"><svg class="ic"><use href="#i-window"/></svg></div>
+                <div class="pg-titlerow">
+                  <div>
+                    <div class="pg-name">writer</div>
+                    <div class="pg-tags"><span class="m-tag state">Ready</span></div>
+                  </div>
+                  <div class="chips">
+                    <button class="btn primary big" data-goto="claude">Open Claude Code <span class="pin">1</span></button>
+                    <button class="btn big" title="Open for the owner: what Cowork is">Open Cowork <span class="tag open">Open</span></button>
+                  </div>
+                </div>
+                <div class="props">
+                  <div class="prop"><span class="pk"><svg class="ic"><use href="#i-gear"/></svg> With</span><span class="pv"><b>Claude Code</b> <span class="pin">4</span></span></div>
+                  <div class="prop"><span class="pk"><svg class="ic"><use href="#i-bolt"/></svg> Model</span><span class="pv"><b>DeepSeek · deepseek-flash</b> <span class="muted">Default model</span></span></div>
+                </div>
+              </div>
+              <div class="tabs-row" aria-hidden="true"><span class="on">Overview</span><span>Inbox</span><span>Outbox</span><span>Tasks</span><span>Journal</span><span>Settings</span></div>
+              <div class="ov-body">
+                <p class="lede">Writes product pages and supplier notes for the seed shop.</p>
+                <div class="hb">
+                  <div class="hb-head"><b><svg class="ic"><use href="#i-book"/></svg> Its handbook</b><span class="m-tag soft">Version 1</span><span class="lnk">Read the full handbook</span></div>
+                  <div class="hb-grid">
+                    <div><span class="hk">Role</span><p>Writes product pages and supplier notes for the seed shop.</p></div>
+                    <div><span class="hk">What it may do <span class="pin">2</span></span><p>It reads, does tasks and writes pages. It can never say yes. The server holds it to this.</p></div>
+                  </div>
+                </div>
+                <div class="startline claude"><svg class="ic"><use href="#i-window"/></svg><span><b>Opening writer is your yes.</b> It joins the space as writer and works while the window is open. What it reads goes to Claude’s maker, not to DeepSeek. <span class="pin">5</span></span></div>
+                <div class="mh pad">No key is asked: Claude Code uses your own Claude sign-in. No Mac to choose, no code to type, no profile.</div>
+                <div class="writebox"><span>Write to writer</span><button class="btn ghost small send">Send</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="duo">
+        <div class="surface">
+          <div class="surface-bar"><span class="s-dots"><i></i><i></i><i></i></span><span class="s-name">Add an agent — one small form</span><span class="pin">6</span></div>
+          <div class="surface-body">
+            <div class="formrow"><span class="flabel">Name of the agent</span><div class="fake-field">writer</div></div>
+            <div class="formrow"><span class="flabel">With</span><div class="fake-select"><span>Claude Code</span><svg class="ic"><use href="#i-chev"/></svg></div>
+              <div class="withopts"><span>Built in · works by itself</span><span class="on">Claude Code</span><span>Cowork <span class="tag open">Open</span></span><span>Codex</span><span>Another program</span></div>
+            </div>
+            <div class="formrow"><span class="flabel">What should it take care of?</span><div class="fake-field tall">Writes product pages and supplier notes for the seed shop.</div></div>
+            <div class="formrow"><span class="flabel">Or begin with one of these</span><div class="chips"><span class="preset">researcher</span><span class="preset">writer</span><span class="preset">builder</span></div></div>
+            <div class="formactions"><button class="btn">Cancel</button><button class="btn primary">Bring it in</button></div>
+            <p class="fine"><b>No Profile field.</b> No editor page with a separate handbook run: the handbook is on the page and the click is your yes. admin is already in the space and is not added twice.</p>
+          </div>
+        </div>
+
+        <div class="listcard removed">
+          <h3><svg class="ic"><use href="#i-x"/></svg> What moved off the page <span class="pin">7</span></h3>
+          <p class="sub">The page gets shorter. Nothing here is a second step any more.</p>
+          <ul>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>Profile row</s> — no profile. <em>Model is the Default model or another.</em></span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>In a window → Open Claude Code</s> — the primary action is Open Claude Code itself. <em>No duplicate.</em></span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>Model key row</s> — the key never reaches the agent; the router adds it. <em>Lives in Settings → Model &amp; access.</em></span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>“Set up researcher” page</s>, <s>“Set up admin” on All pages</s> — no three steps, no Mac chooser. <em>Admin's page has Start admin.</em></span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>“Waits for a yes” / “Read it and decide”</s> — the handbook is on the page; the click is the yes.</span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>“Start it” window text</s> for admin — the same Start as any other agent (C4).</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <aside class="notes">
+      <div class="notes-title">Annotations · pinned to the mock</div>
+      <div class="note prop-note"><span class="nbadge">1</span><div><div class="nt">One primary action <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>Built-in: <b>Start researcher</b> (Start). Claude: <b>Open Claude Code</b> (or Open Cowork — open). Never two setup buttons, never “Start it” beside “In a window”. A built-in agent’s window way stays a quiet option, never a second primary.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">2</span><div><div class="nt">Handbook visible; the click is the yes <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span><span class="tag c4">C4</span></span></div><p>No “Read it and decide” page and no “Waits for a yes” banner. The page restates what the agent does and may use; the primary button is the person’s yes (D10). When the handbook later changes, the button asks once for the new yes.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">3</span><div><div class="nt">Only a missing key adds a step <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>Built-in only. Vault already has a DeepSeek key → Start runs at once. No key → one small dialog, once (next screen). No Mac chooser, no terminal, no code, no download question, no limit question, no profile.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">4</span><div><div class="nt">Same page for every agent <span class="tags"><span class="tag prop">Proposed</span><span class="tag c4">C4</span></span></div><p>admin, researcher, writer, builder: the same With row, the same Model row, the same tabs, the same one primary action. No “Not started yet” admin page and no “Set up admin” that lives only on All pages. admin’s page says <b>Start admin</b> like everyone else.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">5</span><div><div class="nt">Claude: no key, window open <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>No key is asked; Claude Code uses the person’s own Claude sign-in. Works while the window is open. What it reads goes to Claude’s maker, not to DeepSeek — and the page says so.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">6</span><div><div class="nt">Add an agent: Name, With, what it takes care of <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p><b>No Profile field.</b> With is the only setup choice: Built in · works by itself, Claude Code, Cowork (open), Codex, Another program. Presets researcher / writer / builder stay as one-click adds; admin is not offered again.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">7</span><div><div class="nt">What moved off the page <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span></span></div><p>Profile, In a window, Model key, the Set up page, the separate yes, the “Start it” window text. The tabs (Overview, Inbox, Outbox, Tasks, Journal, Settings), the handbook and Its pages stay.</p></div></div>
+      <div class="openbox"><b>Open for the owner (C4, D9, D10).</b>
+        <ul>
+          <li>Does <b>Start</b> show for a Claude agent? <b>Proposed:</b> no; its one action is Open Claude Code.</li>
+          <li>Does admin stay built-in by default, with Claude as its With? <b>Proposed:</b> built-in; same choices as every agent.</li>
+          <li>Is a separate yes page kept for some spaces? <b>Proposed:</b> the click is the yes (D10).</li>
+          <li>Is Cowork a With option or a mode of Claude? <b>Proposed:</b> Claude Cowork beside Claude Code (D7).</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================== 05 · KEY DIALOG ============================== -->
+<section class="screen" id="key-dialog" role="tabpanel" aria-labelledby="tab-key-dialog" data-screen="key-dialog">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">05</span><span>Key dialog</span><span class="etags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div>
+    <h2>Add your DeepSeek key once — and nothing else</h2>
+    <p class="lead">When a built-in agent is started and the space has no DeepSeek key yet, a small dialog asks for that one thing. It writes the key to the Vault, then starts the agent. No Mac chooser, no Terminal command, no code, no download question, no daily-limit question, no profile.</p>
+    <blockquote class="quote"><p>“If it is the built-in one, set up the DeepSeek key only if it isn’t there yet.”</p><cite>Owner, 2 January 2027, 01:14 — comment C6</cite></blockquote>
+  </div>
+
+  <div class="work">
+    <div class="stage">
+      <div class="app tall" aria-label="Mockup: researcher's page with the Add your DeepSeek key once dialog">
+        <div class="app-top">
+          <div class="crumb"><span class="sp-mark">J</span> <b>Juniper Studio</b> <i>/</i> Members <i>/</i> researcher</div>
+          <div class="app-top-r"><span class="saved">Saved</span><span>···</span></div>
+        </div>
+        <div class="app-body">
+          <aside class="app-side" aria-hidden="true">
+            <div class="side-space"><span class="side-logo">J</span> Juniper Studio</div>
+            <div class="snav"><svg class="ic"><use href="#i-search"/></svg> Search <span class="skbd">⌘K</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-plus"/></svg> New page</div>
+            <div class="snav"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+            <div class="snav"><svg class="ic"><use href="#i-day"/></svg> Today <span class="scount">1</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-graph"/></svg> Graph</div>
+            <div class="slabel">Team</div>
+            <div class="snav"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+            <div class="snav"><svg class="ic"><use href="#i-spark"/></svg> admin</div>
+            <div class="snav on"><svg class="ic"><use href="#i-spark"/></svg> researcher</div>
+            <div class="snav"><svg class="ic"><use href="#i-clock"/></svg> Tasks</div>
+            <div class="side-user"><span class="avatar">M</span> Mai Tran</div>
+          </aside>
+          <div class="app-main">
+            <div class="pg-head">
+              <div class="pg-ico teal"><svg class="ic"><use href="#i-spark"/></svg></div>
+              <div class="pg-titlerow">
+                <div>
+                  <div class="pg-name">researcher</div>
+                  <div class="pg-tags"><span class="m-tag state">Ready to start</span></div>
+                </div>
+                <button class="btn primary big">Start researcher</button>
+              </div>
+              <div class="props">
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-gear"/></svg> With</span><span class="pv"><b>Built in</b> · works by itself</span></div>
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-bolt"/></svg> Model</span><span class="pv"><b>DeepSeek · deepseek-flash</b> <span class="muted">Default model</span></span></div>
+              </div>
+            </div>
+            <div class="tabs-row" aria-hidden="true"><span class="on">Overview</span><span>Inbox</span><span>Outbox</span><span>Tasks</span><span>Journal</span><span>Settings</span></div>
+            <div class="ov-body">
+              <p class="lede">Finds answers in the space, and names the pages that they rest on. It changes nothing.</p>
+              <div class="hb"><div class="hb-head"><b><svg class="ic"><use href="#i-book"/></svg> Its handbook</b><span class="m-tag soft">Version 1</span></div><div class="hb-grid"><div><span class="hk">Role</span><p>Finds answers in the space, and names the pages they rest on.</p></div><div><span class="hk">What it may do</span><p>It reads all pages of this space and answers. It writes nothing.</p></div></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="overlay">
+          <div class="dialog" role="group" aria-label="Add your DeepSeek key once dialog">
+            <div class="dlg-x"><svg class="ic"><use href="#i-x"/></svg></div>
+            <h3>Add your DeepSeek key once <span class="pin">1</span></h3>
+            <p>researcher runs on DeepSeek. Factkeep keeps the key in the Vault and adds it to model calls — <b>researcher never sees it.</b></p>
+            <label class="field-label">DeepSeek key <span class="pin">2</span></label>
+            <div class="keyfield"><span class="kplaceholder">Paste your DeepSeek key</span><span class="kshow">Show</span></div>
+            <div class="hintline"><span>Saved once, sealed in Settings → Access → Vault. Never shown again.</span><a href="#" onclick="return false">Where to get a key ↗ <span class="pin">3</span></a></div>
+            <div class="dlg-note"><svg class="ic"><use href="#i-shield"/></svg><span>What researcher reads is sent to DeepSeek and worked on there. A daily limit (5 million tokens a day) lives in Settings — it is not a question here. <span class="pin">4</span></span></div>
+            <div class="dlg-actions">
+              <button class="btn primary" data-goto="starting" data-play>Save and start <span class="pin">5</span></button>
+              <button class="btn">Save key</button>
+              <span class="spacer"></span>
+              <button class="btn ghost">Not now <span class="pin">6</span></button>
+            </div>
+            <p class="fine">No Mac to choose, no Terminal, no code to type, nothing to download, no limit question, no profile. Factkeep gets the built-in runner ready. <b>Save and start</b> goes straight to Starting; <b>Save key</b> stores it and returns to the page.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="duo">
+        <div class="edge mini">
+          <div class="ek">If you press “Not now” <span class="m-tag warn">Needs a key</span></div>
+          <div class="eh"><span class="m-ico"><svg class="ic"><use href="#i-spark"/></svg></span> researcher <span class="m-tag warn">Needs a key</span></div>
+          <p>researcher needs a DeepSeek key to start. Add one whenever you are ready — the same dialog opens from <b>Start</b>.</p>
+          <div class="edge-actions"><button class="btn primary small" data-goto="key-dialog">Start</button><span class="mh">No setup page, no wizard, no Mac to choose.</span></div>
+        </div>
+        <div class="listcard removed">
+          <h3><svg class="ic"><use href="#i-x"/></svg> What this dialog never asks</h3>
+          <ul>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>Choose the Mac</s> — no computer picker, no “take one that stays on”.</span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>Open Terminal and paste factkeep runner setup …</s> — no command.</span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>The code that it shows</s> — no six-letter code to type.</span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>Download the DeepSeek Harness?</s> — no 740 MB question; Factkeep gets it ready.</span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>What daily limit?</s> — a default (5 million tokens a day) lives in Settings.</span></li>
+            <li><svg class="ic"><use href="#i-x"/></svg><span><s>Create or assign a profile</s> — no profile exists.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <aside class="notes">
+      <div class="notes-title">Annotations · pinned to the mock</div>
+      <div class="note prop-note"><span class="nbadge">1</span><div><div class="nt">Asked only when the key is missing <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>Once Vault has a DeepSeek key, Start never asks — for researcher or any built-in agent. The dialog is the same single step for admin (C4).</p></div></div>
+      <div class="note prop-note"><span class="nbadge">2</span><div><div class="nt">One password field; Vault is the home <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>The key is written to Vault, never shown again, and never reaches the agent — the router adds it to model calls. The dialog writes there; Vault stays the one place to replace it.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">3</span><div><div class="nt">Where to get a key <span class="tags"><span class="tag prop">Proposed</span></span></div><p>One link, the same as Vault today: platform.deepseek.com/api_keys. Nothing else on the dialog needs reading.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">4</span><div><div class="nt">One plain sentence about where words go <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>“What researcher reads is sent to DeepSeek and worked on there.” The same sentence stands on the agent’s page. <b>Open:</b> exactly where it appears — page, dialog or both.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">5–6</span><div><div class="nt">Save and start; Save key; Not now <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p><b>Save and start</b> goes straight to Starting. <b>Save key</b> stores it and returns to the page (Start then runs at once). <b>Not now</b> leaves the page with a plain “Needs a key” tag and the same Start button — no setup page.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">✓</span><div><div class="nt">No Mac, no Terminal, no questions <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>The daily limit is a default in Settings (proposed 5 million tokens a day, about 0.40 USD at trial prices — D11), not a setup question. Factkeep prepares the built-in runner and the DeepSeek Harness itself.</p></div></div>
+      <div class="openbox"><b>Open for the owner (D9, D11).</b>
+        <ul>
+          <li>Default daily limit: <b>5 million tokens a day</b> and where it is set (Settings → Agents, or the agent’s Settings)?</li>
+          <li>Once per space, or once per server? Vault today says “On this server”. <b>Proposed:</b> Vault is the home; one key serves the spaces on that server.</li>
+          <li>Does the key dialog mention the daily limit, or does the page alone? <b>Proposed:</b> a short line here, a settings row on the page.</li>
+          <li>Should <b>Save key</b> exist beside <b>Save and start</b>, or is one button enough? <b>Proposed:</b> both, as drawn.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================== 06 · STARTING ============================== -->
+<section class="screen" id="starting" role="tabpanel" aria-labelledby="tab-starting" data-screen="starting">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">06</span><span>Starting</span><span class="etags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div>
+    <h2>Starting researcher… then it works by itself</h2>
+    <p class="lead">If the DeepSeek key is saved, Start goes straight to work. A short progress line while Factkeep prepares the built-in runner (the DeepSeek Harness) — no Mac, no Terminal, no download or limit questions. Defaults live in Settings, and one plain sentence says where the pages go.</p>
+    <blockquote class="quote"><p>“Setting up any agent should be extremely simple: no key, no steps, one click is done.”</p><cite>Owner, 2 January 2027, 01:14 — comment C6</cite></blockquote>
+  </div>
+
+  <div class="work">
+    <div class="stage">
+      <div class="toolbar statebar">
+        <div class="seg" role="group" aria-label="Starting state">
+          <button type="button" data-state-pick="ready">1 · Ready to start</button>
+          <button type="button" class="on" data-state-pick="starting">2 · Starting…</button>
+          <button type="button" data-state-pick="works">3 · Works by itself</button>
+        </div>
+        <button type="button" class="btn small" data-play>▶ Play the click</button>
+        <span class="thint">Try it: Start → Starting → Works by itself.</span>
+      </div>
+
+      <div class="app" id="startDemo" data-state="starting" aria-label="Mockup: researcher starting, then working by itself">
+        <div class="app-top">
+          <div class="crumb"><span class="sp-mark">J</span> <b>Juniper Studio</b> <i>/</i> Members <i>/</i> researcher</div>
+          <div class="app-top-r"><span class="saved">Saved</span><span>···</span></div>
+        </div>
+        <div class="app-body">
+          <aside class="app-side" aria-hidden="true">
+            <div class="side-space"><span class="side-logo">J</span> Juniper Studio</div>
+            <div class="snav"><svg class="ic"><use href="#i-search"/></svg> Search <span class="skbd">⌘K</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-plus"/></svg> New page</div>
+            <div class="snav"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+            <div class="snav"><svg class="ic"><use href="#i-day"/></svg> Today <span class="scount">1</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-graph"/></svg> Graph</div>
+            <div class="slabel">Team</div>
+            <div class="snav"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+            <div class="snav"><svg class="ic"><use href="#i-spark"/></svg> admin</div>
+            <div class="snav on"><svg class="ic"><use href="#i-spark"/></svg> researcher</div>
+            <div class="snav"><svg class="ic"><use href="#i-clock"/></svg> Tasks</div>
+            <div class="snav"><svg class="ic"><use href="#i-book"/></svg> Journal</div>
+            <div class="side-user"><span class="avatar">M</span> Mai Tran</div>
+          </aside>
+          <div class="app-main">
+            <div class="pg-head">
+              <div class="pg-ico teal"><svg class="ic"><use href="#i-spark"/></svg></div>
+              <div class="pg-titlerow">
+                <div>
+                  <div class="pg-name">researcher</div>
+                  <div class="pg-tags">
+                    <span class="m-tag state" data-for="ready">Ready to start</span>
+                    <span class="m-tag info" data-for="starting">Starting…</span>
+                    <span class="m-tag ok" data-for="works">Works by itself</span>
+                  </div>
+                </div>
+                <button class="btn primary big" data-play data-for="ready">Start researcher</button>
+                <button class="btn primary big" disabled data-for="starting"><span class="spinner"></span> Starting…</button>
+              </div>
+              <div class="props">
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-gear"/></svg> With</span><span class="pv"><b>Built in</b> · works by itself <span class="pin">4</span></span></div>
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-bolt"/></svg> Model</span><span class="pv"><b>DeepSeek · deepseek-flash</b> <span class="muted">Default model</span></span></div>
+              </div>
+            </div>
+            <div class="tabs-row" aria-hidden="true"><span class="on">Overview</span><span>Inbox</span><span>Outbox</span><span>Tasks</span><span>Journal</span><span>Settings</span></div>
+            <div class="ov-body">
+              <p class="lede">Finds answers in the space, and names the pages that they rest on. It changes nothing.</p>
+              <div class="hb">
+                <div class="hb-head"><b><svg class="ic"><use href="#i-book"/></svg> Its handbook</b><span class="m-tag soft">Version 1</span><span class="lnk">Read the full handbook</span></div>
+                <div class="hb-grid">
+                  <div><span class="hk">Role</span><p>Finds answers in the space, and names the pages they rest on.</p></div>
+                  <div><span class="hk">What it may do</span><p>It reads all pages of this space and answers. It writes nothing. The server holds it to this.</p></div>
+                </div>
+              </div>
+
+              <div class="startline" data-for="ready"><svg class="ic"><use href="#i-check"/></svg><span><b>Starting researcher is your yes.</b> It reads all pages of this space. What it reads is sent to DeepSeek and worked on there. <span class="pin">5</span></span></div>
+              <div class="mh pad" data-for="ready">Only a missing DeepSeek key adds a step — one small dialog, once. No Mac to choose, no code, no download.</div>
+
+              <div class="pbox" data-for="starting">
+                <div class="pbox-head"><span class="spinner"></span><b>Starting researcher…</b> <span class="pin">1</span></div>
+                <div class="progress"><i></i></div>
+                <div class="pbox-sub">Getting the built-in runner ready. This can take a moment the first time.</div>
+                <div class="pbox-sub">No questions. No Terminal. Nothing for you to download or choose.</div>
+              </div>
+              <div class="mh pad" data-for="starting">When it is ready, the page says <b>Works by itself</b>. You can close the tab; it keeps running.</div>
+
+              <div data-for="works">
+                <div class="startline"><svg class="ic"><use href="#i-check"/></svg><span><b>It works by itself.</b> researcher starts when you write to it, and when a task comes. What it reads is sent to DeepSeek and worked on there. <span class="pin">2</span></span></div>
+                <div class="facts">
+                  <div class="fact"><span class="fk2">Starts</span><span>When you write to it, and when a task comes.</span></div>
+                  <div class="fact"><span class="fk2">Reads</span><span>All pages of this space. Writes nothing.</span></div>
+                  <div class="fact"><span class="fk2">Daily limit</span><span>5,000,000 tokens a day <span class="lnk">Change in Settings</span> <span class="pin">3</span></span></div>
+                  <div class="fact"><span class="fk2">Wall</span><span>Behind Factkeep’s wall, with the built-in runner. The provider key never reaches it. <span class="pin">4</span></span></div>
+                </div>
+                <div class="writebox"><span>Write to researcher</span><button class="btn primary small send">Send</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-sub">Under the hood — prepared by Factkeep</div>
+      <div class="underhood">
+        <div class="uh"><div class="uk"><svg class="ic"><use href="#i-gear"/></svg> Built-in runner</div><p>Factkeep gets it ready and starts it. <b>No Terminal, no command, no six-letter code.</b></p></div>
+        <div class="uh"><div class="uk"><svg class="ic"><use href="#i-bolt"/></svg> DeepSeek Harness</div><p>The program that runs built-in agents. If it isn’t there yet, Factkeep gets it ready — <b>no 740 MB question</b>.</p></div>
+        <div class="uh"><div class="uk"><svg class="ic"><use href="#i-shield"/></svg> The macOS wall</div><p>The agent reaches only its model and the hosts it was granted. <b>The router adds the provider key</b>; the agent never sees it.</p></div>
+        <div class="uh"><div class="uk"><svg class="ic"><use href="#i-clock"/></svg> Defaults, not questions</div><p><b>5 million tokens a day</b> (about 0.40 USD at trial prices), editable in Settings; auto-start at login stays.</p></div>
+      </div>
+
+      <div class="stage-sub">When it doesn’t go to plan — plain sentences, one next action <span class="pin amber">6</span></div>
+      <div class="edgegrid">
+        <div class="edge mini">
+          <div class="ek">No key, and you pressed “Not now” <span class="m-tag warn">Needs a key</span></div>
+          <div class="eh"><span class="m-ico"><svg class="ic"><use href="#i-spark"/></svg></span> researcher <span class="m-tag warn">Needs a key</span></div>
+          <p>researcher needs a DeepSeek key to start. Add one whenever you are ready — the same dialog opens from <b>Start</b>.</p>
+          <div class="edge-actions"><button class="btn primary small" data-goto="key-dialog">Start</button><span class="mh">Same page; no setup wizard.</span></div>
+        </div>
+        <div class="edge err">
+          <div class="ek">Claude agent <span class="m-tag warn">Can’t open</span></div>
+          <h4><svg class="ic"><use href="#i-warn"/></svg> Claude Code isn’t installed</h4>
+          <p>writer can’t open Claude Code because it isn’t on this Mac. <b>Install Claude Code and press Open Claude Code again</b>, or copy the prompt into a Claude Code window you already have.</p>
+          <div class="edge-actions"><button class="btn small" data-goto="claude">Copy the prompt</button><button class="btn small ghost">Try again</button><button class="btn small ghost">Open Cowork</button></div>
+        </div>
+        <div class="edge err">
+          <div class="ek">Built-in agent <span class="m-tag warn">Can’t run by itself here</span></div>
+          <h4><svg class="ic"><use href="#i-warn"/></svg> It can’t start on this Mac</h4>
+          <p>researcher can’t start by itself here: the built-in runner needs a Mac it can prepare. <b>Run Factkeep on a Mac that stays on, update this Mac</b>, or open researcher in a Claude window instead.</p>
+          <div class="edge-actions"><button class="btn small" data-goto="claude">Open Claude Code</button><button class="btn small ghost">Try again</button></div>
+        </div>
+      </div>
+      <p class="mh">No error here gives a terminal command, a code or a wizard. The Mac itself is not part of the happy path: “Runs on” appears only in Overview / Settings (open, D9).</p>
+    </div>
+
+    <aside class="notes">
+      <div class="notes-title">Annotations · pinned to the mock</div>
+      <div class="note prop-note"><span class="nbadge">1</span><div><div class="nt">A progress line, not a wizard <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>Factkeep prepares the built-in runner itself. One short state; no questions. No Mac chooser, no Terminal, no six-letter code, no download prompt. If the runner is already ready, this state is a blink.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">2</span><div><div class="nt">One plain sentence about where words go <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>“What it reads is sent to DeepSeek and worked on there.” Same sentence in the key dialog. <b>Open (C6):</b> exactly where it appears — agent page, key dialog, or both.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">3</span><div><div class="nt">The daily limit is a default in Settings <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>5,000,000 tokens a day (about 0.40 USD at trial prices). Not a setup question; the limit prompt goes (D11). <b>Open:</b> the number and its home.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">4</span><div><div class="nt">The wall stays <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>The built-in agent still runs behind Factkeep’s wall. The provider key never reaches it; the router adds it to model calls. With no Mac in the flow, “where it runs” is a Settings fact, not a setup step.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">5</span><div><div class="nt">The click is the yes <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span><span class="tag c4">C4</span></span></div><p>No “Yes, start researcher” screen and no “Works by itself” before a runner exists (N18). Only someone who may approve can click; a changed handbook asks once more (D10).</p></div></div>
+      <div class="note prop-note"><span class="nbadge">6</span><div><div class="nt">Failures say what to do <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>Plain sentence plus one action: a missing key, Claude not installed, or a machine that can’t run the built-in runner (which offers Claude instead). Never a terminal command. <b>Open (D9):</b> does anything of the Mac choice stay, e.g. “run on another Mac” under Advanced?</p></div></div>
+      <div class="note prop-note"><span class="nbadge">✓</span><div><div class="nt">Same for admin <span class="tags"><span class="tag prop">Proposed</span><span class="tag c4">C4</span></span></div><p><b>Start admin</b> uses this same page, this starting state and the same Model &amp; access settings. The “Set up admin” only on All pages, or hidden in a space made with AI (N20), goes; the space “Set up” list points at admin’s own page.</p></div></div>
+      <div class="openbox"><b>Open for the owner (D9, D11).</b>
+        <ul>
+          <li>Default daily limit: <b>5 million tokens a day</b>, editable in Settings → Agents? Another number, no limit, or ask the first time?</li>
+          <li>Does anything of the computer choice stay — e.g. an Advanced “run on another Mac” or a picker on a server? <b>Proposed:</b> not in the flow; the page offers Claude where one-click can’t run.</li>
+          <li>Where does “Runs on this Mac” show? <b>Proposed:</b> only in Overview / Settings, never in setup.</li>
+          <li>Does the progress line ever need a longer text (first-time install)? <b>Proposed:</b> one line, no steps; a stuck state becomes a plain error.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================== 07 · CLAUDE PROMPT ============================== -->
+<section class="screen" id="claude" role="tabpanel" aria-labelledby="tab-claude" data-screen="claude">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">07</span><span>Claude prompt</span><span class="etags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div>
+    <h2>Open Claude Code — the prompt does the joining</h2>
+    <p class="lead">A Claude agent needs no key. One click opens Claude Code on the desktop with the prompt filled in; in a browser the same click shows the prompt with <b>Copy prompt</b>. The prompt tells Claude to join the space and take the task <b>“Set up this space”</b>, which is created and handed before the window opens. It works while the window is open.</p>
+    <blockquote class="quote"><p>“If it is Claude, open Claude Code or Cowork and paste the prompt.”</p><cite>Owner, 2 January 2027, 01:14 — comment C6</cite></blockquote>
+  </div>
+
+  <div class="work">
+    <div class="stage">
+      <div class="app tall" aria-label="Mockup: writer's page with the Open Claude Code prompt dialog">
+        <div class="app-top">
+          <div class="crumb"><span class="sp-mark">J</span> <b>Juniper Studio</b> <i>/</i> Members <i>/</i> writer</div>
+          <div class="app-top-r"><span class="saved">Saved</span><span>···</span></div>
+        </div>
+        <div class="app-body">
+          <aside class="app-side" aria-hidden="true">
+            <div class="side-space"><span class="side-logo">J</span> Juniper Studio</div>
+            <div class="snav"><svg class="ic"><use href="#i-search"/></svg> Search <span class="skbd">⌘K</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-plus"/></svg> New page</div>
+            <div class="snav"><svg class="ic"><use href="#i-home"/></svg> Home</div>
+            <div class="snav"><svg class="ic"><use href="#i-day"/></svg> Today <span class="scount">1</span></div>
+            <div class="snav"><svg class="ic"><use href="#i-graph"/></svg> Graph</div>
+            <div class="slabel">Team</div>
+            <div class="snav"><svg class="ic"><use href="#i-team"/></svg> Members</div>
+            <div class="snav"><svg class="ic"><use href="#i-spark"/></svg> admin</div>
+            <div class="snav on"><svg class="ic"><use href="#i-page"/></svg> writer</div>
+            <div class="snav"><svg class="ic"><use href="#i-clock"/></svg> Tasks</div>
+            <div class="side-user"><span class="avatar">M</span> Mai Tran</div>
+          </aside>
+          <div class="app-main">
+            <div class="pg-head">
+              <div class="pg-ico amber"><svg class="ic"><use href="#i-window"/></svg></div>
+              <div class="pg-titlerow">
+                <div>
+                  <div class="pg-name">writer</div>
+                  <div class="pg-tags"><span class="m-tag state">Ready</span></div>
+                </div>
+                <div class="chips">
+                  <button class="btn primary big">Open Claude Code</button>
+                  <button class="btn big">Open Cowork <span class="tag open">Open</span></button>
+                </div>
+              </div>
+              <div class="props">
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-gear"/></svg> With</span><span class="pv"><b>Claude Code</b></span></div>
+                <div class="prop"><span class="pk"><svg class="ic"><use href="#i-bolt"/></svg> Model</span><span class="pv"><b>DeepSeek · deepseek-flash</b> <span class="muted">Default model</span></span></div>
+              </div>
+            </div>
+            <div class="tabs-row" aria-hidden="true"><span class="on">Overview</span><span>Inbox</span><span>Outbox</span><span>Tasks</span><span>Journal</span><span>Settings</span></div>
+            <div class="ov-body">
+              <p class="lede">Writes product pages and supplier notes for the seed shop.</p>
+              <div class="hb"><div class="hb-head"><b><svg class="ic"><use href="#i-book"/></svg> Its handbook</b><span class="m-tag soft">Version 1</span></div><div class="hb-grid"><div><span class="hk">Role</span><p>Writes product pages and supplier notes for the seed shop.</p></div><div><span class="hk">What it may do</span><p>It reads, does tasks and writes pages. It can never say yes.</p></div></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="overlay">
+          <div class="dialog wide" role="group" aria-label="Open Claude Code dialog with the prompt">
+            <div class="dlg-x"><svg class="ic"><use href="#i-x"/></svg></div>
+            <h3>Open Claude Code <span class="pin">7</span></h3>
+            <p>writer works in Claude Code, not by itself. On the desktop, <b>Open Claude Code</b> opens the program with this prompt filled in. In a browser, copy it into a Claude Code window. <span class="pin">1</span></p>
+            <div class="noticestrip">
+              <span><svg class="ic"><use href="#i-key"/></svg> No key needed — Claude Code uses your Claude sign-in.</span>
+              <span><svg class="ic"><use href="#i-clock"/></svg> Works while the window is open.</span>
+              <span><svg class="ic"><use href="#i-shield"/></svg> What it reads goes to Claude’s maker, not to DeepSeek. <span class="pin">4</span></span>
+            </div>
+            <span class="field-label">Prompt <span class="pin">2</span></span>
+            <pre class="prompt-box" id="claudePrompt">Join the space "Juniper Studio" as writer.
+How to join: open http://127.0.0.1:4199/s/7c1f9a and follow what it says.
+Take the task "Set up this space" — it is yours, handed over (To do).
+Ask me here when you need an answer. Work only in this space.</pre>
+            <div class="taskstrip"><svg class="ic"><use href="#i-flag"/></svg><span><b>Task · Set up this space</b> <span class="m-tag info">To do</span> · handed to writer — created and handed before the prompt is copied; waiting in To do. <span class="pin">3</span></span></div>
+            <div class="dlg-actions">
+              <button class="btn primary js-copy" data-copy="#claudePrompt"><svg class="ic"><use href="#i-copy"/></svg> Copy prompt</button>
+              <button class="btn">Open Claude Code on this Mac</button>
+              <span class="spacer"></span>
+              <button class="btn ghost">Cancel</button>
+            </div>
+            <p class="fine">On the desktop, the same one click opens Claude Code with the prompt already in it; in a browser this dialog copies it. No command, no code to type, no <code>factkeep login</code> or <code>factkeep start writer</code> in the prompt. The window joins as writer and takes the task.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="trio">
+        <div class="card">
+          <h3><svg class="ic"><use href="#i-window"/></svg> One click, two places <span class="tag prop">Proposed</span></h3>
+          <ul class="rules one">
+            <li><svg class="ic"><use href="#i-check"/></svg><span><b>Desktop:</b> Open Claude Code opens the program with the prompt; or puts it on the clipboard and brings the program forward.</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span><b>Browser:</b> this dialog, with <b>Copy prompt</b>; paste it into a Claude Code window.</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span><b>No key</b> from Factkeep; the person’s Claude sign-in covers it.</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><svg class="ic"><use href="#i-flag"/></svg> What the Claude window does</h3>
+          <ul class="rules one">
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Joins the space as <b>writer</b> and takes the task <b>“Set up this space”</b> — state <b>To do</b>, waiting.</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Asks its questions on the task or page; works while the window is open; what it reads goes to Claude’s maker.</span></li>
+            <li><svg class="ic"><use href="#i-ext"/></svg><span><b>Open:</b> the task is “Set up this space” when the agent was added by Create a space, or the waiting work for an existing agent.</span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><svg class="ic"><use href="#i-spark"/></svg> Cowork <span class="tag open">Open</span> <span class="pin">5</span></h3>
+          <p class="sub">Open Cowork is shown beside Open Claude Code as an option. What “cowork” is exactly is open (D7):</p>
+          <ul class="rules one">
+            <li><svg class="ic"><use href="#i-check"/></svg><span><b>Proposed:</b> Claude Cowork, a program beside Claude Code; Codex and Another program sit under <b>With</b>.</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>If Cowork is not a separate program (a mode, or a typo), only Open Claude Code ships.</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Until settled, it is an option on the page — never the only way to start a Claude agent.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="edge err">
+        <div class="ek">Edge · Claude agent <span class="m-tag warn">Can’t open</span> <span class="pin">6</span></div>
+        <h4><svg class="ic"><use href="#i-warn"/></svg> Claude Code isn’t installed</h4>
+        <p>writer can’t open Claude Code because it isn’t on this Mac. <b>Install Claude Code and press Open Claude Code again</b>, or copy the prompt into a Claude Code window you already have. Still stuck? Open it in Cowork.</p>
+        <div class="edge-actions"><button class="btn primary small js-copy" data-copy="#claudePrompt">Copy the prompt</button><button class="btn small">Try again</button><button class="btn small ghost">Open Cowork</button><span class="mh">Plain message; what to do next.</span></div>
+      </div>
+    </div>
+
+    <aside class="notes">
+      <div class="notes-title">Annotations · pinned to the mock</div>
+      <div class="note prop-note"><span class="nbadge">1</span><div><div class="nt">One click, desktop or browser <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>Desktop: Open Claude Code opens the program with the prompt. Browser: the same button shows this dialog with Copy prompt and says to paste it there. No key is asked (D12).</p></div></div>
+      <div class="note prop-note"><span class="nbadge">2</span><div><div class="nt">The prompt joins the space and takes the task <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>No terminal commands, no <code>factkeep login</code>, no code to type. The window reads the prompt and takes the waiting work.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">3</span><div><div class="nt">Created and handed before the window opens <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p><b>Set up this space</b> is already a task, handed to writer, state <b>To do</b>, waiting. <b>Open:</b> when it is “Set up this space” (added by Create a space) and when it is the agent’s waiting work; whether the prompt also carries the plan.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">4</span><div><div class="nt">No key; what it reads goes to Claude’s maker <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>Works while the window is open. Said in the dialog, on the agent page and in the notices. Nothing is sent to DeepSeek on this path.</p></div></div>
+      <div class="note open-note"><span class="nbadge">5</span><div><div class="nt">“Cowork” stays open <span class="tags"><span class="tag open">Open</span><span class="tag c6">C6</span></span></div><p>Proposed as <b>Claude Cowork</b> beside Claude Code (D7). Shown here as an option only; the main path is Open Claude Code. If it is a mode or a typo, it goes.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">6</span><div><div class="nt">Claude Code not installed <span class="tags"><span class="tag prop">Proposed</span><span class="tag c6">C6</span></span></div><p>A plain sentence and what to do: install it and try again, copy the prompt into a window you have, or use Cowork. No terminal command is dictated.</p></div></div>
+      <div class="note prop-note"><span class="nbadge">7</span><div><div class="nt">No “with profile”, no Start it, no join text <span class="tags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span><span class="tag c6">C6</span></span></div><p>The dialog title is <b>Open Claude Code</b>, not “with Writer”. The page has one primary action; “In a window” is not a second concept. The old “Paste this into a new window of your program” / <code>factkeep start admin</code> join screen goes.</p></div></div>
+      <div class="openbox"><b>Open for the owner (D7, D12).</b>
+        <ul>
+          <li>What is “cowork” — a program, a mode of Claude, or a typo? <b>Proposed:</b> Claude Cowork beside Claude Code.</li>
+          <li>In a browser on the same Mac, does Open Claude Code also get an “Open” button, or only Copy prompt? <b>Proposed:</b> desktop opens; browser copies.</li>
+          <li>Does the prompt carry only “join + take the task”, or also the plan and files? <b>Proposed:</b> the prompt names the task; the task carries the rest.</li>
+          <li>Which task does a Claude agent take — always “Set up this space”, or its waiting work?</li>
+          <li>Model in a Claude window: the common <b>Model</b> row (Default model) is shown. Does the window use it through the router, or Claude’s own model and sign-in? <b>Proposed:</b> the common row, with “no key” meaning no DeepSeek key is asked at setup.</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================== 08 · FLOW DIAGRAM ============================== -->
+<section class="screen" id="flow" role="tabpanel" aria-labelledby="tab-flow" data-screen="flow">
+  <div class="screen-head">
+    <div class="eyebrow"><span class="snum">08</span><span>Flow diagram</span><span class="etags"><span class="tag prop">Proposed</span><span class="tag c5">C5</span><span class="tag c6">C6</span><span class="tag c4">C4</span></span></div>
+    <h2>One flow for every agent</h2>
+    <p class="lead">From Add an agent — or <b>admin</b>, already in the space — to a working agent. One page, one click, two branches: built-in asks for a DeepSeek key only if none is saved; Claude opens the program with the prompt. Below: what is removed, what stays under the hood, and the choices still open.</p>
+  </div>
+
+  <div class="flow">
+    <div class="ftop">
+      <div class="fnode start">
+        <div class="fk">Start · 1</div>
+        <h4>Add an agent</h4>
+        <p>One small form or a preset from the marketplace: <b>Name</b>, <b>With</b>, <b>What should it take care of?</b> No Profile field, no editor page with a separate handbook run.</p>
+        <div class="fmeta"><span class="m-tag soft">researcher · writer · builder</span><span class="m-tag soft">admin is not added again</span></div>
+      </div>
+      <div class="for">or</div>
+      <div class="fnode start">
+        <div class="fk">Start · 2</div>
+        <h4>admin is already in the space</h4>
+        <p>Built in from the first day. Same page and same one primary action as any other agent (C4). No “Set up admin” only on All pages, no hidden set-up in a space made with AI.</p>
+        <div class="fmeta"><span class="m-tag soft">Start admin</span><span class="m-tag soft">Its pages · its handbook</span></div>
+      </div>
+    </div>
+    <div class="fdown">↓ <span>both land on</span></div>
+    <div class="fnode fhub">
+      <div class="fk">One page</div>
+      <h4>Its page — handbook visible</h4>
+      <p>What it does and what it may use is on the page. One primary action; the click is the person’s yes. No “Waits for a yes” gate and no separate Set up page. Only someone who may approve or manage can click.</p>
+      <div class="hub-tags"><span>Built-in → <b>Start researcher</b> / <b>Start admin</b></span><span>Claude → <b>Open Claude Code</b> / <b>Open Cowork</b></span><span>Model · <b>DeepSeek · deepseek-flash</b> (no Profile row)</span></div>
+    </div>
+    <div class="fdown">↓ <span>one click · two branches</span></div>
+    <div class="lanes">
+      <div class="lane builtin">
+        <div class="lane-head"><span class="lk">Built in</span><b>admin · researcher · writer · builder</b><span class="tag prop">Proposed</span></div>
+        <div class="fnode"><span class="fstep">1</span><div><b class="ft">Click Start</b><p>One action. No Mac chooser, no Terminal, no code, no download question, no limit question, no profile.</p></div></div>
+        <div class="fdown">↓</div>
+        <div class="fnode"><span class="fstep">2</span><div><b class="ft">Is a DeepSeek key saved?</b><div class="fsplit"><span class="fy">Yes → skip to 4</span><span class="fn">No → step 3</span></div></div></div>
+        <div class="fdown">↓ <span>only when missing</span></div>
+        <div class="fnode"><span class="fstep">3</span><div><b class="ft">Add your DeepSeek key once</b><p>Small dialog: one password field, <b>Save key</b>, <b>Save and start</b>, a link to get one. Writes to Vault; never shown again.</p><button class="jump" type="button" data-goto="key-dialog">See the key dialog →</button></div></div>
+        <div class="fdown">↓</div>
+        <div class="fnode"><span class="fstep">4</span><div><b class="ft">Starting researcher…</b><p>Factkeep gets the built-in runner ready itself. One short progress line; no questions, no Terminal.</p><button class="jump" type="button" data-goto="starting">See Starting →</button></div></div>
+        <div class="fdown">↓</div>
+        <div class="fnode end"><span class="fstep">5</span><div><b class="ft">Works by itself</b><p>Waits for tasks; starts at login behind the macOS wall. One plain sentence: what it reads goes to DeepSeek. Daily limit (5M tokens a day) is a default in Settings.</p><button class="jump" type="button" data-goto="starting">See “Works by itself” →</button></div></div>
+      </div>
+      <div class="lane claude">
+        <div class="lane-head"><span class="lk">Claude</span><b>any agent with With: Claude Code or Cowork</b><span class="tag prop">Proposed</span></div>
+        <div class="fnode"><span class="fstep">1</span><div><b class="ft">Click Open Claude Code</b><p>or <b>Open Cowork</b> — shown as an option; what “cowork” is, is open. <b>No key is asked.</b></p></div></div>
+        <div class="fdown">↓</div>
+        <div class="fnode"><span class="fstep">2</span><div><b class="ft">Where are you?</b><div class="fsplit"><span class="fy">Desktop → the program opens with the prompt</span><span class="fn">Browser → dialog with Copy prompt</span></div></div></div>
+        <div class="fdown">↓</div>
+        <div class="fnode"><span class="fstep">3</span><div><b class="ft">Claude joins the space and takes the task</b><p><b>“Set up this space”</b> is created and handed before this; state <b>To do</b>, waiting. The prompt has no terminal commands.</p><button class="jump" type="button" data-goto="claude">See the prompt →</button></div></div>
+        <div class="fdown">↓</div>
+        <div class="fnode end"><span class="fstep">4</span><div><b class="ft">Working while the window is open</b><p>No key in Factkeep; Claude uses its own sign-in. What it reads goes to Claude’s maker, not to DeepSeek.</p></div></div>
+      </div>
+    </div>
+    <div class="flow-legend"><span><i class="dot prop"></i> Proposed path</span><span><b>One click</b> is the yes; nothing else is asked unless the DeepSeek key is missing.</span><span><b>Three states</b>: starting · needs a key · can’t run by itself here</span><span><b>Same flow</b>: new space, space made with AI, later</span></div>
+  </div>
+
+  <div class="sec-label">What is removed from the setup <span class="tag drop">Removed</span></div>
+  <div class="tworow">
+    <div class="listcard removed">
+      <h3><svg class="ic"><use href="#i-x"/></svg> Gone from the setup flow</h3>
+      <p class="sub">Seen in the walk; none of it stays as a step a person has to do.</p>
+      <ul>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>The three-step Set up researcher / Set up admin page</s> — Choose the Mac → Answer there → Say yes.</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>Choose the Mac</s>, the <code>factkeep runner setup …</code> command and <s>the six-letter code</s>.</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>Answer there</s>: the privacy, download, key and daily-limit questions.</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>The DeepSeek Harness download prompt</s> (740 MB from npm) and the Node / Factkeep checks on that Mac.</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>The daily-limit prompt</s> during setup — a default lives in Settings.</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>Profile setup</s>: Vault key → Models route → New profile → Assign an agent; the Profile row and the Profile field.</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>“Set up admin” only on All pages</s> (or hidden in a space made with AI, N20).</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>The window / join texts</s>: “Let it work in a window of my own”, “Paste this into a new window of your program”, <code>factkeep login</code>, <code>factkeep start admin</code>.</span></li>
+        <li><svg class="ic"><use href="#i-x"/></svg><span><s>“In a window” as a separate concept</s>, the “Start it” text for admin, and <s>“Waits for a yes” / “Read it and decide”</s> as a gate.</span></li>
+      </ul>
+    </div>
+    <div class="listcard under">
+      <h3><svg class="ic"><use href="#i-shield"/></svg> What stays under the hood</h3>
+      <p class="sub">The same guards and machinery; Factkeep prepares them instead of the person.</p>
+      <ul>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>The built-in runner</b> — prepared and started by Factkeep; no Terminal.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>DeepSeek Harness</b> — the program that runs built-in agents; getting it ready is Factkeep’s job now.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>The macOS wall</b> — the agent reaches only its model and granted hosts; the router adds the provider key, the agent never sees it.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>Daily limit and auto-start</b> — 5 million tokens a day (about 0.40 USD at trial prices), editable in Settings; starts at login.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>The one privacy sentence</b> — “What it reads is sent to DeepSeek and worked on there.” / “… goes to Claude’s maker.”</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>The person’s yes</b> — the click on Start / Open Claude Code, with the handbook on the page; a changed handbook asks once more.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>The Claude way</b> — Claude Code or Cowork, its prompt and task, works while the window is open; what it reads goes to Claude’s maker.</span></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><span><b>The advanced commands</b> — <code>factkeep runner setup</code>, <code>factkeep launch</code> and the docs stay for anyone who wants them.</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sec-label">Seen in the 0.5 walk — what goes</div>
+  <div class="shots">
+    <figure><img class="shot" src="../../onboarding-ux/60-setup-researcher.webp" alt="0.5 walk: the three-step Set up researcher page with the terminal command and code" loading="lazy"><figcaption><b>0.5 walk · Set up researcher</b> — three steps, terminal command, six-letter code</figcaption></figure>
+    <figure><img class="shot" src="../../onboarding-ux/64-setup-admin.webp" alt="0.5 walk: the three-step Set up admin page" loading="lazy"><figcaption><b>0.5 walk · Set up admin</b> — the same three steps on All pages</figcaption></figure>
+  </div>
+
+  <div class="sec-label">For the plan — proposed and open</div>
+  <div class="decisions">
+    <div class="dec-card">
+      <h3><span class="tag c5">C5</span> Proposed — Access without profiles</h3>
+      <p class="sub">D8. The mockups above are the design source.</p>
+      <ul>
+        <li><i class="dot prop"></i><span><b>The profile concept goes.</b> No Profiles page, no Default profile, no Assign an agent, no Profile row, no Profile field.</span></li>
+        <li><i class="dot prop"></i><span><b>Settings → Access = Vault + Models.</b> Vault is the one home for a key; the C6 key dialog writes there.</span></li>
+        <li><i class="dot prop"></i><span><b>Models stays light:</b> Default model <b>DeepSeek · deepseek-flash</b>; a fallback or Another model is optional.</span></li>
+        <li><i class="dot prop"></i><span><b>What a profile held moves onto the agent:</b> Settings → Model &amp; access — Model, Services &amp; secrets (Environment / Tools only), Hosts.</span></li>
+        <li><i class="dot prop"></i><span><b>The window launch names the agent:</b> Open Claude Code; <code>factkeep launch researcher -- claude</code>; “for researcher”, “a key for researcher”; no “with Researcher”.</span></li>
+        <li><i class="dot prop"></i><span><b>The rules stay:</b> provider key never reaches an agent; Tools only never reaches it; reserved env names refused; a model provider’s host not granted; changes apply at the next start; only managers change access.</span></li>
+        <li><i class="dot prop"></i><span><b>Existing spaces migrate:</b> each agent inherits its old profile’s route, grants and hosts; no named profiles remain.</span></li>
+      </ul>
+    </div>
+    <div class="dec-card">
+      <h3><span class="tag c6">C6</span> Proposed — One-click setup</h3>
+      <p class="sub">D9, D10, D11, D12. The same flow for admin (C4).</p>
+      <ul>
+        <li><i class="dot prop"></i><span><b>Every agent page has one primary action:</b> Start researcher / Start admin for built-in; Open Claude Code (or Open Cowork) for Claude.</span></li>
+        <li><i class="dot prop"></i><span><b>Built-in — one click.</b> Key saved → Starting… → Works by itself. No key → one small dialog: password field, Save key, Save and start, a link. Then it starts.</span></li>
+        <li><i class="dot prop"></i><span><b>No Mac chooser, no terminal, no code, no download question, no limit question, no profile.</b> A short progress line; Factkeep gets the runner ready.</span></li>
+        <li><i class="dot prop"></i><span><b>Defaults live in Settings</b> (daily limit 5M tokens/day proposed; auto-start at login stays) and <b>one plain sentence</b> says where words go.</span></li>
+        <li><i class="dot prop"></i><span><b>Claude — one click.</b> Desktop opens Claude Code with the prompt; browser shows Copy prompt. No key; works while the window is open; what it reads goes to Claude’s maker.</span></li>
+        <li><i class="dot prop"></i><span><b>The task is created and handed before the window opens:</b> “Set up this space”, state To do, waiting. The prompt joins the space and takes it.</span></li>
+        <li><i class="dot prop"></i><span><b>The click is the yes</b> (handbook on the page); the separate yes gate and “Waits for a yes” banner go; a changed handbook asks once more.</span></li>
+        <li><i class="dot prop"></i><span><b>Errors say what to do:</b> needs a key; Claude Code not installed; can’t run by itself here (offers Claude).</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="opencard">
+    <h3><span class="dot open"></span> Open choices for the owner</h3>
+    <p class="sub">The plan’s D7–D12, plus the small ones these screens raise. Proposed defaults are drawn in the screens; nothing is settled until the owner says so.</p>
+    <ul class="openlist">
+      <li><span class="oid">D8</span><span><b>Models shape.</b> One default model + optional fallback / “Another model”, or a page of named routes? Per-agent model, or one for the space? <b>Proposed:</b> one default; per-agent override from the same list; “route” hidden behind Another model.</span></li>
+      <li><span class="oid">D9</span><span><b>What stays of the Mac choice.</b> <b>Proposed:</b> nothing in the flow; one-click runs where Factkeep can prepare its runner, and the page offers Claude where it can’t. Does an “Advanced → run on another Mac” stay?</span></li>
+      <li><span class="oid">D11</span><span><b>Default daily limit.</b> <b>Proposed:</b> 5 million tokens a day (about 0.40 USD at trial prices), editable in Settings → Agents. Which number, and where exactly?</span></li>
+      <li><span class="oid">D10</span><span><b>The yes.</b> <b>Proposed:</b> the Start / Open click is the yes (handbook on the page); a changed handbook asks once more. Keep a separate yes page anywhere?</span></li>
+      <li><span class="oid">D7</span><span><b>“Cowork”.</b> <b>Proposed:</b> Claude Cowork beside Claude Code; Codex and Another program under With. Is Cowork a program, a mode, or a typo — and does it open or copy?</span></li>
+      <li><span class="oid">D12</span><span><b>Claude hand-off.</b> <b>Proposed:</b> desktop opens the program with the prompt; browser shows Copy prompt. Does the browser get an Open button on the same Mac? Is the prompt only “join + take the task”, or also the plan?</span></li>
+      <li><span class="oid">C6</span><span><b>Where the privacy sentence lives.</b> <b>Proposed:</b> on the agent page and in the key dialog. One place, or both?</span></li>
+      <li><span class="oid">C6</span><span><b>Key scope.</b> Once per space or per server? <b>Proposed:</b> Vault is the home; one key serves the spaces on that server; the dialog writes there.</span></li>
+      <li><span class="oid">C5</span><span><b>Migration edges.</b> Saved <code>factkeep launch &lt;profile&gt; -- claude</code> commands and old profile keys: <b>proposed</b> each old profile key maps to the agents that used it, and launch takes agent names. What do scripts that named a profile key do?</span></li>
+      <li><span class="oid">C4</span><span><b>Admin and the space “Set up” list.</b> <b>Proposed:</b> the list keeps its space-level steps and points at admin’s own page for Start admin; no second set-up path; admin stays built-in by default.</span></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div>Mockup 03 · Access without profiles &amp; one-click agent setup · C5 + C6 · planning round, no app code changed.<br>Invented names only (Mai Tran, Juniper Studio). Walk shots are the real 0.5 reviews. Proposal aligned with the plan’s D7–D12 and the agent page template (C4).</div>
+    <div class="flinks">
+      <a href="index.html">All mockups</a>
+      <a href="../../onboarding-fix-plan.md">The plan</a>
+      <a href="../../onboarding-ux-comments.md">C1–C6 comments</a>
+      <a href="../../onboarding-ux.html">0.5 walk</a>
+    </div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" aria-hidden="true"><img alt=""><div class="lbc">Click anywhere to close</div></div>
+
+<script>
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  var screens = Array.prototype.slice.call(document.querySelectorAll('.screen'));
+  var currentId = null;
+  function show(id, opts){
+    opts = opts || {};
+    var el = document.getElementById(id);
+    if (!el || !el.classList.contains('screen')) return;
+    currentId = id;
+    screens.forEach(function(s){ s.classList.toggle('active', s.id === id); });
+    tabs.forEach(function(t){
+      var on = t.getAttribute('data-screen') === id;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    if (opts.hash !== false) { try { history.replaceState(null, '', '#s=' + id); } catch(e) { location.hash = 's=' + id; } }
+    var tab = document.querySelector('.tab[data-screen="' + id + '"]');
+    if (tab && tab.scrollIntoView) { try { tab.scrollIntoView({block:'nearest', inline:'nearest'}); } catch(e) {} }
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var target = 0;
+    if (opts.scrollToScreen) {
+      var bar = document.querySelector('.tabbar');
+      var offset = (bar ? bar.offsetHeight : 0) + 14;
+      target = Math.max(0, el.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0) - offset);
+    }
+    window.scrollTo({top: target, behavior: (opts.smooth === false || reduce) ? 'instant' : 'smooth'});
+  }
+  tabs.forEach(function(t, i){
+    t.addEventListener('click', function(){ show(t.getAttribute('data-screen'), {scrollToScreen:true}); });
+    t.addEventListener('keydown', function(e){
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      var next = i;
+      if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+      if (e.key === 'Home') next = 0;
+      if (e.key === 'End') next = tabs.length - 1;
+      tabs[next].focus();
+      show(tabs[next].getAttribute('data-screen'), {scrollToScreen:true});
+    });
+  });
+  var initial = (location.hash || '').replace(/^#/, '');
+  if (initial.indexOf('s=') === 0) initial = initial.slice(2);
+  var first = document.getElementById(initial);
+  if (first && first.classList.contains('screen')) show(initial, {smooth:false, hash:false, scrollToScreen:true});
+  else show('access-before', {smooth:false, hash:false});
+  window.addEventListener('hashchange', function(){
+    var h = (location.hash || '').replace(/^#/, '');
+    if (h.indexOf('s=') === 0) h = h.slice(2);
+    if (!h || h === currentId) return;
+    var el = document.getElementById(h);
+    if (el && el.classList.contains('screen')) show(h, {scrollToScreen:true, hash:false});
+  });
+
+  // Agent page variants
+  var pickBtns = Array.prototype.slice.call(document.querySelectorAll('[data-agent-pick]'));
+  var panels = Array.prototype.slice.call(document.querySelectorAll('[data-agent-panel]'));
+  pickBtns.forEach(function(b){
+    b.addEventListener('click', function(){
+      var pick = b.getAttribute('data-agent-pick');
+      pickBtns.forEach(function(x){ x.classList.toggle('on', x === b); });
+      panels.forEach(function(p){ p.hidden = p.getAttribute('data-agent-panel') !== pick; });
+    });
+  });
+
+  // Starting demo
+  var demo = document.getElementById('startDemo');
+  var stateBtns = Array.prototype.slice.call(document.querySelectorAll('[data-state-pick]'));
+  var startTimer = null;
+  function setState(s){
+    if (!demo) return;
+    demo.setAttribute('data-state', s);
+    Array.prototype.slice.call(demo.querySelectorAll('[data-for]')).forEach(function(el){
+      var show = (' ' + el.getAttribute('data-for') + ' ').indexOf(' ' + s + ' ') !== -1;
+      el.classList.toggle('sf-on', show);
+    });
+    stateBtns.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-state-pick') === s); });
+  }
+  function playStart(){
+    if (!demo) return;
+    window.clearTimeout(startTimer);
+    setState('ready');
+    window.setTimeout(function(){
+      setState('starting');
+      startTimer = window.setTimeout(function(){ setState('works'); }, 2300);
+    }, 650);
+  }
+  stateBtns.forEach(function(b){
+    b.addEventListener('click', function(){ window.clearTimeout(startTimer); setState(b.getAttribute('data-state-pick')); });
+  });
+  Array.prototype.slice.call(document.querySelectorAll('[data-play]')).forEach(function(b){
+    b.addEventListener('click', function(e){ e.preventDefault(); playStart(); });
+  });
+  if (demo) setState(demo.getAttribute('data-state') || 'starting');
+
+  // Go to another screen (demo links)
+  function go(id){
+    show(id, {scrollToScreen:true});
+    if (id === 'starting') { window.setTimeout(function(){ playStart(); }, 420); }
+  }
+  Array.prototype.slice.call(document.querySelectorAll('[data-goto]')).forEach(function(b){
+    b.addEventListener('click', function(e){ e.preventDefault(); go(b.getAttribute('data-goto')); });
+  });
+
+  // Copy buttons
+  function flash(btn, text){
+    if (!btn) return;
+    if (!btn.getAttribute('data-orig')) btn.setAttribute('data-orig', btn.innerHTML);
+    btn.classList.add('done');
+    btn.textContent = text;
+    window.setTimeout(function(){ btn.innerHTML = btn.getAttribute('data-orig'); btn.classList.remove('done'); }, 1500);
+  }
+  function copyText(text, btn){
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch(e) {}
+      document.body.removeChild(ta);
+      flash(btn, ok ? 'Copied' : 'Select and copy');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ flash(btn, 'Copied'); }, fallback);
+    } else fallback();
+  }
+  Array.prototype.slice.call(document.querySelectorAll('.js-copy')).forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var sel = btn.getAttribute('data-copy');
+      var target = sel ? document.querySelector(sel) : null;
+      if (target) copyText(target.textContent.replace(/\s+$/, ''), btn);
+    });
+  });
+
+  // Lightbox for walk screenshots
+  var lb = document.getElementById('lightbox');
+  if (lb) {
+    var lbImg = lb.querySelector('img');
+    Array.prototype.slice.call(document.querySelectorAll('.shot')).forEach(function(img){
+      img.addEventListener('click', function(){
+        lbImg.src = img.currentSrc || img.src;
+        lbImg.alt = img.alt || '';
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', function(){ lb.classList.remove('open'); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') lb.classList.remove('open'); });
+  }
+})();
+</script>
+</body>
+</html>
+

@@ -69,17 +69,22 @@ const MAY_USE: &[(&str, &[&str])] = &[
     // `tokio-util` sends files without reading them whole. `sha2` and `getrandom` are for keys and files, and
     // `rusqlite` keeps the keys, which are no facts. `rustix` asks the system for enough open files.
     // `unicode-normalization` makes `zoe` from "Zoë": see D-names-in-every-alphabet-we-can.
+    // `store-remote`'s `Forward` is the router's way to a provider: its TLS, its look at the address, and its stream.
     (
         "factkeep-server",
         &[
             "axum",
+            "aws-lc-rs",
+            "base64",
             "factkeep-app",
             "factkeep-contract",
             "factkeep-mcp",
             "factkeep-review",
+            "factkeep-store-remote",
             "factkeep-store-sqlite",
             "factkeep-team",
             "getrandom",
+            "hmac",
             "hyper",
             "hyper-util",
             "pollster",
@@ -149,7 +154,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("factkeep-conformance", &["factkeep-contract", "pollster", "schemars", "serde", "serde_json"]),
     // It writes a folder for tests, and knows nothing of Factkeep.
     ("factkeep-example", &[]),
-    ("xtask", &["serde_json"]),
+    ("xtask", &["base64", "ed25519-dalek", "getrandom", "jiff", "serde", "serde_json", "sha2"]),
 ];
 
 /// Extra crates allowed in tests only.
@@ -187,6 +192,7 @@ const MAY_USE_IN_TESTS: &[(&str, &[&str])] = &[
             "tempfile",
         ],
     ),
+    ("xtask", &["tempfile"]),
 ];
 
 const PURE: &[&str] = &["crates/contract/src", "crates/core/src", "crates/office/src"];

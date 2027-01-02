@@ -19,8 +19,10 @@ use crate::refused::Refused;
 use crate::routes::{Answered, Json};
 use crate::workspace::Workspace;
 
+pub(crate) mod access;
 pub(crate) mod briefs;
 pub(crate) mod collections;
+pub(crate) mod desktop;
 pub(crate) mod following;
 pub(crate) mod hand_ins;
 pub(crate) mod jobs;
@@ -31,6 +33,7 @@ pub(crate) mod pages;
 pub(crate) mod people;
 pub(crate) mod places;
 pub(crate) mod questions;
+pub(crate) mod rename;
 pub(crate) mod suggestions;
 pub(crate) mod threads;
 pub(crate) mod views;

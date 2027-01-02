@@ -13,7 +13,7 @@ const drawn = (one: React.ReactNode) =>
     .replaceAll(/\s+/g, " ");
 const way: WayBack = { commit: 1, word: "7f3a", text: "Join the space “Tea” as writer.", until: new Date(Date.now() + 600_000).toISOString(), copy: copy() };
 
-// Scenario: agent-return: Half of the work
+/// Scenario: agent-return: Half of the work
 test("the line comes with what goes along, and with what can still be in the old window", () => {
   const words = drawn(<Joining way={way} name="writer" program="Claude Code" isOver={false} onAgain={() => undefined} onClose={() => undefined} />);
   for (const part of ["Paste this into a new Claude Code window", "Join the space “Tea” as writer.", "Waits for it", "Offer for Gull Point", "What it did not save here stays in the old window", "Not now"]) expect(words).toContain(part);
@@ -24,8 +24,8 @@ test("the line comes with what goes along, and with what can still be in the old
   expect(over).not.toContain("Join the space");
 });
 
-// Scenario: agent-return: Nobody was chosen
-// Scenario: agent-return: Silence since yesterday
+/// Scenario: agent-return: Nobody was chosen
+/// Scenario: agent-return: Silence since yesterday
 test("with two windows a person chooses, and reads when each was last heard and what it holds", () => {
   const nameless = copy({ instance: "cli-2", nameless: true, computer: "desk", holds: [] });
   const words = drawn(<Choice copies={[copy(), nameless]} onChoose={() => undefined} />);

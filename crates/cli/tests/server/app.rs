@@ -98,7 +98,14 @@ fn a_stranger_sees_nothing() {
         assert!(policy.starts_with("default-src 'none'") && !policy.contains("unsafe"), "{policy}");
         assert!(policy.contains("require-trusted-types-for 'script'"), "{policy}");
         let stranger = server.ask("GET", path, &[HTML], b"");
-        assert!(!stranger.text().contains("acme") && !has_app(&stranger.text()), "{path}");
+        let words = stranger.text();
+        assert!(
+            words.contains("You are not signed in on this browser")
+                && words.contains("Open the sign-in link"),
+            "{path}: {words}"
+        );
+        assert!(!words.contains("Your key") && !words.contains("type=\"password\""), "{path}: {words}");
+        assert!(!words.contains("acme") && !has_app(&words), "{path}");
     }
     for path in [
         "/api/home",
@@ -654,8 +661,11 @@ fn the_activity_says_who_did_what() {
     let agent = folder.key("acme", "agents/writer", "work").1;
     let person = folder.key("acme", "people/ana", "approve").1;
     let server = folder.serve();
-    let key = assign(&server, &person, &json!([task("a", &[])])).remove(0);
     let ana = Browser::new(&server, &person);
+    // A workspace made outside the app gets its starter pages when a person first opens it in the app; after that,
+    // the activity is about the work itself.
+    assert_eq!(ana.get("/api/home").status, 200);
+    let key = assign(&server, &person, &json!([task("a", &[])])).remove(0);
     let first = ana.get("/api/activity").is(200).json();
     assert_eq!(first["changed"][0]["key"], json!(key));
     assert_eq!(
@@ -740,19 +750,23 @@ fn the_app_has_every_address_and_its_files_are_kept() {
     let get = |path: &str, more: &[(&str, &str)]| {
         server.ask("GET", path, &[&[("Cookie", &*cookie), HTML], more].concat(), b"").is(200)
     };
-    let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /graph /journal /kinds /marketplace /new /pages /pages/ /people /plugins /plugins/ /start /t/ \
-                /tasks /tips /today /trash /trust /trust/ /w/\">";
+    let list = "<meta name=\"answers\" content=\"/ /activity /agents /agents/ /artifacts /bring-in /create-space /graph /home /journal /kinds /marketplace /new /pages /pages/ /people /plugins /plugins/ /start /t/ \
+                /tasks /tips /today /tour /trash /trust /trust/ /w/\">";
     for path in [
         "/activity",
         "/agents",
         "/agents/x",
+        "/bring-in",
+        "/create-space",
         "/graph",
+        "/home",
         "/journal",
         "/kinds",
         "/marketplace",
         "/pages",
         "/people",
         "/today",
+        "/tour",
         "/new",
         "/tasks",
         "/t/2026-02-06-1a2b3c/north",
@@ -806,6 +820,81 @@ fn the_app_has_every_address_and_its_files_are_kept() {
     assert!(!server.ask("GET", "/people", &[HTML], b"").text().contains("/built/"), "a stranger gets no app");
 }
 
+/// The six pictures that the tour shows, kept flat beside it in `web/app/tour/pictures`.
+const TOUR_PICTURES: [&str; 6] = [
+    "tour-1-write-a-page.webp",
+    "tour-2-find-anything.webp",
+    "tour-3-look-back.webp",
+    "tour-4-bring-in-notes.webp",
+    "tour-5-ask-a-helper.webp",
+    "tour-6-make-it-yours.webp",
+];
+
+/// The width and height of a WebP picture, from its header.
+fn webp_size(bytes: &[u8]) -> (u32, u32) {
+    assert!(bytes.len() >= 30 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP", "not a WebP picture");
+    match &bytes[12..16] {
+        // The extended format keeps the canvas size after its flags.
+        b"VP8X" => (
+            1 + u32::from_le_bytes([bytes[24], bytes[25], bytes[26], 0]),
+            1 + u32::from_le_bytes([bytes[27], bytes[28], bytes[29], 0]),
+        ),
+        // A lossy frame: two bytes of width and height after its start code.
+        b"VP8 " => (
+            u32::from(u16::from_le_bytes([bytes[26], bytes[27]]) & 0x3fff),
+            u32::from(u16::from_le_bytes([bytes[28], bytes[29]]) & 0x3fff),
+        ),
+        // A lossless picture: the size is packed into the four bytes after its signature.
+        b"VP8L" => {
+            let bits = u32::from_le_bytes([bytes[21], bytes[22], bytes[23], bytes[24]]);
+            ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1)
+        }
+        other => panic!("unknown WebP chunk {other:?}"),
+    }
+}
+
+/// Scenario: tour: The tour's pictures are real captures kept beside it
+/// Scenario: tour: The pictures stay out of the first load
+#[test]
+fn the_tour_pictures_are_real_captures_kept_beside_it_and_served() {
+    let pictures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/app/tour/pictures");
+    let folder = Folder::new();
+    let person = folder.key("acme", "people/ana", "manage").1;
+    let server = folder.serve();
+    let cookie = sign_in(&server, &person);
+    let mut total = 0usize;
+    for name in TOUR_PICTURES {
+        let file = pictures.join(name);
+        let bytes =
+            std::fs::read(&file).unwrap_or_else(|error| panic!("{} is missing: {error}", file.display()));
+        let (width, height) = webp_size(&bytes);
+        assert_eq!((width, height), (1200, 750), "{name}");
+        assert!(bytes.len() <= 80 * 1024, "{name} is {} bytes, over 80 KB", bytes.len());
+        total += bytes.len();
+        let in_app = factkeep_review::built(name, false)
+            .unwrap_or_else(|| panic!("{name} is not in the app: run `cargo xtask app`"));
+        assert_eq!(in_app.body, bytes, "{name} is not what its source gives");
+        let kind =
+            in_app.headers().into_iter().find(|(one, _)| *one == "Content-Type").map(|(_, value)| value);
+        assert_eq!(kind.as_deref(), Some("image/webp"), "{name}");
+        // Only a signed-in session gets a picture, as `image/webp`, under the app's own rules and never kept.
+        let answer = server.ask("GET", &format!("/built/{name}"), &[("Cookie", &*cookie)], b"").is(200);
+        assert_eq!(answer.header("content-type"), Some("image/webp"), "{name}");
+        assert_eq!(answer.body, bytes, "{name}");
+        assert_eq!(answer.header("cache-control"), Some("no-store"), "{name}");
+        assert!(answer.header("content-security-policy").unwrap().contains("img-src 'self' blob:"), "{name}");
+        let stranger = server.ask("GET", &format!("/built/{name}"), &[], b"");
+        assert_eq!(stranger.status, 401, "{name}: a signed-out session gets no picture");
+    }
+    assert!(total <= 400 * 1024, "the six tour pictures are {total} bytes, over 400 KB");
+    // The first load is the page's own script and styles. The pictures come only with the tour, which is a later part.
+    let page = server.ask("GET", "/people", &[("Cookie", &*cookie), HTML], b"").is(200);
+    assert!(!page.text().contains(".webp"), "a picture is on the first load: {}", page.text());
+    for name in TOUR_PICTURES {
+        assert!(!page.text().contains(name), "{name} is on the first load");
+    }
+}
+
 /// What is wrong inside the server is for its log, and not for a browser.
 #[test]
 fn a_broken_store_tells_the_page_nothing_of_the_inside() {
@@ -820,7 +909,12 @@ fn a_broken_store_tells_the_page_nothing_of_the_inside() {
             std::fs::write(&path, vec![7; old.len()]).unwrap();
         }
     }
-    let answer = ana.get("/api/artifact?key=reports%2Fa");
+    // A page that the space has, so that the answer must come from the store that is now broken.
+    // A new server opens the store again and finds it broken.
+    drop(server);
+    let server = folder.serve();
+    let ana = Browser::new(&server, &person);
+    let answer = ana.get("/v1/page?key=start-here");
     answer.refused(500, "storage");
     let text = answer.text();
     assert!(!text.contains("facts.db") && !text.contains("database") && !text.contains("sql"), "{text}");

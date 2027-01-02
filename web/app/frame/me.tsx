@@ -8,7 +8,7 @@ import { Menu, type MenuGroup } from "../../design/menu.tsx";
 import { coloursNow, otherColours, setColours } from "../look.ts";
 import { useOpening, useSpace, useTelling } from "../using.tsx";
 import { says } from "../key-names.ts";
-import { nameOf, whyOf } from "../words.ts";
+import { ownName, whyOf } from "../words.ts";
 
 /** Who one is, at the foot of the side list: the settings, light or dark, the keys, and the way out. */
 export function Me({ onKeys }: { onKeys: () => void }) {
@@ -17,7 +17,7 @@ export function Me({ onKeys }: { onKeys: () => void }) {
   const [isAsking, setAsking] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const signOut = useSignOut(() => setAsking(true));
-  const name = nameOf(me.name);
+  const name = ownName(me.name);
   const groups: MenuGroup[] = [
     {
       items: [

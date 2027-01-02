@@ -66,6 +66,7 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
         Command::Init { .. }
             | Command::Login { .. }
             | Command::Start { .. }
+            | Command::Launch { .. }
             | Command::Edge(_)
             | Command::Folder { .. }
             | Command::Space { .. }
@@ -154,6 +155,12 @@ pub fn run(cli: Cli) -> Result<(Said, Option<App>), Problem> {
     }
 
     let Located { address, named, utc_offset, project } = locate(typed.as_deref(), &here)?;
+    if let Command::Launch { agent, show, program } = &cli.command {
+        return Ok((
+            crate::launch::launch(agent, *show, program, &address, typed.as_deref(), &author, cli.json)?,
+            None,
+        ));
+    }
     // Only for those who need it, since a new one is kept in a file.
     let is_served = matches!(cli.command, Command::Serve { .. });
     let instance = if matches!(address, Address::Remote(_)) || author.agent.is_some() || is_served {
@@ -211,6 +218,7 @@ pub fn execute(facts: &Facts, command: Command, utc_offset: i32, app: Option<&st
         | Command::Keys
         | Command::Login { .. }
         | Command::Start { .. }
+        | Command::Launch { .. }
         | Command::Edge(_)
         | Command::Folder { .. }
         | Command::Space { .. }

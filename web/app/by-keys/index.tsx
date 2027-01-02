@@ -251,6 +251,7 @@ export default function ByKeys({ isShown, onShow }: { isShown: boolean; onShow: 
     ...again.commands,
     learn: () => go("/today?learn=keys"),
     today: () => go("/today"),
+    home: () => go("/home"),
     pages: () => go("/pages"),
     tasks: () => go("/tasks"),
     agents: () => go("/agents"),

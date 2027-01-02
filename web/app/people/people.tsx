@@ -9,12 +9,13 @@ import { Table } from "../../design/table.tsx";
 import { Views } from "../../design/views.tsx";
 import { isSilent } from "../coming.ts";
 import { Page, Waiting } from "../frame/index.tsx";
-import { lookOfAgent, LOOKS, programOf } from "../looks.ts";
+import { lookOfAgent, LOOKS } from "../looks.ts";
 import { pageAddressOf, useHarnessed } from "../harness/index.ts";
 import { To } from "../link.tsx";
 import { MEMBERS } from "../questions.ts";
 import { useGoing, useSpace, useTelling } from "../using.tsx";
-import { ago, isAgent, MAY, nameOf, plainTitle, whyOf, wholeTime } from "../words.ts";
+import { ago, isAgent, MAY, nameOf, ownName, plainTitle, whyOf, wholeTime } from "../words.ts";
+import { WITH, withOfList } from "../agents/index.tsx";
 import { may, pageOf, useEveryone, type One } from "./everyone.ts";
 import { New } from "./new.tsx";
 import "./people.css";
@@ -46,7 +47,7 @@ export function People({ isTable }: { isTable: boolean }) {
             <Line
               key={one.name}
               look={lookOfOne(one)}
-              name={<bdi>{nameOf(one.name)}</bdi>}
+              name={<bdi>{one.name === me.name ? ownName(one.name) : nameOf(one.name)}</bdi>}
               {...link(pageOf(one.name))}
               beside={isAgent(one.name) ? <AboutAgent one={one} hasAdmin={hasAdmin} /> : <AboutPerson one={one} isMe={one.name === me.name} isManager={isManager} />}
               says={one.line?.job && <span className="w">{one.line.job}</span>}
@@ -74,6 +75,7 @@ function Computers() {
 
 /** What each of them is and may do, below each other, so that one can compare. */
 function AsTable({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean }) {
+  const { me } = useSpace();
   const { link } = useGoing();
   const wayTo = (name: string) => link(pageOf(name));
   return (
@@ -88,7 +90,7 @@ function AsTable({ all, hasAdmin }: { all: readonly One[]; hasAdmin: boolean }) 
       rows={all.map((one) => ({
         id: one.name,
         look: lookOfOne(one),
-        name: <bdi>{nameOf(one.name)}</bdi>,
+        name: <bdi>{one.name === me.name ? ownName(one.name) : nameOf(one.name)}</bdi>,
         href: wayTo(one.name).href,
         cells: { kind: <span>{isAgent(one.name) ? <Label tone="teal">Agent</Label> : <Label tone="blue">Person</Label>}</span>, now: <span>{isAgent(one.name) && <Standing one={one} hasAdmin={hasAdmin} />}</span>, may: <span>{may(one)}</span> },
       }))}
@@ -107,11 +109,13 @@ function AboutPerson({ one, isMe, isManager }: { one: One; isMe: boolean; isMana
 }
 
 function AboutAgent({ one, hasAdmin }: { one: One; hasAdmin: boolean }) {
+  // A fresh admin is Built-in only after its first yes, and the list has no setup read: it says what it may do instead.
+  const withId = one.line ? withOfList(one.line) : undefined;
   return (
     <>
       <Label tone="teal">Agent</Label>
       <Standing one={one} hasAdmin={hasAdmin} />
-      <span className="soft">{(one.line && programOf(one.line)?.name) ?? may(one)}</span>
+      <span className="soft">{(withId && WITH[withId].name) ?? may(one)}</span>
     </>
   );
 }
@@ -148,7 +152,7 @@ export function Standing({ one: { line, works }, hasAdmin }: { one: One; hasAdmi
       </span>
     );
   }
-  if (line?.waits && !line.approved) return <Label tone="yellow">Waits for a yes</Label>;
+  if (line?.waits && !line.approved) return <Label tone="yellow">Ready to start</Label>;
   if (line?.trial) return <Label tone="yellow">{`On trial, ${line.trial.good} of ${line.trial.results} good`}</Label>;
   if (line?.approved && line.seat.runs) return <span className="soft">works by itself</span>;
   if (line?.approved && !line.seat.window) return hasAdmin ? <span className="soft">admin starts it when needed</span> : <Label tone="yellow">Waits for admin</Label>;

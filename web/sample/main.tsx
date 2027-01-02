@@ -117,7 +117,7 @@ function Sample() {
         <Steps
           name="Set up Corner shop"
           all={[
-            { id: "admin", name: "Start admin", state: "done", says: "admin is in. It runs in Claude Code, in your project folder." },
+            { id: "admin", name: "Start admin", state: "done", says: "admin works by itself on your Mac." },
             {
               id: "choose",
               name: "Choose what comes in",

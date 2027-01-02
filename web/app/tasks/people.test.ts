@@ -57,7 +57,7 @@ test("one moves what is one's own, and nobody moves what an agent works on or wh
   expect(movesOf(line(), ana)).toEqual(["in_work", "done", "dropped"]);
 });
 
-// Scenario: work-pages: Taken back
+/// Scenario: work-pages: Taken back
 test("what was handed over as a page can be taken back, also while an agent works on it", () => {
   const paged = { own_page: "peas" };
   expect(movesOf(line(paged), ana)).toEqual(["writing", "in_work", "done", "dropped"]);

@@ -38,7 +38,7 @@ test("a task without a plan looks as before", () => {
   expect(isJob(story({})), "a plan is wanted, and nobody wrote one yet").toBe(true);
 });
 
-// Scenario: task-plans: An agent plans a job
+/// Scenario: task-plans: An agent plans a job
 test("the page of a task has what is wanted, when it is done, the plan and the tasks, in this order", () => {
   const html = drawn(job({ is: "works", plan: approved, tasks }));
   const names = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(([, name]) => name!.replaceAll(/<[^>]+>/g, ""));
@@ -49,7 +49,7 @@ test("the page of a task has what is wanted, when it is done, the plan and the t
   expect(plain(drawn(job({ for: "agents/penna", who: "agents/penna" }))), "who does it is nothing to care about").not.toContain("|For|");
 });
 
-// Scenario: task-plans: An agent plans a job
+/// Scenario: task-plans: An agent plans a job
 test("a plan that waits is a page below the task, and the task says for whom it waits", () => {
   const waits = job({ is: "plan_waits", plan: plan() });
   expect(drawn(waits)).toContain('href="/pages/spring-fair/plan"');
@@ -59,7 +59,7 @@ test("a plan that waits is a page below the task, and the task says for whom it 
   expect(drawn(waits)).not.toContain("Tasks from the plan");
 });
 
-// Scenario: task-plans: Ana looks at noon
+/// Scenario: task-plans: Ana looks at noon
 test("each task of the plan says quietly at its right who does it, how far it is and why it waits", () => {
   const waits = task({ key: "sys/tasks/4", title: "Print the prices", is: "waits", why: "It needs an answer: How many trays?" });
   const html = plain(drawn(job({ is: "works", plan: approved, tasks: [...tasks, waits] })));
@@ -70,7 +70,7 @@ test("each task of the plan says quietly at its right who does it, how far it is
   expect(html).toContain("|Print the prices|It needs an answer: How many trays?|Waits|");
 });
 
-// Scenario: task-plans: Another one fits better
+/// Scenario: task-plans: Another one fits better
 test("a hand-over stands among the comments, with who, whom and why", () => {
   const handed = [{ by: "agents/events", to: "agents/penna", why: "It is mostly writing.", at }];
   const html = plain(drawn(job({ is: "works", plan: approved, page: { key: "spring-fair", version: 1 }, tasks: [task({ title: "Draft the newsletter", who: "agents/penna", handed })] })));
