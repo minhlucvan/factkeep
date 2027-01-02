@@ -156,11 +156,13 @@ test("a canvas is one page: no title of its own and no proposal, pages or give-w
     expect(editorSource).not.toContain("ProposalsPanel");
     expect(editorSource).not.toContain("PagesPanel");
     expect(editorSource).not.toContain("GiveWorkPanel");
+    expect(editorSource).not.toContain("ActivityPanel");
     expect(editorSource).toContain("canvas-comments");
     expect(editorSource).toContain("ThreadsPanel");
     expect(css).toContain(".canvas-comments");
     expect(css).not.toContain(".canvas-tabs");
     expect(css).not.toContain(".canvas-title");
+    expect(css).not.toContain(".canvas-activity");
 });
 
 /// Scenario: web-canvas: A sketch is saved

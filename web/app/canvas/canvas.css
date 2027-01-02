@@ -381,18 +381,6 @@
   border-top: 0;
   padding-top: 0;
 }
-.canvas-activity {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-  min-width: 0;
-}
-.canvas-activity > summary {
-  cursor: pointer;
-  color: var(--soft);
-}
-.canvas-activity[open] > summary {
-  margin-bottom: 6px;
-}
 .canvas-thread,
 .canvas-proposal,
 .canvas-agent {

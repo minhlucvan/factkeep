@@ -12,7 +12,7 @@ import { whyOf } from "../words.ts";
 import { canvasThingAddress, mayEditCanvas, nativeEngine, saveCanvas, watchLeaving } from "./engine.ts";
 import { canvasQuestion, type CanvasReadExtra } from "./handoff.tsx";
 import { EMPTY_HINT, fitView, frameAt, framesOf, kindName, previewOf, problem, textOf, type Canvas, type CanvasElement } from "./model.ts";
-import { ActivityPanel, ThreadsPanel, threadsQuestion } from "./panels.tsx";
+import { ThreadsPanel, threadsQuestion } from "./panels.tsx";
 import { PresentView } from "./present.tsx";
 import { Surface, type Camera } from "./surface.tsx";
 import "./canvas.css";
@@ -422,10 +422,6 @@ function CanvasEditor({ review, canvas, onDirty }: { review: Reviewed; canvas: C
                 <div className="canvas-comments">
                     <ThreadsPanel page={review.key} version={review.version} speaks={speaks} selected={selectedIds.length === 1 ? selectedIds[0] : undefined} onPick={(id) => pick(id)} />
                 </div>
-                <details className="canvas-activity">
-                    <summary>Activity</summary>
-                    <ActivityPanel page={review.key} />
-                </details>
             </div>
         </>
     );
