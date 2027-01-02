@@ -2,7 +2,7 @@
 
 ## Why
 
-The owner read the 0.5 onboarding walk and left C3 ([the comment log](../../../docs/plans/onboarding-ux-comments.md)): Create a space should be one form close to the current new-space card — a prompt already filled with a default, folders and files below it, then how the space is made: from a script or process that exists, or with AI (Built-in or Claude). AI makes the task and hands it over; Claude gets the prompt; Built-in needs the DeepSeek key only if none is saved. The current page still hides the prompt behind a **Start with AI** checkbox, creates the task un-handed and names admin in a fixed line.
+The owner read the 0.5 onboarding walk and left C3 (the comment log `docs/plans/onboarding-ux-comments.md`): Create a space should be one form close to the current new-space card — a prompt already filled with a default, folders and files below it, then how the space is made: from a script or process that exists, or with AI (Built-in or Claude). AI makes the task and hands it over; Claude gets the prompt; Built-in needs the DeepSeek key only if none is saved. The current page still hides the prompt behind a **Start with AI** checkbox, creates the task un-handed and names admin in a fixed line.
 
 ## What Changes
 

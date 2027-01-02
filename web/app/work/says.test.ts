@@ -26,7 +26,7 @@ test("a work is at the step that the server names, also after it was sent back",
   expect(placeNow(run(9, [step(1, { stage: "passed" }), step(2)]))).toBe(1);
 });
 
-// Scenario: page-runs: A finished work says who signed it
+/// Scenario: page-runs: A finished work says who signed it
 test("only a work that is over was signed, and not one that was sent back or stopped", () => {
   const at = "2026-02-06T10:00:00Z";
   const over = [step(1, { stage: "passed" }), step(2, { stage: "passed" })];
@@ -63,7 +63,7 @@ test("a work that is stopped or done waits for nobody", () => {
 });
 
 const done = (at: number, by: string, ...gave: Result[]) => ({ what: "done" as const, at: "", by, step: `step-${at}`, gave: gave.map(({ what }) => what) });
-// Scenario: web-pages: Two worked on one step
+/// Scenario: web-pages: Two worked on one step
 test("a result has the name of whoever ended its step last, and no name if nobody can tell", () => {
   const [text, part] = [result("sys/drafts/x/step-1/1", 2), result("sys/drafts/x/step-1.photo/1", 1)];
   // The server sorts who worked on a step by their names.

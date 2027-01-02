@@ -16,7 +16,7 @@ const drawn = (v: VaultView, only?: "model" | "service" | "secret" | "value", in
   renderToStaticMarkup(<SpaceContext value={space}><TellingContext value={telling}><ServiceForm view={v} only={only} initial={initial} onDone={() => undefined} onClose={() => undefined} /></TellingContext></SpaceContext>);
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
 
-// Scenario: vault: A known service is added
+/// Scenario: vault: A known service is added
 test("a known service fills in its field, where the key is kept and the environment name", () => {
   const html = drawn(view(), undefined, "github");
   const plain = words(html);
@@ -41,7 +41,7 @@ test("a provider is added with its key and is never shown to an agent", () => {
   expect(plain).not.toContain("+ Another service");
 });
 
-// Scenario: vault: A general secret and a value are added
+/// Scenario: vault: A general secret and a value are added
 test("a general secret has a name, a secret and optional hosts, and no picker", () => {
   const html = drawn(view(), "secret");
   const plain = words(html);

@@ -25,7 +25,7 @@ const graph: Graph = {
 const drawn = (it: ReactNode) => renderToStaticMarkup(<GoingContext value={going}>{it}</GoingContext>);
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ").trim();
 
-// Scenario: web-pages: The panel shows the headings of a page
+/// Scenario: web-pages: The panel shows the headings of a page
 test("the contents are the headings of the text, also those in a part that is folded", () => {
   const heading = (words: string, level: number): Doc => ({ type: "heading", attrs: { level }, content: [{ type: "text", text: words }] });
   const parts = [heading("Sowing", 2), { type: "paragraph", content: [{ type: "text", text: "In May." }] }, { type: "toggle", content: [heading("Notes", 3)] }, heading("Sowing", 2), heading(" ", 2)] as Doc[];
@@ -36,7 +36,7 @@ test("the contents are the headings of the text, also those in a part that is fo
   ]);
 });
 
-// Scenario: web-pages: The panel shows what is tied to a page
+/// Scenario: web-pages: The panel shows what is tied to a page
 test("the links of a page go out, come in, and rest on something, each once and none of its neighbours", () => {
   const { to, back, on } = around(graph, "teas/zhu");
   expect([to, back, on].map((all) => all.map(({ title }) => title))).toEqual([["Hill Farm"], ["Week 48"], ["The test of 3 Feb"]]);

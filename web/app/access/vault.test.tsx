@@ -21,7 +21,7 @@ const space = (answers: Record<string, unknown>): Space => ({ me: { name: "peopl
 const drawn = (view: VaultView) => renderToStaticMarkup(<SpaceContext value={space({ [VAULT]: view })}><Vault /></SpaceContext>);
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
 
-// Scenario: vault: A known service is added
+/// Scenario: vault: A known service is added
 test("the vault lists saved services with their environment name and the agents that use them", () => {
   const html = drawn(vault(true));
   const plain = words(html);
@@ -36,7 +36,7 @@ test("the vault shows a plain value to a manager, and no secret value is in the 
   expect(words(html)).not.toContain("shop-db");
 });
 
-// Scenario: vault: A read-only person sees no value
+/// Scenario: vault: A read-only person sees no value
 test("a read-only person sees the entries and no value, and has nothing to add or change", () => {
   const html = drawn(vault(false));
   const plain = words(html);
@@ -57,7 +57,7 @@ const detail = ({ entry, view = vault(true), value = "", manager = true, isAskin
   );
 };
 
-// Scenario: vault: A secret is never returned
+/// Scenario: vault: A secret is never returned
 test("a secret can be replaced but its old value is never shown", () => {
   const entry = entries()[1]!;
   const html = detail({ entry });
@@ -68,7 +68,7 @@ test("a secret can be replaced but its old value is never shown", () => {
   expect(plain).not.toContain("shop.example");
 });
 
-// Scenario: vault: A value is shown only to a manager
+/// Scenario: vault: A value is shown only to a manager
 test("a plain value is shown and edited by a manager, and hidden from everyone else", () => {
   const entry = entries()[3]!;
   const managerHtml = words(detail({ entry, value: "shop.example" }));
@@ -91,7 +91,7 @@ test("an entry that is used says who uses it and is not removed from here; one t
   expect(words(detail({ entry: unused, isAskingRemove: true }))).toContain("Remove SHOP_DB?");
 });
 
-// Scenario: vault: A used entry is not removed
+/// Scenario: vault: A used entry is not removed
 test("an entry names the agents that use it", () => {
   expect(words(detail({ entry: { key: "github", name: "GitHub", kind: "service", recipe: "github", env: "GITHUB_TOKEN", status: "saved", agents: ["builder", "shop"] } }))).toContain("Used by builder, shop");
 });

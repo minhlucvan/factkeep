@@ -219,7 +219,7 @@ test("work that was stopped says why, and nothing can be done with it", () => {
   expect(buttons(html)).toEqual([]);
 });
 
-// Scenario: web-pages: A step comes after the signature
+/// Scenario: web-pages: A step comes after the signature
 test("after its yes a result that stayed is put somewhere at once, and only by who may say yes", () => {
   const run = story({ sign: [] });
   delete draftOf(run).place;

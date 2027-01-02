@@ -8,7 +8,7 @@ import { leadsTo, namesAll, partIn, showsPages, viewsHere, wantsView } from "./s
 const node = (more: Record<string, unknown> = {}): Doc => ({ type: "part", attrs: { show: "table", to: "/varieties", title: "All varieties", kind: "variety", view: "Board", whole: false, ...more } });
 const here = (to: string | null): LeadsTo => ({ to, title: "Varieties", opens: true }) as LeadsTo;
 
-// Scenario: web-pages: A table between two paragraphs
+/// Scenario: web-pages: A table between two paragraphs
 test("a part is read as the server gives it, and what nobody knows is no part", () => {
   expect(partIn(node())).toEqual({ show: "table", to: "/varieties", title: "All varieties", kind: "variety", view: "Board", whole: false });
   expect(partIn(node({ kind: null, view: null, whole: true }))).toEqual({ show: "table", to: "/varieties", title: "All varieties", kind: null, view: null, whole: true });
@@ -28,7 +28,7 @@ test("a part leads to its page, to where that page is now, or to nothing", () =>
   expect(leadsTo(part("https://example.com"), "a", {})).toBeNull();
 });
 
-// Scenario: views: Two pages, two limits
+/// Scenario: views: Two pages, two limits
 test("a view has what the page sets, and it shows no pages of a place", () => {
   const view = node({ show: "view", to: "/views/low", title: "What is low", kind: null, view: null, set: { below: "600", wrong: 5 } });
   expect(partIn(view)).toEqual({ show: "view", to: "/views/low", title: "What is low", kind: null, view: null, whole: false, set: { below: "600" } });

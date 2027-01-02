@@ -11,7 +11,7 @@ const drawn = (content: Doc[], links: Record<string, LeadsTo> = {}) => renderToS
 const to = (href: string) => ({ type: "link", attrs: { href, title: "" } });
 const HILL: LeadsTo = { to: "suppliers/hill", title: "Hill Farm", opens: true, heading: null };
 
-// Scenario: views: Two pages, two limits
+/// Scenario: views: Two pages, two limits
 test("where two versions stand beside each other, a view says what each of them sets", () => {
   const part = { type: "part", attrs: { show: "view", to: "/views/low", title: "What is low", kind: null, view: null, whole: false, set: { below: "600" } } };
   const shown = renderToStaticMarkup(<Drawn parts={[part]} links={{}} link={() => ({ href: "", onOpen: () => undefined })} />);

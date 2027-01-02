@@ -4,7 +4,7 @@
 
 The owner's comment C5 (2 January 2027) says Access and the agent's profile are too complex, and that the profile
 concept may not be needed: a person had to learn Vault, Models, Profiles, Default, an assignment and a launch dialog
-before one agent could answer. The approved plan ([onboarding-fix-plan.md](../../../docs/plans/onboarding-fix-plan.md)
+before one agent could answer. The approved plan ([onboarding-fix-plan.md](../../../../docs/plans/onboarding-fix-plan.md)
 section 5, D8/D9/D12) drops the profile layer: Vault keeps keys and values, Models keeps one default model, and what an
 agent may use — model, services and secrets, hosts — lives on the agent's own Settings.
 
@@ -31,7 +31,7 @@ agent may use — model, services and secrets, hosts — lives on the agent's ow
 ## Out of scope
 
 - One-click setup, the single agent page, the Create a space form and the tour: those are later stages of
-  [onboarding-fix-plan.md](../../../docs/plans/onboarding-fix-plan.md) and stay in their own changes. This change keeps
+  [onboarding-fix-plan.md](../../../../docs/plans/onboarding-fix-plan.md) and stay in their own changes. This change keeps
   the current setup page and runner behavior; it only removes the profile layer they named.
 - Any change to what may be kept in Vault, or to the rules of the wall, fallback, approval or the router's fallback
   behavior.

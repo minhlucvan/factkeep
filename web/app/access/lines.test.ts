@@ -8,7 +8,7 @@ const access = (over: Partial<AgentAccessView> = {}): AgentAccessView => ({ agen
 const provider = (over: Partial<ProviderView> = {}): ProviderView => ({ key: "deepseek", name: "DeepSeek", recipe: "deepseek", status: "saved", models: ["deepseek-flash", "deepseek-v4-pro"], ...over });
 const recipe = (key: string, cert: "model" | "service", more: Partial<Recipe> = {}): Recipe => ({ key, name: key === "deepseek" ? "DeepSeek" : "GitHub", about: "About.", kind: cert, ...more });
 
-// Scenario: vault: A known service is added
+/// Scenario: vault: A known service is added
 test("the vault says where it lives, what each entry is and who uses it", () => {
   expect(["keychain", "server", "account"].map((where) => vaultScope(where as never))).toEqual(["On this Mac · Keychain", "On this server", "Factkeep Cloud · encrypted with your account"]);
   expect(savedWords("keychain")).toBe("Saved in Keychain");
@@ -28,7 +28,7 @@ test("the vault says where it lives, what each entry is and who uses it", () => 
   expect(entryUsers(a("secret", ["builder", "shop"]))).toBe("Used by builder, shop");
 });
 
-// Scenario: agent-profiles: An agent is granted a service in the environment
+/// Scenario: agent-profiles: An agent is granted a service in the environment
 test("a grant says the environment name and how the agent gets it", () => {
   expect(grantWords({ kind: "service", env: "GITHUB_TOKEN", how: "environment", hosts: ["api.github.com"] })).toBe("The agent gets the token as GITHUB_TOKEN in its environment. Reaches api.github.com.");
   expect(grantWords({ kind: "service", env: "GITHUB_TOKEN", how: "tools", hosts: [] })).toBe("Only plugin and tool scripts get the token as GITHUB_TOKEN; the agent never sees it.");
@@ -37,7 +37,7 @@ test("a grant says the environment name and how the agent gets it", () => {
   expect(grantWords({ kind: "value", env: "SHOP_BASE_URL", how: "environment", hosts: [] })).toBe("Its value is in the agent’s environment as SHOP_BASE_URL.");
 });
 
-// Scenario: agent-profiles: An agent is given a model and grants
+/// Scenario: agent-profiles: An agent is given a model and grants
 test("an access change carries the whole state, and its own hosts are those that grants do not bring", () => {
   const one = access();
   expect(grantedHosts(one.grants)).toEqual(["api.github.com"]);
@@ -63,7 +63,7 @@ test("an agent’s model is in words, with the default model or another and no p
   expect(modelLine(route([{ provider: "deepseek", provider_name: "DeepSeek", model: "deepseek-flash" }, { provider: "deepseek", provider_name: "DeepSeek", model: "deepseek-v4-pro" }]))).toBe("DeepSeek · deepseek-flash +1");
 });
 
-// Scenario: model-router: A route is added
+/// Scenario: model-router: A route is added
 test("a route says where words may go and how its models are shown", () => {
   expect(routeWords(route([]))).toBe("No model is chosen yet.");
   expect(routeWords(route([{ provider: "deepseek", provider_name: "DeepSeek", model: "deepseek-flash" }]))).toBe("Words may go to DeepSeek.");
@@ -94,7 +94,7 @@ test("providers for a door, and adding a model once", () => {
   expect(addModelTo(one, providers[0]!, "deepseek-v4-pro")).toHaveLength(2);
 });
 
-// Scenario: vault: A general secret and a value are added
+/// Scenario: vault: A general secret and a value are added
 test("a general entry and a recipe entry are sent with what the server asks for", () => {
   expect(recipeAddBody({ kind: "service", key: "github" }, "abc")).toEqual({ kind: "service", recipe: "github", value: "abc" });
   expect(recipeAddBody({ kind: "model", key: "deepseek" }, "abc")).toEqual({ kind: "model", recipe: "deepseek", value: "abc" });
@@ -103,7 +103,7 @@ test("a general entry and a recipe entry are sent with what the server asks for"
   expect(hostsOf("API.Example.com, b.example.com  c.example.com")).toEqual(["api.example.com", "b.example.com", "c.example.com"]);
 });
 
-// Scenario: model-router: Usage is counted per route and agent
+/// Scenario: model-router: Usage is counted per route and agent
 test("use and the router are in words, and a launch says what the wall does not cover", () => {
   expect(usageWords({ tokens: 148200, calls: 24 })).toBe("148,200 tokens · 24 calls");
   expect(usageWords({ tokens: 1, calls: 1 })).toBe("1 token · 1 call");

@@ -27,7 +27,7 @@ const drawn = (more: Partial<TaskLine>, role: Role = "work") => {
   return { says: html.replaceAll(/<[^>]*>/g, " ").replaceAll(/\s+/g, " "), buttons: [...html.matchAll(/<button[^>]*>(.*?)<\/button>/gs)].map(([, inside = ""]) => inside.replaceAll(/<[^>]*>/g, "").trim()) };
 };
 
-// Scenario: tasks-for-people: The own page of a task ends it
+/// Scenario: tasks-for-people: The own page of a task ends it
 test("my own task says that it is mine, and ends with one press", () => {
   const { says, buttons } = drawn({});
   expect(says).toContain("This task is yours.");

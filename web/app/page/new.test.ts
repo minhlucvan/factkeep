@@ -49,7 +49,7 @@ test("the window has these in the order of the design", () => {
   expect(Object.keys(KINDS)).toEqual(["page", "meeting", "decision", "how", "collection"]);
 });
 
-// Scenario: web-pages: Kinds are the templates
+/// Scenario: web-pages: Kinds are the templates
 test("a page of a kind gets its text and its sign from the server, and another name if this one is taken", async () => {
   const act = vi.fn(async (_path: string, body: { key: string }) => {
     if (act.mock.calls.length === 1) throw new Refusal(409, { code: "exists", message: "there is already a page" });

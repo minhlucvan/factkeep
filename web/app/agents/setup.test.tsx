@@ -48,7 +48,7 @@ function beside(agent: string, files: readonly string[], version: number | null)
   );
 }
 
-// Scenario: built-in-agents: The first setup
+/// Scenario: built-in-agents: The first setup
 test("the first click starts the first built-in agent, asks only for a missing key, and says where the pages go", () => {
   const one = view();
   expect(one.action).toEqual({ kind: "start", label: "Start admin — you agree to this handbook", isMain: true });
@@ -72,7 +72,7 @@ test("the first click starts the first built-in agent, asks only for a missing k
   expect(view({ line: adminLine({ heard_at: "2026-02-06T09:00:00Z" }), setup: setup() }).state).toBe("Works by itself");
 });
 
-// Scenario: built-in-agents: A yes to more than the handbook
+/// Scenario: built-in-agents: A yes to more than the handbook
 test("what did not come with Factkeep is named before the yes, with a way to read it", () => {
   // The page hands the files that the yes covers to the note before it.
   expect(view({ setup: setup({ approved: null, builtin: true, runs: false, beside: ["agent.toml", "skills/send/SKILL.md"] }) }).beside).toEqual(["agent.toml", "skills/send/SKILL.md"]);

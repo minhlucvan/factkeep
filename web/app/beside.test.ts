@@ -4,7 +4,7 @@ import { besideIn, withBeside } from "./beside.ts";
 
 const at = (path: string, query = "") => ({ before: "/s/tea", path, query: new URLSearchParams(query) });
 
-// Scenario: web-pages: A row opens beside its table
+/// Scenario: web-pages: A row opens beside its table
 test("a row opens beside its table, and the address says both, with the view that was chosen", () => {
   expect(withBeside(at("/pages/teas", "view=v2&sort=-stock"), "teas/zhu")).toBe("/pages/teas?view=v2&sort=-stock&beside=teas%2Fzhu");
   expect(withBeside(at("/pages/teas", "beside=teas%2Fzhu"), "teas/hill"), "another row takes its place").toBe("/pages/teas?beside=teas%2Fhill");

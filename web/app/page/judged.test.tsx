@@ -44,7 +44,7 @@ const drawn = (one: Page, { first, more = {} }: { first?: Page; more?: Record<st
   return { menu, words: html.replaceAll(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|") };
 };
 
-// Scenario: work-pages: An agent throws the page away
+/// Scenario: work-pages: An agent throws the page away
 test("whether a page of work may go to the trash is asked alone, and all else comes back with a no", () => {
   const all: [Partial<WorkPage>, string][] = [
     [{ writing: true, may_give: true }, "Hand over"],
@@ -73,7 +73,7 @@ test("whether a plan may go to the trash is asked alone too", () => {
   for (const other of ["How many plants?", "Approve and start", "What happens with your yes"]) expect(words).not.toContain(other);
 });
 
-// Scenario: work-pages: An agent throws the page away
+/// Scenario: work-pages: An agent throws the page away
 test("after a no the same words are not read once more, and other words are", () => {
   const history = [{ version: 6, by: { person: ME }, at }, { version: 5, by: { agent: "agents/checker" }, at }];
   const now = (more: object) => page({ version: 6, newest: 6, history, ...more });
@@ -87,7 +87,7 @@ test("after a no the same words are not read once more, and other words are", ()
   }
 });
 
-// Scenario: work-pages: One is not true
+/// Scenario: work-pages: One is not true
 test("whoever says yes to a result sees there what is not true", () => {
   const key = "sys/drafts/2026-12-30-1f0c/job/1";
   const boxes = [{ box: "No price in it", ticked: false, seen: { box: "No price in it", is: false, saw: "It names 4 euros", by: "agents/penna", at } }];

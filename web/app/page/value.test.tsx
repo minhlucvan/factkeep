@@ -27,7 +27,7 @@ const drawn = (more: Partial<Own> = {}) =>
 const plain = (html: string) => html.replaceAll(/<\/(?:p|div|li|h3|small|b|button)>/g, " ").replaceAll(/<[^>]+>/g, "").replaceAll(/ +/g, " ").trim();
 const now = (more: object): ValueStory => ({ name: "stock", called: "Stock", before: [], now: { ...lake.now, from: undefined, ...more } }) as ValueStory;
 
-// Scenario: web-pages: A value says where it comes from
+/// Scenario: web-pages: A value says where it comes from
 test("the window of a value says who wrote it, from what, what stood before, and where it is used", () => {
   const html = drawn();
   expect(plain(html)).toMatch(/^Germination 88 reporter wrote it, .*It comes from the task Test all beans\./);
@@ -45,7 +45,7 @@ test("it says each source, and guesses none", () => {
   expect(from({ by: { person: "people/ana" } })).toBe("It comes from what you wrote on this page.");
 });
 
-// Scenario: web-pages: A waiting value is taken in its window
+/// Scenario: web-pages: A waiting value is taken in its window
 test("a value that waits can be taken there by whoever decides, and by nobody else", () => {
   expect(plain(drawn())).toContain("61 waits for you, from the test of this morning.");
   expect(drawn()).toContain(">Yes, take it</button>");

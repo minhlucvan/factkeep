@@ -37,7 +37,7 @@ function drawn({ adminLine = admin(), others = [], folders = [] }: { adminLine?:
   );
 }
 
-// Scenario: web-pages: The first steps point at admin's page
+/// Scenario: web-pages: The first steps point at admin's page
 test("the first step leads to the page of admin for its Start, with no setup form, command, code or window link", () => {
   const html = drawn({ adminLine: waiting() });
   expect(html).toContain('href="/s/tea/agents/admin"');

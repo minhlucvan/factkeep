@@ -7,13 +7,13 @@ import { isReadLine, notesOf, planSays, stepsIn, stepsNamed, whyNotStart } from 
 const step = (title: string, more: Partial<PlanStep> = {}): PlanStep => ({ name: title, title, says: "", writes: [], after: [], needs: [], will: "begin", ...more });
 const plan = (more: Partial<PlanShown> = {}): PlanShown => ({ page: { key: "people/rules/plan", version: 2 }, by: "agents/admin", at: "2026-12-30T10:12:00Z", seal: "9f2c", steps: [], questions: [], unsure: [], may_start: true, ...more });
 
-// Scenario: task-plans: The yes
+/// Scenario: task-plans: The yes
 test("the yes names the version and the seal that were shown", () => {
   expect(start("sys/tasks/a/job", plan())).toEqual({ path: "/v1/do/plan.start", body: { task: "sys/tasks/a/job", saw: 2, seal: "9f2c" } });
   expect(start("t", plan({ agents: [{ key: "agents/archivist", version: 1 }] })).body).toMatchObject({ agents: [{ key: "agents/archivist", version: 1 }] });
 });
 
-// Scenario: task-plans: No agent is named
+/// Scenario: task-plans: No agent is named
 test("a job is begun with the words as they are, and nobody chooses an agent for the person", () => {
   expect(begin("@penna, write it", "")).toEqual({ path: "/v1/do/job.begin", body: { text: "@penna, write it", plan: true } });
   expect(begin("Write it", "people").body).toEqual({ text: "Write it", plan: true, below: "people" });
@@ -36,7 +36,7 @@ test("only the plan of a job is a plan, and it can be changed by words until it 
   expect((["asked", "plans", "plan_waits", "works", "done"] as const).map((is) => isPlanned({ is }))).toEqual([true, true, true, false, false]);
 });
 
-// Scenario: task-plans: The plan changes while they work
+/// Scenario: task-plans: The plan changes while they work
 test("what the yes does is said in sentences before it is given", () => {
   const says = planSays(
     plan({
@@ -58,7 +58,7 @@ test("what the yes does is said in sentences before it is given", () => {
   ]);
 });
 
-// Scenario: task-plans: An agent says yes
+/// Scenario: task-plans: An agent says yes
 test("a plan that cannot start says why", () => {
   expect(whyNotStart(plan())).toBeUndefined();
   expect(whyNotStart(plan({ may_start: false }))).toBe("Only a person who may approve can start it.");
@@ -83,7 +83,7 @@ test("a step is called by its bold words, or by its first sentence", () => {
 const item = (title: string, ...lines: Doc[][]): Doc => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: title }] }, ...(lines.length ? [{ type: "bulletList", content: lines.map((content) => ({ type: "listItem", content: [{ type: "paragraph", content }] })) }] : [])] });
 const says = (text: string, href?: string): Doc => ({ type: "text", text, ...(href && { marks: [{ type: "link", attrs: { href } }] }) });
 
-// Scenario: task-plans: The yes
+/// Scenario: task-plans: The yes
 test("what is unclear stands beside its step, and what is about the whole plan above it", () => {
   const parts: Doc[] = [{ type: "orderedList", content: [item("Write it.", [says("Writes: "), says("Fair", "/fair")]), item("Read it.")] }];
   const one = plan({ steps: [step("Write it", { writes: [{ key: "fair", is_new: false }] }), step("Read it", { writes: [{ key: "fair", is_new: false }] })], unsure: [{ step: 2, why: "it does not say where it writes, so it may write below the page of this job" }, { step: 0, why: "I found nothing that says when the job is done" }] });

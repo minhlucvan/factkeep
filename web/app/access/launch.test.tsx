@@ -23,7 +23,7 @@ const preview = (over: Partial<LaunchPreview> = {}): LaunchPreview => ({
 const drawn = (one: LaunchPreview = preview(), status = "") => renderToStaticMarkup(<LaunchBody preview={one} status={status} onCopy={() => undefined} onCancel={() => undefined} />);
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
 
-// Scenario: agent-profiles: A preview has no values
+/// Scenario: agent-profiles: A preview has no values
 test("the dialog shows the names, the warning and the command, and no value at all", () => {
   const html = drawn();
   const plain = words(html);
@@ -34,7 +34,7 @@ test("the dialog shows the names, the warning and the command, and no value at a
   expect(plain.toLowerCase()).not.toContain("profile");
 });
 
-// Scenario: agent-profiles: The launch warning says the wall is not there
+/// Scenario: agent-profiles: The launch warning says the wall is not there
 test("the warning says the window agent is outside the wall and that provider keys stay in Factkeep", () => {
   const plain = words(drawn());
   expect(plain).toContain("Claude Code runs outside Factkeep’s wall, so it can read these environment values and reach the network.");
@@ -60,7 +60,7 @@ test("the copied command says what happened, and a failed copy asks a person to 
   expect(words(drawn(preview(), "The browser did not allow it. Select the command above and copy it yourself."))).toContain("The browser did not allow it. Select the command above and copy it yourself.");
 });
 
-// Scenario: agent-profiles: A window launch env carries the agent token, not the provider key
+/// Scenario: agent-profiles: A window launch env carries the agent token, not the provider key
 test("one press beside an agent offers to open Claude Code or Codex with it", () => {
   const html = renderToStaticMarkup(<OpenWithAgent agent="agents/researcher" program="claude" />);
   const plain = words(html);

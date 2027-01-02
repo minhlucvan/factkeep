@@ -19,7 +19,7 @@ const said = (letOn?: string | null) => {
   return drawn.replaceAll(/<[^>]*>/g, "");
 };
 
-// Scenario: page-runs: The next agent gets a draft that is not signed
+/// Scenario: page-runs: The next agent gets a draft that is not signed
 test("a result that a person let on says so, and never that it is approved", () => {
   const words = "let the work go on with this, and it is not signed yet.";
   expect(said("people/ana")).toContain(`Ana ${words}`);

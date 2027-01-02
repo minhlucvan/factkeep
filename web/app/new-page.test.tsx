@@ -13,7 +13,7 @@ test("a new page lies in the place that is read, and not in one that has its own
   expect(["handbook/release", "skills/reading", "policies/refunds", "agents/planner", "sys/runs/a", null].map(placeFor)).toEqual(["", "", "", "", "", ""]);
 });
 
-// Scenario: web-pages: A brief is opened from elsewhere
+/// Scenario: web-pages: A brief is opened from elsewhere
 test("a brief opens in the same window, wherever its row stands", () => {
   const [show, make] = [vi.fn(), vi.fn()];
   const brief = { brief: "sys/tasks/51d0" } as BriefShown;
@@ -22,7 +22,7 @@ test("a brief opens in the same window, wherever its row stands", () => {
   expect(make).not.toHaveBeenCalled();
 });
 
-// Scenario: web-pages: An empty page opens at once
+/// Scenario: web-pages: An empty page opens at once
 test("the alt key makes an empty page at once, and without it the window opens at the place of the plus", () => {
   const [show, make] = [vi.fn(), vi.fn()];
   const open = opened("shop/prices", { show, make });
@@ -37,7 +37,7 @@ test("the alt key makes an empty page at once, and without it the window opens a
   expect(show).toHaveBeenCalledTimes(3);
 });
 
-// Scenario: web-pages: The menu for a new page
+/// Scenario: web-pages: The menu for a new page
 test("the window names what one can begin with, and explains none of it", () => {
   const html = renderToStaticMarkup(<Begin starts={startsOf(null, "")} why="" onBegin={() => undefined} />);
   expect(plain(html)).toContain("|Begin with|Empty page|Meeting notes|Decision|How we do it|Collection|");
@@ -45,8 +45,8 @@ test("the window names what one can begin with, and explains none of it", () => 
   expect(html).not.toContain("alert");
 });
 
-// Scenario: web-pages: Kinds are the templates
-// Scenario: web-pages: A page for the handbook
+/// Scenario: web-pages: Kinds are the templates
+/// Scenario: web-pages: A page for the handbook
 test("the kinds of the space take the place of the templates, that of the place first", () => {
   const kind = (word: string, name: string, has: string[] = [], places: string[] = []) => ({ key: `types/${word}`, name, has: has.map((name) => ({ name })), places }) as unknown as KindShown;
   const kinds = [kind("decision", "Decision", ["Who decided", "On", "About"]), kind("mandate", "Mandate"), kind("meeting", "Meeting", ["When", "Who was there", "About", "Where"]), kind("policy", "Policy"), kind("project", "Project", ["Looks after it"]), kind("task", "Task"), kind("supplier", "Supplier"), kind("variety", "Variety", ["Plant"], ["teas"])];
@@ -60,12 +60,12 @@ test("the kinds of the space take the place of the templates, that of the place 
   expect(startsOf(undefined, "").map(({ name }) => name)).toEqual(["Empty page"]);
 });
 
-// Scenario: web-pages: A page did not come to be
+/// Scenario: web-pages: A page did not come to be
 test("a refusal stands in the window", () => {
   expect(renderToStaticMarkup(<Begin starts={startsOf(null, "")} why="You may only read here." onBegin={() => undefined} />)).toContain('<p role="alert">You may only read here.</p>');
 });
 
-// Scenario: web-pages: A person chooses another place
+/// Scenario: web-pages: A person chooses another place
 test("a page can go to each first place, to the one of the plus, and to none", () => {
   const places = [listed("shop", "Shop"), listed("teas", "Teas"), listed("agents", "agents"), listed("handbook", "How we work")];
   expect(choicesOf(places, "shop").map(({ id, name, isChosen }) => [id, name, isChosen])).toEqual([

@@ -13,7 +13,7 @@ const VARIETY = kind("variety", {
   does: [{ id: "s-1", words: "Order again", on: true, stands: "counts", makes_task: true }],
 });
 
-// Scenario: web-kinds: Lines of the map
+/// Scenario: web-kinds: Lines of the map
 test("a line leads to the kind that a property names, and a dashed one to Task", () => {
   const all = [kind("task", { at: [290, 40] }), kind("supplier", { at: [0, 345] }), VARIETY];
   const lines = linesOf(all, placesOf(all));
@@ -32,7 +32,7 @@ test("a line to nothing, to itself or from a sentence that is off is not drawn",
   expect(linesOf(all, placesOf(all))).toEqual([]);
 });
 
-// Scenario: web-kinds: Cards without a place
+/// Scenario: web-kinds: Cards without a place
 test("no card without a place covers another one", () => {
   const five = ["task", "project", "decision", "policy", "mandate"].map((name) => kind(name, { has: VARIETY.has }));
   const all = [...five, VARIETY, ...Array.from({ length: 12 }, (_, at) => kind(`k${at}`, { has: VARIETY.has.slice(at % 3) }))];
@@ -46,7 +46,7 @@ test("no card without a place covers another one", () => {
   expect(places.get("types/variety")).toEqual([0, 0]);
 });
 
-// Scenario: web-kinds: One card is moved
+/// Scenario: web-kinds: One card is moved
 test("a card that somebody moves leaves all others where they are, if it covers none", () => {
   const all = ["task", "a", "b", "c", "d", "e"].map((name) => kind(name, { has: VARIETY.has }));
   const before = placesOf(all);
@@ -61,7 +61,7 @@ test("two lines cross only if one runs over the other", () => {
   expect([doCross(flat, up), doCross(flat, beside)]).toEqual([true, false]);
 });
 
-// Scenario: web-kinds: Cards without a place
+/// Scenario: web-kinds: Cards without a place
 test("the lines of two ready-made sets run over no card, and hardly over each other", () => {
   const to = (name: string) => ({ id: name, name, field: name, type: "page" as const, to: `types/${name}` });
   const word = (name: string) => ({ id: name, name, field: name, type: "words" as const });

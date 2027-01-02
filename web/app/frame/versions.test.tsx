@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { type Going, GoingContext, type Telling, TellingContext } from "../using.tsx";
 import { OneVersion } from "./tools.tsx";
 
-// Scenario: page-editing: A person and an agent have the same name
+/// Scenario: page-editing: A person and an agent have the same name
 test("the name for programs of an agent is one press away in its own line, and no words of its own", () => {
   const drawn = (by: object) =>
     renderToStaticMarkup(

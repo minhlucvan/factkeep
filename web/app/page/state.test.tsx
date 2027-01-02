@@ -18,7 +18,7 @@ const drawn = (more: Partial<Own> = {}) =>
   );
 const plain = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ").replaceAll(" ,", ",").trim();
 
-// Scenario: web-pages: One line says how a page stands
+/// Scenario: web-pages: One line says how a page stands
 test("one line below the title says how the page stands", () => {
   expect(plain(drawn({ stands: "approved", page: page({ approved: yes() }) }))).toMatch(/^Approved by Ana, /);
   expect(plain(drawn({ stands: "approved", page: page({ approved: yes({ by: null }) }) }))).toMatch(/^Approved by a person, /);
@@ -81,8 +81,8 @@ test("the line says which agent wrote it and from which work it came", () => {
   expect(html).toContain('href="/pages/website/14"');
 });
 
-// Scenario: web-pages: One line says where a page is saved
-// Scenario: web-pages: A folder that nobody looked at for some hours
+/// Scenario: web-pages: One line says where a page is saved
+/// Scenario: web-pages: A folder that nobody looked at for some hours
 test("a page from a folder says only its folder, and more where something is wrong", () => {
   const file = { folder: "sys/folders/larkmoor", path: "teas/Zhu.md" };
   const now = new Date().toISOString();
@@ -109,7 +109,7 @@ test("a list without words of its own does not say that nobody wrote", () => {
   expect(drawn({ page: page({ version: 0, newest: 0, at: "", history: [] }), isList: true })).toBe("");
 });
 
-// Scenario: work-pages: An agent throws the page away
+/// Scenario: work-pages: An agent throws the page away
 test("who asks for the trash did not write the words, and whoever did is named", () => {
   const line = (version: number, by: object, more: object = {}) => ({ version, from: version, by, at: AT, ...more });
   const asked = (history: object[], more: object = {}) => plain(drawn({ isSaid: true, stands: "waits", page: page({ version: history.length, newest: history.length, asks: "trash", by: { agent: "agents/keeper" }, approved: yes({ version: 1 }), history, ...more }) }));

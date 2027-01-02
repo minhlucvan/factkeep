@@ -7,7 +7,7 @@ const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+
 const drawn = (why = "") =>
   renderToStaticMarkup(<KeyBody name="researcher" value="" onValue={() => undefined} onSave={() => undefined} onSaveAndStart={() => undefined} onNotNow={() => undefined} isSending={false} why={why} />);
 
-// Scenario: web-pages: The key dialog writes to the Vault
+/// Scenario: web-pages: The key dialog writes to the Vault
 test("the key dialog asks for one DeepSeek key, with where to get it and Save and start", () => {
   const html = drawn();
   expect(html).toContain('type="password"');
@@ -31,7 +31,7 @@ test("the key dialog asks for one DeepSeek key, with where to get it and Save an
   expect(html).not.toContain("sk-");
 });
 
-// Scenario: agents-as-pages: The key is asked once
+/// Scenario: agents-as-pages: The key is asked once
 test("a refusal from the Vault stands in the dialog, and nothing of the key is repeated", () => {
   const plain = words(drawn("Only managers can change the vault."));
   expect(plain).toContain("Only managers can change the vault.");

@@ -33,7 +33,7 @@ test("new words are marked, and the others are not", () => {
   expect(newWords("", "All new")).toEqual([[0, 7]]);
 });
 
-// Scenario: keyboard: Who only reads
+/// Scenario: keyboard: Who only reads
 test("other words are offered only to a person who may write on this page now", () => {
   const open = { role: "work", me: "people/ana", writes: true, isTrashed: false, isLocked: false, isPlanChanged: false } as const;
   expect(mayAsk(open)).toBe(true);

@@ -7,9 +7,9 @@ type Line = Agents["agents"][number];
 const line = (more: Partial<Line> = {}): Line => ({ agent: "agents/keeper", approved: 1, seat: { place: "writes", window: true, tools: {} }, stands: "team", heard_at: "2026-12-30T08:00:00Z", quiet: false, ...more });
 const task = (key: string, state: TaskLine["state"], changed_at = "2026-12-30T08:00:00Z"): TaskLine => ({ key, version: 1, title: key, state, asked_by: "people/ana", changed_at });
 
-// Scenario: agents-as-pages: An agent that a runner starts
-// Scenario: agents-as-pages: An agent in a window
-// Scenario: agents-as-pages: An agent without a window of its own
+/// Scenario: agents-as-pages: An agent that a runner starts
+/// Scenario: agents-as-pages: An agent in a window
+/// Scenario: agents-as-pages: An agent without a window of its own
 test("the same six tabs are for every agent that people may write to; one that nobody writes to has no Inbox or Outbox", () => {
   const { approved: _, ...isNew } = line({ waits: 1 });
   const seat = { place: "writes" as const, window: false, tools: {} };
@@ -24,7 +24,7 @@ test("the same six tabs are for every agent that people may write to; one that n
   expect([openTab("inbox", false), openTab("inbox", true), openTab("tasks", false)]).toEqual(["overview", "inbox", "tasks"]);
 });
 
-// Scenario: agents-as-pages: It asks something
+/// Scenario: agents-as-pages: It asks something
 test("what it asks stands first, and a plan or something thrown away is no question", () => {
   const all = [task("late", { waiting: "When?" }, "2026-12-30T09:00:00Z"), task("plan", { waiting: "its plan waits for a yes" }), task("early", { waiting: "Who?" }), { ...task("gone", { waiting: "a page" }), thrown_away: true }, task("open", "open")];
   expect(asksOf(all).map(({ asks }) => asks)).toEqual(["Who?", "When?"]);

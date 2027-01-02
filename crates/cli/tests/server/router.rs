@@ -416,6 +416,50 @@ fn a_removed_model_stops_its_token() {
     assert_eq!(heard_count(&scope.heard), 1, "a provider was called after the agent's model was removed");
 }
 
+/// Scenario: agent-profiles: A change applies at the next start
+#[test]
+fn a_change_applies_at_the_next_start() {
+    let world = World::start();
+    let (fast_at, fast_heard) = stand_in(vec![Reply::json(200, ANSWER)]);
+    let (slow_at, slow_heard) = stand_in(vec![Reply::json(200, ANSWER)]);
+    let fast_one =
+        world.provider("FastOne", "anthropic", &format!("{fast_at}/anthropic"), "invented-fast-key");
+    let slow_one =
+        world.provider("SlowOne", "anthropic", &format!("{slow_at}/anthropic"), "invented-slow-key");
+    let fast = world.route("Fast", "anthropic", &[(&fast_one, "fast-model")]);
+    let slow = world.route("Slow", "anthropic", &[(&slow_one, "slow-model")]);
+    let agent = world.set_access(AGENT, &fast);
+    // A token minted while the agent is on Fast.
+    let launch = world.launch(&agent, "claude");
+    let token = agent_token(&launch, "claude");
+    assert_eq!(world.anthropic(&token, &call_body()).status, 200);
+    assert_eq!((heard_count(&fast_heard), heard_count(&slow_heard)), (1, 0));
+    // The manager moves the agent to another route: the next run names it, and the token minted before resolves it on
+    // its next call.
+    world.set_access(AGENT, &slow);
+    let run = world
+        .server
+        .with(&world.person, "POST", "/v1/ask/runner", json!({"agent": AGENT}).to_string().as_bytes())
+        .is(200)
+        .json();
+    assert_eq!(run["route"], "slow");
+    assert_eq!(run["model"]["model"], "slow-model");
+    let call = world.anthropic(&token, &call_body());
+    assert_eq!(call.status, 200, "{}", call.text());
+    assert_eq!((heard_count(&fast_heard), heard_count(&slow_heard)), (1, 1));
+    // With no model, the next run is not ready and the old token is refused, with no provider called.
+    world.set_access(AGENT, "none");
+    let run = world.server.with(
+        &world.person,
+        "POST",
+        "/v1/ask/runner",
+        json!({"agent": AGENT}).to_string().as_bytes(),
+    );
+    run.refused(503, "not_ready");
+    assert_eq!(world.anthropic(&token, &call_body()).status, 404);
+    assert_eq!((heard_count(&fast_heard), heard_count(&slow_heard)), (1, 1));
+}
+
 /// Scenario: model-router: The router adds the provider key
 #[test]
 fn the_router_adds_the_provider_key() {

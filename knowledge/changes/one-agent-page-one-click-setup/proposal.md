@@ -2,7 +2,7 @@
 
 ## Why
 
-The owner read the 0.5 onboarding walk and left C4 and C6 ([the comment log](../../../docs/plans/onboarding-ux-comments.md)): the new-agent UI must be the same page and flow as admin’s; and setting up an agent must be one click — built-in starts at once (asking only for a DeepSeek key that is not saved), Claude opens Claude Code or Cowork with the prompt; no Mac chooser, no terminal, no code, no steps. This change implements them on top of C1 (first screen), C5 (access without profiles) and C7 (sign-in links for people).
+The owner read the 0.5 onboarding walk and left C4 and C6 (the comment log `docs/plans/onboarding-ux-comments.md`): the new-agent UI must be the same page and flow as admin’s; and setting up an agent must be one click — built-in starts at once (asking only for a DeepSeek key that is not saved), Claude opens Claude Code or Cowork with the prompt; no Mac chooser, no terminal, no code, no steps. This change implements them on top of C1 (first screen), C5 (access without profiles) and C7 (sign-in links for people).
 
 ## What Changes
 

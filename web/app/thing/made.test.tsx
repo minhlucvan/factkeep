@@ -6,7 +6,7 @@ import type { ScriptTrustShown } from "../../client/shapes.ts";
 import { type Going, GoingContext, SpaceContext, type Telling, TellingContext } from "../using.tsx";
 import { kindOf, MadeFile, shownBy, sizeOf } from "./made.tsx";
 
-// Scenario: web-frame: A page or a file that is no text
+/// Scenario: web-frame: A page or a file that is no text
 test("a file says in words what it is, and how large", () => {
   expect(kindOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBe("Excel");
   expect(kindOf("image/png")).toBe("a picture");

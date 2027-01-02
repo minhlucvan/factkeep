@@ -6,7 +6,7 @@ import { lookOfResult, placesFor } from "./places.ts";
 const row = (key: string, title: string, more: Partial<RowOf> = {}): RowOf => ({ key, title, opens: true, version: 1, by: {}, at: "", fields: {}, ...more });
 const work = (key: string): RunLine => ({ run: `sys/runs/${key}`, playbook: { key: "sys/steps/f1", version: 1 }, scope: "website", stage: "going", started_by: "people/ana", started_at: "", work: { page: { key, version: 1 }, title: key, stage: "running" } });
 
-// Scenario: web-pages: A place deep down is there at once
+/// Scenario: web-pages: A place deep down is there at once
 test("every page can take a result, but not what lists work, people, agents, days and skills", () => {
   const rows = [
     row("website", "Our website"),

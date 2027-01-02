@@ -25,7 +25,7 @@ const telling: Telling = { say: () => undefined, tell: () => undefined };
 const drawn = (models: ModelsView) => renderToStaticMarkup(<SpaceContext value={space(models)}><TellingContext value={telling}><Models /></TellingContext></SpaceContext>);
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
 
-// Scenario: model-router: A route is added
+/// Scenario: model-router: A route is added
 test("Models shows its default model, its routes with their door, their models, and where the words may go", () => {
   const html = drawn(view());
   const plain = words(html);
@@ -37,7 +37,7 @@ test("Models shows its default model, its routes with their door, their models, 
   expect(plain.toLowerCase()).not.toContain("profile");
 });
 
-// Scenario: model-router: Usage is counted per route and agent
+/// Scenario: model-router: Usage is counted per route and agent
 test("Models says what was used today, in all and by route and agent", () => {
   const plain = words(drawn(view()));
   for (const part of ["Today: 148,200 tokens · 24 calls.", "Limits stay with the computer or account.", "Route Fast: 100,000 tokens · 10 calls", "Agent builder: 148,200 tokens · 24 calls"]) expect(plain).toContain(part);

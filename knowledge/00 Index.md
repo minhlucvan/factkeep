@@ -96,7 +96,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 ## Specs
 
 - [[specs/agent-pages/spec|agent-pages]]: 11 scenarios
-- [[specs/agent-profiles/spec|agent-profiles]]: 17 scenarios
+- [[specs/agent-profiles/spec|agent-profiles]]: 23 scenarios
 - [[specs/agent-tasks/spec|agent-tasks]]: 85 scenarios
 - [[specs/agent-workspace/spec|agent-workspace]]: 17 scenarios
 - [[specs/artifact-reviews/spec|artifact-reviews]]: 6 scenarios
@@ -180,7 +180,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/share-plugins/proposal|share-plugins]]
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/show-the-graph/proposal|show-the-graph]]
-- [[changes/simplify-agent-access/proposal|simplify-agent-access]]
 - [[changes/start-a-space-with-a-company/proposal|start-a-space-with-a-company]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]
 - [[changes/take-own-covers/proposal|take-own-covers]]

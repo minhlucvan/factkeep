@@ -44,7 +44,7 @@ const access = (more: Partial<AgentAccessView> = {}): AgentAccessView => ({
 });
 const view = (more: Partial<Parameters<typeof oneClickOf>[0]> = {}) => oneClickOf({ line: line(), setup: setup(), access: access(), role: "approve", ...more });
 
-// Scenario: agents-as-pages: With is on every agent
+/// Scenario: agents-as-pages: With is on every agent
 test("With names Built-in, the program or Another for every agent", () => {
   expect([WITH["built-in"].name, WITH["claude-code"].name, WITH.cowork.name, WITH.codex.name, WITH.another.name]).toEqual(["Built-in", "Claude Code", "Claude Cowork", "Codex", "Another"]);
   const admin = fresh({ agent: "agents/admin", seat: { place: "writes", window: true, tools: {} } });
@@ -66,7 +66,7 @@ test("With names Built-in, the program or Another for every agent", () => {
   expect(withOf(line({ seat: { place: "writes", window: false, runs: "plugins/other", tools: {} } }), false)).toBe("another");
 });
 
-// Scenario: agents-as-pages: The handbook is on the page before the yes
+/// Scenario: agents-as-pages: The handbook is on the page before the yes
 test("a new built-in agent has one button above its handbook that is the yes, and says where the words go", () => {
   const one = view({ line: fresh(), setup: setup({ approved: null }) });
   expect(one.state).toBe("Ready");
@@ -78,7 +78,7 @@ test("a new built-in agent has one button above its handbook that is the yes, an
   for (const old of ["Mac", "Terminal", "factkeep", "code", "tokens", "USD", "Profile"]) expect(one.note + one.action?.label).not.toContain(old);
 });
 
-// Scenario: agents-as-pages: The press that starts it is the yes
+/// Scenario: agents-as-pages: The press that starts it is the yes
 test("the button that says yes starts it, and an agent with a yes is started without another yes", () => {
   const before = view({ line: fresh(), setup: setup({ approved: null }) });
   expect(before.action?.kind).toBe("start");
@@ -86,13 +86,13 @@ test("the button that says yes starts it, and an agent with a yes is started wit
   expect(after.action).toEqual({ kind: "start-it", label: "Start it", isMain: true });
 });
 
-// Scenario: agents-as-pages: A changed handbook asks again
+/// Scenario: agents-as-pages: A changed handbook asks again
 test("a newer handbook makes the same button the new yes", () => {
   const one = view({ line: line({ approved: 1, waits: 2 }), setup: setup({ version: 2, approved: 1 }) });
   expect(one.action).toEqual({ kind: "start", label: "Start researcher — you agree to this handbook", isMain: true });
 });
 
-// Scenario: agents-as-pages: A reader sees the facts and no button
+/// Scenario: agents-as-pages: A reader sees the facts and no button
 test("a reader sees the state and the facts, and no button at all", () => {
   const before = view({ role: "read", line: fresh(), setup: setup({ approved: null }) });
   expect(before.state).toBe("Ready");
@@ -104,7 +104,7 @@ test("a reader sees the state and the facts, and no button at all", () => {
   expect(running.action).toBeNull();
 });
 
-// Scenario: agents-as-pages: Only who may approve sees the start
+/// Scenario: agents-as-pages: Only who may approve sees the start
 test("only someone who may approve or manage sees a Start or Open button", () => {
   expect(view({ role: "approve", line: fresh(), setup: setup({ approved: null }) }).action?.kind).toBe("start");
   expect(view({ role: "manage", line: fresh(), setup: setup({ approved: null }) }).action?.kind).toBe("start");
@@ -115,7 +115,7 @@ test("only someone who may approve or manage sees a Start or Open button", () =>
   expect(view({ role: "work", line: here, setup: setup({ agent: "agents/writer", builtin: false, runs: false }) }).other).toEqual({ kind: "work", label: "Give work", isMain: false });
 });
 
-// Scenario: agents-as-pages: Admin has the same page
+/// Scenario: agents-as-pages: Admin has the same page
 test("admin has the same template, with With Built-in and its description and round in the same frame", () => {
   const admin = fresh({ agent: "agents/admin", seat: { place: "writes", window: true, tools: {} }, job: "Helps the people of this space to begin, and keeps it in order." });
   const one = view({ line: admin, setup: setup({ agent: "agents/admin", approved: null, runs: false, builtin: true, handbook: "# admin" }) });
@@ -133,7 +133,7 @@ test("admin has the same template, with With Built-in and its description and ro
   expect(overviewNotes(line({ job: "Finds answers." }))).toEqual({ job: "Finds answers." });
 });
 
-// Scenario: agents-as-pages: The key is asked once
+/// Scenario: agents-as-pages: The key is asked once
 test("a built-in agent with no DeepSeek key says so and still offers Start; Not now changes nothing", () => {
   const one = view({ line: fresh(), setup: setup({ approved: null }), access: access({ key_ready: false }) });
   expect(one.needsKey).toBe(true);
@@ -147,7 +147,7 @@ test("a built-in agent with no DeepSeek key says so and still offers Start; Not 
   expect(one.state).toBe("Needs a DeepSeek key");
 });
 
-// Scenario: agents-as-pages: One click with the key saved
+/// Scenario: agents-as-pages: One click with the key saved
 test("with the key saved the Start button asks for nothing and the page moves to Starting", () => {
   const one = view({ line: fresh(), setup: setup({ approved: null }), access: access({ key_ready: true }) });
   expect(one.needsKey).toBe(false);
@@ -155,7 +155,7 @@ test("with the key saved the Start button asks for nothing and the page moves to
   expect(one.action?.isDisabled).toBeUndefined();
 });
 
-// Scenario: agents-as-pages: Starting and then works by itself
+/// Scenario: agents-as-pages: Starting and then works by itself
 test("Starting, Works by itself, and Start again with the plain sentence", () => {
   const queued = view({ line: fresh({ approved: 1, waits: undefined }), setup: setup({ start: { state: "queued" } }) });
   expect(queued.state).toBe("Starting…");
@@ -181,7 +181,7 @@ test("Starting, Works by itself, and Start again with the plain sentence", () =>
   expect(refused.note).toBe("Say yes to the handbook first.");
 });
 
-// Scenario: agents-as-pages: A built-in agent that cannot run here
+/// Scenario: agents-as-pages: A built-in agent that cannot run here
 test("where no desktop app can start a built-in agent, the page says so plainly and offers Claude", () => {
   const before = view({ line: fresh(), setup: setup({ approved: null, desktop: false }) });
   expect(before.state).toBe("Cannot run here");
@@ -193,7 +193,7 @@ test("where no desktop app can start a built-in agent, the page says so plainly 
   expect(after.action?.kind).toBe("open-here");
 });
 
-// Scenario: agents-as-pages: A built-in agent on a Mac with no key saved
+/// Scenario: agents-as-pages: A built-in agent on a Mac with no key saved
 test("on a Mac with no key saved the page says Needs a DeepSeek key and Start opens the one dialog", () => {
   const one = view({ line: fresh({ approved: 1, waits: undefined }), setup: setup(), access: access({ key_ready: false }) });
   expect(one.state).toBe("Needs a DeepSeek key");
@@ -201,7 +201,7 @@ test("on a Mac with no key saved the page says Needs a DeepSeek key and Start op
   expect(one.action).toEqual({ kind: "start-it", label: "Start it", isMain: true });
 });
 
-// Scenario: agents-as-pages: Open Claude Code or Cowork
+/// Scenario: agents-as-pages: Open Claude Code or Cowork
 test("a window agent's first button opens its program, by With", () => {
   const window = (program: string | undefined, more: Partial<Line> = {}) =>
     line({ agent: "agents/writer", seat: { place: "writes", window: true, tools: {} }, program, ...more });
@@ -219,7 +219,7 @@ test("a window agent's first button opens its program, by With", () => {
   expect(here.note).toContain("What it reads goes to Claude’s maker, not to DeepSeek.");
 });
 
-// Scenario: agents-as-pages: Open with the yes first
+/// Scenario: agents-as-pages: Open with the yes first
 test("a new window agent's button is the yes first, and then asks for the prompt", () => {
   const window = fresh({ agent: "agents/writer", seat: { place: "writes", window: true, tools: {} }, program: "claude-code" });
   const one = view({ line: window, setup: setup({ agent: "agents/writer", approved: null, builtin: false, runs: false }) });
@@ -228,7 +228,7 @@ test("a new window agent's button is the yes first, and then asks for the prompt
   expect(one.note).toContain("What it reads goes to Claude’s maker, not to DeepSeek.");
 });
 
-// Scenario: agents-as-pages: A Claude agent that cannot be opened
+/// Scenario: agents-as-pages: A Claude agent that cannot be opened
 test("a failed open keeps its plain sentence on the page and still offers the prompt", () => {
   const window = line({ agent: "agents/writer", seat: { place: "writes", window: true, tools: {} }, program: "claude-code" });
   const one = view({ line: window, setup: setup({ agent: "agents/writer", builtin: false, runs: false, start: { state: "failed", says: "Claude Code is not installed on this Mac. Install it and try again." } }) });
@@ -237,7 +237,7 @@ test("a failed open keeps its plain sentence on the page and still offers the pr
   expect(one.action).toEqual({ kind: "open", label: "Open Claude Code", isMain: true });
 });
 
-// Scenario: agents-as-pages: The one thing to do next
+/// Scenario: agents-as-pages: The one thing to do next
 test("one main action follows the state, and every other action is quiet", () => {
   const window = line({ agent: "agents/writer", seat: { place: "writes", window: true, tools: {} }, program: "claude-code", heard_at: "2026-02-06T09:00:00Z" });
   const windowSetup = setup({ agent: "agents/writer", builtin: false, runs: false });

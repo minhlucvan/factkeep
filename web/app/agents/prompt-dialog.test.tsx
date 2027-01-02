@@ -13,7 +13,7 @@ const shown = (more: Partial<PromptShown> = {}): PromptShown => ({
 });
 const drawn = (more: Partial<PromptShown> = {}, onAgain?: () => void) => renderToStaticMarkup(<PromptBody shown={shown(more)} onClose={() => undefined} {...(onAgain && { onAgain })} />);
 
-// Scenario: agents-as-pages: The prompt is copied in a browser
+/// Scenario: agents-as-pages: The prompt is copied in a browser
 test("a browser shows the prompt with Copy prompt, and says where what it reads goes", () => {
   const html = drawn();
   expect(html).toContain('role="group"');
@@ -24,7 +24,7 @@ test("a browser shows the prompt with Copy prompt, and says where what it reads 
   expect(plain.toLowerCase()).not.toContain("profile");
 });
 
-// Scenario: web-pages: The prompt dialog copies the prompt
+/// Scenario: web-pages: The prompt dialog copies the prompt
 test("a failure to copy selects the prompt text, and a refusal keeps the prompt with Copy prompt", async () => {
   const select = vi.fn();
   const copy = await copyPrompt(shown().text, () => Promise.reject(new Error("denied")), select);
@@ -34,7 +34,7 @@ test("a failure to copy selects the prompt text, and a refusal keeps the prompt 
   expect(ok).toContain("copied");
 });
 
-// Scenario: agents-as-pages: A Claude agent that cannot be opened
+/// Scenario: agents-as-pages: A Claude agent that cannot be opened
 test("a failed open keeps its plain sentence beside the prompt and lets a person try again", () => {
   const html = drawn({ desktop: true, opened: false, failed: "Claude Code is not installed on this Mac. Install it and try again." }, () => undefined);
   const plain = words(html);

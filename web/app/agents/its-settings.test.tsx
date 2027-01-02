@@ -32,7 +32,7 @@ const drawn = (value: AgentAccessView, who: One = one()) =>
   renderToStaticMarkup(<SpaceContext value={space(value)}><TellingContext value={telling}><ItsSettings one={who} run={undefined} runs={undefined} asked={[]} onTrial={undefined} /></TellingContext></SpaceContext>);
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/&amp;/g, "&").replaceAll(/\s+/g, " ");
 
-// Scenario: agent-profiles: The agent page shows its model and access
+/// Scenario: agent-profiles: The agent page shows its model and access
 test("an agent’s settings name its model, its grants and its hosts, and a manager can change them", () => {
   const html = drawn(access());
   const plain = words(html);
@@ -68,7 +68,7 @@ test("a runner agent shows its settings the same way as a window agent", () => {
   expect(plain).not.toContain("Open Claude Code");
 });
 
-// Scenario: agent-profiles: A window launch env carries the agent token, not the provider key
+/// Scenario: agent-profiles: A window launch env carries the agent token, not the provider key
 test("the launch of an agent is its own button, and the settings name no profile", () => {
   const plain = words(drawn(access()));
   expect(plain.toLowerCase()).not.toContain("profile");

@@ -32,7 +32,7 @@ test("the list has a line for each work, with how it stands and who started it",
   expect(listOf([...runs, gone], all).all).toBe(4);
 });
 
-// Scenario: web-pages: The list says how work stands
+/// Scenario: web-pages: The list says how work stands
 test("the first line of a work stands in its row, if there is one", () => {
   const told = run("15", "running");
   told.work = { ...told.work!, about: "The spring offer." };
@@ -45,7 +45,7 @@ test("two works of one day stand in the order in which they were started", () =>
   expect(listOf([first, third, second], all).groups[0]?.rows.map(({ title }) => title)).toEqual(["Release c", "Release a", "Release b"]);
 });
 
-// Scenario: web-pages: A list of work has other pages too
+/// Scenario: web-pages: A list of work has other pages too
 test("a page that is no work is named below the work, also one without text", () => {
   const listed = (key: string, page: { title: string } | null, below = 0) => ({ key, page: page && { ...page, opens: true, version: 1, by: {}, at: "" }, below, written: null });
   const places = [listed("website/releases/14", { title: "Release 14" }), listed("website/releases/house", { title: "The house" }), listed("website/releases/old", null, 3)];

@@ -29,7 +29,7 @@ function drawn(what: React.ReactNode, told: { value?: ShownView; why?: unknown }
   return { asked: [...new Set(asked)], html, words: html.replaceAll(/<[^>]+>/g, " ").replaceAll(/ +/g, " ").trim() };
 }
 
-// Scenario: views: Two pages, two limits
+/// Scenario: views: Two pages, two limits
 test("a view is asked with the page on which it stands and what that page sets, and has the words of the page", () => {
   const { asked, words, html } = drawn(<ViewOnPage view="views/low" on="notes/may" title="What to look at" set={{ below: "600" }} />, { value: low });
   // Whoever may write is also told the file, so that they can keep it only for themselves.

@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { SeatWords } from "./may.tsx";
 
-// Scenario: web-frame: What an agent may do is read in words
+/// Scenario: web-frame: What an agent may do is read in words
 test("what an agent may do stands in words, and its tools are no lock", () => {
   const shown = renderToStaticMarkup(<SeatWords seat={{ place: "sees", tools: { mail: "asks", shell: "no" } }} />).replace(/<[^>]+>/g, "");
   expect(shown).toContain("It writes nothing. The server holds it to this.");

@@ -12,7 +12,7 @@ const rows = (more: object = {}) => ({ all: 3, collection: { format: 1 }, column
 
 const price = { id: "price", name: "Price", called: "Price", kind: "number" };
 
-// Scenario: web-pages: A place of the first level is read as a space
+/// Scenario: web-pages: A place of the first level is read as a space
 test("a first place with plain pages in it is a space, and nothing that somebody made a list of", () => {
   expect(isSpace("website", rows())).toBe(true);
   expect(isSpace("website/releases", rows())).toBe(false);
@@ -27,7 +27,7 @@ test("a first place with plain pages in it is a space, and nothing that somebody
   expect(tableAddress("website", rows())).toBe("/pages/website?view=All");
 });
 
-// Scenario: web-pages: A table of pages with values
+/// Scenario: web-pages: A table of pages with values
 test("pages with values stand in a table, and a page with one takes the whole width", () => {
   expect(standsInTable("website/teas", rows({ columns: [price] }))).toBe(true);
   expect(standsInTable("website", rows({ columns: [price] }))).toBe(true);
@@ -36,7 +36,7 @@ test("pages with values stand in a table, and a page with one takes the whole wi
   expect(standsInTable("website/teas", rows({ all: 0, columns: [price] }))).toBe(false);
 });
 
-// Scenario: web-pages: A list of works opens slowly
+/// Scenario: web-pages: A list of works opens slowly
 test("nobody can say that a page is no list before both answers are here", () => {
   const works = { value: { is_list: true } };
   const plain = { value: {} };
@@ -89,7 +89,7 @@ const answers = {
   },
 };
 
-// Scenario: web-pages: A place of the first level is read as a space
+/// Scenario: web-pages: A place of the first level is read as a space
 test("a space shows its own pages, what each is about, and only what was done here", () => {
   const html = drawn(answers);
   expect(html).toContain("All of it goes out in one go.");

@@ -36,7 +36,7 @@ const drawn = ({ agents = [], words = {}, role = "manage" }: Said, what = <NewAg
 const words = (html: string) => html.replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
 const button = (html: string, name: string): string => new RegExp(`<button[^>]*>${name}</button>`).exec(html)?.[0] ?? "";
 
-// Scenario: agents-as-pages: A person writes what it should do
+/// Scenario: agents-as-pages: A person writes what it should do
 test("its handbook has the words of the person, and With decides what runs it", async () => {
   const draft = { name: "Shop Keeper", about: "Our orders.\nEach morning.", with: "claude-code" as const };
   const [handbook, seat] = await Promise.all(filesOf(draft).map(({ file }) => file.text()));
@@ -63,7 +63,7 @@ test("without a name it is called after what it does", () => {
   expect(keyOf({ name: "!", about: "the" })).toBe("agents/helper");
 });
 
-// Scenario: agents-as-pages: Only one place to run
+/// Scenario: agents-as-pages: Only one place to run
 test("the form has the five words of With, and no choice of a computer or a cloud", () => {
   expect(WITH_CHOICES.map(({ name }) => name)).toEqual(["Built-in", "Claude Code", "Claude Cowork", "Codex", "Another"]);
   expect(WITH_CHOICES.map(({ says }) => says)).toEqual([
@@ -78,7 +78,7 @@ test("the form has the five words of With, and no choice of a computer or a clou
   expect(words(html)).not.toMatch(/Runs on|cloud|Member of|computer of|Mac/i);
 });
 
-// Scenario: agents-as-pages: A ready one
+/// Scenario: agents-as-pages: A ready one
 test("presets that are not here are offered, and one that is here is not offered again", () => {
   const empty = drawn({});
   for (const preset of PRESETS) expect(words(empty)).toContain(`Add ${preset.name.toLowerCase()}`);
@@ -89,7 +89,7 @@ test("presets that are not here are offered, and one that is here is not offered
   expect(words(taken)).toContain("Add builder");
 });
 
-// Scenario: agents-as-pages: The presets add in one click
+/// Scenario: agents-as-pages: The presets add in one click
 test("each preset has its own Add button, and presets add as Built-in", () => {
   const html = drawn({});
   for (const preset of PRESETS) {
@@ -100,7 +100,7 @@ test("each preset has its own Add button, and presets add as Built-in", () => {
   expect(PRESETS[0]!.about).toBe("Finds answers in this space, and names the pages that they rest on.");
 });
 
-// Scenario: agents-as-pages: Admin is not offered in the form
+/// Scenario: agents-as-pages: Admin is not offered in the form
 test("admin is already here and is never offered in the form", () => {
   const html = drawn({});
   expect(words(html)).toContain("admin is already in every space — it is not added a second time.");
@@ -110,7 +110,7 @@ test("admin is already here and is never offered in the form", () => {
   expect(words(drawn({ agents: [] }))).not.toContain("Add admin");
 });
 
-// Scenario: agents-as-pages: No Profile in the form
+/// Scenario: agents-as-pages: No Profile in the form
 test("the form asks for a name, what it takes care of and With, and never for a Profile", () => {
   const empty = drawn({});
   const plain = words(empty);

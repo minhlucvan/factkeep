@@ -42,7 +42,7 @@ test("a file is marked at the side while it is open, and nothing that lies outsi
   expect(at("/w/sys/drafts/9/letter")).toBeNull();
 });
 
-// Scenario: agents-as-pages: A person opens a page of an agent
+/// Scenario: agents-as-pages: A person opens a page of an agent
 test("a page of an agent belongs to that agent, and the way at the top leads back to it", () => {
   expect(agentIn("/pages/agents/keeper/notes/may", "agents/keeper/notes/may")).toBe("agents/keeper");
   expect(agentIn("/agents/keeper", null)).toBe("agents/keeper");

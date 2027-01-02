@@ -22,7 +22,7 @@ const story = (more: Partial<RunStory> = {}): RunStory => ({
 });
 const words = [{ says: "", title: "" }, { says: "", title: "", is_yes: true }];
 
-// Scenario: web-pages: An opened result says to which work it belongs
+/// Scenario: web-pages: An opened result says to which work it belongs
 test("a result says who made it, for which work, and where it goes after the yes", () => {
   expect(resultOf(story(), words, draft.what.key)).toEqual({ by: "agents/writer", work: { key: "website/releases/13", title: "Release 13" }, goes: "website/news" });
   // Of a name that nobody can tell, and of a yes that is over or not known, nothing is said.
@@ -34,7 +34,7 @@ test("a result says who made it, for which work, and where it goes after the yes
   expect(resultOf(story(), words, "sys/drafts/x/step-1/9")).toBeUndefined();
 });
 
-// Scenario: web-pages: A step waits for a yes of its own
+/// Scenario: web-pages: A step waits for a yes of its own
 test("a result says for which version its step waits, and no longer once the work stopped", () => {
   const waiting = story();
   Object.assign(waiting.steps[0]!, { stage: "undecided", decide: [draft.what] });
@@ -44,7 +44,7 @@ test("a result says for which version its step waits, and no longer once the wor
   expect(resultOf({ ...waiting, stopped: { by: "people/ana", at: "", why: "" } }, words, draft.what.key)).not.toHaveProperty("asks");
 });
 
-// Scenario: web-pages: A page at its place says which work made it
+/// Scenario: web-pages: A page at its place says which work made it
 test("a page at its place names the work only if the work knows it", () => {
   const news = { what: { key: "website/news/thirteen", version: 1 }, title: "News", is_draft: false };
   const run = story({ happened: [{ what: "done", at: "", by: "agents/writer", step: "step-1", gave: [news.what] }] });

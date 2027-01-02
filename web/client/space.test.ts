@@ -246,7 +246,7 @@ function browser(): Map<string, string> {
 }
 const MACRO = [{ lines: [{ does: "down" }] }];
 
-// Scenario: keyboard: A computer that several people use
+/// Scenario: keyboard: A computer that several people use
 test("no macro is left when a person signs out, or when the server refuses their login", async () => {
   const kept = browser();
   for (const how of ["signs out", "refused"]) {

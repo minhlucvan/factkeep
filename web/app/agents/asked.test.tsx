@@ -19,7 +19,7 @@ function drawn(line: PluginLine, mayAsk = true): string {
   return renderToStaticMarkup(<SpaceContext value={{} as never}><GoingContext value={going}><TellingContext value={{ tell: () => undefined } as never}><Found one={one!} answer={one!.done && answer} mayAsk={mayAsk} /></TellingContext></GoingContext></SpaceContext>);
 }
 
-// Scenario: marketplace: What admin found
+/// Scenario: marketplace: What admin found
 test("what it found stands there, with its page and a way to look again", () => {
   const html = drawn(care([asked()]));
   expect(words(html)).toContain("Now: 2 things.");
@@ -30,7 +30,7 @@ test("what it found stands there, with its page and a way to look again", () => 
   expect(words(drawn(care([asked()]), false))).not.toContain("Look again now");
 });
 
-// Scenario: marketplace: A round is on its way
+/// Scenario: marketplace: A round is on its way
 test("while it looks there is no second question, and the last answer stays", () => {
   const html = words(drawn(care([asked(), asked({ task: "sys/tasks/b/round", asked_at: "2026-02-06T09:00:00Z", stage: "claimed" })])));
   expect(html).toContain("It looks now.");
@@ -40,7 +40,7 @@ test("while it looks there is no second question, and the last answer stays", ()
   expect(failed).toContain("The last time it did not work. Its computer went away");
 });
 
-// Scenario: marketplace: When admin starts
+/// Scenario: marketplace: When admin starts
 test("what a plugin asks by itself is known with its time, and only from an approved version", () => {
   const [round] = askedOf([care([])], "agents/admin");
   expect(round?.starts.map(({ how, stopped }) => [whenAsks(how), how.question, stopped])).toEqual([["Every day at 06:00 UTC", "What needs care this morning?", null]]);

@@ -6,7 +6,7 @@ import { apartIn, mentionsIn, rangesOf, sorted } from "../threads.ts";
 
 const WHO = ["people/tom", "agents/stock", "agents/tom", "agents/price-check"];
 
-// Scenario: web-pages: To name somebody asks them
+/// Scenario: web-pages: To name somebody asks them
 test("the words name whom they ask, a person before an agent of the same name, and each once", () => {
   expect(mentionsIn("@stock how many? @Stock, @tom", WHO)).toEqual(["agents/stock", "people/tom"]);
   expect(mentionsIn("(@price-check) and mail@stock or @nobody", WHO)).toEqual(["agents/price-check"]);
@@ -20,7 +20,7 @@ test("a name in the words has a look of its own, and nothing else changes", () =
 const thread = (key: string, quote?: string): Thread => ({ thread: key, about: 1, ...(quote && { at: { passage: { quote } } }), said: [], may_resolve: true });
 const parts: Doc[] = [{ type: "paragraph", content: [{ type: "text", text: "Splits after " }, { type: "text", text: "heavy rain", marks: [{ type: "bold" }] }] }, { type: "paragraph", content: [{ type: "text", text: "Pick early." }] }] as Doc[];
 
-// Scenario: web-pages: A thread on marked words
+/// Scenario: web-pages: A thread on marked words
 test("a thread on words stands at them, and below the title if they are gone from the text", () => {
   const { page, words } = sorted([thread("a"), thread("b", "after heavy rain"), thread("c", "in the wind"), thread("d", "rain Pick")], parts);
   expect(page.map((one) => one.thread)).toEqual(["a", "c", "d"]);

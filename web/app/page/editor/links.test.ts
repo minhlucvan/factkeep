@@ -56,7 +56,7 @@ test("an @ asks for a page, but not within a word or behind a space", () => {
   expect(["me@tea", "@zhu ", "@a@b"].map(asked)).toEqual([undefined, undefined, undefined]);
 });
 
-// Scenario: web-pages: Two brackets ask for a page
+/// Scenario: web-pages: Two brackets ask for a page
 test("two brackets ask for a page as an @ does, and a title with spaces too", () => {
   const asked = (words: string) => slash(open(doc(p(t(words)))));
   expect(asked("See [[red ku")).toEqual({ sign: "[[", from: 5, to: 13, query: "red ku" });

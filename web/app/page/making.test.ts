@@ -63,7 +63,7 @@ test("a copy has a value as one sees it, because it takes no source with it", as
   expect((await copyPage(one, "teas/zhu")).isLost).toBe(true);
 });
 
-// Scenario: web-kinds: Text in a new page beside its table
+/// Scenario: web-kinds: Text in a new page beside its table
 test("what was typed for a page that is closed at once is kept, below what stands there", async () => {
   const act = vi.fn(async (_path: string, _body: unknown, _touched: readonly string[]) => ({}));
   const doc = { type: "doc", content: [{ type: "heading" }, { type: "paragraph" }] };

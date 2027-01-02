@@ -16,7 +16,7 @@ const words = (text: string, own: Partial<Block> = {}, ...marks: Mark[]) => ({ s
 const table = (own: Partial<Block>): Block => ({ shape: "table", text: "", marks: [], heading: "Prices", columns: ["Tea", "Price"], rows: [["Zhu", "1.50"], ["Assam", "2.00"], ["Odd", "3.00"]], ...own }) as Block;
 const same = { cells: [], new_rows: [], gone_rows: [], new_columns: [], gone_columns: [], reordered: null };
 
-// Scenario: web-pages: A page is out of date
+/// Scenario: web-pages: A page is out of date
 test("a property that changed is told by the name and the value that its page shows, and a link by its title", () => {
   const properties = [
     { name: "stock", called: "Grams left", type: "number", was: "310", now: "140" },
