@@ -1,5 +1,7 @@
 # Kepcove logo concepts · files
 
+> **Historical reference (updated 02/01/2027):** the owner asked for concepts **without letters/letterforms**. This letterform set (chữ K/monogram) is kept for reference only and is no longer the active direction. The current set is [../logo-concepts-symbols.md](../logo-concepts-symbols.md) · [contact sheet](../logo-concepts-symbols/kepcove-symbol-concepts.png) · [files](../logo-concepts-symbols/). Do not mix the K/monogram marks into the new symbol set.
+
 **Status:** concept art for owner review, 02/01/2027. Not a final identity. No user testing, no trademark clearance, no font license chosen. Wordmark/serif K use Georgia as a placeholder.
 
 - Read the rationale, meanings and scores: [../logo-concepts.md](../logo-concepts.md)

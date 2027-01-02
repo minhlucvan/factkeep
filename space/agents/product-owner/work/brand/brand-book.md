@@ -46,7 +46,7 @@
 | Tên Kepcove, descriptor, tagline, CTA, brand line, campaign hook | `[proposal]` từ brand strategy; owner chưa duyệt chính thức; naming chưa được legal clearance | Không dùng công khai cho đến khi owner + legal duyệt |
 | Kiến trúc A' (Kepcove only, rút Factkeep khỏi công khai) | `[proposal]`; rollout plan đề xuất | Nội bộ; 0.5 chuẩn bị, 0.6 chuyển công khai |
 | Palette paper/ink/cove/moss/clay/mist | Có trên concept board 01/01/2027 | Dùng cho draft nội bộ và design brief; xem 8.2 về token mở rộng |
-| Dấu hiệu The Margin, wordmark serif, icon chữ K + chấm | Định hướng trên concept board, **chưa final**; đang có [10 logo concepts](logo-concepts.md) để chọn (The Margin là concept 01) | Chỉ tham khảo/trình bày concept; không in, không phát hành như logo chính thức |
+| Dấu hiệu symbol-only (không chữ cái), wordmark serif | **Hướng hiện tại 02/01/2027:** owner yêu cầu không chữ cái/letterform; đang khảo sát [10 symbol concepts](logo-concepts-symbols.md), chưa final. Bộ The Margin/chữ K cũ là tham chiếu lịch sử; wordmark là tài sản riêng, không nằm trong mark | Chỉ tham khảo/trình bày concept; không in, không phát hành như logo chính thức |
 | Font chữ | Concept board dùng Georgia/Helvetica làm placeholder; chưa chọn font cuối | Chưa dùng làm font thương hiệu chính thức |
 | Ảnh, phim, website, brand kit | Chưa có | Chưa có |
 | Claim theo version | v0.4.0 và `release/0.5` (0.5.0) đã ship; 0.5.0 có Home/onboarding/vault/router/self-update; **i18n chưa có**; 0.6-0.9 dự kiến | Chỉ claim những gì release notes và tag xác nhận; xem [localization-plan](../strategy/localization-plan.md) cho EN+VI |
@@ -80,7 +80,7 @@
 | Tính cách | The trusted chief of staff + archivist | `[proposal]` |
 | Voice | Ngắn, chính xác, điềm tĩnh, có bằng chứng, thẳng thắn về giới hạn | `[proposal]` |
 | Visual mood | Warm archival + ledger | `[proposal]` |
-| Mark | The Margin: đường lề mảnh + chấm nguồn | Concept; chưa final |
+| Mark | Symbol-only, không chữ cái: 10 concept mới đang khảo sát; The Margin/chữ K cũ là tham chiếu lịch sử | Concept; chưa final; owner 02/01/2027 yêu cầu không chữ cái |
 | Palette | Paper, Ink, Cove, Moss, Clay, Mist | Concept board; token mở rộng đề xuất ở 8.2 |
 | License | MIT or Apache-2.0, at your choice | `[validated]` v0.4.0 README |
 | Version hiện tại | v0.4.0, 31/12/2026 | `[validated]` |
@@ -645,6 +645,8 @@ Khi chưa có khách hàng, bằng chứng của Kepcove là: mã nguồn mở (
 ## 8. Nhận diện hình ảnh
 
 > **Trạng thái:** đây là hướng thiết kế dựa trên concept board ngày 01/01/2027, chưa phải nhận diện cuối. Mọi thông số ghi `[proposal]` cần creative direction, owner và legal chốt ở 0.5. Không phát hành logo, font, favicon hay ảnh nào từ mục này trước khi qua asset production checklist và legal clearance.
+>
+> **Cập nhật 02/01/2027 — owner yêu cầu không chữ cái:** mark hiện tại là **symbol-only** (không K, không monogram, không letterform); bộ [10 symbol concepts](logo-concepts-symbols.md) đang khảo sát, chưa chốt. Wordmark "Kepcove" là tài sản riêng, không nằm trong mark. **Mọi mô tả The Margin/chữ K trong mục 8 là tham chiếu lịch sử**, không phải hướng sản xuất. Xem lại §8.4 trước khi dùng bất kỳ file nào.
 
 ### 8.0 Cách dùng concept board
 
@@ -656,7 +658,7 @@ Khi chưa có khách hàng, bằng chứng của Kepcove là: mã nguồn mở (
 
 1. **Creative direction:** warm archival + ledger. Giấy ấm, mực rõ, đường kẻ, chấm nguồn, khoảng lặng.
 2. **Sáu màu lõi:** Paper, Ink, Cove, Moss, Clay, Mist; vai trò và tỉ lệ tương đối (Paper trội, Ink cho chữ, Cove nhấn, Moss/Clay điểm, Mist nền phụ).
-3. **Ý tưởng The Margin:** một đường lề mảnh và một chấm nguồn màu Clay; icon chữ K dựng từ đường lề và hai nhánh, có chấm nguồn.
+3. **Ý tưởng The Margin (tham chiếu lịch sử):** một đường lề mảnh và một chấm nguồn màu Clay; icon chữ K dựng từ đường lề và hai nhánh, có chấm nguồn. **Từ 02/01/2027, chữ K không còn trong mark; xem [10 symbol concepts](logo-concepts-symbols.md) và §8.4.**
 4. **Cặp chữ:** serif ấm cho wordmark/brand line + sans sạch cho descriptor, tagline và UI. Không dùng serif cho toàn bộ UI.
 5. **Nhịp trình bày:** nhiều khoảng trắng, eyebrow viết hoa, hairline ngăn, chip Mist, chữ căn trái; không nhồi.
 
@@ -679,7 +681,7 @@ Khi chưa có khách hàng, bằng chứng của Kepcove là: mã nguồn mở (
 - "AI futuristic": không gradient tím-xanh, không neural network, không robot, không sparkle, không glassmorphism, không ánh sáng neon.
 - "Notion clone": không trắng-xám vô tính, không giao diện SaaS mặc định.
 - "Obsidian dark": không tím đen huyền bí, không neon trên nền đen.
-- "AI startup 2026 mặc định": beige + serif + một màu jewel cũng đang thành công thức. Điểm khác biệt của Kepcove phải nằm ở **hệ ledger**: The Margin, chấm nguồn, đường kẻ, biên lai, dấu duyệt. Nếu bỏ hệ đó, chúng ta chỉ còn "warm editorial AI" giống người khác.
+- "AI startup 2026 mặc định": beige + serif + một màu jewel cũng đang thành công thức. Điểm khác biệt của Kepcove phải nằm ở **hệ ledger**: lề, dòng sổ, chấm nguồn, đường kẻ, biên lai, dấu duyệt. Nếu bỏ hệ đó, chúng ta chỉ còn "warm editorial AI" giống người khác.
 
 **Năm cue thị giác để giữ:**
 
@@ -687,13 +689,13 @@ Khi chưa có khách hàng, bằng chứng của Kepcove là: mã nguồn mở (
 |---|---|---|
 | **Paper** | Giấy ngà ấm, hơi có hạt, không giả cũ; nền không trắng tinh | Nền chính; mang cảm giác tài liệu được giữ |
 | **Ink** | Xanh đen đậm, in sắc; serif khỏe cho tiêu đề, sans sạch cho chữ nhỏ | Chữ, wordmark, icon tile |
-| **Margin rule** | Đường dọc mảnh như lề vở, ngắn, đứng cạnh tiêu đề; một đường, không trang trí khắp nơi | Dấu hiệu The Margin; mở đầu hero/section đặc biệt |
+| **Margin rule** | Đường dọc mảnh như lề vở, ngắn, đứng cạnh tiêu đề; một đường, không trang trí khắp nơi | Dấu hiệu ledger; mở đầu hero/section đặc biệt |
 | **Source dot** | Một chấm Clay nhỏ, đặt trên/dưới đường lề hoặc cạnh nguồn; không nhiều hơn một chấm trong một cụm | Nguồn và dấu vết; không dùng như confetti hay trạng thái duy nhất |
 | **Approval seal** | Dấu "đã duyệt" điềm tĩnh: nét tròn/khung mảnh, màu Moss hoặc Ink, có chữ; không phải dấu đỏ, không phải huy hiệu game | Khoảnh khắc người nói yes trong minh họa/motion; là biểu tượng phụ, không thay logo |
 
 **Bố cục:** nhiều khoảng trắng; lưới 12 cột; nội dung rộng tối đa khoảng 1120-1200px trên web; lề trang 24-80px; dòng chữ 60-75 ký tự; ưu tiên căn trái; không căn đều hai bên; không nhồi nhiều card. Đường kẻ chỉ xuất hiện khi có nghĩa (phân cách, ledger, nối nguồn), không kẻ mọi thứ.
 
-**Bán kính góc `[proposal]`:** chip dạng viên thuốc; card 12px; input 8px; icon tile khoảng 22-24% cạnh; không bo tròn mọi thứ, không bóng đổ nặng, không viền kính. The Margin **không** được biến thành thanh màu bên trái của mọi card (đó là AI-slop trang trí, không phải dấu hiệu). Dùng nó như device có chủ đích ở lockup, hero, section mở đầu, biểu tượng nguồn.
+**Bán kính góc `[proposal]`:** chip dạng viên thuốc; card 12px; input 8px; icon tile khoảng 22-24% cạnh; không bo tròn mọi thứ, không bóng đổ nặng, không viền kính. Đường lề **không** được biến thành thanh màu bên trái của mọi card (đó là AI-slop trang trí, không phải dấu hiệu). Dùng nó như device có chủ đích ở lockup, hero, section mở đầu, biểu tượng nguồn.
 
 ### 8.2 Màu
 
@@ -804,15 +806,21 @@ Không khẳng định app v0.4 đang dùng đúng bộ token này; app có CSS 
 - Số trong bảng dùng tabular numerals nếu font hỗ trợ; đơn vị và nguồn đặt rõ.
 - Có thể dùng chữ số cũ/đẹp ở display nếu được kiểm; mặc định ưu tiên đọc được.
 
-### 8.4 Dấu hiệu: The Margin và hệ logo
+### 8.4 Dấu hiệu: symbol-only (không chữ cái) và hệ logo
 
-#### 8.4.1 Ý tưởng
+#### 8.4.1 Định hướng hiện tại (02/01/2027)
 
-**The Margin** là một ghi chú bên lề và nguồn của nó: một đường dọc mảnh, một chấm nguồn phía trên. Trong icon, đường lề và hai nhánh tạo thành chữ K. Nó nói được cả ba thứ cùng lúc: ghi chép, nguồn, sự cẩn thận. Đây là dấu hiệu cốt lõi của Kepcove; không thay bằng não, robot, mạng nhện, tia sáng, sóng, lá cây hay hải đăng.
+**Chủ sản phẩm yêu cầu làm lại concept không dùng chữ cái/letterform.** Mark hiện tại là **symbol-only**: một dấu hiệu hình ảnh, không K, không monogram, không chữ cách điệu, không âm bản tạo thành chữ. Wordmark "Kepcove" là **tài sản typography riêng**, không nằm trong mark; lockup là bước sau. Chưa có logo/wordmark/lockup cuối.
 
-**Bộ 10 concept để chọn (02/01/2027):** xem [logo-concepts.md](logo-concepts.md) và [contact sheet](logo-concepts/kepcove-logo-concepts.png). Trong bộ đó, **The Margin là concept 01**; 02-10 là các hướng khác (Cove Monogram, Kept Line, Quoted K, Cove Mouth, Two Banks, Bookmark Cove, Ledger Seal, The Kept Word, Keep Key) để test. Chưa concept nào được chốt; nghiên cứu và tiêu chí ở [logo-research.md](logo-research.md). Nếu owner chọn hướng khác The Margin, cập nhật mục 8.4 này và brand rollout trước khi dùng công khai.
+**Ý tưởng cốt lõi vẫn là "dấu vết trên bản ghi":** đường lề, dòng sổ, chấm nguồn Clay, con dấu duyệt, biên lai, nếp gấp, dải giữ chỗ. Bỏ chữ K không có nghĩa là bỏ hệ ledger; đó là thứ phân biệt Kepcove với một "warm editorial AI" chung chung. Không thay bằng não, robot, mạng nhện, tia sáng, sóng, lá cây hay hải đăng; không dùng checkmark "verified", ổ khóa hay chữ C trong vòng tròn.
 
-#### 8.4.2 Tham chiếu dựng từ concept board (không phải thông số production cuối)
+**Bộ đang khảo sát:** [10 symbol concepts](logo-concepts-symbols.md) + [contact sheet](logo-concepts-symbols/kepcove-symbol-concepts.png). Shortlist test: 01 Margin Ledger, 04 Cove Notch, 02 Cove Basin; icon alternatives: 03 Kept Lines, 06 Kept Place. Nghiên cứu: [logo-research-symbols.md](logo-research-symbols.md). Đây là concept art, chưa chốt concept nào.
+
+**Bộ letterform cũ (The Margin chữ K, 10 concept 02/01/2027):** giữ làm **tham chiếu lịch sử**; không còn là hướng đề xuất. Không dùng K/monogram trong mark mới. Xem [logo-concepts.md](logo-concepts.md) và [logo-concepts/](logo-concepts/). Concept board 01/01/2027 và mục 8.4.2 dưới đây là tài liệu lịch sử, không phải bản production.
+
+#### 8.4.2 Tham chiếu lịch sử từ concept board (không dùng làm mark hiện tại)
+
+Board 1600 × 1000 ngày 01/01/2027 ghi lại hướng ban đầu: chữ K dựng từ đường lề và hai nhánh, wordmark serif, chấm nguồn. Board và các toạ độ dưới đây **chỉ để hiểu lịch sử**; không dùng để sản xuất mark mới, không cắt chữ K ra dùng lại.
 
 Trên board 1600 × 1000:
 
@@ -821,44 +829,50 @@ Trên board 1600 × 1000:
 - Tagline dưới: `x=206`, `y=330`, cỡ 29, sans, Cove.
 - Icon: tile 190 × 190, bo góc 44, nền Ink; thân K từ `x=1266`, `y=193..270`, stroke 4, Paper; chấm `cx=1266`, `cy=179`, `r=9`, Clay; hai nhánh từ `(1266,233)` tới `(1326,190)` và `(1326,270)`, stroke 4, Mist, đầu tròn.
 
-Các số này để hiểu tỉ lệ và tinh thần; creative cần vẽ lại, cân bằng quang học, kiểm ở 16px, 24px, 32px, 128px, 1024px và trên nền tối.
+Các số này để hiểu lịch sử và tỉ lệ trên board cũ; **không dùng làm thông số production cho mark hiện tại**. Mark hiện tại là symbol-only; xem §8.4.1 và [10 symbol concepts](logo-concepts-symbols.md).
 
-#### 8.4.3 Fixed core và biến thể
+#### 8.4.3 Hệ symbol-only: nguyên tắc và biến thể (đề xuất)
 
-**Fixed core của dấu hiệu:** đường lề dọc + một chấm nguồn Clay; chữ K dựng từ đường lề và nhánh; nền Paper/Ink/Cove; wordmark "Kepcove" một chữ K hoa; không thêm biểu tượng khác vào logo.
+**DNA của mark hiện tại:** một mark = một ý; một chấm nguồn Clay; Paper/Mist cho bản ghi/trang; tile Ink; **không chữ, không letterform**. Mark phải sống ở 16-32 px; favicon/app icon dùng bản giản lược riêng. Không chấp nhận chữ "i" vô tình do chấm trên đỉnh nét dọc, chữ "C" âm bản, hay chữ "V" đọc thành chữ cái.
 
 | Biến thể `[proposal]` | Cấu tạo | Dùng |
 |---|---|---|
-| **Primary horizontal** | The Margin + wordmark + tagline (như board) | Hero website, launch key visual, press, trang mở đầu |
-| **Compact horizontal** | The Margin + wordmark, không tagline | Nav, docs header, README, email header, GitHub social preview |
-| **Stacked** | The Margin trên/dưới + wordmark + tagline | Ảnh vuông, social avatar có chữ, trưng bày |
-| **Icon** | Tile Ink + K + chấm nguồn | App icon, avatar, favicon ≥ 32px, merch nội bộ |
-| **Margin device** | Chỉ đường lề + chấm | Đánh dấu section đặc biệt, hình minh họa, trạng thái nguồn; không thay thế logo |
-| **Mono / reversed** | Một màu Ink hoặc Paper/Mist; giữ chấm nguồn cùng màu nếu in một màu | In ấn một màu, stamp, tài liệu đen trắng; nếu có màu, giữ Clay cho chấm |
-| **Dark surface** | Tile Paper/Mist với K Ink, hoặc tile Ink viền Mist | Nền tối; không đặt tile Ink trực tiếp lên Night vì tương phản thấp |
+| **Primary lockup (tương lai)** | Symbol + wordmark "Kepcove" (wordmark chưa chốt; không nằm trong mark) | Hero website, launch key visual, press, trang mở đầu |
+| **Compact horizontal** | Symbol + wordmark, không tagline | Nav, docs header, README, email header, GitHub social preview |
+| **Icon** | Tile Ink + symbol, không chữ | App icon, avatar, favicon ≥ 32px, merch nội bộ |
+| **Favicon** | Bản giản lược 16/32 (tăng nét/chấm) | Tab, bookmark, app nhỏ; kiểm nền sáng/tối |
+| **Seal / emblem** | Symbol trong vòng, không checkmark (đề xuất 07 Filed Seal) | Approval/archive, watermark; không thay logo chính |
+| **Feature icon** | 05 Folded Page, 06 Kept Place, 10 Receipt Stub | Pages, bookmark/read later, receipts/evidence |
+| **Margin device** | Đường lề + chấm (đề xuất 01) | Đánh dấu section/source, hình minh họa; không thay logo |
+| **Mono / reversed** | Một màu Ink hoặc Paper/Mist; chấm còn nhận ra bằng vị trí/tương phản | In một màu, stamp, tài liệu đen trắng; nếu có màu, giữ Clay cho chấm |
+| **Dark surface** | Tile Paper/Mist với mark Ink, hoặc tile Ink viền Mist | Nền tối; không đặt tile Ink trực tiếp lên Night vì tương phản thấp |
 
-**Khoảng trống & kích thước tối thiểu `[proposal]`** (chốt ở identity spec 0.5):
+**Khoảng trống & kích thước tối thiểu `[proposal]`** (chốt ở identity spec; chưa phải thông số cuối):
 
 - Clear space quanh lockup = 2 × đường kính chấm nguồn; quanh icon = 12,5% cạnh tile.
-- Wordmark ngang: tối thiểu 120px rộng trên màn hình, 24mm khi in.
+- Wordmark ngang (khi có lockup): tối thiểu 120px rộng trên màn hình, 24mm khi in.
 - Icon: 16px dùng bản favicon giản lược (tăng nét, tăng chấm), 24px cho UI, 32px trở lên dùng bản đầy đủ; không nhỏ hơn 16px.
 - Margin device: không dùng dưới 32px chiều cao.
 - Không đặt logo lên ảnh phức tạp nếu không có panel Paper/Ink đặc; không dùng logo làm hoa văn nền.
 
 #### 8.4.4 Những điều không làm với logo
 
+- **Không dùng chữ cái/letterform trong mark:** không K, không monogram, không chữ cách điệu, không chữ viết tắt; không đưa wordmark "Kepcove" vào trong tile.
+- Không dùng lại The Margin chữ K, bộ letterform cũ, concept board cũ hay cắt chữ K ra làm mark mới.
 - Không xoay, kéo giãn, nghiêng, viền, đổ bóng, gradient, glow, 3D, hay thêm hiệu ứng.
 - Không đổi màu chấm nguồn sang màu khác trong phiên bản có màu; không bỏ chấm; không dời chấm; không thêm chấm thứ hai.
-- Không thay K bằng chữ khác, không vẽ lại bằng font Georgia sau khi đã có wordmark final, không dùng board làm logo.
-- Không đặt tagline vào trong icon; không dùng chữ K đơn lẻ không có chấm làm logo chính.
+- Không đặt tagline/chữ vào trong icon; không dùng nhãn chữ trên contact sheet làm lockup; không dùng file concept còn nguyên trang làm logo.
 - Không dùng logo trên nền ảnh rối, không dùng làm avatar cá nhân không liên quan, không ngụ ý đối tác nếu chưa xin phép.
-- Không dùng The Margin như thanh màu bên trái của mọi card/section; đó là trang trí, không phải dấu hiệu.
+- Không dùng đường lề như thanh màu bên trái của mọi card/section; đó là trang trí, không phải dấu hiệu.
+- Không chọn 09 nếu bị đọc thành lá/giọt; không chọn 08 nếu bị đọc thành chain/paperclip; không dùng 07 để ngụ ý "verified" khi chưa duyệt.
+- Không phát hành app icon/favicon/OG/press asset trước khi owner duyệt hướng, test và legal clearance.
 
 #### 8.4.5 File
 
-- SVG master (chữ đã convert outline cho bản phát hành; giữ bản editable riêng), PNG @1x/@2x/@3x, PDF/EPS cho in, ICO/ICNS cho app/favicon, ảnh OG, avatar; mỗi bản có light/dark nếu cần.
+- **Hiện có:** concept art SVG/PNG trong [logo-concepts-symbols/](logo-concepts-symbols/); mỗi file là trang trình bày (mark + nhãn + palette). Chưa phải file production.
+- **Khi sản xuất (sau khi chốt):** SVG master (tách mark khỏi nhãn; nếu có wordmark thì convert outline), PNG @1x/@2x/@3x, PDF/EPS cho in, ICO/ICNS cho app/favicon, ảnh OG, avatar; mỗi bản có light/dark nếu cần. Wordmark và mark là hai asset riêng, có thể ghép trong lockup.
 - Tên file theo quy ước ở 12.4; không đặt "final" trong tên; không đặt "factkeep" trong tên file công khai.
-- Logo SVG có `<title>`/`<desc>` hoặc `aria-hidden` khi trang trí; khi là link trang chủ, alt "Kepcove".
+- Logo SVG có `<title>`/`<desc>` hoặc `aria-hidden` khi trang trí; khi là link trang chủ, alt "Kepcove"; không dùng alt "chữ K".
 
 ### 8.5 Iconography
 
@@ -866,8 +880,8 @@ Các số này để hiểu tỉ lệ và tinh thần; creative cần vẽ lại
 - **Màu:** mặc định Ink hoặc chữ hiện tại; nền tối dùng Moon/Muted; nhấn bằng Cove; chấm nguồn Clay chỉ khi icon nói về nguồn/provenance.
 - **Bộ icon gợi ý:** page, kind, view, source, history, approval (check/seal), mandate, task, plan, playbook, agent, handbook, space, search, lock, external, warning, stop, take back, plugin. Vẽ theo cùng lưới; không trộn icon nét với icon đặc từ bộ khác.
 - **Agent:** dùng biểu tượng trừu tượng (trang/người cách điệu) hoặc avatar do người dùng đặt; không dùng robot, não, chatbot mặt cười làm biểu tượng mặc định.
-- **App icon:** theo hướng The Margin: tile Ink bo góc, K Paper/Mist, chấm Clay; kiểm ở 16/32/64/128/256/512/1024; ở 16/32 cần bản tối giản. Không tự làm khung giả macOS; nộp theo hướng dẫn nền tảng; chưa có bản cuối.
-- **Favicon:** 16×16 và 32×32 dùng bản giản lược, nền Paper hoặc Ink; kiểm trên tab sáng/tối; không dùng wordmark đầy đủ ở favicon.
+- **App icon:** theo hướng symbol-only đang khảo sát (shortlist 01/04/02): tile Ink bo góc, symbol Paper/Mist, chấm Clay; **không dùng chữ K**. Kiểm ở 16/32/64/128/256/512/1024; ở 16/32 cần bản tối giản. Không tự làm khung giả macOS; nộp theo hướng dẫn nền tảng; chưa có bản cuối.
+- **Favicon:** 16×16 và 32×32 dùng bản giản lược của symbol, nền Paper hoặc Ink; kiểm trên tab sáng/tối; không dùng wordmark đầy đủ ở favicon.
 - **Không dùng emoji làm icon sản phẩm/brand**, không dùng icon trang trí lặp lại, không dùng icon không có alt/aria phù hợp.
 
 ### 8.6 Chuyển động
@@ -1013,7 +1027,7 @@ Các số này để hiểu tỉ lệ và tinh thần; creative cần vẽ lại
 | Giới hạn | Đặt cạnh lợi ích, link `docs/limits.md`, nói rõ cái gì rời máy | Chôn ở chân trang, nói giảm, "an toàn tuyệt đối" |
 | Số liệu | Nêu test, ngày, cách làm, giới hạn; nói rõ không chứng minh câu trả lời tốt hơn | Biến 389/400 thành "chính xác hơn"; ghép số; số không nguồn |
 | Khách hàng | Dùng bằng chứng open-source, evals, demo Fernhill có ghi chú | Logo/testimonial/case study bịa; "trusted by" khi chưa có |
-| Visual | Giấy ấm, mực rõ, The Margin, chấm nguồn, khoảng trắng, đường kẻ có nghĩa | Gradient tím-xanh, robot, não, sparkle, glass, neon, chấm trang trí khắp nơi |
+| Visual | Giấy ấm, mực rõ, hệ ledger (lề, dòng sổ, chấm nguồn), khoảng trắng, đường kẻ có nghĩa | Gradient tím-xanh, robot, não, sparkle, glass, neon, chấm trang trí khắp nơi |
 | Logo | Dùng bản đã duyệt, đúng clear space, light/dark đúng | Tự vẽ, tự đổi màu chấm, dùng concept board làm logo, xoay/kéo/đổ bóng |
 | Typography | Serif cho display/brand line; sans cho UI/body; sentence case | Georgia làm font cuối khi chưa chốt; Inter/Poppins/Space Grotesk làm font chính; toàn bộ chữ in hoa |
 | UI | Receipts hiện diện; trạng thái rõ bằng chữ + icon; duyệt là sự kiện chính | Giấu nguồn sau menu; gamification; badge đỏ giục; màu là tín hiệu duy nhất |
@@ -1321,7 +1335,7 @@ Các câu dưới đây là mẫu để design/engineer tham chiếu; không ph�
 
 - [x] Brand strategy, positioning, naming research, release plan.
 - [x] Concept board PNG/SVG 01/01/2027 ([file](kepcove-agent-workspace-board.png)), dùng nội bộ.
-- [x] Palette lõi và hướng The Margin trên board.
+- [x] Palette lõi và hướng ledger trên board (The Margin/chữ K là tham chiếu lịch sử; mark hiện tại symbol-only).
 - [x] README v0.4.0 có ảnh/GIF demo, có dòng "Where agent teams work. Under human watch." dùng làm dòng phụ.
 - [ ] Chưa có wordmark/icon/typography/ảnh/website/brand kit cuối. Board cũ `kepcove-brand-board` không dùng.
 
@@ -1513,7 +1527,7 @@ Giữ: brand book theo version; claim register; quyết định owner; legal mem
 |---|---|---|---|
 | Tên KEPCOVE | Đã sàng lọc sơ bộ; chưa legal clearance | Legal + owner | Không được công khai; phải dùng tên C |
 | Câu chuyện đổi tên công khai | Draft ở 10.8 | Legal + owner | Không thông báo 0.6 |
-| Wordmark và icon The Margin | Định hướng trên concept board | Designer + owner | Không có logo/asset phát hành |
+| Wordmark và symbol-only (không chữ cái) | Định hướng trên concept board; 10 symbol concepts đang khảo sát, chưa chốt | Designer + owner + legal | Không có logo/asset phát hành |
 | Typography | Georgia/Helvetica placeholder; danh sách ứng viên | Designer + license + owner | Không có brand font chuẩn; không in |
 | Palette mở rộng, token ngữ nghĩa | 6 màu lõi + token đề xuất | Design + engineer | App/website có thể lệch hệ |
 | Tagline, CTA, brand line, hook | `[proposal]`; hook chưa test | Owner + test 10-15 | Không dùng hook đại trà; có thể đổi câu |
@@ -1533,7 +1547,7 @@ Giữ: brand book theo version; claim register; quyết định owner; legal mem
 1. **A':** Kepcove là brand công khai duy nhất; rút Factkeep khỏi công khai; đổi repo/CLI/package; alias tạm; archive repo cũ. (Trước 0.5/0.6)
 2. **Legal và ngân sách:** luật sư, clearance KEPCOVE, xử lý xung đột FactKeep, nộp nhãn hiệu, ngân sách; fallback tên C nếu chặn.
 3. **Domain/handle:** mua `kepcove.com/.dev/.io/.app/.org`, tổ chức GitHub `kepcove`, `@kepcove` và các handle liên quan.
-4. **Creative direction và nhận diện:** chốt warm archival + ledger; The Margin; font; wordmark; icon; ngân sách design/ảnh/phim.
+4. **Creative direction và nhận diện:** chốt warm archival + ledger; symbol-only (không chữ cái); font; wordmark; icon; ngân sách design/ảnh/phim.
 5. **Cloud/hosted:** Vision hiện nói "not a hosted service". Có sửa Vision để làm Kepcove Cloud không? Nếu không, 0.9 là managed self-host/deployment/support; không marketing cloud. Quyết định trước 0.7 (01/02/2027) theo plan memo.
 6. **Privacy/enterprise 0.9:** xác nhận private spaces + share page vào space + desk (quyền cấp space, không ACL từng page cho từng cá nhân); encryption at rest mặc định cho server folder + backup; E2E/client-side sau 1.0 trừ khi owner duyệt riêng; SSO mặc định OIDC, SAML/SCIM chỉ nếu khách trả tiền + owner duyệt.
 7. **Giá/gói:** tên gói, giá, thời điểm đăng, có cloud hay không; không đăng trước quyết định.

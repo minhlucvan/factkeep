@@ -8,6 +8,8 @@
 **Liên quan:** [Brand book](brand-book.md) · [Localization plan](../strategy/localization-plan.md) · [Release plan 0.5-1.0](../strategy/release-plan-0.5-1.0.md) · [Plan memo 0.5-1.0](../strategy/plan-0.5-1.0-memo.md) · [Brand strategy](brand-strategy-agent-workspace.md) · [Positioning](../strategy/agent-workspace-positioning.md) · [Decision memo v2](../strategy/alternative-positioning-memo.md) · [Naming research](../research/name-fit-alternative.md) · [Concept board](kepcove-agent-workspace-board.png)
 **Nguyên tắc gốc:** **gate thắng ngày**; không claim trước khi ship; không phá dữ liệu người dùng; **agents propose, people approve**; không push/publish/release nếu chưa có lời owner (`AGENTS.md`).
 
+> **Cập nhật 02/01/2027 — owner yêu cầu không chữ cái:** mark hiện tại là **symbol-only** (không K, không monogram, không letterform); [10 symbol concepts](logo-concepts-symbols.md) đang khảo sát, chưa chốt; wordmark là tài sản riêng, không nằm trong mark. Các mục The Margin/chữ K/icon chữ K dưới đây là **tham chiếu lịch sử**; khi triển khai P0, dùng symbol-only đã được owner duyệt. Xem [brand book](brand-book.md) §8.4.
+
 > **Tóm tắt một câu:** 0.5 chuẩn bị kín (legal/domain, nhận diện, rename rehearsal, internal comms), 0.6 chuyển công khai sang Kepcove, 0.7-0.9 campaign theo từng release đã ship, 1.0 dọn dẹp và GA. Không có bề mặt công khai nào mang Kepcove trước khi legal và owner duyệt.
 
 ## 0. Tóm tắt điều hành
@@ -247,8 +249,8 @@ Chuẩn bị đủ để 0.6 public switch thành công mà không phải công 
 
 ### 3.4 Visual identity và asset P0
 
-1. **Chốt direction (02/01):** warm archival + ledger; The Margin; palette lõi; serif display + sans UI; paper/ink/cove. Ghi rõ board là concept, không phải final. Tránh "beige + serif" generic: phải giữ hệ ledger (margin, source dot, receipts, approval seal). Đây là quyết định creative direction của owner/design, không phải bỏ phiếu.
-2. **Brief P0 asset (04/01):** wordmark final; icon chữ K + chấm nguồn; lockups chính/compact/stacked/reversed/mono; favicon 16/32; app icon ICNS/PNG 1024; social avatars; OG mặc định 1200×630; GitHub social preview 1280×640; README hero; docs header; tagline/descriptor lockup; token sáng/tối; email header; mẫu slide đơn giản.
+1. **Chốt direction (02/01):** warm archival + ledger; **symbol-only (không chữ cái)** đang khảo sát; palette lõi; serif display + sans UI; paper/ink/cove. Ghi rõ board là concept, không phải final. Tránh "beige + serif" generic: phải giữ hệ ledger (margin, source dot, receipts, approval seal). Đây là quyết định creative direction của owner/design, không phải bỏ phiếu.
+2. **Brief P0 asset (sau khi chọn symbol):** wordmark final; symbol-only icon (không K) + chấm nguồn; lockups chính/compact/stacked/reversed/mono; favicon 16/32; app icon ICNS/PNG 1024; social avatars; OG mặc định 1200×630; GitHub social preview 1280×640; README hero; docs header; tagline/descriptor lockup; token sáng/tối; email header; mẫu slide đơn giản.
 3. **Chọn font (05-08/01):** serif ứng viên (Source Serif 4, Newsreader, Literata, Spectral, EB Garamond hoặc khác) + sans UI (SF Pro trên Apple, ứng viên web Source Sans 3/IBM Plex Sans). Kiểm license web/app/logo/print; kiểm dấu tiếng Việt; thử ở 16px và display; tránh font mặc định AI startup. Không chốt nếu license chưa rõ.
 4. **Vẽ và kiểm:** wordmark/icon ở 16/24/32/64/128/512/1024; nền Paper/Mist/Ink/Cove/Night; light/dark; one-color; in thử nếu có; đo contrast theo token; sửa Moss/Clay làm chữ nhỏ trên Paper (dùng Cove/Ink).
 5. **QA:** design checklist ở brand book 8.11; kiểm dark, reduced motion, alt, favicon, truncation tên file, license; owner duyệt.
@@ -338,7 +340,7 @@ Chuẩn bị đủ để 0.6 public switch thành công mà không phải công 
 - [ ] Owner chốt A' (Kepcove only; rút Factkeep; đổi repo/CLI/package; alias tạm; archive repo cũ) và ghi decision log.
 - [ ] Counsel đã nhận việc; có tra sơ bộ KEPCOVE + FactKeep; chưa có red flag rõ ràng; kế hoạch ý kiến trước 15/01.
 - [ ] Domain `.com` và ít nhất `.dev`, `.io`, `.app`, `.org` đã mua/giữ; GitHub org, X, email chính đã giữ; 2FA; biên nhận.
-- [ ] Creative direction chốt (warm archival + ledger; The Margin; palette); brief P0 asset đã giao; font/license đang kiểm.
+- [ ] Creative direction chốt (warm archival + ledger; symbol-only không chữ cái; palette); brief P0 asset đã giao; font/license đang kiểm.
 - [ ] Rename rehearsal bản đầu đã chạy; R1-R12 có kết quả; vấn đề mở được ghi rõ; fix đến 14/01.
 - [ ] Message House nội bộ đã gửi; đóng băng asset Factkeep mới; danh sách người cần biết; người phát ngôn.
 - [ ] Claim register v0; brand book v0.1; rollout v0.1; test plan 10-15; consent/lưu trữ.
@@ -986,10 +988,10 @@ grep -RIn -i 'factkeep' dist/ || true
 |---|---|---|---|---|---|---|
 | **Creative direction** | Board + brief | 0.5 | 02/01 | Design/owner | Có board concept | Chốt warm archival + ledger; không chốt board làm final |
 | **Wordmark** | SVG (outline), biến thể primary/compact/mono/reversed; PNG @1x/@2x/@3x | 0.5/0.6 | 10-14/01 | Design | Chưa có | Font cuối + license; test 16-1024px |
-| **Icon app** | SVG/PNG 1024; tile K + chấm; light/dark | 0.6 | 10-14/01 | Design | Định hướng | Test 16/24/32/64/128/512/1024; bản giản lược 16/32 |
+| **Icon app** | SVG/PNG 1024; tile Ink + symbol-only + chấm; light/dark | 0.6 | 10-14/01 | Design | Định hướng | Test 16/24/32/64/128/512/1024; bản giản lược 16/32; không dùng K |
 | **Favicon** | ICO/PNG 16, 32, 48; apple-touch 180 | 0.6 | 12-14/01 | Design/engineer | Chưa có | Nền Paper/Ink; kiểm tab sáng/tối |
-| **App icon** | ICNS/PNG set | 0.6 | 12-14/01 | Design/engineer | Chưa có | Theo hướng The Margin; chưa có bản cuối |
-| **Lockups** | Primary horizontal (The Margin + wordmark + tagline), compact, stacked, mono, reversed | 0.6 | 10-14/01 | Design | Chưa có | Clear space; min size; không dùng The Margin làm thanh màu mọi card |
+| **App icon** | ICNS/PNG set | 0.6 | 12-14/01 | Design/engineer | Chưa có | Theo symbol-only đang khảo sát; chưa có bản cuối; không dùng K |
+| **Lockups** | Primary horizontal (symbol + wordmark + tagline), compact, stacked, mono, reversed | 0.6 | 10-14/01 | Design | Chưa có | Clear space; min size; không dùng đường lề làm thanh màu mọi card |
 | **Design tokens** | JSON/CSS light/dark; tên `--kc-*` đề xuất | 0.6 | 12-14/01 | Design/engineer | Đề xuất ở brand book 8.2 | Chốt tên; test contrast; chưa claim app đang dùng |
 | **Fonts** | License; webfont self-host; bộ dấu tiếng Việt nếu cần | 0.6 | 08-12/01 | Design/owner | Chưa có | Không dùng Georgia/Helvetica làm font cuối; tránh Inter/Poppins/Space Grotesk |
 | **GitHub avatar/social preview** | Avatar 460×460; social preview 1280×640 | 0.6 | 14/01 | Design | Chưa có | Không dùng wordmark đầy đủ ở avatar; tile icon |
@@ -998,7 +1000,7 @@ grep -RIn -i 'factkeep' dist/ || true
 | **Docs header/404** | SVG/PNG | 0.6 | 14/01 | Design | Chưa có | Nhẹ, không nặng trang |
 | **Homepage design** | Desktop/mobile; light/dark; a11y | 0.6 | Freeze 16/01 | Design/engineer | Chưa có | Copy theo brand book 10.1; version stamp |
 | **Email templates** | Switch, beta, launch; text + HTML; dark; unsubscribe | 0.6/0.7 | 14/01; 30/01 | Product-owner/design | Chưa có | Legal review nếu hàng loạt; SPF/DKIM/DMARC |
-| **Social avatars/banners** | Avatar; X header 1500×500; LinkedIn banner; kiểm kích thước hiện hành | 0.6 | 14/01 | Design | Chưa có | Cùng hệ The Margin |
+| **Social avatars/banners** | Avatar; X header 1500×500; LinkedIn banner; kiểm kích thước hiện hành | 0.6 | 14/01 | Design | Chưa có | Cùng hệ symbol-only/ledger |
 | **Migration page** | Web/docs; noindex; tiếng Anh; link | 0.6 | 14/01 | Product-owner/engineer | Chưa có | Legal duyệt; tên cũ một lần nếu được phép |
 | **Limits/Security/Data pages** | Web; version, ngày, contact; light/dark | 0.6-0.9 | 14/01 (bản 0.6); 30/03 (0.9) | Product-owner/engineer/legal | Chưa có | Không claim trước; dùng câu mẫu 7.4 brand book |
 | **Privacy/Terms/DPA** | Web/PDF; legal | 0.6/0.8/0.9 | 14/01; 0.8; 0.9 | Legal/owner | Chưa có | Không tự viết; DPA khi bán team/enterprise |
@@ -1385,7 +1387,7 @@ We will share the name, migration guide, beta plan and FAQs when legal clears th
 | **D1** | Kiến trúc A' | Kepcove only, rút Factkeep khỏi công khai, đổi repo/CLI/package, alias tạm, archive repo cũ; hay giữ Factkeep | **Chọn A'** | 01-02/01/2027 | Không có kế hoạch thương hiệu; mọi thứ dừng ở nội bộ |
 | **D2** | Legal: counsel, ngân sách, nộp nhãn hiệu | Mời counsel + ngân sách; hay tự tra/trì hoãn | **Mời counsel; tra trước 04/01; ý kiến trước 15/01; nộp đơn nếu sạch** | 01/01 (engage); 15/01 (ý kiến) | Không công khai KEPCOVE; 0.6 switch trượt |
 | **D3** | Domain/handle/namespace | Mua `.com/.dev/.io/.app/.org`, GitHub org, X, LinkedIn, email, package names; hay tối thiểu `.com`+GitHub | **Mua bộ chính + defensive; 2FA; registrar lock** | 01-03/01/2027 | Không có địa chỉ chính thức; switch trượt |
-| **D4** | Creative direction + ngân sách design | Warm archival + ledger + The Margin; hay hướng khác | **Chốt hướng board; ngân sách P0** | 02/01; assets 14/01 | Không có nhận diện; 0.6 trượt |
+| **D4** | Creative direction + ngân sách design | Warm archival + ledger + symbol-only (không chữ cái); hay hướng khác | **Chốt hướng nhận diện; ngân sách P0** | 02/01; assets 14/01 | Không có nhận diện; 0.6 trượt |
 | **D5** | Wordmark, icon, font cuối | Chọn ứng viên serif/sans; license; wordmark/icon final | **Duyệt sau khi thấy test 16-1024px + license** | 14/01/2027 | Không in/phát hành; switch trượt |
 | **D6** | Cloud/hosted & Vision | Sửa Vision để có Kepcove Cloud; hay giữ "not hosted" và chỉ managed self-host/support | **Quyết trước 0.7; nếu chọn cloud phải sửa Vision/tài liệu trước; mặc định không bán cloud** | 01/02/2027 (trước 0.9 prep) | Không nói cloud; 0.9 mặc định self-host; nếu muốn cloud, đó là đổi Vision |
 | **D7** | Giá, tên gói, thời điểm đăng | Open-source free; Pro/Teams/Enterprise; cloud nếu có; giá thử nghiệm trong research là giả thuyết | **Chốt trước 0.8; công khai khi owner duyệt; không credit casino** | Trước 0.8 (15/02 hoặc 22/02) | Không đăng pricing; team beta không thu tiền hoặc theo thỏa thuận |

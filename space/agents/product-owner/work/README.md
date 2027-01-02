@@ -34,10 +34,14 @@
 
 ## Logo & nhận diện (mới)
 
-- **[Nghiên cứu thiết kế logo](brand/logo-research.md)** - nguyên tắc logo, đối thủ (Paperclip/Notion/AFFiNE/Alook/AppFlowy), bản đồ mô-típ, tiêu chí chọn, pháp lý và test.
-- **[10 logo concepts + ý nghĩa](brand/logo-concepts.md)** - The Margin, Cove Monogram, The Kept Word, Kept Line, Bookmark Cove, Cove Mouth, Two Banks, Ledger Seal, Quoted K, Keep Key; điểm, rủi ro, shortlist.
-- **[Contact sheet](brand/logo-concepts/kepcove-logo-concepts.png)** và [thư mục SVG/PNG](brand/logo-concepts/) - 10 file concept, generator `_generate.py`, README.
-- Brand book đã cập nhật liên kết ở [mục 8.4](brand/brand-book.md); The Margin hiện là concept 01, chưa concept nào được chốt.
+**Hướng hiện tại (02/01/2027): symbol-only, không chữ cái.** Owner yêu cầu làm lại concept không dùng chữ cái/letterform; không K, không monogram, không wordmark trong mark.
+
+- **[10 symbol concepts + ý nghĩa](brand/logo-concepts-symbols.md)** - Margin Ledger, Cove Basin, Kept Lines, Cove Notch, Folded Page, Kept Place, Filed Seal, The Binding, The Nib, Receipt Stub; dạng, ý nghĩa, điểm mạnh/rủi ro, điểm, shortlist.
+- **[Nghiên cứu symbol-only](brand/logo-research-symbols.md)** - vì sao không chữ cái, đánh đổi với wordmark, vùng hình ảnh đối thủ, tiêu chí chọn, rủi ro pháp lý của dấu hình học đơn giản (EUIPO), test.
+- **[Contact sheet symbol](brand/logo-concepts-symbols/kepcove-symbol-concepts.png)** / [SVG](brand/logo-concepts-symbols/kepcove-symbol-concepts.svg) và [thư mục SVG/PNG](brand/logo-concepts-symbols/) - 10 concept + generator `_generate.py` + README.
+- Brand book [§8.4](brand/brand-book.md) đã chuyển sang symbol-only; The Margin/chữ K là tham chiếu lịch sử; chưa concept nào được chốt. Brand rollout [cập nhật theo hướng mới](brand/brand-rollout-plan.md).
+
+**Bộ letterform cũ (tham chiếu lịch sử, không còn là hướng đề xuất):** [logo-concepts.md](brand/logo-concepts.md) · [contact sheet](brand/logo-concepts/kepcove-logo-concepts.png) · [nghiên cứu logo ban đầu](brand/logo-research.md). Bộ này dùng chữ K/monogram và đã bị thay bằng bộ symbol-only ở trên.
 
 ## Bằng chứng gốc cho Phương án B
 

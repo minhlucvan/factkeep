@@ -1,5 +1,7 @@
 # 10 logo concepts cho Kepcove: ý nghĩa, đánh giá và shortlist
 
+> **Cập nhật 02/01/2027 — hướng hiện tại là symbol-only:** chủ sản phẩm yêu cầu làm lại concept **không dùng chữ cái/letterform**. Bộ 10 concept dưới đây dùng chữ K/monogram (letterform), được giữ làm **tham chiếu lịch sử**, không còn là hướng đề xuất. Bộ hiện tại: [logo-concepts-symbols.md](logo-concepts-symbols.md) · [contact sheet](logo-concepts-symbols/kepcove-symbol-concepts.png) · nghiên cứu bổ sung [logo-research-symbols.md](logo-research-symbols.md). Không dùng chữ K/monogram trong mark mới.
+
 **Ngày:** 02/01/2027. **Người làm:** product-owner. **Trạng thái:** concept art để chủ sản phẩm review; chưa phải nhận diện cuối, chưa công bố, chưa qua legal. **Nghiên cứu nền:** [logo-research.md](logo-research.md). **Liên quan:** [Brand book](brand-book.md) (§8) · [Concept board](kepcove-agent-workspace-board.png) · [Localization plan](../strategy/localization-plan.md).
 
 ![Kepcove: 10 logo concepts](logo-concepts/kepcove-logo-concepts.png)

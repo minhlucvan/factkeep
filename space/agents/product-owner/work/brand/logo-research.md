@@ -1,5 +1,7 @@
 # Nghiên cứu thiết kế logo Kepcove
 
+> **Cập nhật 02/01/2027 — hướng hiện tại là symbol-only:** chủ sản phẩm yêu cầu làm lại concept **không dùng chữ cái/letterform**; các khuyến nghị gắn với chữ K/monogram dưới đây là **tham chiếu lịch sử**, không còn là hướng hiện tại. Nghiên cứu bổ sung cho symbol-only: [logo-research-symbols.md](logo-research-symbols.md). Bộ concept hiện tại: [logo-concepts-symbols.md](logo-concepts-symbols.md) · [contact sheet](logo-concepts-symbols/kepcove-symbol-concepts.png).
+
 **Ngày:** 02/01/2027. **Người làm:** product-owner. **Trạng thái:** nghiên cứu nội bộ và đề xuất; chưa phải tư vấn pháp lý, chưa phải thiết kế cuối. **Liên quan:** [10 logo concepts](logo-concepts.md) · [Brand book](brand-book.md) (§8) · [Brand strategy](brand-strategy-agent-workspace.md) · [Concept board](kepcove-agent-workspace-board.png).
 
 > `[researched]` = có nguồn ngoài, truy cập 02/01/2027. `[validated]` = kiểm từ tài liệu/repo. `[assumption]` = suy luận cần kiểm chứng. `[proposal]` = đề xuất của product-owner.
