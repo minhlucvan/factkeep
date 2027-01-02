@@ -769,10 +769,44 @@ case, and the whole-path test used `/opt/...`, which is not an absolute path on 
 case-insensitive entry on Windows, the test helper uses the same case rule as the program, and
 the test's whole path is a Windows path on Windows. The next CI run tests this on every system.
 
+The run on `923dd996` then passed all four jobs: dependencies, verify on `ubuntu-latest`, verify
+on `macos-latest` and `windows`. The macOS job was cancelled by GitHub while queued and passed on
+its rerun. The Windows job was retried: three attempts each failed a different load-sensitive
+server test (`bytes_once::a_slow_sender_leaves_room_for_others`,
+`team::a_thousand_programs_wait_with_one_key` and
+`bytes_once::only_the_named_size_comes_in`; 917 of 918 passed each time), and the next attempt
+passed all. No canvas test failed.
+
+### Floating the canvas tools inside the board (2 January 2027)
+
+The owner said the toolbar buttons did not match the design and that the toolbar should sit
+inside the board. The design preview `docs/research/agent-planning-canvas/preview.html` has one
+floating pill inside the board at the bottom centre (`.board-tools`, absolute, 30px icon buttons),
+while the editor had a `.canvas-toolbar` row of text buttons above the board.
+
+The editor now wraps `Surface` in `.canvas-board-wrap`, and `.canvas-board-tools` is inside that
+wrapper at the bottom centre. The pill has icon buttons from `Sign`: Select (active when not
+connecting), Add sticky, Add text, Add shape, Add frame, Connect two (active while connecting),
+a separator, Group in frame, Delete, a separator, Present when there are frames, and Save canvas
+as the primary button with its label. Each button takes its name as `aria-label` and `title`;
+Select and Connect also carry `aria-pressed`. Zoom is a pill inside the board at the top right.
+Read-only viewers see the read-only sentence above the board and only Present if there are
+frames. Below 620px the buttons shrink and the Save label is hidden. The new signs (`select`,
+`sticky`, `shape`, `frame`, `group`, `save`) are in `web/design/signs.tsx`. A new test in
+`web/app/canvas/access.test.tsx` checks the pill is inside the board wrapper after `Surface` and
+that every icon has a name.
+
+Verified on the Linux remote: `web/node_modules/.bin/vitest run --root web canvas` passed 4
+files and 35 tests; `cargo xtask app --check` passed all 226 web test files and 1,389 tests and
+rebuilt the app; `cargo xtask check` passed its 18 checks; `openspec validate add-canvas
+--strict` is valid. The rebuilt app has the first load at 199,647 bytes (353 spare), the largest
+later chunk at 156,503 bytes and 569 built files. The code is commit `4c7b621b` and the refreshed
+built app is `dc61f107`; the next CI run on the pull request tests this head.
+
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.
 - **2.1–2.6 stay open.** The red runs that were kept are the ones recorded above (contract validation, proposal shape, manual pages, handoff linked facts); there is no recorded red run for every scenario of each capability, and this round did not invent them.
-- **7.4 stays open.** `cargo xtask verify` has not passed in a run recorded here: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4, now into `release/0.6`; its CI runs the full `cargo xtask verify` on the merged tree. The first ubuntu runs stopped at the two base lint errors, the manual topic line and the missing person rule for `canvas_page_approve`; on commit `5c039479` the ubuntu `verify` passed. That run's Windows job failed in three `launch::tests` and its macOS job was cancelled while queued; both are addressed above, and the run on the final head had not finished when this was written.
+- **7.4 stays open.** `cargo xtask verify` has not passed in a run recorded here: the last local run stopped in the workspace tests on the three runner wall tests that need `sandbox-exec` and `ps` (above); earlier runs stopped at lint and at the disk limit; the remote run was stopped before it finished because it raised the shared machine's load. The desktop walks did not run. No archive was made. The work is committed on `canvas-0.5` in pull request #4, now into `release/0.6`; its CI runs the full `cargo xtask verify` on the merged tree. The first ubuntu runs stopped at the two base lint errors, the manual topic line and the missing person rule for `canvas_page_approve`; on commit `5c039479` the ubuntu `verify` passed. On `923dd996` all four CI jobs passed (the macOS job after a queue cancellation and rerun; the Windows job after retries for three different load-sensitive server tests), as recorded above. The toolbar change (`4c7b621b`, built `dc61f107`) was checked with the app and canvas tests and had not yet run in CI when this was written.
 - The built app files (`crates/review/built`, 569 files) are part of the commit; `web/node_modules` remains a local ignored symlink for `app --check`.
 - The workspace test step of `cargo xtask verify` stopped at the runner wall failures and did not complete; the canvas, server, documents and OpenAPI tests that this change owns passed separately.
