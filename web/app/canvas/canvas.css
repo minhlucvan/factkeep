@@ -520,10 +520,6 @@
   .canvas-panels {
     grid-template-columns: 1fr;
   }
-  .canvas-tabs {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-  }
   .canvas-present {
     padding: 6px;
   }
