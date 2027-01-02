@@ -20,25 +20,18 @@ It runs with the DeepSeek Harness, a program for agents, behind a wall of macOS 
 
 ## Turn it on
 
-### admin, in three steps
+### admin, in one click
 
-1. Open **Set up admin**. A new space has the button in its first step, on **All pages**. The page shows one command. Paste it into Terminal on the Mac that stays on, and type the code that it shows into the page.
-2. Answer in Terminal. It asks three or four things:
-   - whether the pages of this space may go to the model of admin's route (DeepSeek, unless you chose another),
-   - whether it may download the DeepSeek Harness, 740 MB from npm, in exactly the versions that Factkeep names,
-   - for a key of that provider, which nobody sees there and which stays on that Mac. When admin's model is a route with a saved key (its **Settings → Model & access**, after Vault and Models), it asks no key and writes none on that Mac,
-   - how many tokens admin may use in a day.
-
-   Then it tries the walls. That costs nothing. If a wall is open, it stops there.
-3. Go back to the page, read what admin does and what it may use, and press **Yes, start admin**. This one yes is for its handbook, for its round each morning and for the program that runs it.
-
+1. Open admin's page — a new space's first step on **All pages** points there — read its handbook and press **Start admin**. This one click is your yes to its handbook, its round each morning and the program that runs it.
+2. If no DeepSeek key is saved yet, one small dialog asks for it once, with a link to where to get it. It is kept in Vault and never shown again; something else may read it. In the desktop app, Factkeep prepares the runner and starts it with a daily limit of 5 million tokens; nothing else is asked — no Mac chooser, no command, no code, no download or limit question. On a browser away from the desktop app it says plainly that a built-in agent works by itself in the Factkeep app on a Mac, and offers Claude. What admin reads goes to DeepSeek, unless its model is another route.
+3. **The advanced way in a terminal:** run `factkeep runner setup admin` on the Mac that stays on. It asks for privacy, the download, a key only when the model is not a route with a saved key, and the daily limit; then go back to admin's page and press **Start admin**. The command stays for a computer that a person sets up by hand.
 admin then looks through the space at once, and after that each morning at 06:00 UTC. A no to one of the first two questions ends the setup. Without a key, nothing goes to the model either, and the same command goes on from there later.
 
 **It starts by itself when you log in on that Mac.** Terminal says how to end that.
 
 ### Another agent
 
-A researcher, a writer and a builder come with the program too. Press **New agent** on Members, and choose one: its page says what it reads, whether it may write, where it works and what it costs. **Add** brings its handbook in, and the page goes on with the same steps as for admin. In Terminal, `factkeep agent take researcher` does the same as **Add**.
+A researcher, a writer and a builder come with the program too. Press **New agent** on Members: one small form asks a name, what it should take care of and **With** (Built-in, Claude Code, Claude Cowork, Codex, Another); the presets researcher, writer and builder are one-click adds. Its page shows its handbook and one main button — **Start <name>** is the yes. Its page says what it reads, whether it may write, where it works and what it costs. goes on with the same steps as for admin. In Terminal, `factkeep agent take researcher` does the same as **Add**.
 
 ### An agent or a plugin of your own
 

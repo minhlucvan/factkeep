@@ -77,16 +77,16 @@ This version stores this like any other data, but a later version will give it a
 
 The names of fields and settings can still change before 1.0. The [changelog](../CHANGELOG.md) will say so.
 
-## Models, profiles and the vault
+## Models, access and the vault
 
 - **Known services are given as environment variables or only to tools, not added by Factkeep itself.** GitHub, Stripe, Slack and Notion reach an agent as a value in its environment, or a tool script only; Factkeep does not add their headers to the agent's calls in this version. A model provider's key is added by the router.
 - **One door, one route, one key per provider.** A route has one to eight models of providers that speak its door (Anthropic or OpenAI) and tries them in order. A client's `model` is ignored: the route chooses. Cross-protocol translation, OAuth and several accounts per provider are not there.
-- **Usage counts tokens and calls, not money.** Models shows today's tokens and calls per route and profile. There is no price table.
-- **A window agent has no daily limit.** `factkeep launch` gives Claude Code or Codex a profile token and the router adds the provider key, but the program runs outside the wall and outside `tokens_per_day`. Runner agents keep their limit in the proxy.
-- **A profile never widens the computer's limits.** `tokens_per_day`, `memory_mb`, `disk_mb`, `hours` and `per_day` stand in `runner.toml`; a profile chooses the model route, the keys and values, and the hosts the agent may reach.
+- **Usage counts tokens and calls, not money.** Models shows today's tokens and calls by route and agent. There is no price table.
+- **A window agent has no daily limit.** `factkeep launch` gives Claude Code or Codex an agent token and the router adds the provider key, but the program runs outside the wall and outside `tokens_per_day`. Runner agents keep their limit in the proxy.
+- **An agent's access never widens the computer's limits.** `tokens_per_day`, `memory_mb`, `disk_mb`, `hours` and `per_day` stand in `runner.toml`; what an agent may use — its model, the keys and values, and the hosts — lives on its page under **Settings → Model & access**.
 - **Secrets are sealed and never shown again.** After saving, a value is in no response, log, refusal or backup of the server folder, and `vault.db` holds it sealed. The master key stays out of the folder: on a Mac it is the login Keychain item `dev.factkeep.vault`, otherwise the key file at `FACTKEEP_VAULT_KEY_FILE` or `~/.config/factkeep/vault.key` (mode 600). `FACTKEEP_VAULT_KEY` (64 hex digits) names it for tests and for a server. Without it the vault refuses to read or change; the rest of the server works.
-- **A change takes effect on the next call or start.** A removed grant, a changed route or a removed profile applies at the next start of a runner agent and the next model call; a running agent keeps what it started with until then. A profile token ends after seven days.
-- **An environment name that belongs to the computer or to Factkeep is refused.** `PATH`, `HOME`, `TMPDIR`, the proxy variables, and anything starting with `FACTKEEP_`, `ANTHROPIC_`, `OPENAI_` or `DEEPSEEK_` cannot be granted to a profile. Hosts are plain names: no scheme, path or port, at most 20; a host of a model provider in the profile's route is not granted, because the router is the only way to it.
+- **A change takes effect on the next call or start.** A removed grant, a changed route or a removed model applies at the next start of a runner agent and the next model call; a running agent keeps what it started with until then. An agent token ends after seven days.
+- **An environment name that belongs to the computer or to Factkeep is refused.** `PATH`, `HOME`, `TMPDIR`, the proxy variables, and anything starting with `FACTKEEP_`, `ANTHROPIC_`, `OPENAI_` or `DEEPSEEK_` cannot be granted to an agent. Hosts are plain names: no scheme, path or port, at most 20; a host of a model provider in the profile's route is not granted, because the router is the only way to it.
 
 ## Vaults
 

@@ -291,7 +291,7 @@ factkeep server run team
 
 - **What was written after the backup is gone** from this server. Keep `team-broken` until you are sure that you do not need it.
 - **Keys go back too.** End those again that you ended since the backup. Make those again that you made since.
-- **Routes, profiles, grants and the vault go back too.** A profile token minted before the backup works again if its profile and route are back. The vault in the copy opens only with the same master key, which the backup does not hold.
+- **Routes, agents' access and the vault go back too.** An agent token minted before the backup works again if its agent's model and route are back. The vault in the copy opens only with the same master key, which the backup does not hold.
 - **Start programs that follow changes again, from the number 0.** The number that they remember is from the time after the backup. The server refuses it with `unknown_commit`, but only until it has as many changes again.
 - **Each [folder in step](folder.md#if-the-server-went-back-to-a-backup) stops and asks.** It changes nothing until a person says that it may begin anew.
 - **Begin each [copy in Git or a database](edges.md) anew** if it had more than the backup. The command says so and copies nothing.
