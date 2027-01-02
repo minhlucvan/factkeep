@@ -4,11 +4,6 @@ import { belowOf } from "../questions.ts";
 import { useAnswer } from "../using.tsx";
 import { coming } from "../on-need.ts";
 
-import "./page.css";
-
-export { useDoes } from "./doing.ts";
-export { WithProperties } from "./with-properties.tsx";
-
 export { coming };
 export { firstKeys } from "./first-keys.ts";
 export { beginPage, copyPage, KINDS, makePage, type KindOfPage, type Template, willBegin } from "./making.ts";
@@ -24,6 +19,8 @@ export type BesideYes = NonNullable<ReturnType<typeof useBesideYes>["part"]>;
 
 /** One file of a folder in the editor, such as the handbook of an agent. */
 export const useFileText = coming(() => import("./file-text.tsx"));
+/** The property rows of a canvas page, loaded with the page part when a canvas shows them. */
+export const useCanvasProperties = coming(() => import("./canvas-properties.tsx"));
 
 /** What draws a page. It is not in the first part of the app, and the editor is a third one: without that a page can
  * still be read. */

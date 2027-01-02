@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Refusal } from "../../client/wire.ts";
 import type { Called, Page as PageShown, Reviewed, Role, TextFile } from "../../client/shapes.ts";
 import { Button } from "../../design/button.tsx";
-import { CanvasProperties, CanvasRead } from "../canvas/index.ts";
+import { CanvasRead } from "../canvas/index.ts";
 import { Compared } from "../comparing/index.tsx";
 import { PenBox, useDeciding, whatIsShown } from "../deciding.tsx";
 import { Doubt } from "../doubt.tsx";
@@ -14,7 +14,7 @@ import { Leaving } from "../keyboard.tsx";
 import { To, When } from "../link.tsx";
 import { Nothing } from "../nothing.tsx";
 import { LOOKS, lookOf } from "../looks.ts";
-import { useBesideYes, type BesideYes } from "../page/index.tsx";
+import { useBesideYes, useCanvasProperties, type BesideYes } from "../page/index.tsx";
 import { AGENTS, allOf, calledOf, fileOf, folderAddress, pageOf, reviewOf, TODAY, touchedBy, TRUST } from "../questions.ts";
 import { TipWords, tipIn } from "../tip-words.tsx";
 import { Unsearched } from "../unsearched.tsx";
@@ -93,6 +93,8 @@ function One({ name, review, asked, question, parts, onNewer, onCanvasDirty }: {
   const title = nameOfThing(review);
   const { value: called } = useAnswer<Called>(calledOf(name.startsWith("sys/") ? [] : parents(name)));
   const way = wayTo(name, me.title, called?.names);
+  const { part: canvasProperties } = useCanvasProperties(review.kind === "canvas" && unreadable === undefined && !asked.isStored);
+  const CanvasProperties = canvasProperties?.CanvasProperties;
   const address = (version: number, more = "") => `/w/${name}?v=${version}${more}`;
   const since = asked.since ?? undefined;
   // A canvas has no words to mark, so it offers no comparison of its versions here.
@@ -149,7 +151,7 @@ function One({ name, review, asked, question, parts, onNewer, onCanvasDirty }: {
       <parts.Warnings review={review} />
       <Doubt name={name} title={title} version={version} review={unreadable === undefined ? review : undefined} />
       {/* A canvas is a page variant: its properties stand under the title like those of a page. */}
-      {review.kind === "canvas" && unreadable === undefined && !asked.isStored && <CanvasProperties name={name} version={version} way={way} />}
+      {review.kind === "canvas" && unreadable === undefined && !asked.isStored && CanvasProperties && <CanvasProperties name={name} version={version} way={way} />}
       {unreadable !== undefined ? <p role="alert">{sentence(unreadable)}</p> : asked.isStored ? <Stored name={name} version={version} /> : <Read review={review} asked={asked} question={question} parts={parts} isOlder={onNewer !== undefined} onCanvasDirty={onCanvasDirty} />}
       {!asked.isStored && (
         <p className="soft small">
