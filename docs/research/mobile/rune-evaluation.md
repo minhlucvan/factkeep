@@ -1,6 +1,6 @@
 # Rune (`anomalyco/rune`) — could it be the solution for the mobile and desktop apps?
 
-**Research note · 2 Jan 2027 · status: evaluated; pilot done — not adopted yet (owner decision).** **Pilot follow-up:** [rune-pilot.md](rune-pilot.md) — the rich-text editor and the interactive graph both worked well in a Rune pilot (3/3 interaction tests, 5 snapshots); verdict: **GO for a serious try** (time-boxed vertical slice). Checked at the owner's request against the current direction ([web-mobile shell decision](web-mobile-shell-decision.md): mobile = native shells around the current web app; desktop = Tauri). Facts below are from the Rune repository on its `dev` branch, fetched 2 Jan 2027.
+**Research note · 2 Jan 2027 · status: evaluated; pilot done — not adopted yet (owner decision).** **Pilot follow-up:** [rune-pilot.md](rune-pilot.md) — headless pilot: rich-text editor and interactive graph worked well (3/3 interaction tests, 5 snapshots). **The owner then tried the live pilot and found it “not really good” (2 Jan 2027) → verdict: HOLD Rune**, downgraded from “go for a try” until the live feel is explained (debug build vs pilot roughness vs framework). The 1.0 web-shell/Tauri path is unchanged. Checked at the owner's request against the current direction ([web-mobile shell decision](web-mobile-shell-decision.md): mobile = native shells around the current web app; desktop = Tauri). Facts below are from the Rune repository on its `dev` branch, fetched 2 Jan 2027.
 
 ## What Rune is
 

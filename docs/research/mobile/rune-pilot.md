@@ -1,6 +1,6 @@
 # Rune pilot — can the editor and the graph work natively? (2 Jan 2027)
 
-**Status: pilot done — verdict: GO for a serious try.** Both “make or break” complex pieces work well enough to justify a real trial: a **rich-text page editor** (headings, paragraphs, bullets, quote, code block; bold/italic/link marks; toolbar; undo/redo; HTML export; dark theme) and an **interactive graph** (30 nodes / 39 edges, force-directed layout, labels, click-select, node drag, background pan, zoom, dark). Verified headlessly with five rendered scenes and three `Runtime` interaction tests — all green. This does not change the 1.0 web-shell path; it is evidence for a **time-boxed vertical-slice trial**. Following the first evaluation in [rune-evaluation.md](rune-evaluation.md).
+**Status: pilot done; headless results good, but the owner tried the live pilot on 2 Jan 2027 and found it “not really good” — verdict: HOLD Rune (downgraded from “GO for a serious try”).** Both “make or break” complex pieces work well enough to justify a real trial: a **rich-text page editor** (headings, paragraphs, bullets, quote, code block; bold/italic/link marks; toolbar; undo/redo; HTML export; dark theme) and an **interactive graph** (30 nodes / 39 edges, force-directed layout, labels, click-select, node drag, background pan, zoom, dark). Verified headlessly with five rendered scenes and three `Runtime` interaction tests — all green. This does not change the 1.0 web-shell path; it is evidence for a **time-boxed vertical-slice trial**. Following the first evaluation in [rune-evaluation.md](rune-evaluation.md).
 
 **Tested:** Rune `dev` rev `4be74ac979be55dcb3867abfc9e7f08f7c3e635f` (2 Jan 2027), macOS arm64, headless Metal, debug build. Rune pins Rust 1.99.1; built with 1.99.0 (`RUSTUP_TOOLCHAIN=1.99.0`) and worked. Not tested: iOS/Android (no Xcode here; Android toolchain removed), real phone, VoiceOver/TalkBack, Vietnamese IME, large graphs.
 
@@ -45,6 +45,18 @@
 - **Pre-release:** pin a `dev` rev (`4be74ac…`); 74-crate workspace; Rune clone 489 MB; debug `target/` **9.7 GB**; first build (hello, fresh cargo home) **1 m 12 s**; `rune-cli` (`rune new/dev/bundle`) exists.
 - **Toolchain:** Rune's `rust-toolchain.toml` wants 1.99.1; 1.99.0 compiled and ran fine (override).
 - **Not tested:** iOS/Android builds, a real device, VoiceOver/TalkBack, Vietnamese IME, Tiptap-parity features, large-graph performance, app size/binary. The web product stays React (Rune's web target is experimental canvas/WebGPU).
+
+## Owner's live try — 2 Jan 2027
+
+After the headless pilot, the owner ran the windowed app (`./target/debug/fk-pilot`) and reported: **“it not really good”** (no further detail recorded at the time of writing). This is the owner's first-hand impression of the live app and outweighs the static snapshots. **Verdict is therefore downgraded to HOLD.**
+
+Possible causes to separate before drawing a conclusion about Rune itself (not yet checked):
+
+- the binary given to the owner was an **unoptimised debug build** (Rune is a GPU UI; debug can feel much worse than release);
+- **pilot roughness** — e.g. the toolbar's active state lights up for any block type in the document and its block buttons rewrite every line rather than the current selection; graph labels overlap in dense spots;
+- **framework gaps** — editor feel (caret/selection/IME), graph interaction, rendering scale on Retina, or window polish.
+
+**Recommendation now:** do not start a vertical slice or change the 1.0 web-shell/Tauri path on this evidence; first reproduce the owner's try, build a **release** profile, and fix the obvious pilot roughness (per-selection blocks, caret-based active state). Revisit only if the live feel turns out to be a debug/pilot artifact.
 
 ## Verdict & next step
 
