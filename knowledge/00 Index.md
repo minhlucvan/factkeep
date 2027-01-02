@@ -120,7 +120,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/sqlite-store/spec|sqlite-store]]: 16 scenarios
 - [[specs/staleness/spec|staleness]]: 5 scenarios
 - [[specs/store/spec|store]]: 41 scenarios
-- [[specs/team-app/spec|team-app]]: 47 scenarios
+- [[specs/team-app/spec|team-app]]: 51 scenarios
 - [[specs/team-commands/spec|team-commands]]: 33 scenarios
 - [[specs/tour/spec|tour]]: 7 scenarios
 - [[specs/vault/spec|vault]]: 14 scenarios
@@ -181,7 +181,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/share-plugins/proposal|share-plugins]]
 - [[changes/show-policies-and-mandates/proposal|show-policies-and-mandates]]
 - [[changes/show-the-graph/proposal|show-the-graph]]
-- [[changes/sign-in-links-for-people/proposal|sign-in-links-for-people]]
 - [[changes/simplify-agent-access/proposal|simplify-agent-access]]
 - [[changes/start-a-space-with-a-company/proposal|start-a-space-with-a-company]]
 - [[changes/start-with-one-line/proposal|start-with-one-line]]

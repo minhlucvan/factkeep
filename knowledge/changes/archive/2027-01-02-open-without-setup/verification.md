@@ -101,3 +101,7 @@ The old page had the name and space fields; the old sign-in page had “Your key
 
 - The packed desktop first-start/later-start tests and the ignored browser walks: the packed app must be rebuilt with `cargo xtask app`; the journey walk still types the old form and is updated with the one-click agent story (stage 2).
 - The web tests: C1 changes no web screen; C5 and C7 change them and record their own runs.
+
+## Final gate (lead)
+
+On 2 January 2027 the integrated tree passed the full gate (`cargo xtask verify`): `verify passed`; server test binary 1019 passed / 0 failed / 221 ignored; web 230 files / 1390 tests passed; desktop 35 unit passed; openspec 98 passed; format, lint, checks, app types/tests and the app build all green. The two prerequisite changes `add-a-three-minute-tour` and `create-a-space-with-an-assistant` were archived first. Still open and recorded in tasks: 7.1, the ignored journey walk (`walk/journey.rs` + `walk.js::journey`) still describes the old first-day form and admin paste text; it is refreshed with the films and the review screenshots, after the final screens.

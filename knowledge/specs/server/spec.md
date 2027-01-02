@@ -146,11 +146,12 @@ The server SHALL write one line for each request with the route, the result, the
 - **THEN** the log has one line for each, and none of the words
 
 ### Requirement: People sign in with their key
-A person SHALL sign in once with a key and get a cookie that scripts cannot read. A request with a cookie that could change something MUST have the origin of the server itself.
+A person SHALL sign in once with the own key of a person, sent as a sign-in link or posted to the sign-in page, and get a cookie that scripts cannot read. The sign-in page MUST NOT show a field for a key: it SHALL tell a browser that is not signed in to open or ask for the sign-in link that the space's owner sent. A request with a cookie that could change something MUST have the origin of the server itself.
 
 #### Scenario: A person signs in
-- **WHEN** a person sends a good key to the sign-in page, uses the page, and signs out
-- **THEN** requests with the cookie work as with the key until then, and not after
+- **GIVEN** a person's key and a browser with no session
+- **WHEN** the person opens the sign-in link that carries that key behind `#`, uses the page, and signs out
+- **THEN** the sign-in page has no field for a key and names no key, requests with the cookie work as with the key until then, and not after
 
 #### Scenario: A signed-in person goes away
 - **WHEN** a person signs in without TLS and sends nothing for more than 8 hours
@@ -255,7 +256,7 @@ A key SHALL be good only as long as the key that it came from.
 - **THEN** the agents of that computer are refused, and those of the other go on
 
 ### Requirement: Only people sign in to the page
-The page for signing in SHALL take only the own key of a person.
+The page for signing in SHALL take only the own key of a person. It MUST NOT show a field for a key: a browser that is not signed in is told to open or ask for the sign-in link that the space's owner sent.
 
 #### Scenario: An agent tries the page
 - **WHEN** the key of an agent or the login of a computer is sent to the page for signing in
