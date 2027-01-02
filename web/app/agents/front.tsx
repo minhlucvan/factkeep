@@ -190,7 +190,7 @@ function Front({ one, line, title, tab: wanted, query, run, runs, stand, halting
   useEffect(() => {
     if (failed !== undefined && setup?.desktop === false) setFailed(undefined);
   }, [failed, setup?.desktop]);
-  const view = oneClickOf({ line, setup, access, role: me.role, ...(stand !== undefined && { stand: stand.words }), ...(failed !== undefined && { failed }), isAsking: isAsking || justStarted });
+  const view = oneClickOf({ line, setup, access, role: me.role, ...(stand !== undefined && { stand: stand.words, standIs: stand.is }), ...(failed !== undefined && { failed }), isAsking: isAsking || justStarted });
   const touched = [setupOf(agent), AGENTS, AT_WORK, BEGINNING, BROUGHT, PLUGINS, TODAY, workOf(agent)];
   const again = () => {
     for (const question of [setupOf(agent), AGENTS, AT_WORK, workOf(agent)]) space.answers.again(question);

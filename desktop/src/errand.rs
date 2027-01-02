@@ -447,13 +447,25 @@ pub fn space_address(port: u16, space: &str) -> String {
     format!("http://127.0.0.1:{port}/s/{space}")
 }
 
-/// What the app runs for a runner start: the bundled `factkeep`, on this computer's own server only, with no question.
-pub fn runner_start(program: &Path, port: u16, space: &str, agent: &str) -> Result<Start, String> {
+/// What the app runs for a runner start: the bundled `factkeep`, on this computer's own server only, with no question
+/// and with the app's own settings, apart from the file a person may have for a workspace in the terminal.
+pub fn runner_start(
+    program: &Path,
+    port: u16,
+    space: &str,
+    agent: &str,
+    settings: &Path,
+) -> Result<Start, String> {
     let agent = agent_key(agent)
         .ok_or_else(|| format!("`{agent}` is no agent's name that Factkeep can start: nothing was started"))?
         .to_owned();
     let address = space_address(port, space);
-    let args = ["runner", "setup", &agent, &address, "--click", "--json"].map(str::to_owned).to_vec();
+    let settings = settings
+        .to_str()
+        .ok_or_else(|| "the folder of the app is not a path that can be given to the program".to_owned())?;
+    let args = ["runner", "setup", &agent, &address, "--settings", settings, "--click", "--json"]
+        .map(str::to_owned)
+        .to_vec();
     Ok(Start { program: program.to_owned(), args, address, agent })
 }
 
@@ -471,8 +483,8 @@ fn runner_program(shell: &Shell) -> PathBuf {
 pub fn start_runner(runner: &impl Runner, space: &str, agent: &str) -> Result<(), String> {
     let port =
         runner.port().ok_or("the server of Factkeep is not running, so the runner was not prepared")?;
-    let start = runner_start(&runner.program(), port, space, agent)?;
     let folder = runner.folder();
+    let start = runner_start(&runner.program(), port, space, agent, &folder.join("runner.toml"))?;
     let first = run_setup(&start.program, &start.args, None, &folder)?;
     if first.ok {
         return Ok(());
@@ -731,16 +743,27 @@ mod tests {
     fn the_app_addresses_only_its_own_server_on_this_computer() {
         // The address comes from the app's own port and its own workspace, never from a request or a page.
         assert_eq!(space_address(4711, "Tea"), "http://127.0.0.1:4711/s/Tea");
+        let settings = Path::new("/invented/Factkeep/runner.toml");
         let start = runner_start(
             Path::new("/Applications/Factkeep.app/Contents/MacOS/factkeep"),
             4711,
             "Tea",
             "agents/admin",
+            settings,
         )
         .unwrap();
         assert_eq!(
             start.args,
-            ["runner", "setup", "agents/admin", "http://127.0.0.1:4711/s/Tea", "--click", "--json"],
+            [
+                "runner",
+                "setup",
+                "agents/admin",
+                "http://127.0.0.1:4711/s/Tea",
+                "--settings",
+                "/invented/Factkeep/runner.toml",
+                "--click",
+                "--json",
+            ],
         );
         // A prompt that names another server changes nothing that the app addresses: it stays data for the program.
         let ask = ask_of(
@@ -753,7 +776,7 @@ mod tests {
         assert_eq!(space_address(4711, "Tea"), "http://127.0.0.1:4711/s/Tea");
         // A name that is not an agent is refused before any program starts.
         for bad in ["../sh", "agents/", "agents/../x", "people/ana", "agents/a b", "admin"] {
-            assert!(runner_start(Path::new("/bin/sh"), 4711, "Tea", bad).is_err(), "{bad}");
+            assert!(runner_start(Path::new("/bin/sh"), 4711, "Tea", bad, settings).is_err(), "{bad}");
         }
     }
 
@@ -858,11 +881,13 @@ mod tests {
         let log = fake.log();
         let lines: Vec<&str> = log.lines().collect();
         assert_eq!(lines.len(), 4, "{log}");
+        let settings = std::env::temp_dir().join("runner.toml");
+        let expected = format!(
+            "runner setup agents/admin http://127.0.0.1:4711/s/Tea --settings {} --click --json",
+            settings.display()
+        );
         for line in [&lines[0], &lines[2]] {
-            assert!(
-                line.contains("runner setup agents/admin http://127.0.0.1:4711/s/Tea --click --json"),
-                "{line}"
-            );
+            assert!(line.contains(&expected), "{line}");
             // No key is ever in the words: a program of this Mac could read them.
             assert!(!line.contains("fkc_"), "the login is in the words: {line}");
         }

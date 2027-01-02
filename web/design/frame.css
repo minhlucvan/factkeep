@@ -53,3 +53,28 @@
 .alone p {
   margin-bottom: 16px;
 }
+
+/* Another page comes with a short cross-fade: what was there gives place to what came, and what stands still, such as
+   the list at the side, stays still. The browser takes the pictures. Where it cannot, the page fades in by itself.
+   The rule for less motion in app.css takes both away. */
+#scroll {
+  view-transition-name: page;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(page),
+::view-transition-new(page) {
+  animation-duration: 0.2s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@supports not (view-transition-name: page) {
+  #page {
+    animation: page-comes 0.15s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  @keyframes page-comes {
+    from {
+      opacity: 0;
+      translate: 0 5px;
+    }
+  }
+}

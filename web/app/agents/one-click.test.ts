@@ -168,8 +168,10 @@ test("Starting, Works by itself, and Start again with the plain sentence", () =>
   const works = view({ line: heard, setup: setup({ approved: 1 }) });
   expect(works.state).toBe("Works by itself");
   expect(works.action).toEqual({ kind: "works", label: "Works by itself", isMain: true, isDisabled: true });
-  // A computer that is off is said as it is.
-  expect(view({ line: heard, setup: setup(), stand: "Its computer is off" }).state).toBe("Its computer is off");
+  // A computer that is off is said as it is, and the page offers to start it again.
+  const away = view({ line: heard, setup: setup(), stand: "Its computer is off", standIs: "away" });
+  expect(away.state).toBe("Its computer is off");
+  expect(away.action).toEqual({ kind: "start-again", label: "Start again", isMain: true });
   // A failure keeps its plain sentence and offers Start again.
   const failed = view({ line: fresh({ approved: 1, waits: undefined }), setup: setup({ start: { state: "failed", says: "The Factkeep app did not take the request in time." } }) });
   expect(failed.state).toBe("Not started");

@@ -87,6 +87,8 @@ export type Ask = {
   role: Role;
   /** The words of the stand of a runner, when it was heard. */
   stand?: string;
+  /** How that stand is, so that a computer that is off is not taken for one that works by itself. */
+  standIs?: string;
   /** A request that this page could not send, in a plain sentence. */
   failed?: string;
   /** Whether this page is asking the server for a start right now. */
@@ -98,7 +100,7 @@ export const NO_DESKTOP = "A built-in agent works by itself in the Factkeep app 
 
 /** All that the page of an agent needs to decide: its With, its one state line, its one primary action and the sentence
  * beside it. One template for admin, a preset, a custom agent and every window program. */
-export function oneClickOf({ line, setup, access, role, stand, failed, isAsking = false }: Ask): OneClick {
+export function oneClickOf({ line, setup, access, role, stand, standIs, failed, isAsking = false }: Ask): OneClick {
   const decides = role === "approve" || role === "manage";
   const name = nameOf(line.agent);
   const withId = withOf(line, setup?.builtin);
@@ -156,7 +158,7 @@ export function oneClickOf({ line, setup, access, role, stand, failed, isAsking 
     } else if (says) {
       action = decides ? { kind: "start-again", label: "Start again", isMain: true } : null;
       note = says;
-    } else if (heard) {
+    } else if (heard && standIs !== "away") {
       action = decides ? { kind: "works", label: "Works by itself", isMain: true, isDisabled: true } : null;
       note = builtinNote;
       if (line.seat.place === "writes" && role !== "read") other = { kind: "work", label: "Give work", isMain: false };
@@ -164,8 +166,10 @@ export function oneClickOf({ line, setup, access, role, stand, failed, isAsking 
       action = decides ? { kind: "open-here", label: "Open Claude Code", isMain: true } : null;
       note = NO_DESKTOP;
     } else {
-      action = decides ? { kind: "start-it", label: "Start it", isMain: true } : null;
+      // A computer that is off can be started again; one that was never heard is started for the first time.
+      action = decides ? { kind: heard ? "start-again" : "start-it", label: heard ? "Start again" : "Start it", isMain: true } : null;
       note = builtinNote;
+      if (heard && line.seat.place === "writes" && role !== "read") other = { kind: "work", label: "Give work", isMain: false };
     }
   } else if (says) {
     // An open that failed keeps its sentence, and the prompt with Copy prompt stays one press away.

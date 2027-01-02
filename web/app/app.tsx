@@ -231,6 +231,21 @@ function Alone({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** A browser that can take a picture of the page that was there and of the one that came, and fade the one into the
+ * other. A page without it changes as it did. */
+type WithTransitions = Document & { startViewTransition?: (change: () => void) => unknown };
+const isCalm = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Changes the page now, with a soft change from the one before where the browser can make one. */
+function softly(change: () => void): void {
+  const starts = (document as WithTransitions).startViewTransition;
+  if (isCalm() || typeof starts !== "function") return change();
+  try {
+    starts.call(document, change);
+  } catch {
+    change();
+  }
+}
+
 /** Where one is, and the ways from there. */
 function useWays(onGo: () => void, onTab: (to: string, name: string) => void): Going {
   const [place, setPlace] = useState(here);
@@ -238,8 +253,10 @@ function useWays(onGo: () => void, onTab: (to: string, name: string) => void): G
   useEffect(() => {
     const back = () => {
       if (!isOurs(here().path)) return location.reload();
-      flushSync(() => setPlace(here()));
-      heights.back();
+      softly(() => {
+        flushSync(() => setPlace(here()));
+        heights.back();
+      });
     };
     addEventListener("popstate", back);
     return () => removeEventListener("popstate", back);
@@ -247,7 +264,8 @@ function useWays(onGo: () => void, onTab: (to: string, name: string) => void): G
   return useMemo(() => {
     const go = (to: string, how: How = "anew") => {
       const address = place.before + to;
-      if (!isOurs(new URL(to, location.origin).pathname)) return location.assign(address);
+      const next = new URL(to, location.origin);
+      if (!isOurs(next.pathname)) return location.assign(address);
       if (address !== location.pathname + location.search) {
         heights.keep();
         const isThere = how === "instead" ? changeHistory("replaceState", history.state, address) : changeHistory("pushState", heights.fresh(), address);
@@ -256,13 +274,18 @@ function useWays(onGo: () => void, onTab: (to: string, name: string) => void): G
       }
       onGo();
       const before = document.activeElement;
-      // The page has to be there before the keyboard can go to it.
-      flushSync(() => setPlace(here()));
-      if (how !== "anew") return;
-      heights.begin();
-      // A page that is there to be written in takes the keyboard itself.
-      const now = document.activeElement;
-      if (now === before || !now?.matches("#scroll :is(input, textarea)")) toPage();
+      const show = () => {
+        // The page has to be there before the keyboard can go to it.
+        flushSync(() => setPlace(here()));
+        if (how !== "anew") return;
+        heights.begin();
+        // A page that is there to be written in takes the keyboard itself.
+        const now = document.activeElement;
+        if (now === before || !now?.matches("#scroll :is(input, textarea)")) toPage();
+      };
+      // Another page fades over the one that was there. The same page with other words changes as it did.
+      if (how === "anew" && next.pathname !== place.path) softly(show);
+      else show();
     };
     const link = (to: string, how?: How) => ({
       href: place.before + to,
