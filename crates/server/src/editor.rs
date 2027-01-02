@@ -765,17 +765,20 @@ pub(crate) fn page(record: &Record) -> Result<(Artifact, String), Refused> {
 /// properties. A canvas stays a canvas: only its properties are read and written through it.
 pub(crate) fn field_text(record: &Record) -> Result<(Artifact, String), Refused> {
     match Artifact::read(&record.fact) {
-        Some(Ok(artifact)) => match &artifact.body {
-            Body::Markdown(text) => Ok((artifact, text.clone())),
-            Body::Canvas(canvas) => Ok((artifact, canvas.properties.clone())),
-            _ => {
-                let help = format!(
-                    "`{}` is no page of text, so the editor cannot open it: look at it below “Artifacts”",
-                    record.key
-                );
-                Err(Refused::invalid_as("no_text", &help))
-            }
-        },
+        Some(Ok(artifact)) => {
+            let text = match &artifact.body {
+                Body::Markdown(text) => text.clone(),
+                Body::Canvas(canvas) => canvas.properties.clone(),
+                _ => {
+                    let help = format!(
+                        "`{}` is no page of text, so the editor cannot open it: look at it below “Artifacts”",
+                        record.key
+                    );
+                    return Err(Refused::invalid_as("no_text", &help));
+                }
+            };
+            Ok((artifact, text))
+        }
         Some(Err(problem)) => Err(Refused::invalid(format!("`{}` cannot be read: {problem}", record.key))),
         None => Err(gone(&record.key)),
     }
