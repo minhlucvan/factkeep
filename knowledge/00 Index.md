@@ -104,6 +104,7 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/asking/spec|asking]]: 24 scenarios
 - [[specs/changing-facts/spec|changing-facts]]: 27 scenarios
 - [[specs/command-line/spec|command-line]]: 24 scenarios
+- [[specs/create-a-space/spec|create-a-space]]: 14 scenarios
 - [[specs/desktop-update/spec|desktop-update]]: 24 scenarios
 - [[specs/edge-stores/spec|edge-stores]]: 16 scenarios
 - [[specs/file-surface/spec|file-surface]]: 22 scenarios
@@ -137,7 +138,6 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[changes/build-apps-in-a-space/proposal|build-apps-in-a-space]]
 - [[changes/build-the-app-on-a-client/proposal|build-the-app-on-a-client]]
 - [[changes/create-a-space-in-one-form/proposal|create-a-space-in-one-form]]
-- [[changes/create-a-space-with-an-assistant/proposal|create-a-space-with-an-assistant]]
 - [[changes/decide-in-today/proposal|decide-in-today]]
 - [[changes/describe-one-interface/proposal|describe-one-interface]]
 - [[changes/describe-properties/proposal|describe-properties]]
