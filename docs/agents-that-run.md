@@ -1,6 +1,6 @@
 # Agents that run by themselves
 
-An agent can work without a window that somebody keeps open. A small program of yours, the **runner**, starts it on a computer that you choose, gives it work, and stops it. DeepAgent is the agent that comes with Factkeep; [DeepAgent](deepagent.md) shows how to set up admin in a few steps. This page explains how such an agent works, what holds it, and how to look after it.
+An agent can work without a window that somebody keeps open. A small program of yours, the **runner**, starts it on a computer that you choose, gives it work, and stops it. DeepAgent is the agent that comes with Factkeep; [DeepAgent](deepagent.md) shows how to start admin in one click, and the advanced terminal way. This page explains how such an agent works, what holds it, and how to look after it.
 
 **It works only on a Mac for now.** The wall is the one of macOS, and it costs money at the model provider: DeepSeek, unless the agent's model is another route. Without the wall, all your other agents work as before.
 

@@ -71,7 +71,7 @@ Go on with [A team of agents](agent-team.md), or read on to let other computers 
 ## What to know about the folder
 
 - **One server for one folder.** A second one is refused. The other commands work while it runs.
-- **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys. `vault.db` holds the server's sealed vault of provider keys, services and values; `workspaces/<name>/settings.db` holds its routes, profiles, grants and usage. The master key of the vault is not in this folder.
+- **The folder is all there is.** `workspaces/<name>/facts.db` holds the facts, `workspaces/<name>/files` the files, and `keys.db` the keys. `vault.db` holds the server's sealed vault of provider keys, services and values; `workspaces/<name>/settings.db` holds its routes, each agent's access and usage. The master key of the vault is not in this folder.
 - **Do not write to `facts.db` with another program** while the server runs. It would go around the rights of the keys.
 
 ## Stop it and start it
