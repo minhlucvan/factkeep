@@ -854,6 +854,42 @@ The code changes are `4817b390` (title, comments, no panels), `d553311c` (last t
 Yes/No, no handoff panel) and `fbf65594` (no Activity inspector). The refreshed built app and the documents
 follow them. CI on the new head had not finished when this was written.
 
+### Page properties on a canvas page (2 January 2027)
+
+The owner asked “how about page properties”. The canvas page already had the page title, versions, comments and
+views, but it was still a `Body::Canvas` artifact and had no page properties. Real properties now work:
+
+- **Contract.** `Canvas` has an optional `properties` string: the front matter of its page, empty when there
+  are none. Existing canvases serialize as before; the JSON schema follows.
+- **Server.** `editor::field_text` reads a page’s own text or a canvas’s property front matter. `shown`
+  computes the ordinary property list; an ordinary `page.set` writes the canvas front matter and keeps the
+  body a canvas. A canvas page read has `doc: null` (it is no page of text), skips holds, and `/api/page/save`
+  still refuses it. A board save carries the same front matter back. `KnownPage::read`, the core kind
+  definitions and `app::kinds::words_of` read canvas properties, so kinds, collections and views see them.
+- **App.** `CanvasProperties` renders `WithProperties` under the canvas title. `WithProperties` gained
+  `showEmpty`, so a canvas with no property yet still offers **Add a property**. The editor draft keeps
+  `properties` across board saves. The demo seeds Status, Owner and Target; the `Sketches` view shows
+  Status = Pilot.
+- **Field words.** A property named Status is stored under the built-in word `page_status`, as on any page;
+  a view that asks for Status needs that property in the collection or kind. The capture adds Status to the
+  `canvases` collection through `collection.change`.
+- **Tests.** `cargo test -p factkeep --test server canvas::a_canvas_page_holds_page_properties`: pass (page
+  read, `page.set`, reader refusal, board push keeps the property, remove). Real-app DOM tests: properties
+  (9 checks: Add a property, Text, name Status, value Pilot, reload, board save keeps it, Version 2) and
+  board save (5 checks: seeded property, board save keeps it, element added, Version 3) pass; the earlier
+  page-variant DOM test (10 checks) still passes. `cargo test -p factkeep-core --lib`: 602 pass;
+  `cargo test -p factkeep-app --lib`: 12 pass; web canvas: 36 pass; `tsc --noEmit`: exit 0.
+- **App check.** `cargo xtask app --check`: 226 test files, 1,390 tests passed; first load 199,767/200,000
+  (233 spare); largest later chunk 156,523 (`page/editor/index`); `page/one` 115,917; `Today` 104,260;
+  `new-page-window` 64,504; 575 built files. `cargo xtask check`: exit 0; `openspec validate add-canvas
+  --strict`: valid; `cargo test -p factkeep --test documents`: 15 pass after the guides changed.
+- **Commits.** `6928a06a4` (contract, server, app properties), `8e15787d1` (borrow fix), `4271b1eef`
+  (server test and draft preservation), `dd8696340` (first property on an empty page), `d2df19d21` (views
+  and kinds read canvas properties), then the refreshed built app and these documents. CI on the new head
+  had not finished when this was written.
+- **Demo.** 6 real captures and the 5-step HTML + 6-frame WebP were rebuilt with the property rows and the
+  Status column: `docs/demo/canvas-flow-real.html` (330 KB) and `docs/demo/canvas-flow-real.webp` (191 KB).
+
 ### Still open, and not run
 
 - **0.1–0.3 stay open.** The owner decisions, date, Vision/Foundation amendment and decision note D-a-canvas-over-the-ledger exist, and `openspec validate add-canvas --strict` is valid; the pilot outcome, the production engine/licence choice and the owner's signed screen and budget record are not in them. The base check `git merge-base --is-ancestor v0.4.0 HEAD` is 0 and `v0.4.0` is an ancestor; the prerequisite changes named in design.md are not archived or synced, so the canvas deltas stay as new capabilities rather than folding into page-threads, page-parts, page-kinds or Views.

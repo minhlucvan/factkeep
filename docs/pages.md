@@ -18,9 +18,9 @@ Hold Alt while you press the plus, and an empty page opens at once.
 
 ## A canvas is a page
 
-A canvas is a page variant: it opens at its own page address and keeps the page's title, versions and history, comments, and place in the list of pages. What the page shows is the board, with its tools inside the board. There is no separate canvas title field and no separate canvas app.
+A canvas is a page variant: it opens at its own page address and keeps the page's title, **properties**, versions and history, comments, and place in the list of pages. The properties are the ordinary rows under the title, with **Add a property**; they are kept in the canvas version, so a board save keeps them. What the page shows is the board, with its tools inside the board. There is no separate canvas title field and no separate canvas app.
 
-A view that reads the pages below **Canvases** lists each canvas page like any other page. [Views](views.md) explains how to make one.
+A view that reads the pages below **Canvases** lists each canvas page like any other page, and reads its properties as columns. [Views](views.md) explains how to make one.
 
 On 2 January 2027 the owner asked that the canvas be designed as a page, not as a separate app. The canvas page no longer shows the **Proposals** panel with its Accept and Reject, the **Pages** tab, **Give work**, or the **Activity** inspector, and it no longer shows a plan made of prose, an approval or tasks on the canvas. A page that already came from a canvas stays an ordinary page. The canvas's server actions and the agent tools for reading, commenting and proposing remain, but the app does not expose a proposal decision or a handoff on the canvas page for now. [Limits](limits.md#canvas) has the rest.
 

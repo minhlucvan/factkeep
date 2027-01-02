@@ -558,7 +558,13 @@ fn a_canvas_page_holds_page_properties() {
     .json();
     assert_eq!(set["version"], json!(2));
     let page = desk.server.with(&desk.reader, "GET", "/api/page?key=canvases%2Flaunch", b"").is(200).json();
-    let row = page["properties"]["list"].as_array().unwrap().iter().find(|one| one["name"] == "Status").unwrap().clone();
+    let row = page["properties"]["list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["name"] == "Status")
+        .unwrap()
+        .clone();
     assert_eq!(row["held"], json!("Pilot"));
     assert_eq!(page["doc"], Value::Null);
     let canvas = desk.canvas(&desk.reader, "");
@@ -575,7 +581,13 @@ fn a_canvas_page_holds_page_properties() {
     }}}]});
     desk.server.post(&desk.ana, "/v1/team/push", &saved).is(200);
     let page = desk.server.with(&desk.reader, "GET", "/api/page?key=canvases%2Flaunch", b"").is(200).json();
-    let row = page["properties"]["list"].as_array().unwrap().iter().find(|one| one["name"] == "Status").unwrap().clone();
+    let row = page["properties"]["list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["name"] == "Status")
+        .unwrap()
+        .clone();
     assert_eq!(row["held"], json!("Pilot"));
     let canvas = desk.canvas(&desk.reader, "");
     assert_eq!((&canvas["version"], canvas["elements"].as_array().unwrap().len()), (&json!(3), 2));
