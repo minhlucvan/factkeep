@@ -1,0 +1,3159 @@
+{
+  "t": 0.0,
+  "anim_t": 0.0,
+  "viewport": [
+    1120.0,
+    820.0
+  ],
+  "scale": 2.0,
+  "dark_system": true,
+  "reduced_motion": false,
+  "time_scale": 1.0,
+  "animating": false,
+  "elements": [
+    {
+      "path": "root",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1120.0,
+        820.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "root",
+      "effectiveFill": "#f0f1f4ff",
+      "baseline": 32.38
+    },
+    {
+      "path": "root/topbar",
+      "role": "group",
+      "rect": [
+        0.0,
+        0.0,
+        1120.0,
+        56.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "topbar",
+      "effectiveFill": "#f0f1f4ff",
+      "baseline": 32.38
+    },
+    {
+      "path": "root/topbar/#0",
+      "role": "text",
+      "rect": [
+        380.66,
+        19.88,
+        131.12,
+        16.25
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Factkeep · Rune pilot",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 13.0,
+        "weight": 600.0,
+        "lineHeight": 16.25,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        131.12,
+        16.25
+      ],
+      "baseline": 32.38,
+      "inkBounds": [
+        380.66,
+        19.88,
+        131.12,
+        16.25
+      ]
+    },
+    {
+      "path": "root/topbar/#1",
+      "role": "group",
+      "rect": [
+        519.77,
+        27.5,
+        16.0,
+        1.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000"
+    },
+    {
+      "path": "root/topbar/tab-editor",
+      "role": "button",
+      "rect": [
+        543.77,
+        13.0,
+        53.54,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "tab-editor",
+      "label": "Editor",
+      "effectiveFill": "#ffffffff",
+      "borderColor": "#0000001a",
+      "baseline": 32.0
+    },
+    {
+      "path": "root/topbar/tab-editor/#0",
+      "role": "text",
+      "rect": [
+        553.77,
+        20.5,
+        33.54,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Editor",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        33.54,
+        15.0
+      ],
+      "baseline": 32.0,
+      "inkBounds": [
+        553.77,
+        20.5,
+        33.53,
+        15.0
+      ]
+    },
+    {
+      "path": "root/topbar/tab-graph",
+      "role": "button",
+      "rect": [
+        605.31,
+        13.0,
+        55.02,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#2f7fe3ff",
+      "key": "tab-graph",
+      "label": "Graph",
+      "effectiveFill": "#2f7fe3ff",
+      "borderColor": "#2f7fe3ff",
+      "baseline": 32.0
+    },
+    {
+      "path": "root/topbar/tab-graph/#0",
+      "role": "text",
+      "rect": [
+        615.31,
+        20.5,
+        35.02,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Graph",
+      "color": "#f0f1f4ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        35.02,
+        15.0
+      ],
+      "baseline": 32.0,
+      "inkBounds": [
+        615.31,
+        20.5,
+        35.01,
+        15.0
+      ]
+    },
+    {
+      "path": "root/topbar/#4",
+      "role": "group",
+      "rect": [
+        668.33,
+        27.5,
+        16.0,
+        1.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000"
+    },
+    {
+      "path": "root/topbar/theme",
+      "role": "button",
+      "rect": [
+        692.33,
+        13.0,
+        47.02,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "theme",
+      "label": "Dark",
+      "effectiveFill": "#ffffffff",
+      "borderColor": "#0000001a",
+      "baseline": 32.0
+    },
+    {
+      "path": "root/topbar/theme/#0",
+      "role": "text",
+      "rect": [
+        702.33,
+        20.5,
+        27.02,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Dark",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        27.02,
+        15.0
+      ],
+      "baseline": 32.0,
+      "inkBounds": [
+        702.33,
+        20.5,
+        27.01,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen",
+      "role": "group",
+      "rect": [
+        0.0,
+        56.0,
+        1120.0,
+        764.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "graph-screen",
+      "effectiveFill": "#f0f1f4ff",
+      "baseline": 82.0
+    },
+    {
+      "path": "root/graph-screen/graph-controls",
+      "role": "group",
+      "rect": [
+        0.0,
+        56.0,
+        1120.0,
+        44.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "graph-controls",
+      "effectiveFill": "#f0f1f4ff",
+      "baseline": 82.0
+    },
+    {
+      "path": "root/graph-screen/graph-controls/#0",
+      "role": "text",
+      "rect": [
+        287.67,
+        70.5,
+        412.37,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "selected: none — click a node, drag a node, drag the background to pan",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        412.37,
+        15.0
+      ],
+      "baseline": 82.0,
+      "inkBounds": [
+        287.67,
+        70.5,
+        412.37,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph-controls/zoom-out",
+      "role": "button",
+      "rect": [
+        708.04,
+        63.0,
+        28.02,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "zoom-out",
+      "label": "−",
+      "effectiveFill": "#ffffffff",
+      "borderColor": "#0000001a",
+      "baseline": 82.0
+    },
+    {
+      "path": "root/graph-screen/graph-controls/zoom-out/#0",
+      "role": "text",
+      "rect": [
+        718.04,
+        70.5,
+        8.02,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "−",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        8.02,
+        15.0
+      ],
+      "baseline": 82.0,
+      "inkBounds": [
+        718.04,
+        70.5,
+        8.01,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph-controls/zoom-in",
+      "role": "button",
+      "rect": [
+        744.05,
+        63.0,
+        28.02,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "zoom-in",
+      "label": "+",
+      "effectiveFill": "#ffffffff",
+      "borderColor": "#0000001a",
+      "baseline": 82.0
+    },
+    {
+      "path": "root/graph-screen/graph-controls/zoom-in/#0",
+      "role": "text",
+      "rect": [
+        754.05,
+        70.5,
+        8.02,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "+",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        8.02,
+        15.0
+      ],
+      "baseline": 82.0,
+      "inkBounds": [
+        754.05,
+        70.5,
+        8.01,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph-controls/reset",
+      "role": "button",
+      "rect": [
+        780.07,
+        63.0,
+        52.26,
+        30.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 8.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#ffffffff",
+      "key": "reset",
+      "label": "Reset",
+      "effectiveFill": "#ffffffff",
+      "borderColor": "#0000001a",
+      "baseline": 82.0
+    },
+    {
+      "path": "root/graph-screen/graph-controls/reset/#0",
+      "role": "text",
+      "rect": [
+        790.07,
+        70.5,
+        32.26,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Reset",
+      "color": "#1a1c1fff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        32.26,
+        15.0
+      ],
+      "baseline": 82.0,
+      "inkBounds": [
+        790.07,
+        70.5,
+        32.26,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph",
+      "role": "group",
+      "rect": [
+        0.0,
+        100.0,
+        1120.0,
+        720.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#f0f1f4ff",
+      "key": "graph",
+      "effectiveFill": "#f0f1f4ff"
+    },
+    {
+      "path": "root/graph-screen/graph/#0",
+      "role": "group",
+      "rect": [
+        478.38,
+        647.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 659.0
+    },
+    {
+      "path": "root/graph-screen/graph/#0/#0",
+      "role": "text",
+      "rect": [
+        508.83,
+        647.5,
+        35.09,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Today",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        35.09,
+        15.0
+      ],
+      "baseline": 659.0,
+      "inkBounds": [
+        508.83,
+        647.5,
+        35.09,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#1",
+      "role": "group",
+      "rect": [
+        563.32,
+        647.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 659.0
+    },
+    {
+      "path": "root/graph-screen/graph/#1/#0",
+      "role": "text",
+      "rect": [
+        590.74,
+        647.5,
+        41.16,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Review",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        41.16,
+        15.0
+      ],
+      "baseline": 659.0,
+      "inkBounds": [
+        590.74,
+        647.5,
+        41.15,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#2",
+      "role": "group",
+      "rect": [
+        425.82,
+        647.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 659.0
+    },
+    {
+      "path": "root/graph-screen/graph/#2/#0",
+      "role": "text",
+      "rect": [
+        458.02,
+        647.5,
+        31.59,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Inbox",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        31.59,
+        15.0
+      ],
+      "baseline": 659.0,
+      "inkBounds": [
+        458.02,
+        647.5,
+        31.58,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#3",
+      "role": "group",
+      "rect": [
+        691.65,
+        601.53,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 613.03
+    },
+    {
+      "path": "root/graph-screen/graph/#3/#0",
+      "role": "text",
+      "rect": [
+        723.13,
+        601.53,
+        33.04,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Kettle",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        33.04,
+        15.0
+      ],
+      "baseline": 613.03,
+      "inkBounds": [
+        723.13,
+        601.53,
+        33.04,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#4",
+      "role": "group",
+      "rect": [
+        306.58,
+        647.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 659.0
+    },
+    {
+      "path": "root/graph-screen/graph/#4/#0",
+      "role": "text",
+      "rect": [
+        337.97,
+        647.5,
+        33.21,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Timer",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        33.21,
+        15.0
+      ],
+      "baseline": 659.0,
+      "inkBounds": [
+        337.97,
+        647.5,
+        33.21,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#5",
+      "role": "group",
+      "rect": [
+        393.73,
+        536.13,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 547.63
+    },
+    {
+      "path": "root/graph-screen/graph/#5/#0",
+      "role": "text",
+      "rect": [
+        426.95,
+        536.13,
+        29.56,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Trust",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        29.56,
+        15.0
+      ],
+      "baseline": 547.63,
+      "inkBounds": [
+        426.95,
+        536.13,
+        29.56,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#6",
+      "role": "group",
+      "rect": [
+        639.84,
+        506.51,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 518.01
+    },
+    {
+      "path": "root/graph-screen/graph/#6/#0",
+      "role": "text",
+      "rect": [
+        670.34,
+        506.51,
+        35.02,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Graph",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        35.02,
+        15.0
+      ],
+      "baseline": 518.01,
+      "inkBounds": [
+        670.34,
+        506.51,
+        35.01,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#7",
+      "role": "group",
+      "rect": [
+        762.0,
+        496.45,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 507.95
+    },
+    {
+      "path": "root/graph-screen/graph/#7/#0",
+      "role": "text",
+      "rect": [
+        793.3,
+        496.45,
+        33.41,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Tasks",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        33.41,
+        15.0
+      ],
+      "baseline": 507.95,
+      "inkBounds": [
+        793.3,
+        496.45,
+        33.4,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#8",
+      "role": "group",
+      "rect": [
+        342.79,
+        609.0,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 620.5
+    },
+    {
+      "path": "root/graph-screen/graph/#8/#0",
+      "role": "text",
+      "rect": [
+        370.51,
+        609.0,
+        40.56,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Agents",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        40.56,
+        15.0
+      ],
+      "baseline": 620.5,
+      "inkBounds": [
+        370.51,
+        609.0,
+        40.56,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#9",
+      "role": "group",
+      "rect": [
+        262.0,
+        572.74,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 584.24
+    },
+    {
+      "path": "root/graph-screen/graph/#9/#0",
+      "role": "text",
+      "rect": [
+        293.73,
+        572.74,
+        32.53,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Kinds",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        32.53,
+        15.0
+      ],
+      "baseline": 584.24,
+      "inkBounds": [
+        293.73,
+        572.74,
+        32.53,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#10",
+      "role": "group",
+      "rect": [
+        456.55,
+        567.3,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 578.8
+    },
+    {
+      "path": "root/graph-screen/graph/#10/#0",
+      "role": "text",
+      "rect": [
+        486.52,
+        567.3,
+        36.08,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Space",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        36.08,
+        15.0
+      ],
+      "baseline": 578.8,
+      "inkBounds": [
+        486.52,
+        567.3,
+        36.08,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#11",
+      "role": "group",
+      "rect": [
+        316.95,
+        389.21,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 400.71
+    },
+    {
+      "path": "root/graph-screen/graph/#11/#0",
+      "role": "text",
+      "rect": [
+        344.8,
+        389.21,
+        40.29,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Search",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        40.29,
+        15.0
+      ],
+      "baseline": 400.71,
+      "inkBounds": [
+        344.8,
+        389.21,
+        40.29,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#12",
+      "role": "group",
+      "rect": [
+        616.41,
+        350.25,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 361.75
+    },
+    {
+      "path": "root/graph-screen/graph/#12/#0",
+      "role": "text",
+      "rect": [
+        643.72,
+        350.25,
+        41.37,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "History",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        41.37,
+        15.0
+      ],
+      "baseline": 361.75,
+      "inkBounds": [
+        643.72,
+        350.25,
+        41.37,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#13",
+      "role": "group",
+      "rect": [
+        762.0,
+        554.89,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 566.39
+    },
+    {
+      "path": "root/graph-screen/graph/#13/#0",
+      "role": "text",
+      "rect": [
+        778.96,
+        554.89,
+        62.08,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Comments",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        62.08,
+        15.0
+      ],
+      "baseline": 566.39,
+      "inkBounds": [
+        778.96,
+        554.89,
+        62.07,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#14",
+      "role": "group",
+      "rect": [
+        762.0,
+        373.03,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 384.53
+    },
+    {
+      "path": "root/graph-screen/graph/#14/#0",
+      "role": "text",
+      "rect": [
+        796.38,
+        373.03,
+        27.24,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Brief",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        27.24,
+        15.0
+      ],
+      "baseline": 384.53,
+      "inkBounds": [
+        796.38,
+        373.03,
+        27.24,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#15",
+      "role": "group",
+      "rect": [
+        692.12,
+        507.23,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 518.73
+    },
+    {
+      "path": "root/graph-screen/graph/#15/#0",
+      "role": "text",
+      "rect": [
+        714.7,
+        507.23,
+        50.84,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Runbook",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        50.84,
+        15.0
+      ],
+      "baseline": 518.73,
+      "inkBounds": [
+        714.7,
+        507.23,
+        50.84,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#16",
+      "role": "group",
+      "rect": [
+        262.0,
+        647.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 659.0
+    },
+    {
+      "path": "root/graph-screen/graph/#16/#0",
+      "role": "text",
+      "rect": [
+        283.59,
+        647.5,
+        52.82,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Evidence",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        52.82,
+        15.0
+      ],
+      "baseline": 659.0,
+      "inkBounds": [
+        283.59,
+        647.5,
+        52.82,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#17",
+      "role": "group",
+      "rect": [
+        502.02,
+        568.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 580.0
+    },
+    {
+      "path": "root/graph-screen/graph/#17/#0",
+      "role": "text",
+      "rect": [
+        533.17,
+        568.5,
+        33.68,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Guide",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        33.68,
+        15.0
+      ],
+      "baseline": 580.0,
+      "inkBounds": [
+        533.17,
+        568.5,
+        33.68,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#18",
+      "role": "group",
+      "rect": [
+        262.0,
+        458.43,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 469.93
+    },
+    {
+      "path": "root/graph-screen/graph/#18/#0",
+      "role": "text",
+      "rect": [
+        292.74,
+        458.43,
+        34.52,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Policy",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        34.52,
+        15.0
+      ],
+      "baseline": 469.93,
+      "inkBounds": [
+        292.74,
+        458.43,
+        34.52,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#19",
+      "role": "group",
+      "rect": [
+        262.0,
+        526.95,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 538.45
+    },
+    {
+      "path": "root/graph-screen/graph/#19/#0",
+      "role": "text",
+      "rect": [
+        295.41,
+        526.95,
+        29.18,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Vault",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        29.18,
+        15.0
+      ],
+      "baseline": 538.45,
+      "inkBounds": [
+        295.41,
+        526.95,
+        29.18,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#20",
+      "role": "group",
+      "rect": [
+        575.5,
+        528.99,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 540.49
+    },
+    {
+      "path": "root/graph-screen/graph/#20/#0",
+      "role": "text",
+      "rect": [
+        612.23,
+        528.99,
+        22.55,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Ana",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        22.55,
+        15.0
+      ],
+      "baseline": 540.49,
+      "inkBounds": [
+        612.23,
+        528.99,
+        22.54,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#21",
+      "role": "group",
+      "rect": [
+        389.88,
+        649.0,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 660.5
+    },
+    {
+      "path": "root/graph-screen/graph/#21/#0",
+      "role": "text",
+      "rect": [
+        427.48,
+        649.0,
+        20.79,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Mai",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        20.79,
+        15.0
+      ],
+      "baseline": 660.5,
+      "inkBounds": [
+        427.48,
+        649.0,
+        20.79,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#22",
+      "role": "group",
+      "rect": [
+        262.0,
+        299.0,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 310.5
+    },
+    {
+      "path": "root/graph-screen/graph/#22/#0",
+      "role": "text",
+      "rect": [
+        299.03,
+        299.0,
+        21.95,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Bao",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        21.95,
+        15.0
+      ],
+      "baseline": 310.5,
+      "inkBounds": [
+        299.03,
+        299.0,
+        21.94,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#23",
+      "role": "group",
+      "rect": [
+        381.81,
+        299.0,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 310.5
+    },
+    {
+      "path": "root/graph-screen/graph/#23/#0",
+      "role": "text",
+      "rect": [
+        415.6,
+        299.0,
+        28.41,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Minh",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        28.41,
+        15.0
+      ],
+      "baseline": 310.5,
+      "inkBounds": [
+        415.6,
+        299.0,
+        28.41,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#24",
+      "role": "group",
+      "rect": [
+        496.73,
+        299.0,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 310.5
+    },
+    {
+      "path": "root/graph-screen/graph/#24/#0",
+      "role": "text",
+      "rect": [
+        534.32,
+        299.0,
+        20.82,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Lan",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        20.82,
+        15.0
+      ],
+      "baseline": 310.5,
+      "inkBounds": [
+        534.32,
+        299.0,
+        20.82,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#25",
+      "role": "group",
+      "rect": [
+        646.58,
+        300.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 312.0
+    },
+    {
+      "path": "root/graph-screen/graph/#25/#0",
+      "role": "text",
+      "rect": [
+        682.27,
+        300.5,
+        24.63,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Drift",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        24.63,
+        15.0
+      ],
+      "baseline": 312.0,
+      "inkBounds": [
+        682.27,
+        300.5,
+        24.62,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#26",
+      "role": "group",
+      "rect": [
+        762.0,
+        650.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 662.0
+    },
+    {
+      "path": "root/graph-screen/graph/#26/#0",
+      "role": "text",
+      "rect": [
+        795.45,
+        650.5,
+        29.09,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Brew",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        29.09,
+        15.0
+      ],
+      "baseline": 662.0,
+      "inkBounds": [
+        795.45,
+        650.5,
+        29.09,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#27",
+      "role": "group",
+      "rect": [
+        762.0,
+        449.55,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 461.05
+    },
+    {
+      "path": "root/graph-screen/graph/#27/#0",
+      "role": "text",
+      "rect": [
+        789.81,
+        449.55,
+        40.38,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Ledger",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        40.38,
+        15.0
+      ],
+      "baseline": 461.05,
+      "inkBounds": [
+        789.81,
+        449.55,
+        40.38,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#28",
+      "role": "group",
+      "rect": [
+        762.0,
+        300.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 312.0
+    },
+    {
+      "path": "root/graph-screen/graph/#28/#0",
+      "role": "text",
+      "rect": [
+        792.37,
+        300.5,
+        35.27,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Signal",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        35.27,
+        15.0
+      ],
+      "baseline": 312.0,
+      "inkBounds": [
+        792.37,
+        300.5,
+        35.27,
+        15.0
+      ]
+    },
+    {
+      "path": "root/graph-screen/graph/#29",
+      "role": "group",
+      "rect": [
+        714.68,
+        300.5,
+        96.0,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "baseline": 312.0
+    },
+    {
+      "path": "root/graph-screen/graph/#29/#0",
+      "role": "text",
+      "rect": [
+        741.73,
+        300.5,
+        41.88,
+        15.0
+      ],
+      "opacity": 1.0,
+      "layerOpacity": 1.0,
+      "scale": 1.0,
+      "blur": 0.0,
+      "backdropBlur": 0.0,
+      "radius": 0.0,
+      "focusable": false,
+      "focused": false,
+      "focusVisible": false,
+      "inert": false,
+      "loopPhase": null,
+      "fill": "#00000000",
+      "text": "Garden",
+      "color": "#606369ff",
+      "textStyle": {
+        "size": 12.0,
+        "weight": 500.0,
+        "lineHeight": 15.0,
+        "tracking": 0.0,
+        "italic": false,
+        "family": "Inter"
+      },
+      "textSize": [
+        41.88,
+        15.0
+      ],
+      "baseline": 312.0,
+      "inkBounds": [
+        741.73,
+        300.5,
+        41.88,
+        15.0
+      ]
+    }
+  ],
+  "warnings": [],
+  "title": "Factkeep Rune Pilot",
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      1120.0,
+      820.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1120.0,
+          820.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              1120.0,
+              56.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  380.7,
+                  19.9,
+                  131.1,
+                  16.3
+                ],
+                "name": "Factkeep · Rune pilot",
+                "role": "label"
+              },
+              {
+                "actions": [
+                  "click"
+                ],
+                "bounds": [
+                  543.8,
+                  13.0,
+                  53.5,
+                  30.0
+                ],
+                "key": "tab-editor",
+                "name": "Editor",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click"
+                ],
+                "bounds": [
+                  605.3,
+                  13.0,
+                  55.0,
+                  30.0
+                ],
+                "key": "tab-graph",
+                "name": "Graph",
+                "role": "button"
+              },
+              {
+                "actions": [
+                  "click"
+                ],
+                "bounds": [
+                  692.3,
+                  13.0,
+                  47.0,
+                  30.0
+                ],
+                "key": "theme",
+                "name": "Dark",
+                "role": "button"
+              }
+            ],
+            "key": "topbar",
+            "role": "group"
+          },
+          {
+            "bounds": [
+              0.0,
+              56.0,
+              1120.0,
+              764.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  56.0,
+                  1120.0,
+                  44.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      287.7,
+                      70.5,
+                      412.4,
+                      15.0
+                    ],
+                    "name": "selected: none — click a node, drag a node, drag the background to pan",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click"
+                    ],
+                    "bounds": [
+                      708.0,
+                      63.0,
+                      28.0,
+                      30.0
+                    ],
+                    "key": "zoom-out",
+                    "name": "−",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click"
+                    ],
+                    "bounds": [
+                      744.1,
+                      63.0,
+                      28.0,
+                      30.0
+                    ],
+                    "key": "zoom-in",
+                    "name": "+",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click"
+                    ],
+                    "bounds": [
+                      780.1,
+                      63.0,
+                      52.3,
+                      30.0
+                    ],
+                    "key": "reset",
+                    "name": "Reset",
+                    "role": "button"
+                  }
+                ],
+                "key": "graph-controls",
+                "role": "group"
+              },
+              {
+                "bounds": [
+                  0.0,
+                  100.0,
+                  1120.0,
+                  720.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      508.8,
+                      647.5,
+                      35.1,
+                      15.0
+                    ],
+                    "name": "Today",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      590.8,
+                      647.5,
+                      41.2,
+                      15.0
+                    ],
+                    "name": "Review",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      458.0,
+                      647.5,
+                      31.6,
+                      15.0
+                    ],
+                    "name": "Inbox",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      723.1,
+                      601.5,
+                      33.0,
+                      15.0
+                    ],
+                    "name": "Kettle",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      338.0,
+                      647.5,
+                      33.2,
+                      15.0
+                    ],
+                    "name": "Timer",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      426.9,
+                      536.1,
+                      29.6,
+                      15.0
+                    ],
+                    "name": "Trust",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      670.3,
+                      506.5,
+                      35.0,
+                      15.0
+                    ],
+                    "name": "Graph",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      793.3,
+                      496.5,
+                      33.4,
+                      15.0
+                    ],
+                    "name": "Tasks",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      370.5,
+                      609.0,
+                      40.6,
+                      15.0
+                    ],
+                    "name": "Agents",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      293.8,
+                      572.8,
+                      32.5,
+                      15.0
+                    ],
+                    "name": "Kinds",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      486.5,
+                      567.3,
+                      36.1,
+                      15.0
+                    ],
+                    "name": "Space",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      344.8,
+                      389.2,
+                      40.3,
+                      15.0
+                    ],
+                    "name": "Search",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      643.7,
+                      350.3,
+                      41.4,
+                      15.0
+                    ],
+                    "name": "History",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      779.0,
+                      554.9,
+                      62.1,
+                      15.0
+                    ],
+                    "name": "Comments",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      796.4,
+                      373.0,
+                      27.3,
+                      15.0
+                    ],
+                    "name": "Brief",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      714.7,
+                      507.2,
+                      50.8,
+                      15.0
+                    ],
+                    "name": "Runbook",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      283.6,
+                      647.5,
+                      52.8,
+                      15.0
+                    ],
+                    "name": "Evidence",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      533.2,
+                      568.5,
+                      33.7,
+                      15.0
+                    ],
+                    "name": "Guide",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      292.8,
+                      458.4,
+                      34.5,
+                      15.0
+                    ],
+                    "name": "Policy",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      295.4,
+                      526.9,
+                      29.2,
+                      15.0
+                    ],
+                    "name": "Vault",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      612.2,
+                      529.0,
+                      22.6,
+                      15.0
+                    ],
+                    "name": "Ana",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      427.5,
+                      649.0,
+                      20.8,
+                      15.0
+                    ],
+                    "name": "Mai",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      299.0,
+                      299.0,
+                      21.9,
+                      15.0
+                    ],
+                    "name": "Bao",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      415.6,
+                      299.0,
+                      28.4,
+                      15.0
+                    ],
+                    "name": "Minh",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      534.3,
+                      299.0,
+                      20.8,
+                      15.0
+                    ],
+                    "name": "Lan",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      682.3,
+                      300.5,
+                      24.6,
+                      15.0
+                    ],
+                    "name": "Drift",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      795.5,
+                      650.5,
+                      29.1,
+                      15.0
+                    ],
+                    "name": "Brew",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      789.8,
+                      449.6,
+                      40.4,
+                      15.0
+                    ],
+                    "name": "Ledger",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      792.4,
+                      300.5,
+                      35.3,
+                      15.0
+                    ],
+                    "name": "Signal",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      741.8,
+                      300.5,
+                      41.9,
+                      15.0
+                    ],
+                    "name": "Garden",
+                    "role": "label"
+                  }
+                ],
+                "key": "graph",
+                "role": "group"
+              }
+            ],
+            "key": "graph-screen",
+            "role": "group"
+          }
+        ],
+        "key": "root",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "Factkeep Rune Pilot",
+    "role": "window"
+  }
+}
