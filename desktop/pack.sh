@@ -16,6 +16,8 @@ mkdir -p "$app/Contents/MacOS"
 cp "$target/release/factkeep-desktop" "$app/Contents/MacOS/"
 cp "$program" "$app/Contents/MacOS/factkeep"
 cp "$here/Info.plist" "$app/Contents/"
+mkdir -p "$app/Contents/Resources"
+cp "$here/icons/icon.icns" "$app/Contents/Resources/icon.icns"
 codesign --force --sign - "$app/Contents/MacOS/factkeep" "$app/Contents/MacOS/factkeep-desktop" >&2
 codesign --force --sign - "$app" >&2
 echo "$app"
