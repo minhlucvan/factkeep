@@ -134,7 +134,9 @@ cd ..
 ];
 
 /// Documents for the people who make Factkeep, not for its users.
-const NOT_FOR_USERS: &[&str] = &["releasing.md"];
+/// Internal developer tooling, not commands of the factkeep program: its flags (--machine, --task, --here, ...)
+/// belong to `scripts/remote/remote.py`, and its nested blocks are not a user getting started with factkeep.
+const NOT_FOR_USERS: &[&str] = &["releasing.md", "remote-dev.md"];
 
 #[derive(Debug, PartialEq)]
 struct Block {
