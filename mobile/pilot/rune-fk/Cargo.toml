@@ -7,3 +7,5 @@ publish = false
 [dependencies]
 # Rune is pre-release: pin a dev rev. Tested at this rev on 2 Jan 2027.
 rune = { git = "https://github.com/anomalyco/rune", rev = "4be74ac979be55dcb3867abfc9e7f08f7c3e635f" }
+
+[workspace]

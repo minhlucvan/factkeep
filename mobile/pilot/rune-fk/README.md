@@ -22,4 +22,19 @@ cargo run -p fk-pilot -- --tree graph-tree.json --scene graph
 cargo run -p fk-pilot -- --list-scenes
 ```
 
-Running it inside a Rune checkout (copy `examples/fk-pilot` there, add `"examples/fk-pilot"` to the workspace members and use `rune = { workspace = true, default-features = true }`) is what was tested; the `Cargo.toml` here pins the git rev for a standalone run.
+## Try it
+
+From this folder (the `Cargo.toml` pins Rune's git rev and opts out of the repo workspace):
+
+```bash
+./target/debug/fk-pilot          # prebuilt debug binary from the validation run: opens the window
+# or
+cargo run                         # builds if needed (~9 min first time: cargo clones the full Rune repo, 704 MB; target/ ~3.6 GB)
+cargo test                        # 3 interaction tests
+cargo run -- --snap editor.png --scene editor     # headless renders
+cargo run -- --tree graph-tree.json --scene graph  # element tree JSON
+```
+
+In the window: **Editor** / **Graph** tabs and **Dark** / **Light** in the top bar. Editor: click in the text; select a word and press B / I / U / S / code / H2 / list / quote / code block; Undo/Redo. Graph: click a node to select it, drag a node, drag the background to pan, − / + / Reset. The default window opens on the editor at 1120×820.
+
+Standalone build was verified on 2 Jan 2027 (Rust 1.99.0, macOS arm64): `cargo build` 8m57s first time, `target/` 3.6 GB, headless scenes reproduced. Running inside a Rune checkout (copy `examples/fk-pilot` there, add `"examples/fk-pilot"` to the workspace members and use `rune = { workspace = true, default-features = true }`) also works and was how the first pilot was built.
