@@ -120,13 +120,13 @@ What we are building and how we know it works: [Vision](Vision.md), [Journeys](J
 - [[specs/store/spec|store]]: 41 scenarios
 - [[specs/team-app/spec|team-app]]: 47 scenarios
 - [[specs/team-commands/spec|team-commands]]: 33 scenarios
+- [[specs/tour/spec|tour]]: 7 scenarios
 - [[specs/vault/spec|vault]]: 14 scenarios
 - [[specs/vault-store/spec|vault-store]]: 47 scenarios
 
 ## Open changes
 
 - [[changes/accept-by-mandate/proposal|accept-by-mandate]]
-- [[changes/add-a-three-minute-tour/proposal|add-a-three-minute-tour]]
 - [[changes/add-from-a-marketplace/proposal|add-from-a-marketplace]]
 - [[changes/add-second-secret/proposal|add-second-secret]]
 - [[changes/add-sources/proposal|add-sources]]

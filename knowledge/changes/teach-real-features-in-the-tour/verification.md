@@ -115,8 +115,28 @@ no page errors
 ```
 
 The walk also confirmed the pictures at 1200×750 in the browser (`naturalWidth` 1200, `naturalHeight` 750) for both people and that the tour added no page until its Write it was pressed.
+**Full gate (the lead's `cargo xtask verify` on the committed tree).** The run printed the sections below; the server suite reported `1019 passed; 0 failed; 221 ignored`, desktop unit tests `35 passed; 0 failed`, and the specs check `Totals: 98 passed, 0 failed (98 items)`:
+
+```text
+== format
+== lint
+== checks
+== app types
+== app types of the views
+== app tests
+== app
+== tests
+== desktop format
+== desktop lint
+== desktop tests
+== specs
+Totals: 98 passed, 0 failed (98 items)
+not run: the walks of the packed desktop app, see desktop/tests/packed.rs
+verify passed
+```
+
+The earlier attempts on the way to that gate failed on other work or the machine, not on C2: a link ran out of disk space (`No space left on device`), the CLI help was 3003 characters against its < 3000 check, and the new `GET /v1/desktop/next` read accepted an unknown `colour` query; the lead fixed those in the commits that followed (`ca9a56fa`, `518fce2b`, and the read fix) and the gate above passed.
 ## Not run
 
-- `cargo xtask verify` and the final `cargo xtask check`: the lead runs the final gate; the full checks also wait for C3's delta and verification to land in the shared tree. On the tour's side `xtask check` reports no `tour:` finding and no home-folder path in our files.
-- Re-validation of our delta after `add-a-three-minute-tour` is archived and `knowledge/specs/tour/spec.md` exists: our change cannot be archived before that main spec; the delta is in place early so the scenario check knows the new `tour:` markers.
+- Re-validation of our delta after `add-a-three-minute-tour` is archived and `knowledge/specs/tour/spec.md` exists: our change cannot be archived before that main spec; the delta is in place early so the scenario check knows the new `tour:` markers. (To update when the archive completes.)
 - The walks of the packed desktop app, as `cargo xtask verify` prints.
