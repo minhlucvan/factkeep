@@ -18,5 +18,5 @@ export function CanvasProperties({ name, version, way }: { name: string; version
     const touched = useMemo(() => [...touchedBy(name), reviewOf(name), reviewOf(name, version)], [name, version]);
     const does = useDoes(touched, name);
     if (!page) return null;
-    return <WithProperties page={page} way={way} adding={adding} onAdding={setAdding} touched={touched} does={does} />;
+    return <WithProperties page={page} way={way} adding={adding} onAdding={setAdding} touched={touched} does={does} showEmpty />;
 }

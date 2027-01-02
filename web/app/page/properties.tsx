@@ -106,13 +106,15 @@ type Own = {
   onTake: (name: string, one: ValueWaits, yes: boolean) => Promise<void>;
   /** This person saw what others changed. */
   onSeen: () => void;
+  /** Stands even when it has no row yet, so that its first property can be added where it is. */
+  showEmpty?: boolean | undefined;
 };
 
 /** Whether a row only says the title again. The file and the table keep it. */
 const isTitle = ({ value, changed, own }: Row, title: string): boolean => value === title && !changed && !own?.waits && !own?.fits && /^(name|title)$/i.test(own?.name ?? "");
 
 /** What is known about the page, below its title. A press on a value changes it where it stands. */
-export function Properties({ page, columns, older, adding, onAdding, onAdd, onTell, onPut, renaming, kind, onOffKind, me, onTake, onSeen }: Own) {
+export function Properties({ page, columns, older, adding, onAdding, onAdd, onTell, onPut, renaming, kind, onOffKind, me, onTake, onSeen, showEmpty }: Own) {
   const [fresh, setFresh] = useState<string>();
   const more = useRef<HTMLButtonElement>(null);
   const isLeft = useRef(false);
@@ -126,7 +128,7 @@ export function Properties({ page, columns, older, adding, onAdding, onAdd, onTe
   const rows = all.filter((row) => !isTitle(row, page.title));
   const { beside } = page.properties;
   const writes = page.writes && page.version === page.newest && !page.trashed;
-  if (!rows.length && !beside.length && !apart.length && !adding) return null;
+  if (!rows.length && !beside.length && !apart.length && !adding && !showEmpty) return null;
   const isEmpty = ({ column, value, changed, own }: Row) => !own?.has?.says && column.name !== fresh && calledIn(column) !== fresh && (value === null || (Array.isArray(value) && !value.length)) && !changed;
   const empty = rows.filter(isEmpty);
   // Many empty ones say nothing, and take the room of the text.
