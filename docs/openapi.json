@@ -184,6 +184,46 @@
           }
         ]
       },
+      "ActivityAgent": {
+        "description": "One agent that appears on a canvas, and whether a harness of a bundle runs it.",
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its key."
+          },
+          "halted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Halt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it takes no work, if so."
+          },
+          "harness": {
+            "description": "Whether a bundle's harness runs it, as its approved folder says. Only a server knows the rest of its work.",
+            "type": "boolean"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Work"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it does right now. Only a server knows this, and only when a harness runs it."
+          }
+        },
+        "required": [
+          "agent",
+          "harness"
+        ],
+        "type": "object"
+      },
       "AddResult": {
         "additionalProperties": false,
         "description": "Says that a page came out of a task that a person does. Needs `work`, and the same person as [`MoveTask`].",
@@ -824,6 +864,31 @@
         ],
         "type": "object"
       },
+      "ApproveCanvasPage": {
+        "additionalProperties": false,
+        "description": "A person approves a page made from a canvas. Needs `approve`, and a person.",
+        "properties": {
+          "moved": {
+            "description": "What moved under the page, at the versions that were read, when the page is out of date and still right.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page and the version to approve."
+          },
+          "text": {
+            "description": "Words that go with the yes.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "type": "object"
+      },
       "ApproveRule": {
         "additionalProperties": false,
         "description": "Says yes to the rule of a sentence, or to a check, exactly as it was read. Needs `approve`.",
@@ -868,6 +933,35 @@
         "type": "object"
       },
       "ApprovedPage": {
+        "description": "The version of a page that a person approved, who approved it, and when.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they did, as the record says."
+          },
+          "by": {
+            "description": "The person who said yes.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that is approved."
+          }
+        },
+        "required": [
+          "version",
+          "by"
+        ],
+        "type": "object"
+      },
+      "ApprovedPage2": {
         "description": "An approval, and what changed since.",
         "properties": {
           "agents_get": {
@@ -3134,6 +3228,1036 @@
         "required": [
           "key",
           "problem"
+        ],
+        "type": "object"
+      },
+      "Canvas": {
+        "additionalProperties": false,
+        "description": "A canvas whose elements, geometry and references are kept as one body.",
+        "properties": {
+          "elements": {
+            "default": [],
+            "description": "The elements, in drawing order.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasElement"
+            },
+            "type": "array"
+          },
+          "format": {
+            "description": "Which shape of canvas this is. Only [`Canvas::FORMAT`] is read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "properties": {
+            "description": "The properties of its page, as the front matter of a page holds them. Empty when it has none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "elements"
+        ],
+        "type": "object"
+      },
+      "CanvasActivity": {
+        "description": "What the Activity drawer of a canvas is: a read of pending proposals, open tasks, its agents and recent entries.",
+        "properties": {
+          "agents": {
+            "description": "The agents that appear in the entries, proposals or tasks, by key.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityAgent"
+            },
+            "type": "array"
+          },
+          "canvas": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The canvas."
+          },
+          "entries": {
+            "description": "Recent entries from comments, tasks and proposals, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasEntry"
+            },
+            "type": "array"
+          },
+          "more": {
+            "description": "Whether older entries were left out.",
+            "type": "boolean"
+          },
+          "proposals": {
+            "description": "The proposals that wait for a person, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasProposalShown"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "description": "The tasks that are not over and name this canvas in their inputs or stand on it, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/BoardLine"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its newest version."
+          }
+        },
+        "required": [
+          "canvas",
+          "version",
+          "title",
+          "proposals",
+          "tasks",
+          "agents",
+          "entries",
+          "more"
+        ],
+        "type": "object"
+      },
+      "CanvasAt": {
+        "additionalProperties": false,
+        "description": "Where an element stands on a canvas. The camera is not part of a version.",
+        "properties": {
+          "height": {
+            "description": "The height.",
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "description": "The width.",
+            "format": "double",
+            "type": "number"
+          },
+          "x": {
+            "description": "The horizontal place.",
+            "format": "double",
+            "type": "number"
+          },
+          "y": {
+            "description": "The vertical place.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "CanvasElement": {
+        "additionalProperties": false,
+        "description": "One thing on a canvas, with the ID that stays with it.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/CanvasAt",
+            "description": "Where it stands, and how large it is."
+          },
+          "frame": {
+            "description": "The frame that holds it, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "What stays with this element across versions and in a comment's anchor.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CanvasKind",
+            "description": "What it is."
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "CanvasEntry": {
+        "description": "One recent entry of the Activity drawer. It is a comment, a task or a proposal, never a message.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When."
+          },
+          "by": {
+            "description": "Who made it, as the record says.",
+            "type": "string"
+          },
+          "element": {
+            "description": "The element or frame that a comment is anchored to, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Its key: the comment, the task or the proposal."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CanvasEntryKind",
+            "description": "What kind of thing it is."
+          },
+          "text": {
+            "description": "The words of a comment, the title of a task, or the state of a proposal.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The thread that a comment belongs to, if it is one."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "Its version."
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "version",
+          "at",
+          "by"
+        ],
+        "type": "object"
+      },
+      "CanvasEntryKind": {
+        "description": "Which kind of entry an Activity entry is.",
+        "oneOf": [
+          {
+            "const": "comment",
+            "description": "A comment on the canvas or on one of its elements.",
+            "type": "string"
+          },
+          {
+            "const": "task",
+            "description": "A task that names the canvas.",
+            "type": "string"
+          },
+          {
+            "const": "proposal",
+            "description": "A proposal for a change to the canvas.",
+            "type": "string"
+          }
+        ]
+      },
+      "CanvasKind": {
+        "description": "What an element is.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A block of words.",
+            "properties": {
+              "text": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "description": "The words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A sticky note.",
+            "properties": {
+              "sticky": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "description": "The words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "sticky"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A shape, with optional words.",
+            "properties": {
+              "shape": {
+                "additionalProperties": false,
+                "properties": {
+                  "shape": {
+                    "$ref": "#/components/schemas/CanvasShape",
+                    "description": "Which shape."
+                  },
+                  "text": {
+                    "description": "The words, if any.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "shape"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "shape"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A line between two elements.",
+            "properties": {
+              "connector": {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "description": "The element it starts at.",
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "The words on it, if any.",
+                    "type": "string"
+                  },
+                  "to": {
+                    "description": "The element it ends at.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "connector"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A freehand line.",
+            "properties": {
+              "ink": {
+                "additionalProperties": false,
+                "properties": {
+                  "points": {
+                    "description": "The points of the line, in order.",
+                    "items": {
+                      "$ref": "#/components/schemas/CanvasPoint"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "points"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "ink"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A frame that groups elements and can be a slide.",
+            "properties": {
+              "frame": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "description": "What it is called.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "frame"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A card that names a page, fact or task.",
+            "properties": {
+              "card": {
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The fact it names."
+                  },
+                  "version": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Version"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The version it was made from, if it is pinned to one."
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "card"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CanvasOp": {
+        "description": "One typed change that a proposal wants to make to a canvas.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Add an element whose ID is not on the canvas yet.",
+            "properties": {
+              "element": {
+                "$ref": "#/components/schemas/CanvasElement",
+                "description": "The whole element, with its stable ID."
+              },
+              "op": {
+                "const": "add",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "element"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Take an element away. Connectors that end on it go too, and what stood in a frame stays without it.",
+            "properties": {
+              "id": {
+                "description": "The element that goes.",
+                "type": "string"
+              },
+              "op": {
+                "const": "remove",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Put an element at another place, or give it another size.",
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/CanvasAt",
+                "description": "Where it stands now."
+              },
+              "id": {
+                "description": "The element that moves.",
+                "type": "string"
+              },
+              "op": {
+                "const": "move",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Change the words of an element that holds words. A frame's words are its title.",
+            "properties": {
+              "id": {
+                "description": "The element whose words change.",
+                "type": "string"
+              },
+              "op": {
+                "const": "set_text",
+                "type": "string"
+              },
+              "text": {
+                "description": "The new words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "id",
+              "text"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CanvasOutlineElement": {
+        "additionalProperties": false,
+        "description": "One element of a canvas, as a text reader sees it.",
+        "properties": {
+          "frame": {
+            "description": "The frame that holds it, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "The element a connector starts at.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The stable ID.",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fact that a card names, when the reader may read it."
+          },
+          "kind": {
+            "description": "What it is: text, sticky, shape, connector, ink, frame or card.",
+            "type": "string"
+          },
+          "readable": {
+            "description": "Whether the reader may read what a card names.",
+            "type": "boolean"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CanvasShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shape, for a shape element."
+          },
+          "text": {
+            "description": "Its words, if any.",
+            "type": "string"
+          },
+          "to": {
+            "description": "The element a connector ends at.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version that a card names, when the reader may read it."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "readable"
+        ],
+        "type": "object"
+      },
+      "CanvasPageLink": {
+        "description": "A page as a canvas links to it.",
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last version of the page that a person approved, if one is approved."
+          },
+          "canvas_version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of this canvas that the page pins."
+          },
+          "elements": {
+            "description": "The stable IDs of the elements and frames that the page lists.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FactId"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page is, wherever it stands."
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where the page stands."
+          },
+          "stale": {
+            "description": "Whether this canvas has moved since the page pinned it.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "What the page is called.",
+            "type": "string"
+          },
+          "trashed": {
+            "description": "Whether the page is in the trash.",
+            "type": "boolean"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version of the page."
+          },
+          "view": {
+            "$ref": "#/components/schemas/CanvasPageView",
+            "description": "The view of the page."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "title",
+          "canvas_version",
+          "elements",
+          "view",
+          "stale"
+        ],
+        "type": "object"
+      },
+      "CanvasPageShown": {
+        "description": "A page made from a canvas, as a person reads it and the page actions answer it.",
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last version of this page that a person approved, if one is approved."
+          },
+          "canvas": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The canvas and the version that the page pins in its `rests_on`."
+          },
+          "canvas_newest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest version of the canvas, if it can be read."
+          },
+          "elements": {
+            "description": "The stable IDs of the elements and frames that the page lists.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageAt",
+            "description": "The page at the version shown."
+          },
+          "stale": {
+            "description": "Whether the canvas has a newer version than the one that the page pins.",
+            "type": "boolean"
+          },
+          "tasks": {
+            "default": [],
+            "description": "The tasks that name this page, at their state now, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/BoardLine"
+            },
+            "type": "array"
+          },
+          "view": {
+            "$ref": "#/components/schemas/CanvasPageView",
+            "description": "The view of the page."
+          }
+        },
+        "required": [
+          "page",
+          "canvas",
+          "elements",
+          "view",
+          "stale",
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "CanvasPageView": {
+        "description": "The view of a page that was made from a canvas. It is ordinary page content, never a new body or kind.",
+        "oneOf": [
+          {
+            "const": "plan",
+            "description": "Goal, what is known, the approach, open questions, sources, tasks and the human check.",
+            "type": "string"
+          },
+          {
+            "const": "summary",
+            "description": "A short summary of what the canvas holds.",
+            "type": "string"
+          },
+          {
+            "const": "decision",
+            "description": "What was decided, why, and what would change it.",
+            "type": "string"
+          },
+          {
+            "const": "brief",
+            "description": "A short brief.",
+            "type": "string"
+          },
+          {
+            "const": "free",
+            "description": "A page of its own, with no view through the canvas.",
+            "type": "string"
+          }
+        ]
+      },
+      "CanvasPoint": {
+        "additionalProperties": false,
+        "description": "One point of a freehand line.",
+        "properties": {
+          "x": {
+            "description": "The horizontal place.",
+            "format": "double",
+            "type": "number"
+          },
+          "y": {
+            "description": "The vertical place.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "CanvasProposal": {
+        "additionalProperties": false,
+        "description": "Changes that an agent proposes for a canvas, outside the accepted versions of the canvas.\n\nIt is the value of a fact under the single name `_canvas_proposal`, at\n`sys/canvas-proposals/<canvas-id>/<agent>/<n>`. It rests on the version of the canvas that the agent read.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The agent that made it. On a server this comes from the key."
+          },
+          "base": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the canvas that the agent saw."
+          },
+          "canvas": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The canvas that it changes."
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CanvasProposalDecision"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a person said, when one has decided."
+          },
+          "operations": {
+            "description": "The typed changes, in order. One accept applies all of them or none.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasOp"
+            },
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CanvasProposalStatus",
+            "description": "Whether it waits, was accepted or was rejected."
+          }
+        },
+        "required": [
+          "canvas",
+          "base",
+          "operations",
+          "author",
+          "status"
+        ],
+        "type": "object"
+      },
+      "CanvasProposalAct": {
+        "description": "What a person said about a canvas proposal.",
+        "oneOf": [
+          {
+            "const": "accept",
+            "description": "Apply the operations as one new canvas version.",
+            "type": "string"
+          },
+          {
+            "const": "reject",
+            "description": "Keep the canvas as it is, and mark the proposal rejected.",
+            "type": "string"
+          }
+        ]
+      },
+      "CanvasProposalDecision": {
+        "additionalProperties": false,
+        "description": "The person's decision about a canvas proposal.",
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/CanvasProposalAct",
+            "description": "What the person said."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "When the person decided."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The person. On a server this comes from the key, never from the request."
+          }
+        },
+        "required": [
+          "act",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "CanvasProposalShown": {
+        "additionalProperties": false,
+        "description": "One proposal of a canvas, with its record.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The proposal's key."
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/CanvasProposal",
+            "description": "Its record."
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The newest version of the proposal."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "proposal"
+        ],
+        "type": "object"
+      },
+      "CanvasProposalStatus": {
+        "description": "How a canvas proposal stands.",
+        "oneOf": [
+          {
+            "const": "pending",
+            "description": "It waits for a person.",
+            "type": "string"
+          },
+          {
+            "const": "accepted",
+            "description": "A person accepted it.",
+            "type": "string"
+          },
+          {
+            "const": "rejected",
+            "description": "A person rejected it.",
+            "type": "string"
+          }
+        ]
+      },
+      "CanvasProposals": {
+        "additionalProperties": false,
+        "description": "The proposals of a canvas, the oldest first.",
+        "properties": {
+          "canvas": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The canvas."
+          },
+          "proposals": {
+            "description": "Its proposals.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasProposalShown"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "canvas",
+          "proposals"
+        ],
+        "type": "object"
+      },
+      "CanvasShape": {
+        "description": "The shapes that a shape element can be.",
+        "oneOf": [
+          {
+            "const": "rectangle",
+            "description": "A rectangle.",
+            "type": "string"
+          },
+          {
+            "const": "ellipse",
+            "description": "An ellipse.",
+            "type": "string"
+          },
+          {
+            "const": "diamond",
+            "description": "A diamond.",
+            "type": "string"
+          }
+        ]
+      },
+      "CanvasShown": {
+        "additionalProperties": false,
+        "description": "A canvas as an outline, with its version and the part that came.",
+        "properties": {
+          "elements": {
+            "description": "The elements of this part, in drawing order.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasOutlineElement"
+            },
+            "type": "array"
+          },
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The canvas."
+          },
+          "left": {
+            "description": "How many elements come after this part.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "next": {
+            "description": "The ID to pass as `after` for the next part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pages": {
+            "description": "The pages that come from this canvas, the newest first. Each rests on a version of it.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasPageLink"
+            },
+            "type": "array"
+          },
+          "tasks": {
+            "description": "The tasks that name this canvas in their inputs or that a card on it names, at their state now, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/BoardLine"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its title, if it can be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "How many elements the canvas has.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version that is shown."
+          }
+        },
+        "required": [
+          "key",
+          "version",
+          "elements",
+          "total",
+          "left"
         ],
         "type": "object"
       },
@@ -5545,6 +6669,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "canvas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Canvas"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The canvas, if it is one."
+          },
           "cites": {
             "description": "Where the first cited facts stand in the content.",
             "items": {
@@ -5624,6 +6759,17 @@
           "gone": {
             "description": "Whether it was taken out of the store.",
             "type": "boolean"
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CanvasPageShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a page made from a canvas says of where it comes from, its approval and its tasks. Absent for other pages."
           },
           "ignored": {
             "description": "How many decisions could not be trusted.",
@@ -6243,6 +7389,28 @@
         },
         "required": [
           "from"
+        ],
+        "type": "object"
+      },
+      "CreateCanvasTasks": {
+        "additionalProperties": false,
+        "description": "Creates ordinary tasks from an approved page made from a canvas. Needs `work`, and a person.",
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page and the version that was approved."
+          },
+          "tasks": {
+            "description": "The tasks to make. Each names the page and the canvas at their pinned versions and stands on the page.",
+            "items": {
+              "$ref": "#/components/schemas/NewTask"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "tasks"
         ],
         "type": "object"
       },
@@ -7031,6 +8199,107 @@
         ],
         "type": "object"
       },
+      "DidCanvasPageShown": {
+        "description": "What an action did.",
+        "properties": {
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedPage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last version of this page that a person approved, if one is approved."
+          },
+          "canvas": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The canvas and the version that the page pins in its `rests_on`."
+          },
+          "canvas_newest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest version of the canvas, if it can be read."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "elements": {
+            "description": "The stable IDs of the elements and frames that the page lists.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageAt",
+            "description": "The page at the version shown."
+          },
+          "stale": {
+            "description": "Whether the canvas has a newer version than the one that the page pins.",
+            "type": "boolean"
+          },
+          "tasks": {
+            "default": [],
+            "description": "The tasks that name this page, at their state now, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/BoardLine"
+            },
+            "type": "array"
+          },
+          "view": {
+            "$ref": "#/components/schemas/CanvasPageView",
+            "description": "The view of the page."
+          }
+        },
+        "required": [
+          "commit",
+          "page",
+          "canvas",
+          "elements",
+          "view",
+          "stale",
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "DidCanvasProposalDone": {
+        "description": "What an action did.",
+        "properties": {
+          "canvas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dependency"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new canvas version, when the proposal was accepted or undone."
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The proposal, at the version after this act."
+          }
+        },
+        "required": [
+          "commit",
+          "proposal"
+        ],
+        "type": "object"
+      },
       "DidChangedCollection": {
         "description": "What an action did.",
         "properties": {
@@ -7593,6 +8862,37 @@
         "required": [
           "commit",
           "frame"
+        ],
+        "type": "object"
+      },
+      "DidGivenCanvas": {
+        "description": "What an action did.",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitId",
+            "description": "The newest commit of the space. What this action wrote is in it or before it."
+          },
+          "facts": {
+            "description": "The facts that the selected cards name and that the requester could read, at their versions.",
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The snapshot file that the task carries as an input."
+          },
+          "task": {
+            "$ref": "#/components/schemas/Line",
+            "description": "The task, with its pinned inputs."
+          }
+        },
+        "required": [
+          "commit",
+          "task",
+          "snapshot",
+          "facts"
         ],
         "type": "object"
       },
@@ -11512,6 +12812,11 @@
             "const": "folder",
             "description": "A folder of files.",
             "type": "string"
+          },
+          {
+            "const": "canvas",
+            "description": "A canvas.",
+            "type": "string"
           }
         ]
       },
@@ -12112,6 +13417,32 @@
         },
         "required": [
           "keys"
+        ],
+        "type": "object"
+      },
+      "GiveCanvas": {
+        "additionalProperties": false,
+        "description": "Gives work from a canvas as an ordinary task. Needs `work`, and a person.",
+        "properties": {
+          "canvas": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The canvas and the version that was read."
+          },
+          "elements": {
+            "description": "The selected elements and frames, by stable ID. Without any, the whole canvas.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "task": {
+            "$ref": "#/components/schemas/NewTask",
+            "description": "The task to make: its name, title, goal and who it is for. Its inputs are filled in from the selection."
+          }
+        },
+        "required": [
+          "canvas",
+          "task"
         ],
         "type": "object"
       },
@@ -18801,6 +20132,32 @@
         ],
         "type": "object"
       },
+      "NewCanvasPage": {
+        "additionalProperties": false,
+        "description": "Makes an ordinary page from a canvas. Needs `work`.",
+        "properties": {
+          "canvas": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The canvas and the version that the page is made from."
+          },
+          "elements": {
+            "description": "The elements and frames that the page uses, by stable ID. Without any, the whole canvas.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/NewPage",
+            "description": "The page to make: its address, title, view and text."
+          }
+        },
+        "required": [
+          "canvas",
+          "page"
+        ],
+        "type": "object"
+      },
       "NewKey": {
         "additionalProperties": false,
         "description": "A key to make by hand.",
@@ -18827,6 +20184,39 @@
         "required": [
           "name",
           "role"
+        ],
+        "type": "object"
+      },
+      "NewPage": {
+        "additionalProperties": false,
+        "description": "A page to make from a canvas.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "Where the page stands. It is an ordinary page, so any free address does."
+          },
+          "text": {
+            "description": "The main text. Without it, it is written from the view and the elements used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "What it is called. Without it, the title of the canvas.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "view": {
+            "$ref": "#/components/schemas/CanvasPageView",
+            "default": "free",
+            "description": "Which view of the page it is. Without it, an ordinary free page."
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -20441,6 +21831,17 @@
       "PageRead2": {
         "description": "A page, or any other fact.",
         "properties": {
+          "handoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CanvasPageShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a page made from a canvas says of where it comes from, its approval and its tasks. Absent for other pages."
+          },
           "id": {
             "anyOf": [
               {
@@ -20703,7 +22104,7 @@
           "approved": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ApprovedPage"
+                "$ref": "#/components/schemas/ApprovedPage2"
               },
               {
                 "type": "null"
@@ -20766,6 +22167,17 @@
               }
             ],
             "description": "The file that it came from, if it came from a folder."
+          },
+          "handoff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CanvasPageShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a page made from a canvas says of where it comes from, its approval and its tasks. Absent for other pages."
           },
           "history": {
             "description": "The versions, the newest first.",
@@ -22975,6 +24387,33 @@
           }
         ],
         "description": "What a property holds."
+      },
+      "ProposeCanvas": {
+        "additionalProperties": false,
+        "description": "Asks for a canvas change to wait as a proposal. Needs `work`. The author comes from the key.",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The canvas that it changes."
+          },
+          "operations": {
+            "description": "The typed changes, in order.",
+            "items": {
+              "$ref": "#/components/schemas/CanvasOp"
+            },
+            "type": "array"
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the canvas that the agent saw."
+          }
+        },
+        "required": [
+          "key",
+          "saw",
+          "operations"
+        ],
+        "type": "object"
       },
       "ProviderView": {
         "description": "A model provider, with what is known of its key.",
@@ -28638,6 +30077,33 @@
           },
           {
             "additionalProperties": false,
+            "description": "A canvas proposal is not whole, or it is in no place for one.",
+            "properties": {
+              "wrong_canvas_proposal": {
+                "properties": {
+                  "key": {
+                    "$ref": "#/components/schemas/Key",
+                    "description": "The fact."
+                  },
+                  "problem": {
+                    "description": "What is wrong, and what to do.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "problem"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "wrong_canvas_proposal"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
             "description": "The key is in a place of Factkeep's own that this version does not know.",
             "properties": {
               "reserved_key": {
@@ -31878,6 +33344,25 @@
         ],
         "type": "object"
       },
+      "TurnProposal": {
+        "additionalProperties": false,
+        "description": "The proposal and its version that a person read, for an accept or a reject.",
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The proposal."
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the proposal that was read."
+          }
+        },
+        "required": [
+          "proposal",
+          "saw"
+        ],
+        "type": "object"
+      },
       "TurnThread": {
         "additionalProperties": false,
         "description": "Resolves a thread, or opens it again. Needs `work` and a person: whoever began it, or one who may approve. One that\nbegan with a question to an agent needs no more than `work`.",
@@ -32100,6 +33585,30 @@
           "newest",
           "complete",
           "upto"
+        ],
+        "type": "object"
+      },
+      "UndoCanvasProposal": {
+        "additionalProperties": false,
+        "description": "A person undoes an accepted canvas proposal. Only a person who may work undoes.",
+        "properties": {
+          "canvas_saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The canvas version that holds the accepted change."
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/Key",
+            "description": "The accepted proposal."
+          },
+          "saw": {
+            "$ref": "#/components/schemas/Version",
+            "description": "The version of the proposal that was read."
+          }
+        },
+        "required": [
+          "proposal",
+          "saw",
+          "canvas_saw"
         ],
         "type": "object"
       },
@@ -32387,6 +33896,46 @@
         "required": [
           "step",
           "why"
+        ],
+        "type": "object"
+      },
+      "UpdateCanvasPage": {
+        "additionalProperties": false,
+        "description": "Brings a page made from a canvas up to a newer version of it. Needs `work`.",
+        "properties": {
+          "canvas": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The canvas, at the version to bring the page up to."
+          },
+          "elements": {
+            "description": "The elements and frames that the page uses, by stable ID. Without any, those that it used before.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "page": {
+            "$ref": "#/components/schemas/Dependency",
+            "description": "The page, at the version that was read."
+          },
+          "text": {
+            "description": "The new main text. Without it, the page keeps its own and only its sources change.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "A new title. Without it, the page keeps its own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "page",
+          "canvas"
         ],
         "type": "object"
       },
@@ -38148,6 +39697,486 @@
         "summary": "Takes the bytes of one file once. The tool `push` of `/mcp` gives the secret for `Authorization: Bearer`, and no other key opens this."
       }
     },
+    "/v1/canvas": {
+      "get": {
+        "operationId": "canvas",
+        "parameters": [
+          {
+            "description": "The ID of the last element of the part before.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The canvas.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          },
+          {
+            "description": "How many elements to show, 1 to 100. Without it, 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The version to read. Without it, the newest.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Version"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasShown"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Reads a canvas as an outline: its elements, words, frames and references, in parts.",
+        "x-role": "read"
+      }
+    },
+    "/v1/canvas/activity": {
+      "get": {
+        "operationId": "canvas_activity",
+        "parameters": [
+          {
+            "description": "The canvas.",
+            "in": "query",
+            "name": "canvas",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasActivity"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Reads the Activity drawer of a canvas: live work of agents a harness runs, pending proposals, open tasks and recent entries. It has no messages and no write of its own.",
+        "x-role": "read"
+      }
+    },
+    "/v1/canvas/proposals": {
+      "get": {
+        "operationId": "canvas_proposals",
+        "parameters": [
+          {
+            "description": "The canvas.",
+            "in": "query",
+            "name": "canvas",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasProposals"
+                }
+              }
+            },
+            "description": "It is done.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing has changed since the answer with this mark.",
+            "headers": {
+              "ETag": {
+                "description": "The mark of this answer. Send it as `If-None-Match` the next time.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `out`.",
+            "x-codes": [
+              "forbidden",
+              "out"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Lists the proposals of a canvas, the oldest first. They stand outside its accepted versions.",
+        "x-role": "read"
+      }
+    },
     "/v1/changes": {
       "get": {
         "operationId": "changes",
@@ -40058,6 +42087,1554 @@
           }
         },
         "summary": "Lets the agent write the chosen pages, each as a draft.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.accept": {
+      "post": {
+        "operationId": "canvas_accept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasProposalDone"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "A person accepts a canvas proposal: one new canvas version applies every operation.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.create_tasks": {
+      "post": {
+        "operationId": "canvas_create_tasks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCanvasTasks"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasPageShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "A person creates ordinary tasks from an approved page made from a canvas. Each task names the page and the canvas at their pinned versions and stands on the page.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.give": {
+      "post": {
+        "operationId": "canvas_give",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveCanvas"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidGivenCanvas"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Gives work from a canvas as an ordinary task: it pins the canvas version, a snapshot file of the selection and the linked facts the caller may read. Only for a person.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.page": {
+      "post": {
+        "operationId": "canvas_page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCanvasPage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasPageShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Makes an ordinary page from a canvas: the page rests on the canvas version, lists the element IDs it used and links back to the canvas. Its view is plan, summary, decision, brief or free; no new page kind or body.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.page_approve": {
+      "post": {
+        "operationId": "canvas_page_approve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveCanvasPage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasPageShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "A person approves a page made from a canvas, at its newest version. It is the ordinary artifact approval, and no agent approves it.",
+        "x-role": "approve"
+      }
+    },
+    "/v1/do/canvas.page_update": {
+      "post": {
+        "operationId": "canvas_page_update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCanvasPage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasPageShown"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Brings a page made from a canvas up to a newer canvas version. It makes a new page version; the old one stays.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.propose": {
+      "post": {
+        "operationId": "canvas_propose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeCanvas"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasProposalDone"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "Proposes typed changes to a canvas, against the version the agent saw. It waits for a person.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.reject": {
+      "post": {
+        "operationId": "canvas_reject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasProposalDone"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "A person rejects a canvas proposal. The canvas gets no new version.",
+        "x-role": "work"
+      }
+    },
+    "/v1/do/canvas.undo": {
+      "post": {
+        "operationId": "canvas_undo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoCanvasProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DidCanvasProposalDone"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `invalid`, `old_client`, `old_server`, `unknown_name`, `unreadable`, `which_space`.",
+            "x-codes": [
+              "invalid",
+              "old_client",
+              "old_server",
+              "unknown_name",
+              "unreadable",
+              "which_space"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_key`.",
+            "x-codes": [
+              "no_key"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `forbidden`, `only_sees`, `out`, `outside_scope`, `replaced`, `withdrawn`.",
+            "x-codes": [
+              "forbidden",
+              "only_sees",
+              "out",
+              "outside_scope",
+              "replaced",
+              "withdrawn"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `no_space`, `not_found`.",
+            "x-codes": [
+              "no_space",
+              "not_found"
+            ]
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `slow`.",
+            "x-codes": [
+              "slow"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `conflict`, `locked`, `moved`.",
+            "x-codes": [
+              "conflict",
+              "locked",
+              "moved"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `too_large`.",
+            "x-codes": [
+              "too_large"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `storage`.",
+            "x-codes": [
+              "storage"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the code `busy`.",
+            "x-codes": [
+              "busy"
+            ]
+          }
+        },
+        "summary": "A person undoes an accepted canvas proposal, as a further canvas version.",
         "x-role": "work"
       }
     },

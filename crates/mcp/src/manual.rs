@@ -27,7 +27,7 @@ macro_rules! page {
 }
 
 /// A page for each tool, in the order in which an agent needs them.
-const TOOLS: [Page; 15] = [
+const TOOLS: [Page; 18] = [
     page!("map", ["map"]),
     page!("inbox", ["inbox"]),
     page!("claim", ["claim"]),
@@ -37,6 +37,9 @@ const TOOLS: [Page; 15] = [
     page!("hold", ["hold"]),
     page!("query", ["query"]),
     page!("playbook", ["playbook"]),
+    page!("canvas_read", ["canvas_read"]),
+    page!("canvas_comment", ["canvas_comment"]),
+    page!("canvas_propose", ["canvas_propose"]),
     page!("find", ["find"]),
     page!("get", ["get"]),
     page!("explain", ["explain"]),
@@ -134,6 +137,7 @@ mod tests {
         "map", "inbox", "claim", "read", "push", "assign", "hold", "query", "playbook", "find", "get",
         "explain", "history", "check", "write",
     ];
+    const CANVAS: [&str; 3] = ["canvas_read", "canvas_comment", "canvas_propose"];
     const READS: [&str; 8] = ["map", "inbox", "read", "find", "get", "explain", "history", "check"];
     /// So long that a page says what it must, and so short that looking it up stays cheap.
     const LONGEST: usize = 4_000;
@@ -145,6 +149,12 @@ mod tests {
             .collect()
     }
 
+    /// A server has the tools of a team and of a canvas, beside those of the facts. The local server of a file has no
+    /// canvas tool, so the list that it prints is the one without them.
+    fn with_canvas() -> Vec<&'static str> {
+        [&ALL[..9], &CANVAS, &ALL[9..]].concat()
+    }
+
     /// Scenario: agent-manual: An agent asks what there is
     #[test]
     fn the_list_names_each_topic_with_one_line() {
@@ -153,19 +163,30 @@ mod tests {
             [&ALL[..], &["task", "facts", "pages", "questions", "mandates", "views", "errors"]].concat();
         assert_eq!(topics(&list), wanted);
         assert!(list.len() <= 1_500, "{} characters", list.len());
+        let full = look(None, &with_canvas()).unwrap();
+        let wanted =
+            [&with_canvas()[..], &["task", "facts", "pages", "questions", "mandates", "views", "errors"]]
+                .concat();
+        assert_eq!(topics(&full), wanted);
+        assert!(full.len() <= 2_000, "{} characters", full.len());
         for page in pages() {
             let about = page.about();
             assert!((10..=90).contains(&about.chars().count()), "{}: {about}", page.topic);
-            assert!(list.contains(&format!("- `{}`: {about}\n", page.topic)), "{list}");
+            assert!(full.contains(&format!("- `{}`: {about}\n", page.topic)), "{full}");
+            if page.is_for(&ALL) {
+                assert!(list.contains(&format!("- `{}`: {about}\n", page.topic)), "{list}");
+            }
         }
         assert_eq!(look(Some(" "), &ALL).unwrap(), list, "an empty topic is none");
+        assert_eq!(look(Some(" "), &with_canvas()).unwrap(), full, "an empty topic is none");
     }
 
     /// Scenario: agent-manual: An agent asks for one topic
     #[test]
     fn each_topic_gives_its_page() {
+        let has = with_canvas();
         for page in pages() {
-            let given = look(Some(page.topic), &ALL).unwrap();
+            let given = look(Some(page.topic), &has).unwrap();
             assert_eq!(given, page.text);
             assert!(given.starts_with(&format!("# {}\n\n", page.topic)), "{}", page.topic);
             assert!(given.len() <= LONGEST, "{}: {} characters", page.topic, given.len());
@@ -175,20 +196,21 @@ mod tests {
                 assert!(page.text.contains(part), "{} has no {part}", page.topic);
             }
         }
-        assert_eq!(look(Some("`Push`"), &ALL), look(Some("push"), &ALL), "as an agent types it");
+        assert_eq!(look(Some("`Push`"), &has), look(Some("push"), &has), "as an agent types it");
     }
 
     /// Scenario: agent-manual: A topic that is not there
     #[test]
     fn a_wrong_topic_is_refused_with_a_right_one() {
+        let has = with_canvas();
         for (wrong, right) in
             [("pushing", "push"), ("pusch", "push"), ("fact", "facts"), ("histroy", "history")]
         {
-            let said = look(Some(wrong), &ALL).unwrap_err();
+            let said = look(Some(wrong), &has).unwrap_err();
             assert!(said.contains(&format!("`{wrong}`")) && said.contains(&format!("`{right}`")), "{said}");
             assert!(said.contains("without `topic`"), "{said}");
         }
-        let said = look(Some("weather"), &ALL).unwrap_err();
+        let said = look(Some("weather"), &has).unwrap_err();
         assert!(said.contains("without `topic`") && !said.contains("did you mean"), "{said}");
     }
 

@@ -9,8 +9,8 @@ use axum::response::Response;
 use factkeep_contract::{FactId, Key, Version};
 use factkeep_review::{FileShown, Form, Home, Saved};
 use factkeep_team::shapes::{
-    DocumentRead, FileLooked, LookAtFile, Outbox, PageOfJob, ReadDocument, ValueAsk, ValueStory, WorkPage,
-    address,
+    CanvasPageShown, DocumentRead, FileLooked, LookAtFile, Outbox, PageOfJob, ReadDocument, ValueAsk,
+    ValueStory, WorkPage, address,
 };
 use pollster::block_on;
 use schemars::JsonSchema;
@@ -25,7 +25,7 @@ use crate::api::reads::on;
 use crate::api::unknown;
 use crate::app::{self, MadeBy, NamesAsk, NamesShown, StartAsk, StartText};
 use crate::caller::Caller;
-use crate::comparing::{Compared, named};
+use crate::comparing::{Compared, handoff_of, named};
 use crate::editor::{self, Opened, TRIES, Versions};
 use crate::favourites::{self, Favourites};
 use crate::inside::{FileOpened, OpenFile, open as open_file};
@@ -224,6 +224,9 @@ pub(crate) struct PageRead {
     /// The view that stands on top of the pages of its kind, if a person said yes to one.
     #[serde(skip_serializing_if = "Option::is_none")]
     view_on_top: Option<Key>,
+    /// What a page made from a canvas says of where it comes from, its approval and its tasks. Absent for other pages.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    handoff: Option<CanvasPageShown>,
     /// What a person needs to judge this version.
     review: Compared,
 }
@@ -268,14 +271,26 @@ pub(crate) async fn page(
             } else {
                 None
             };
-            let review = named(caller, review)?;
+            let mut review = named(caller, review)?;
+            review.handoff = handoff_of(caller, &stands.key, Some(version));
+            let handoff = review.handoff.clone();
             let job = block_on(caller.workspace.team.job_of_page(&caller.who, &stands.key))?;
             let work = block_on(caller.workspace.team.page_of_work(&caller.who, &stands.key))?;
             let view_on_top = match &text {
                 Some(text) => editor::view_on_top(caller, &text.page)?,
                 None => None,
             };
-            return Ok(PageRead { page: stands, version, newest, text, job, work, view_on_top, review });
+            return Ok(PageRead {
+                page: stands,
+                version,
+                newest,
+                text,
+                job,
+                work,
+                view_on_top,
+                handoff,
+                review,
+            });
         }
         Err(Refused::busy("many people change this page at this moment: read it again"))
     })

@@ -19,6 +19,8 @@ export type BesideYes = NonNullable<ReturnType<typeof useBesideYes>["part"]>;
 
 /** One file of a folder in the editor, such as the handbook of an agent. */
 export const useFileText = coming(() => import("./file-text.tsx"));
+/** The property rows of a canvas page, loaded with the page part when a canvas shows them. */
+export const useCanvasProperties = coming(() => import("./canvas-properties.tsx"));
 
 /** What draws a page. It is not in the first part of the app, and the editor is a third one: without that a page can
  * still be read. */

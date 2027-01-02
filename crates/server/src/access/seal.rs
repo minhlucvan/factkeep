@@ -14,6 +14,7 @@ pub(crate) const MASTER_KEY_ENV: &str = "FACTKEEP_VAULT_KEY";
 /// The variable that names a key file instead of the one in the config folder.
 pub(crate) const MASTER_KEY_FILE_ENV: &str = "FACTKEEP_VAULT_KEY_FILE";
 /// The Keychain item that holds the master key of a Mac.
+#[cfg(target_os = "macos")]
 const KEYCHAIN_SERVICE: &str = "dev.factkeep.vault";
 /// What the profile token key is derived from.
 const TOKEN_LABEL: &[u8] = b"factkeep profile token";
@@ -22,6 +23,7 @@ const TOKEN_LABEL: &[u8] = b"factkeep profile token";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Where {
     /// The login Keychain of this Mac.
+    #[cfg(target_os = "macos")]
     Keychain,
     /// An environment variable or a key file.
     Server,
@@ -30,6 +32,7 @@ pub(crate) enum Where {
 impl Where {
     pub(crate) fn word(self) -> &'static str {
         match self {
+            #[cfg(target_os = "macos")]
             Self::Keychain => "keychain",
             Self::Server => "server",
         }

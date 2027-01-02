@@ -78,6 +78,12 @@ pub fn find(body: &Body, blocks: &[Block], place: &Place) -> Option<Found> {
             Body::Html(html) if one_element(html, id) => {
                 Some(Found { spot: Spot::Element, text: String::new() })
             }
+            // A canvas element is found by its stable ID. Its words stand as the old content if it is removed later.
+            Body::Canvas(canvas) => canvas
+                .elements
+                .iter()
+                .find(|element| !id.is_empty() && element.id == *id)
+                .map(|element| Found { spot: Spot::Element, text: element.words().to_owned() }),
             _ => None,
         },
     }

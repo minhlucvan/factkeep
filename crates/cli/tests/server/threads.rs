@@ -149,3 +149,18 @@ fn a_thread_from_the_command_line() {
     ana.json(&["thread", "open-again", thread]);
     assert_eq!(ana.json(&["thread", "list", PAGE])["open"], json!(1));
 }
+
+#[test]
+fn a_thread_on_a_canvas_element_from_the_command_line() {
+    let shop = shop();
+    let canvas = json!({"_artifact": {"title": "Sketch", "body": {"canvas": {"format": 1, "elements": [
+        {"id": "s1", "at": {"x": 0.0, "y": 0.0, "width": 220.0, "height": 120.0}, "kind": {"sticky": {"text": "Who is it for?"}}}
+    ]}}}});
+    shop.server.write(&shop.ana, "canvases/launch", &canvas, "supported").is(200);
+    let ana = person(&shop.server, &shop.ana);
+    let begun = ana.json(&["thread", "begin", "canvases/launch@1", "Is this right?", "--element", "s1"]);
+    let thread = begun["thread"].as_str().unwrap();
+    let all = look(&shop.server, &shop.tom, "page/threads?page=canvases%2Flaunch").is(200).json();
+    assert_eq!(all["threads"][0]["at"], json!({"element": "s1"}), "{all}");
+    assert_eq!(all["threads"][0]["thread"], json!(thread), "{all}");
+}

@@ -12,7 +12,7 @@ use factkeep_core::{
     standing, that_stand, verdicts,
 };
 
-use crate::asking::too_long;
+use crate::asking::{is_agent, too_long};
 use crate::index::{by_a_person, is_below};
 use crate::leaving::is_newest;
 use crate::mandates::Brought;
@@ -50,6 +50,12 @@ impl<S: Store> Team<S> {
                 let is_mandate = Mandate::is_place(&judge.key);
                 let rule = if is_mandate { OnlyPeople::GiveMandate } else { OnlyPeople::Decide };
                 self.may(who, Role::Approve, rule.words())?;
+                if *act == Act::Approve && is_agent(who) && self.is_canvas_page(key).await? {
+                    return Err(Error::OnlyPeople {
+                        agent: who.name.clone(),
+                        what: "approving a page made from a canvas",
+                    });
+                }
             }
         }
         let to = placing::to(judge)?;

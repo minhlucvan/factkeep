@@ -206,6 +206,25 @@ export type PlaceIn = { passage: { quote: string; before?: string; after?: strin
 /** `show` is `frame` for a page and `image` for a picture. Nothing else can be shown. */
 /** With `only_bytes`, nothing else of it differs from the older version. */
 export type FileInfo = { name: string; media: string; size: number; show?: string | null; only_bytes?: boolean };
+/** Where a canvas element stands. The camera of the view is not stored. */
+export type CanvasAtShown = { x: number; y: number; width: number; height: number };
+/** One point of a freehand line. */
+export type CanvasPointShown = { x: number; y: number };
+/** The shapes a shape element can be. */
+export type CanvasShapeShown = "rectangle" | "ellipse" | "diamond";
+/** What an element of a canvas is. It arrives tagged by its kind, as the Rust type says. */
+export type CanvasKindShown =
+  | { text: { text: string } }
+  | { sticky: { text: string } }
+  | { shape: { shape: CanvasShapeShown; text?: string } }
+  | { connector: { from: string; to: string; text?: string } }
+  | { ink: { points: CanvasPointShown[] } }
+  | { frame: { title: string } }
+  | { card: { key: string; version?: number } };
+/** One thing on a canvas. Its id stays with it in every version. */
+export type CanvasElementShown = { id: string; frame?: string; at: CanvasAtShown; kind: CanvasKindShown };
+/** `Body::Canvas` format 1, as the server shows it. */
+export type CanvasShown = { format: number; elements: CanvasElementShown[]; properties?: string };
 export type Reviewed = Comparison & {
   /** What this app does not use. */
   by: string;
@@ -249,6 +268,8 @@ export type Reviewed = Comparison & {
   frame?: boolean;
   /** The file, if it is one. */
   file?: FileInfo;
+  /** The canvas, if it is one. */
+  canvas?: CanvasShown;
   /** Of a fact: its value in one line, and whether that is all of it. */
   value?: string;
   value_cut?: boolean;

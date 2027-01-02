@@ -14,15 +14,16 @@ use factkeep_store_remote::{Client, RemoteStore};
 use factkeep_team::files::{Files, Hash};
 use factkeep_team::shapes::{
     AcceptedAsk, AcceptedList, Answer, AnswerPlan, Ask, AskBrief, Assign, Assigned, BeginJob, BeginThread,
-    BeginTry, Board, BoardAsk, BoardLine, BriefAsk, BriefShown, ChangeBrief, ChangePlan, Changes, ClaimAsk,
-    Claimed, DecideHandIn, DecideTry, Decided, DocumentRead, DropBrief, GivePlan, GiveTask, GiveUp,
-    HandInShown, HandInSpace, HandIns, HandOver, HandedIn, HearMessage, Held, Inbox, JobShown, Judge, Line,
-    MandateList, Messages, MessagesAsk, NameResult, Outbox, PauseMandate, PlaybookLine, PlaybookList,
-    PlaybooksAsk, Push, Pushed, Queried, Query, ReadDocument, Reply, ReplyInThread, ResumeMandate, Role,
-    RunList, RunStory, RunsAsk, SaidInThread, Skip, Stage, Start, StartPlan, Started, Stop, SuggestPages,
-    TakeBack, TellWork, Thread, Threads, ThreadsAsk, TipList, TipsAsk, TookBack, ToolList, Tried, Tries,
-    TriesAsk, TriggerAsk, Triggered, TryMandate, TryShown, TurnThread, UndoMandate, Undone, Who,
-    WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage,
+    BeginTry, Board, BoardAsk, BoardLine, BriefAsk, BriefShown, CanvasProposalDone, CanvasShown, ChangeBrief,
+    ChangePlan, Changes, ClaimAsk, Claimed, DecideHandIn, DecideTry, Decided, DocumentRead, DropBrief,
+    GivePlan, GiveTask, GiveUp, HandInShown, HandInSpace, HandIns, HandOver, HandedIn, HearMessage, Held,
+    Inbox, JobShown, Judge, Line, MandateList, Messages, MessagesAsk, NameResult, Outbox, PauseMandate,
+    PlaybookLine, PlaybookList, PlaybooksAsk, ProposeCanvas, Push, Pushed, Queried, Query, ReadCanvas,
+    ReadDocument, Reply, ReplyInThread, ResumeMandate, Role, RunList, RunStory, RunsAsk, SaidInThread, Skip,
+    Stage, Start, StartPlan, Started, Stop, SuggestPages, TakeBack, TellWork, Thread, Threads, ThreadsAsk,
+    TipList, TipsAsk, TookBack, ToolList, Tried, Tries, TriesAsk, TriggerAsk, Triggered, TryMandate,
+    TryShown, TurnThread, UndoMandate, Undone, Who, WithdrawHandIn, WithdrawTry, Work, WriteBrief,
+    WriteMessage,
 };
 use factkeep_team::workspace::{Desk, LARGEST};
 use factkeep_team::{Team, approved_version, folder_of};
@@ -484,6 +485,31 @@ impl Office {
 
     pub fn begin_thread(&self, ask: &BeginThread) -> Answered<SaidInThread> {
         self.does("thread.begin", ask, |team, who| block_on(team.begin_thread(who, ask)))
+    }
+
+    pub fn read_canvas(&self, ask: &ReadCanvas) -> Answered<CanvasShown> {
+        match &self.side {
+            Side::Here { team, who, .. } => {
+                block_on(team.read_canvas(who, ask)).map_err(|error| refused(&error))
+            }
+            Side::There(client) => {
+                let mut path = format!("/v1/canvas?key={}", ask.key);
+                if let Some(version) = ask.version {
+                    path.push_str(&format!("&version={}", version.0));
+                }
+                if let Some(after) = &ask.after {
+                    path.push_str(&format!("&after={after}"));
+                }
+                if let Some(limit) = ask.limit {
+                    path.push_str(&format!("&limit={limit}"));
+                }
+                client.get(&path)
+            }
+        }
+    }
+
+    pub fn propose_canvas(&self, ask: &ProposeCanvas) -> Answered<CanvasProposalDone> {
+        self.does("canvas.propose", ask, |team, who| block_on(team.propose_canvas(who, ask)))
     }
 
     pub fn reply_in_thread(&self, ask: &ReplyInThread) -> Answered<SaidInThread> {

@@ -1,5 +1,7 @@
 # Talk to agents from anywhere, and lose nothing that was said
 
+> **Paused by the owner on 1 January 2027.** No chat is built now; the canvas adds none. Nothing here is built until the owner asks for it again. See [[D-a-canvas-over-the-ledger]].
+
 ## Why
 
 The owner, on 29 December 2026: "a universal way of agent communication is some smart scope resolving and we can call an agent or a team everywhere and talk to them, hand tasks to them, so that we can communicate to them by chat and they can work and comment to the pages and do the real works". Then: "but we are losing conversations".

@@ -1029,6 +1029,7 @@ pub(crate) fn put_field(
     for _ in 0..TRIES {
         let (mut version, mut artifact, text) = stands_now(caller, key)?;
         stands(key, &artifact)?;
+        let is_canvas = matches!(&artifact.body, Body::Canvas(_));
         let own = fields(&text);
         let used: Vec<&Field> = own.iter().filter(|field| property.has(&field.name)).collect();
         // An older page keeps its word. If it has two, the one that was named counts, and `was` says if that was meant.
@@ -1045,7 +1046,14 @@ pub(crate) fn put_field(
                     "someone else changed this value while you did: look at theirs, and choose again";
                 return Err(Refused::with(StatusCode::CONFLICT, "both", message, json!({"now": stands})));
             }
-            artifact.body = Body::Markdown(new.clone());
+            // A page writes its own text. A canvas keeps its front matter in its body and stays a canvas.
+            if is_canvas {
+                if let Body::Canvas(canvas) = &mut artifact.body {
+                    canvas.properties = new.clone();
+                }
+            } else {
+                artifact.body = Body::Markdown(new.clone());
+            }
             version = write_from(caller, key, version, &artifact, from.as_ref())?;
             stored = &new;
         } else if version.is_none() {

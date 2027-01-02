@@ -221,6 +221,7 @@ impl Error {
                 | StoreError::WrongTip { .. }
                 | StoreError::WrongFolder { .. }
                 | StoreError::WrongMandate { .. }
+                | StoreError::WrongCanvasProposal { .. }
                 | StoreError::ReservedKey(_)
                 | StoreError::ReservedMove { .. }
                 | StoreError::WrongMove { .. }

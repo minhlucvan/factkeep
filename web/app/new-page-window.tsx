@@ -6,6 +6,7 @@ import { Menu, type MenuItem } from "../design/menu.tsx";
 import { Sign } from "../design/signs.tsx";
 import { Tile, type Look } from "../design/tile.tsx";
 import { homeOf } from "./brief.ts";
+import { NewCanvasButton } from "./canvas/index.ts";
 import { Before, nameOfBrief, Need, OneBrief, useBrief, useBriefs } from "./brief-window.tsx";
 import { isApart } from "./frame/index.tsx";
 import { lookOf } from "./looks.ts";
@@ -118,6 +119,10 @@ export function Window({ below, first, onPlace, onBegin, onClose }: { below: str
         </>
       )}
       <Begin starts={startsOf(kinds.value?.kinds ?? (kinds.why === undefined ? undefined : null), below)} why={why} onBegin={begin} isSecond={isKnown} />
+      <div className="new-canvas">
+        <p className="soft small">Or start with a blank canvas.</p>
+        <NewCanvasButton onDone={onClose} />
+      </div>
     </Dialog>
   );
 }

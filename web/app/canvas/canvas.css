@@ -1,0 +1,531 @@
+/* The native canvas on the page of a canvas artifact. */
+.canvas-app {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.adds .nav {
+  width: auto;
+  flex: 1 1 0;
+  justify-content: flex-start;
+}
+.canvas-readonly {
+  margin: 0;
+}
+/* The design has one floating tool pill inside the board, over the drawing, not a row above it. */
+.canvas-board-wrap {
+  position: relative;
+}
+.canvas-board-tools {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: calc(100% - 24px);
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 2px 4px rgb(35 33 30 / 0.04), 0 14px 28px -16px rgb(35 33 30 / 0.32);
+  transform: translateX(-50%);
+}
+.canvas-tool {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+}
+.canvas-tool .i {
+  width: 16px;
+  height: 16px;
+}
+.canvas-tool:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.canvas-tool.is-on {
+  background: var(--sel);
+  color: var(--act);
+}
+.canvas-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.canvas-tool:disabled:hover {
+  background: transparent;
+  color: var(--soft);
+}
+.canvas-tool:focus-visible {
+  outline: 2px solid var(--act);
+  outline-offset: 2px;
+}
+.canvas-tool.is-save {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  background: var(--act);
+  color: var(--on);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.canvas-tool.is-save:hover {
+  background: var(--act);
+  color: var(--on);
+  filter: brightness(0.94);
+}
+.canvas-tool.is-save:disabled:hover {
+  background: var(--act);
+  color: var(--on);
+}
+.canvas-tool-sep {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  margin: 0 3px;
+  background: var(--line);
+}
+.canvas-zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  color: var(--soft);
+  font-size: 13px;
+  white-space: nowrap;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgb(35 33 30 / 0.06);
+}
+.canvas-zoom .button {
+  padding: 2px 7px;
+  min-width: 28px;
+}
+.canvas-board {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  overflow: hidden;
+}
+.canvas-board.is-dragging {
+  cursor: grabbing;
+}
+.canvas-backdrop {
+  fill: transparent;
+}
+.canvas-board text {
+  fill: var(--ink);
+  font-family: inherit;
+}
+.canvas-el {
+  cursor: grab;
+}
+.canvas-board.is-dragging .canvas-el {
+  cursor: grabbing;
+}
+.canvas-frame {
+  fill: var(--side);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.canvas-frame.is-selected {
+  stroke: var(--act);
+  stroke-width: 2.5;
+}
+.canvas-frame-head {
+  fill: var(--hover);
+  cursor: grab;
+}
+.canvas-frame-title {
+  font-size: 15px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.canvas-sticky {
+  fill: var(--yellow);
+  stroke: #d7c37a;
+  stroke-width: 1.2;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.12));
+}
+.canvas-sticky.is-selected {
+  stroke: var(--act);
+  stroke-width: 2.5;
+}
+.canvas-text-box {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.5;
+}
+.canvas-text-box.is-selected {
+  stroke: var(--act);
+  stroke-dasharray: 6 4;
+}
+.canvas-shape {
+  fill: var(--blue);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.canvas-shape.is-selected {
+  stroke: var(--act);
+  stroke-width: 2.5;
+}
+.canvas-card {
+  fill: var(--bg);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.canvas-card.is-selected {
+  stroke: var(--act);
+  stroke-width: 2.5;
+}
+.canvas-card-label {
+  fill: var(--soft);
+  font-size: 12px;
+  pointer-events: none;
+}
+.canvas-ink {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.canvas-ink.is-selected {
+  stroke: var(--act);
+}
+.canvas-link {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.canvas-link.is-selected {
+  stroke: var(--act);
+  stroke-width: 3;
+}
+.canvas-link-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.canvas-arrow-head {
+  fill: var(--soft);
+}
+.canvas-link-words {
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.canvas-words {
+  font-size: 15px;
+  pointer-events: none;
+}
+.canvas-placeholder {
+  fill: var(--soft);
+  font-size: 14px;
+  font-style: italic;
+  pointer-events: none;
+}
+.canvas-hint {
+  margin: 0;
+  color: var(--act);
+  font-size: 14px;
+}
+.canvas-empty {
+  margin: 0;
+}
+.canvas-status {
+  margin: 0;
+}
+.canvas-app .banner {
+  margin: 0;
+}
+.canvas-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.canvas-panel {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  min-width: 0;
+}
+.canvas-panel h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.canvas-panel p {
+  margin: 0 0 8px;
+}
+.canvas-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.canvas-field > span {
+  font-size: 13px;
+  color: var(--soft);
+}
+.canvas-field textarea {
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.canvas-comment {
+  margin-block: 8px 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.canvas-comment textarea {
+  min-height: 58px;
+}
+.canvas-comment p[role="alert"] {
+  color: var(--bad);
+}
+.canvas-words-html {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.canvas-outline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.canvas-outline button {
+  width: 100%;
+  text-align: start;
+  padding: 5px 8px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.canvas-outline button:hover {
+  background: var(--hover);
+}
+.canvas-outline button.is-selected {
+  background: var(--sel);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-sticky, .canvas-frame, .canvas-text-box, .canvas-shape, .canvas-card {
+    transition: stroke 0.1s ease;
+  }
+}
+
+
+/* Canvas pins, panels, tabs and presenting. */
+.canvas-pin {
+  cursor: pointer;
+}
+.canvas-pin circle {
+  fill: var(--act);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+.canvas-pin text {
+  fill: var(--on);
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none;
+}
+/* A canvas page keeps its comments and activity below what it shows, as a page keeps its text. */
+.canvas-comments {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  min-width: 0;
+}
+.canvas-comments .canvas-panel {
+  border-top: 0;
+  padding-top: 0;
+}
+.canvas-thread,
+.canvas-proposal,
+.canvas-agent {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.canvas-thread:first-of-type,
+.canvas-proposal:first-of-type {
+  border-top: 0;
+}
+.canvas-thread-place {
+  margin: 0 0 4px;
+}
+.canvas-said p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 2px 0 6px;
+}
+.canvas-thread-reply {
+  margin-top: 8px;
+}
+.canvas-steps,
+.canvas-tasks,
+.canvas-entries {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+.canvas-steps li,
+.canvas-tasks li,
+.canvas-entries li {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.canvas-entries p {
+  margin: 2px 0 6px;
+  white-space: pre-wrap;
+}
+.canvas-proposal-acts {
+  display: flex;
+  gap: 6px;
+}
+.canvas-panel h3 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.canvas-field input,
+.canvas-field select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.canvas-given {
+  margin-top: 8px;
+}
+.canvas-present {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow: auto;
+}
+.canvas-present-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.canvas-present-acts {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+.canvas-present .canvas-board {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 60vh;
+  aspect-ratio: auto;
+}
+@media (max-width: 620px) {
+  .canvas-board-tools {
+    bottom: 8px;
+    gap: 0;
+    max-width: calc(100% - 8px);
+    padding: 2px;
+  }
+  .canvas-tool {
+    width: 27px;
+    height: 27px;
+  }
+  .canvas-tool .i {
+    width: 15px;
+    height: 15px;
+  }
+  .canvas-tool.is-save {
+    width: 27px;
+    padding: 0;
+  }
+  .canvas-tool.is-save .canvas-tool-label {
+    display: none;
+  }
+  .canvas-tool-sep {
+    margin: 0 1px;
+  }
+  .canvas-zoom {
+    top: 8px;
+    right: 8px;
+    padding: 2px 3px;
+    font-size: 12px;
+  }
+  .canvas-zoom .button {
+    min-width: 24px;
+    padding: 2px 5px;
+  }
+}
+@media (max-width: 420px) {
+  .canvas-panels {
+    grid-template-columns: 1fr;
+  }
+  .canvas-present {
+    padding: 6px;
+  }
+  .canvas-present-acts {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canvas-sticky,
+  .canvas-frame,
+  .canvas-text-box,
+  .canvas-shape,
+  .canvas-card {
+    transition: none;
+  }
+  .canvas-present,
+  .canvas-pin {
+    animation: none;
+    transition: none;
+  }
+}

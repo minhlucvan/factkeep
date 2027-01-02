@@ -15,6 +15,8 @@ use crate::workspace::Workspace;
 
 pub(crate) mod access;
 pub(crate) mod asked;
+pub(crate) mod canvas;
+pub(crate) mod canvas_activity;
 pub(crate) mod changed;
 pub(crate) mod following;
 pub(crate) mod hand_ins;

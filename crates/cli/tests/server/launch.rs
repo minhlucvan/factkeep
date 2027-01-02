@@ -21,6 +21,7 @@ pub const SHOP_BASE_URL: &str = "shop.example";
 pub const TOOL_ONLY: &str = "invented-tool-only";
 
 /// The keys of what a profile was given, for a test to look for.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "read by the macOS setup tests in set_up"))]
 pub struct Seeded {
     pub profile: String,
     pub route: String,

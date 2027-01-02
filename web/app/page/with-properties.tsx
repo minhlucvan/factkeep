@@ -13,7 +13,7 @@ import { itsKind } from "./kind.tsx";
 import { olderIn, Properties, withNew } from "./properties.tsx";
 
 /** The properties, with what the folder around the page says of them. */
-export function WithProperties({ page, way, adding, onAdding, touched, does }: { page: PageShown; way: readonly { name: string }[]; adding: KindOfProperty | undefined; onAdding: (kind: KindOfProperty | undefined) => void; touched: readonly string[]; does: Does }) {
+export function WithProperties({ page, way, adding, onAdding, touched, does, showEmpty }: { page: PageShown; way: readonly { name: string }[]; adding: KindOfProperty | undefined; onAdding: (kind: KindOfProperty | undefined) => void; touched: readonly string[]; does: Does; showEmpty?: boolean | undefined }) {
   const space = useSpace();
   const { key } = page;
   const place = parents(key).at(-1);
@@ -73,7 +73,7 @@ export function WithProperties({ page, way, adding, onAdding, touched, does }: {
   };
   return (
     <LinkedContext value={called?.names ?? {}}>
-      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} kind={kind} onOffKind={(column) => void offKind(column)} renaming={(place && around) || kind ? { place: way.at(-1)?.name ?? placeName(place ?? ""), onRename: (column, name) => void rename(column, name) } : undefined} me={space.me.name} onTake={take} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} />
+      <Properties page={page} columns={columns} older={olderIn(around?.collection.properties as { id: string; was?: string[] }[] | undefined)} adding={adding} onAdding={onAdding} onAdd={add} onTell={tell} onPut={put} kind={kind} onOffKind={(column) => void offKind(column)} renaming={(place && around) || kind ? { place: way.at(-1)?.name ?? placeName(place ?? ""), onRename: (column, name) => void rename(column, name) } : undefined} me={space.me.name} onTake={take} onSeen={() => void does("/api/page/seen", { key, upto: page.upto })} showEmpty={showEmpty} />
     </LinkedContext>
   );
 }

@@ -12,6 +12,8 @@ A **property** is one thing that you know about a page: a price, a date, a suppl
 
 A property of a kind belongs to all pages of that kind. "Take it off" removes it for all of them, and each page keeps the value that it had.
 
+A **canvas page** has the same property rows under its title. They are kept in the canvas version, and a board save keeps them; a view that reads the pages below `canvases` reads them as columns.
+
 **Who wrote this number?** At the end of the line stands who wrote it and when. Press there to see where it comes from, what stood before, and which pages use it. If an agent proposed another value, you can take or refuse it right there, and nothing else of its proposal comes along.
 
 ## Make a kind

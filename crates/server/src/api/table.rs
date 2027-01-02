@@ -15,26 +15,29 @@ use factkeep_contract::wire::{Commit, Get, Histories, Keys, Records, Scan, Since
 use factkeep_contract::{Changed, Committed, Dependency};
 use factkeep_review::{FileShown, OnlyPeople};
 use factkeep_team::shapes::{
-    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, AnswerPlan, ApproveRule, ApproveView, Ask, AskBrief,
-    AskForMandate, AskPage, AskView, AskViewGuide, AskedForMandate, AskedPage, Assign, Assigned, BeginJob,
-    BeginPage, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown, Briefs, BundlePages, ChangeBrief,
-    ChangeCollection, ChangeKind, ChangeMandate, ChangePlan, ChangeTask, ChangedCollection, ChangedKind,
-    ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion, CommentPage, CommentedPage, ConfirmedPage, DayAsk,
-    DecideHandIn, DecidePage, DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound,
-    Follow, FollowableAsk, Followed, Framed, GivePlan, GiveStep, GiveTask, GiveUp, HandInSpace, HandIns,
+    AcceptedAsk, AddResult, AgentLine, AllAlike, Answer, AnswerPlan, ApproveCanvasPage, ApproveRule,
+    ApproveView, Ask, AskBrief, AskForMandate, AskPage, AskView, AskViewGuide, AskedForMandate, AskedPage,
+    Assign, Assigned, BeginJob, BeginPage, BeginThread, BeginTry, Beginning, BriefAsk, BriefShown, Briefs,
+    BundlePages, CanvasActivity, CanvasActivityAsk, CanvasPageShown, CanvasProposalDone, CanvasProposals,
+    CanvasProposalsAsk, CanvasShown, ChangeBrief, ChangeCollection, ChangeKind, ChangeMandate, ChangePlan,
+    ChangeTask, ChangedCollection, ChangedKind, ChangedMandate, ChangedTask, ClaimAsk, CloseQuestion,
+    CommentPage, CommentedPage, ConfirmedPage, CreateCanvasTasks, DayAsk, DecideHandIn, DecidePage,
+    DecideSteps, DecidedPage, DocumentRead, DropBrief, FileLooked, FolderRound, Follow, FollowableAsk,
+    Followed, Framed, GiveCanvas, GivePlan, GiveStep, GiveTask, GiveUp, GivenCanvas, HandInSpace, HandIns,
     HandOver, HandedIn, HarnessAgents, HarnessAsk, HearMessage, Inbox, JobAsk, JobShown, KeepAnswer,
     KeepAtHand, KindList, LeftAsk, Line, MakeKind, MakeWork, MandateAsk, MandateList, Messages, MessagesAsk,
-    MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, OpenTask, OpenedTask,
-    PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList, PlaybooksAsk,
-    PluginList, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query, ReadDocument, ReadFrom,
-    ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role, RunLine, RunList, RunStory, RunsAsk,
-    SaidInThread, SavePage, SaveView, SavedPage, SavedView, ScriptTrustAsk, ScriptTrustShown, SeenAsk,
-    SendBack, SetLook, SetMember, SetProperty, SettleComment, ShowPage, ShownView, Sign, Skip, Start,
-    StartPlan, Started, StepDone, StillRight, Stop, SuggestPages, SwitchView, TakeBack, TakeForDay, TakeSet,
-    TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk, TookBack, TookSet, ToolList, TrashPlace,
-    TriedView, TriggerAsk, Triggered, TrustSet, TryMandate, TryView, TurnPage, TurnThread, TurnedPage,
-    TurnedPlace, Under, UndoMandate, Undone, ValueAsk, ValueStory, ViewGuide, ViewList, Waiting, WaitingAsk,
-    WasPutAside, WasTakenForDay, Way, WayAsk, WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage,
+    MovePlace, MoveTask, MovedPlace, MovedTask, MyTasks, MyTasksAsk, NameResult, NewCanvasPage, OpenTask,
+    OpenedTask, PageAt, PageSteps, PastDay, PauseMandate, PlaceResult, PlaybookLine, PlaybookList,
+    PlaybooksAsk, PluginList, ProposeCanvas, Push, Pushed, PutAside, PutBackSet, PutSetBack, Queried, Query,
+    ReadCanvas, ReadDocument, ReadFrom, ReadSteps, Reply, ReplyInThread, RestorePlace, ResumeMandate, Role,
+    RunLine, RunList, RunStory, RunsAsk, SaidInThread, SavePage, SaveView, SavedPage, SavedView,
+    ScriptTrustAsk, ScriptTrustShown, SeenAsk, SendBack, SetLook, SetMember, SetProperty, SettleComment,
+    ShowPage, ShownView, Sign, Skip, Start, StartPlan, Started, StepDone, StillRight, Stop, SuggestPages,
+    SwitchView, TakeBack, TakeForDay, TakeSet, TakeValue, TellWork, Thread, Threads, ThreadsAsk, TipsAsk,
+    TookBack, TookSet, ToolList, TrashPlace, TriedView, TriggerAsk, Triggered, TrustSet, TryMandate, TryView,
+    TurnPage, TurnThread, TurnedPage, TurnedPlace, Under, UndoCanvasProposal, UndoMandate, Undone,
+    UpdateCanvasPage, ValueAsk, ValueStory, ViewGuide, ViewList, Waiting, WaitingAsk, WasPutAside,
+    WasTakenForDay, Way, WayAsk, WithdrawHandIn, WithdrawTry, Work, WriteBrief, WriteMessage,
 };
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 
@@ -55,8 +58,8 @@ use crate::api::reads::news::{self, NewsAsk, NewsTold};
 use crate::api::reads::suggestions::{self, SuggestionAsk, SuggestionList, SuggestionShown, SuggestionsAsk};
 use crate::api::reads::work::{AcceptedRead, LeftRead, MandateRead, TriedRead};
 use crate::api::reads::{
-    following as read_following, lists as read_lists, pages, people as read_people, views as read_views,
-    work as read_work,
+    canvas as read_canvas, canvas_activity as read_canvas_activity, following as read_following,
+    lists as read_lists, pages, people as read_people, views as read_views, work as read_work,
 };
 use crate::api::{mark, openapi};
 use crate::app::{
@@ -2460,6 +2463,148 @@ pub(crate) const ROUTES: &[Route] = &[
             any(mcp::handle)
         })
     },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<ReadCanvas>),
+        gives: json::<CanvasShown>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/canvas",
+            "canvas",
+            "Reads a canvas as an outline: its elements, words, frames and references, in parts.",
+            || get(read_canvas::read),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<CanvasProposalsAsk>),
+        gives: json::<CanvasProposals>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/canvas/proposals",
+            "canvas_proposals",
+            "Lists the proposals of a canvas, the oldest first. They stand outside its accepted versions.",
+            || get(read_canvas::proposals),
+        )
+    },
+    Route {
+        asks: Some(SchemaGenerator::subschema_for::<CanvasActivityAsk>),
+        gives: json::<CanvasActivity>(),
+        refuses: &[(404, "not_found")],
+        ..Route::read(
+            "/v1/canvas/activity",
+            "canvas_activity",
+            "Reads the Activity drawer of a canvas: live work of agents a harness runs, pending proposals, open tasks and recent entries. It has no messages and no write of its own.",
+            || get(read_canvas_activity::activity),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<ProposeCanvas>(),
+        gives: json::<Did<CanvasProposalDone>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.propose",
+            "canvas_propose",
+            "Proposes typed changes to a canvas, against the version the agent saw. It waits for a person.",
+            || post(actions::canvas::propose),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<actions::canvas::TurnProposal>(),
+        gives: json::<Did<CanvasProposalDone>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.accept",
+            "canvas_accept",
+            "A person accepts a canvas proposal: one new canvas version applies every operation.",
+            || post(actions::canvas::accept),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<actions::canvas::TurnProposal>(),
+        gives: json::<Did<CanvasProposalDone>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.reject",
+            "canvas_reject",
+            "A person rejects a canvas proposal. The canvas gets no new version.",
+            || post(actions::canvas::reject),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<UndoCanvasProposal>(),
+        gives: json::<Did<CanvasProposalDone>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.undo",
+            "canvas_undo",
+            "A person undoes an accepted canvas proposal, as a further canvas version.",
+            || post(actions::canvas::undo),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<GiveCanvas>(),
+        gives: json::<Did<GivenCanvas>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.give",
+            "canvas_give",
+            "Gives work from a canvas as an ordinary task: it pins the canvas version, a snapshot file of the selection and the linked facts the caller may read. Only for a person.",
+            || post(actions::canvas::give),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<NewCanvasPage>(),
+        gives: json::<Did<CanvasPageShown>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.page",
+            "canvas_page",
+            "Makes an ordinary page from a canvas: the page rests on the canvas version, lists the element IDs it used and links back to the canvas. Its view is plan, summary, decision, brief or free; no new page kind or body.",
+            || post(actions::canvas::page),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<UpdateCanvasPage>(),
+        gives: json::<Did<CanvasPageShown>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.page_update",
+            "canvas_page_update",
+            "Brings a page made from a canvas up to a newer canvas version. It makes a new page version; the old one stays.",
+            || post(actions::canvas::page_update),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Approve),
+        rule: Some(OnlyPeople::Decide),
+        takes: json::<ApproveCanvasPage>(),
+        gives: json::<Did<CanvasPageShown>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.page_approve",
+            "canvas_page_approve",
+            "A person approves a page made from a canvas, at its newest version. It is the ordinary artifact approval, and no agent approves it.",
+            || post(actions::canvas::page_approve),
+        )
+    },
+    Route {
+        needs: Needs::Role(Role::Work),
+        takes: json::<CreateCanvasTasks>(),
+        gives: json::<Did<CanvasPageShown>>(),
+        refuses: CANVAS,
+        ..Route::action(
+            "/v1/do/canvas.create_tasks",
+            "canvas_create_tasks",
+            "A person creates ordinary tasks from an approved page made from a canvas. Each task names the page and the canvas at their pinned versions and stands on the page.",
+            || post(actions::canvas::create_tasks),
+        )
+    },
     page("GET", "/begin.js", "begin_script", || get(space::script)),
     page("GET", "/begun.js", "begun_script", || get(space::copying)),
     page("GET", "/begin", "begin", || get(space::open)),
@@ -2734,6 +2879,20 @@ const TRY: &[Refusal] = &[
     (409, "locked"),
     (409, "moved"),
     (409, "words_gone"),
+    (503, "busy"),
+];
+/// Canvas proposals and the reads of a canvas.
+const CANVAS: &[Refusal] = &[
+    (400, "unreadable"),
+    (403, "forbidden"),
+    (403, "only_sees"),
+    (403, "outside_scope"),
+    (403, "replaced"),
+    (403, "withdrawn"),
+    (404, "not_found"),
+    (409, "conflict"),
+    (409, "locked"),
+    (409, "moved"),
     (503, "busy"),
 ];
 /// Handing in a space as files, and deciding about it.

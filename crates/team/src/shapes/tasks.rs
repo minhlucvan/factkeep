@@ -4,7 +4,7 @@ use factkeep_contract::{Dependency, Key, Version};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::Line;
+use super::{Line, NewTask};
 
 /// Where a task stands for people, in one word. A board has one column for each of the first four.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, JsonSchema, Serialize, Deserialize)]
@@ -218,4 +218,28 @@ pub struct NewWords {
     /// The version of that page, if the page is what changed. Name it as `order` in the push if the work follows it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<Version>,
+}
+
+/// Gives work from a canvas as an ordinary task. Needs `work`, and a person.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GiveCanvas {
+    /// The canvas and the version that was read.
+    pub canvas: Dependency,
+    /// The selected elements and frames, by stable ID. Without any, the whole canvas.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub elements: Vec<String>,
+    /// The task to make: its name, title, goal and who it is for. Its inputs are filled in from the selection.
+    pub task: NewTask,
+}
+
+/// What giving work from a canvas made: the task, its snapshot file and the linked facts the requester could read.
+#[derive(Clone, Debug, PartialEq, Eq, JsonSchema, Serialize, Deserialize)]
+pub struct GivenCanvas {
+    /// The task, with its pinned inputs.
+    pub task: Line,
+    /// The snapshot file that the task carries as an input.
+    pub snapshot: Dependency,
+    /// The facts that the selected cards name and that the requester could read, at their versions.
+    pub facts: Vec<Dependency>,
 }

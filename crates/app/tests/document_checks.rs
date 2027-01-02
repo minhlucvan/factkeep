@@ -6,7 +6,9 @@ mod files;
 mod shelf;
 
 use factkeep_app::{DocumentDiffers, DocumentError, look_for_keys, what_differs};
-use factkeep_contract::{Artifact, Body, Bytes, File, FileRef, Table};
+use factkeep_contract::{
+    Artifact, Body, Bytes, Canvas, CanvasAt, CanvasElement, CanvasKind, File, FileRef, Table,
+};
 use files::{document, presentation, sales, shape, workbook};
 use serde_json::json;
 use shelf::{Shelf, artifact, page};
@@ -55,6 +57,24 @@ fn a_key_in_a_new_document_is_found() {
     let clean = shelf.file("may.xlsx", sales().pack());
     assert_eq!(looked(&shelf, &clean).unwrap(), []);
     assert_eq!(looked(&shelf, &page("# Shop\n\nTea 4\n")).unwrap(), []);
+}
+
+/// Scenario: agent-documents: A key in a new document
+#[test]
+fn a_key_in_a_canvas_is_found() {
+    let shelf = Shelf::default();
+    let canvas = |text: &str| Canvas {
+        format: Canvas::FORMAT,
+        elements: vec![CanvasElement {
+            id: "s1".into(),
+            frame: None,
+            at: CanvasAt { x: 0.0, y: 0.0, width: 220.0, height: 120.0 },
+            kind: CanvasKind::Sticky { text: text.into() },
+        }],
+        properties: String::new(),
+    };
+    is_refused(&looked(&shelf, &artifact(Body::Canvas(canvas(KEY)))).unwrap_err(), "line 1");
+    assert_eq!(looked(&shelf, &artifact(Body::Canvas(canvas("Tea 4")))).unwrap(), []);
 }
 
 /// Scenario: agent-documents: A file that nobody can look into

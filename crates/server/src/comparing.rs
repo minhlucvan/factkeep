@@ -8,7 +8,7 @@ use factkeep_review::{
     ArtifactShown, Desk, Field, FieldChange, FieldValue, Leads, field, field_changes, fields,
     link_as_written, links,
 };
-use factkeep_team::shapes::{Role, Waiting};
+use factkeep_team::shapes::{CanvasPageShown, Role, Waiting};
 use pollster::block_on;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -40,6 +40,9 @@ pub(crate) struct Compared {
     /// itself. Only whoever may approve is told.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     unseen: Vec<String>,
+    /// What a page made from a canvas says of where it comes from, its approval and its tasks. Absent for other pages.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) handoff: Option<CanvasPageShown>,
 }
 
 /// One property that two versions of a page do not share.
@@ -71,10 +74,13 @@ pub(crate) fn asked(caller: &Caller, desk: &Desk<Guarded>, query: &str) -> Resul
     match block_on(desk.artifact(&key, version, since)) {
         Ok(review) => {
             let mut found = named(caller, review)?;
+            let shown = found.review.key.clone();
+            let version = found.review.version;
             if caller.who.role >= Role::Approve && found.review.unreadable.is_none() {
                 let versions = history(caller, &key)?;
                 found.unseen = caller.workspace.team.unseen_in(at(&versions, found.review.version)?);
             }
+            found.handoff = handoff_of(caller, &shown, Some(version));
             Ok(Some(found))
         }
         Err(_) => Ok(None),
@@ -87,10 +93,10 @@ pub(crate) fn named(caller: &Caller, mut review: ArtifactShown) -> Result<Compar
     let new = at(&versions, review.version)?;
     let old = review.since.map(|since| at(&versions, since)).transpose()?;
     let (Some(text), Some(before)) = (text_of(new), old.map_or(Some(String::new()), text_of)) else {
-        return Ok(Compared { review, properties: None, titles: None, unseen: Vec::new() });
+        return Ok(Compared { review, properties: None, titles: None, unseen: Vec::new(), handoff: None });
     };
     if review.too_large.is_some() {
-        return Ok(Compared { review, properties: None, titles: None, unseen: Vec::new() });
+        return Ok(Compared { review, properties: None, titles: None, unseen: Vec::new(), handoff: None });
     }
     let (changes, is_all) = field_changes(&before, &text);
     if is_all && review.fields_first {
@@ -101,7 +107,22 @@ pub(crate) fn named(caller: &Caller, mut review: ArtifactShown) -> Result<Compar
     }
     let properties = properties(caller, &review.key, (&before, &text), changes)?;
     let titles = titles(caller, new, [&before, &text]);
-    Ok(Compared { review, properties: Some(properties), titles: Some(titles), unseen: Vec::new() })
+    Ok(Compared {
+        review,
+        properties: Some(properties),
+        titles: Some(titles),
+        unseen: Vec::new(),
+        handoff: None,
+    })
+}
+
+/// What a page made from a canvas says of where it comes from, as a reader may see it.
+pub(crate) fn handoff_of(
+    caller: &Caller,
+    key: &Key,
+    version: Option<factkeep_contract::Version>,
+) -> Option<CanvasPageShown> {
+    block_on(caller.workspace.team.canvas_page_shown(&caller.who, key, version)).ok().flatten()
 }
 
 /// The text of a page. What is something else has none.

@@ -5,6 +5,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::canvas::Canvas;
 use crate::path;
 use crate::reserved::{ARTIFACT, REVIEW, REVIEWS};
 use crate::{Dependency, Fact, FromFile, Key, Kind, Record, Status, Version};
@@ -62,6 +63,8 @@ pub enum Body {
     /// [`Artifact::read`] refuses a path that leads out of the folder, or that some computer cannot hold. Two names
     /// can still be one on a Mac, if they write the same accent in two ways. So never write over a file you just made.
     Folder(BTreeMap<String, FileRef>),
+    /// A canvas of elements, frames and references.
+    Canvas(Canvas),
 }
 
 /// A file that is kept outside the store.
@@ -284,6 +287,7 @@ impl Artifact {
                     |(path, file): (&String, &FileRef)| Some(format!("{path}: {}", bad_hash(&file.sha256)?));
                 path::problem(files.keys().map(String::as_str)).or_else(|| files.iter().find_map(hash))
             }
+            Body::Canvas(canvas) => canvas.problem(),
             _ => None,
         }
     }
